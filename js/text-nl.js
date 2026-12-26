@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.2.1
+// Veonin — js/text-nl.js — v0.3.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,18 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // datasheet parsing
+  'parse.diagramOnly': () =>
+    'dit blad publiceert doorstroomdiagrammen en geen kv-tabel; de waarden moeten van de grafiek worden afgelezen',
+  'parse.nothingFound': () => 'op deze tekst is geen kv-tabel herkend',
+  'parse.multipleTables': (p) =>
+    `er zijn ${p.count} kv-tabellen gevonden. Welke de ventiel-kv is, kan de app niet bepalen \u2014 ` +
+    'sommige bladen drukken daarnaast een meet-kv af die uitdrukkelijk niet voor dimensionering mag worden gebruikt. Kies zelf.',
+  'parse.ragged': (p) =>
+    `de rijen hebben niet evenveel waarden (${p.widths.join(' en ')}). Meestal is een getal bij de extractie over twee cellen gesplitst.`,
+  'parse.xpNotFound': (p) =>
+    `bij ${p.rows} ${p.rows === 1 ? 'rij' : 'rijen'} is geen xp-aanduiding gevonden; vul die met de hand aan`,
 
   // selection findings
   'find.belowFloor': (p) => `stand ${nf(p.setting)} ligt onder de laagste bruikbare stand ${nf(p.value)} van de fabrikant`,

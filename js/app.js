@@ -73,7 +73,7 @@ function demoTooltips() {
     inputs: [
       { label: 'Voorinstelling', value: '4', provenance: 'stated' },
       { label: 'Regeldifferentie xp', value: '1,0 K', provenance: 'stated' },
-      { label: 'kv', value: '0,215 m³/h', provenance: 'datasheet' },
+      { label: 'kv', value: '0,217 m³/h', provenance: 'datasheet' },
       { label: 'Beschikbaar Δp', value: '10 kPa', provenance: 'assumed' },
     ],
   });

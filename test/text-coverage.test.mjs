@@ -1,4 +1,4 @@
-// Veonin — test/text-coverage.test.mjs — v0.2.0
+// Veonin — test/text-coverage.test.mjs — v0.3.0
 // Every code the calculation modules can emit must have Dutch text.
 // This is the guard against the bug that prompted the split: a panel headed
 // in Dutch whose contents came out in English.
@@ -16,14 +16,16 @@ const check = (name, ok, detail = '') => {
   else { failures.push(name); console.log(`  FAIL ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const src = readFileSync(new URL('../js/valves.js', import.meta.url), 'utf8');
+// Scan every module that can emit codes, not just the first one written.
+const MODULES = ['valves.js', 'datasheet-parse.js'];
+const src = MODULES.map((m) => readFileSync(new URL('../js/' + m, import.meta.url), 'utf8')).join('\n');
 // Codes reach the caller three ways: a direct `code:` field, a ternary
 // choosing between two, and a `file(c, 'code', params)` call. Matching only
 // the first missed two thirds of them, so match every code-shaped literal.
-const emitted = [...src.matchAll(/'((?:detail|kv|find)\.[A-Za-z]+)'/g)].map((m) => m[1]);
+const emitted = [...src.matchAll(/'((?:detail|kv|find|parse)\.[A-Za-z]+)'/g)].map((m) => m[1]);
 const unique = [...new Set(emitted)].sort();
 
-console.log(`\n${unique.length} distinct codes emitted by js/valves.js`);
+console.log(`\n${unique.length} distinct codes emitted by ${MODULES.length} modules`);
 const missing = unique.filter((c) => !KNOWN_CODES.includes(c));
 check('every emitted code has Dutch text', missing.length === 0, missing.join(', '));
 
@@ -38,7 +40,7 @@ check('a bad parameter is reported, not thrown', /tekstfout|ontbrekende/.test(t(
 
 console.log('\nno English left where the user can see it');
 const prose = [...src.matchAll(/(?:reason|note|finding|detail|name):\s*'([^']{12,})'/g)].map((m) => m[1]);
-check('js/valves.js carries no display prose', prose.length === 0, prose.slice(0, 3).join(' | '));
+check('the calculation modules carry no display prose', prose.length === 0, prose.slice(0, 3).join(' | '));
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

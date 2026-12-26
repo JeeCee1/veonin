@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.8.0
+/* Veonin — js/balancing.js — v0.14.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -39,7 +39,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
     return { setting: null, findings: [{ code: 'kv.diagramOnly', params: {} }] };
   }
   if (requiredKv == null || requiredKv <= 0) {
-    return { setting: null, findings: [{ code: 'bal.requiredKvNotPositive', params: { kv: requiredKv } }] };
+    return { setting: null, findings: [{ code: 'bal.requiredKvNotPositive', severity: SEVERITY.NOT_PERMITTED, params: { kv: requiredKv } }] };
   }
   const floor = settingFloor(valve);
   const order = settingOrder(valve.settings);
@@ -52,7 +52,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
     candidates.push({ setting: label, kv: got.kv, provenance: got.provenance });
   }
   if (!candidates.length) {
-    return { setting: null, findings: [{ code: 'bal.noUsableSetting', params: { xp } }] };
+    return { setting: null, findings: [{ code: 'bal.noUsableSetting', severity: SEVERITY.NOT_PERMITTED, params: { xp } }] };
   }
 
   // A kv within a hair of the requirement meets it. Demanding an exact >=
@@ -69,7 +69,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
     return {
       setting: null,
       findings: [{
-        code: 'bal.valveTooSmall',
+        code: 'bal.valveTooSmall', severity: SEVERITY.NOT_PERMITTED,
         params: { requiredKv, largestKv: largest.kv, setting: largest.setting },
       }],
     };
@@ -80,7 +80,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
   if (chosen === candidates[0] && chosen.kv > requiredKv * 1.0001) {
     // The smallest usable setting already gives more than needed.
     findings.push({
-      code: 'bal.belowSmallestSetting',
+      code: 'bal.belowSmallestSetting', severity: SEVERITY.NOT_RECOMMENDED,
       params: { requiredKv, setting: chosen.setting, kv: chosen.kv },
     });
   }
@@ -99,7 +99,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
 export function groupFlow(project, group) {
   const rooms = project.rooms.filter((r) => group.rooms.includes(r.id));
   if (!rooms.length) {
-    return { flow: null, findings: [{ code: 'need.groupRooms', params: { group: group.name ?? group.id } }] };
+    return { flow: null, findings: [{ code: 'need.groupRooms', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
   const loads = rooms.map((r) => roomHeatLoad(r, project.design));
   const blocked = loads.filter((l) => l.watts == null);
@@ -110,7 +110,7 @@ export function groupFlow(project, group) {
     ? project.design.supplyDesign - project.design.returnDesign
     : null);
   if (spread == null) {
-    return { flow: null, findings: [{ code: 'bal.spreadUnknown', params: { group: group.name ?? group.id } }] };
+    return { flow: null, findings: [{ code: 'bal.spreadUnknown', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
   const v = volumeFlow({
     load, spread,
@@ -124,12 +124,12 @@ export function groupFlow(project, group) {
 /** Whether the group's emitter can actually carry its load at the design temperatures. */
 export function emitterAdequate(project, group, load) {
   if (group.emitter == null) {
-    return { adequate: null, findings: [{ code: 'need.groupEmitter', params: { group: group.name ?? group.id } }] };
+    return { adequate: null, findings: [{ code: 'need.groupEmitter', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
   const rooms = project.rooms.filter((r) => group.rooms.includes(r.id));
   const room = rooms.length ? Math.max(...rooms.map((r) => r.indoorTemp ?? -Infinity)) : null;
   if (room == null || !Number.isFinite(room)) {
-    return { adequate: null, findings: [{ code: 'need.roomIndoorTemp', params: { room: group.name ?? group.id } }] };
+    return { adequate: null, findings: [{ code: 'need.roomIndoorTemp', severity: SEVERITY.NOT_PERMITTED, params: { room: group.name ?? group.id } }] };
   }
   const out = outputAt(group.emitter, {
     supply: project.design.supplyDesign,
@@ -143,7 +143,7 @@ export function emitterAdequate(project, group, load) {
     load,
     shortfall: Math.max(0, load - out.watts),
     findings: out.watts >= load ? [] : [{
-      code: 'bal.emitterUndersized',
+      code: 'bal.emitterUndersized', severity: SEVERITY.NOT_PERMITTED,
       params: { group: group.name ?? group.id, output: out.watts, load },
     }],
     severity: out.watts >= load ? null : SEVERITY.NOT_PERMITTED,
@@ -168,10 +168,10 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       findings.push(...emitter.findings);
     }
     if (group.circuitLoss == null) {
-      findings.push({ code: 'bal.circuitLossUnknown', params: { group: group.name ?? group.id } });
+      findings.push({ code: 'bal.circuitLossUnknown', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } });
     }
     if (group.valve == null) {
-      findings.push({ code: 'bal.valveUnset', params: { group: group.name ?? group.id } });
+      findings.push({ code: 'bal.valveUnset', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } });
     }
     return { group, flow: f.flow, load: f.load, spread: f.spread, emitter, findings };
   });
@@ -182,7 +182,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       head: null,
       indexCircuit: null,
       groups: prepared.map((p) => ({ group: p.group.name ?? p.group.id, setting: null, findings: p.findings })),
-      findings: [{ code: 'bal.nothingSolvable', params: {} }],
+      findings: [{ code: 'bal.nothingSolvable', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
   }
@@ -199,7 +199,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     return {
       head: null, indexCircuit: null,
       groups: prepared.map((p) => ({ group: p.group.name ?? p.group.id, setting: null, findings: p.findings })),
-      findings: [{ code: 'bal.noOpenKv', params: {} }],
+      findings: [{ code: 'bal.noOpenKv', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
   }
@@ -220,7 +220,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       // Cannot arise from the arithmetic above, since the head is the highest
       // floor and every floor already contains its own circuit's loss. Kept
       // because a future change to how the head is chosen could break that.
-      base.findings.push({ code: 'bal.noSurplusToBurn', params: { group: base.group } });
+      base.findings.push({ code: 'bal.noSurplusToBurn', severity: SEVERITY.NOT_PERMITTED, params: { group: base.group } });
       return { ...base, setting: null };
     }
     const kvSolve = solveKvRelation({ flow: p.flow, dp: dpValve });
@@ -238,7 +238,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     base.findings.push(...noise.findings);
     if (auth.beta != null && !auth.acceptable) {
       base.findings.push({
-        code: 'bal.authorityLow',
+        code: 'bal.authorityLow', severity: SEVERITY.NOT_RECOMMENDED,
         params: { group: base.group, beta: auth.beta, minimum: MIN_AUTHORITY },
       });
     }

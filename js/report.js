@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.11.0
+/* Veonin — js/report.js — v0.14.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -73,12 +73,12 @@ export function ageInDays(takenAt, now = new Date()) {
  */
 export function dataCurrency(snapshot, { refreshedAt = null, now = new Date(), freshnessDays = DATA_FRESHNESS_DAYS } = {}) {
   if (snapshot == null) {
-    return { age: null, fresh: null, findings: [{ code: 'report.noSnapshot', params: {} }] };
+    return { age: null, fresh: null, findings: [{ code: 'report.noSnapshot', severity: SEVERITY.INFORMATIONAL, params: {} }] };
   }
   const stamp = refreshedAt ?? snapshot.takenAt;
   const age = ageInDays(stamp, now);
   if (age == null) {
-    return { age: null, fresh: null, stamp, findings: [{ code: 'report.snapshotUndated', params: {} }] };
+    return { age: null, fresh: null, stamp, findings: [{ code: 'report.snapshotUndated', severity: SEVERITY.INFORMATIONAL, params: {} }] };
   }
   const fresh = age <= freshnessDays;
   return {
@@ -138,7 +138,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
   // lowest exponent needs the highest water temperature for a given output.
   const exponents = project.groups.map((g) => g.emitter?.exponent).filter((e) => e != null);
   const curveSection = (() => {
-    if (!exponents.length) return { points: [], findings: [{ code: 'report.noExponentForCurve', params: {} }] };
+    if (!exponents.length) return { points: [], findings: [{ code: 'report.noExponentForCurve', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
     const design = {
       indoorTemp: Math.max(...project.rooms.map((r) => r.indoorTemp ?? -Infinity)),
       outdoorDesignTemp: project.design.outdoorDesignTemp,
@@ -149,7 +149,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       maxSupply: project.design.maxSupply ?? null,
     };
     if (!Number.isFinite(design.indoorTemp) || design.basis == null) {
-      return { points: [], findings: [{ code: 'report.curveDesignIncomplete', params: {} }] };
+      return { points: [], findings: [{ code: 'report.curveDesignIncomplete', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
     }
     const c = curve(design, curveRange);
     // The LTV verdict is judged over the DESIGN envelope, from the design
@@ -175,6 +175,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
         ...c.findings,
         ...(belowDesign ? [{
           code: 'report.curveShownBelowDesign',
+          severity: SEVERITY.INFORMATIONAL,
           params: { shownFrom: curveRange.from, designFrom: project.design.outdoorDesignTemp },
         }] : []),
       ],
@@ -242,10 +243,22 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       },
     },
     findings: groupFindings(allFindings),
-    /** True only when nothing is refused and every required item is present. */
+    /**
+     * True only when nothing is refused, nothing is UNCLASSIFIED, and every
+     * required item is present.
+     *
+     * Unclassified counts against signing on purpose. A finding that reaches
+     * here without a severity is one nobody has decided the weight of, and the
+     * safe reading of an unknown weight is the serious one. This is not
+     * theoretical: several refusals once carried their severity on the result
+     * object rather than on the finding, landed in this band, and an
+     * undersized emitter did not block signing. Failing safe here makes that
+     * class of mistake harmless instead of silent.
+     */
     signable: (() => {
       const bands = groupFindings(allFindings);
       if (bands[SEVERITY.NOT_PERMITTED].length) return false;
+      if (bands.unclassified.length) return false;
       const present = {
         heatLoad: load.watts != null,
         flows: solved.groups.some((g) => g.flow != null),

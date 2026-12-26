@@ -1,4 +1,4 @@
-/* Veonin — js/hydraulics.js — v0.7.0
+/* Veonin — js/hydraulics.js — v0.14.0
  * The kv relation, solved in any direction, and valve authority.
  *
  *   Q = kv · sqrt(dp / 1 bar)        Q in m3/h, kv in m3/h at 1 bar
@@ -125,7 +125,7 @@ export function authority({ controlValveKv, designFlow, availableDp, balancingVa
   }
   if (beta > 1) {
     findings.push({
-      code: 'hyd.valveNeedsMoreThanAvailable',
+      code: 'hyd.valveNeedsMoreThanAvailable', severity: SEVERITY.NOT_PERMITTED,
       params: { needed: dpValveOpen, available: availableDp },
     });
   }
@@ -184,12 +184,12 @@ export function noiseRisk(dp) {
     return {
       level: 'borderline',
       severity: SEVERITY.INFORMATIONAL,
-      findings: [{ code: 'hyd.noiseBorderline', params: { dp, kPa: toKPa(dp) } }],
+      findings: [{ code: 'hyd.noiseBorderline', severity: SEVERITY.INFORMATIONAL, params: { dp, kPa: toKPa(dp) } }],
     };
   }
   return {
     level: 'audible',
     severity: SEVERITY.NOT_RECOMMENDED,
-    findings: [{ code: 'hyd.noiseLikely', params: { dp, kPa: toKPa(dp) } }],
+    findings: [{ code: 'hyd.noiseLikely', severity: SEVERITY.NOT_RECOMMENDED, params: { dp, kPa: toKPa(dp) } }],
   };
 }

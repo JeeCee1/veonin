@@ -1,4 +1,4 @@
-// Veonin — js/examples.js — v0.1.6
+// Veonin — js/examples.js — v0.2.0
 // Example valves shipped so the library has something in it before any
 // datasheet is imported.
 //

@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.1.6
+// Veonin — js/valves.js — v0.2.0
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -97,46 +97,6 @@ export function xpVaries(valve) {
 }
 
 /**
- * Reader-facing lines, one per constraint, for a tooltip or the report. The
- * vendor's wording is kept whole and attributed; nothing is paraphrased away.
- */
-export function describeConstraints(valve) {
-  return constraintsOf(valve).map((c) => ({
-    kind: c.kind,
-    severity: c.severity,
-    headline:
-      c.value === undefined
-        ? labelFor(c.kind)
-        : `${labelFor(c.kind)}: ${fmt(c.value)}${c.unit ? ' ' + c.unit : ''}`,
-    effect:
-      c.severity === SEVERITY.NOT_PERMITTED
-        ? 'The app refuses values outside this.'
-        : c.severity === SEVERITY.NOT_RECOMMENDED
-          ? 'The app allows values outside this but flags them.'
-          : 'Shown for information; no value is blocked.',
-    quote: c.quote || null,
-    source: c.source || null,
-    provenance: c.provenance || PROVENANCE.DATASHEET,
-  }));
-}
-
-function labelFor(kind) {
-  return (
-    {
-      [CONSTRAINT.SETTING_FLOOR]: 'Lowest usable setting',
-      [CONSTRAINT.SETTING_CEILING]: 'Highest usable setting',
-      [CONSTRAINT.INTERMEDIATE_SETTINGS]: 'Positions between printed settings',
-      [CONSTRAINT.DP_MAX]: 'Maximum differential pressure',
-      [CONSTRAINT.DP_RECOMMENDED_MAX]: 'Recommended maximum differential pressure',
-      [CONSTRAINT.XP_VARIES]: 'Proportional band is not constant across the row',
-      [CONSTRAINT.FLOW_MIN]: 'Minimum flow',
-      [CONSTRAINT.TEMP_MAX]: 'Maximum temperature',
-      [CONSTRAINT.OTHER]: 'Vendor note',
-    }[kind] || 'Vendor note'
-  );
-}
-
-/**
  * `kvSource` — the one remaining valve-level field beside the table itself.
  * 'table' when the sheet tabulates kv per setting, 'diagram' when it publishes
  * only flow curves. Oventrop's AV9 is the latter: its presetting values exist
@@ -191,17 +151,19 @@ function rowsStrictlyRising(valve) {
       const cur = order[k];
       if (row.kv[cur] === undefined || row.kv[prev] === undefined) continue; // row-width check reports this
       if (!(row.kv[cur] > row.kv[prev])) {
-        bad.push(
-          `${rowLabel(row)}: setting ${valve.settings[cur]}=${row.kv[cur]} not above setting ${valve.settings[prev]}=${row.kv[prev]}`
-        );
+        bad.push({
+          xp: row.xp,
+          setting: valve.settings[cur], value: row.kv[cur],
+          prevSetting: valve.settings[prev], prevValue: row.kv[prev],
+        });
       }
     }
   }
   return {
     id: 'rows-rising',
-    name: 'Each row rises strictly across settings',
     pass: bad.length === 0,
-    detail: bad.length ? bad.join('; ') : `${valve.rows.length} rows rise throughout`,
+    code: bad.length ? 'detail.rowsRisingBad' : 'detail.rowsRisingOk',
+    params: bad.length ? { items: bad } : { rows: valve.rows.length },
   };
 }
 
@@ -216,17 +178,19 @@ function kvRisesWithXp(valve) {
       const lo = ordered[r - 1].kv[s];
       const hi = ordered[r].kv[s];
       if (!(hi >= lo)) {
-        bad.push(
-          `setting ${valve.settings[s]}: ${rowLabel(ordered[r])}=${hi} below ${rowLabel(ordered[r - 1])}=${lo}`
-        );
+        bad.push({
+          setting: valve.settings[s],
+          xp: ordered[r].xp, value: hi,
+          belowXp: ordered[r - 1].xp, belowValue: lo,
+        });
       }
     }
   }
   return {
     id: 'kv-rises-with-xp',
-    name: 'kv never falls as xp rises, kvs is the ceiling',
     pass: bad.length === 0,
-    detail: bad.length ? bad.join('; ') : 'ordering holds at every setting',
+    code: bad.length ? 'detail.xpOrderBad' : 'detail.xpOrderOk',
+    params: { items: bad },
   };
 }
 
@@ -234,12 +198,12 @@ function rowWidthsMatchSettings(valve) {
   const n = valve.settings.length;
   const bad = valve.rows
     .filter((r) => r.kv.length !== n)
-    .map((r) => `${rowLabel(r)} has ${r.kv.length} values, expected ${n}`);
+    .map((r) => ({ xp: r.xp, got: r.kv.length, want: n }));
   return {
     id: 'row-widths',
-    name: 'Every row has one value per setting',
     pass: bad.length === 0,
-    detail: bad.length ? bad.join('; ') : `${valve.rows.length} rows × ${n} settings`,
+    code: bad.length ? 'detail.rowWidthsBad' : 'detail.rowWidthsOk',
+    params: bad.length ? { items: bad } : { rows: valve.rows.length, settings: n },
   };
 }
 
@@ -247,9 +211,9 @@ function hasKvsRow(valve) {
   const n = valve.rows.filter((r) => r.xp === KVS).length;
   return {
     id: 'kvs-present',
-    name: 'Exactly one kvs row',
     pass: n === 1,
-    detail: n === 1 ? 'present' : `found ${n} kvs rows`,
+    code: n === 1 ? 'detail.kvsPresentOk' : 'detail.kvsPresentBad',
+    params: { count: n },
   };
 }
 
@@ -278,30 +242,32 @@ function stepsArePlausible(valve) {
       if (a === undefined || b === undefined || !(a > 0)) continue;
       const ratio = b / a;
       if (ratio > MAX_STEP_RATIO) {
-        bad.push(
-          `${rowLabel(row)}: setting ${valve.settings[order[k - 1]]}=${a} to ` +
-          `${valve.settings[order[k]]}=${b} is ${ratio.toFixed(0)}x, above the ${MAX_STEP_RATIO}x bound`
-        );
+        bad.push({
+          xp: row.xp,
+          from: valve.settings[order[k - 1]], fromValue: a,
+          to: valve.settings[order[k]], toValue: b,
+          ratio: Number(ratio.toFixed(0)),
+        });
       }
     }
   }
   return {
     id: 'step-plausibility',
-    name: `No step between settings above ${MAX_STEP_RATIO}x`,
     pass: bad.length === 0,
-    detail: bad.length ? bad.join('; ') : 'every step within the observed range',
+    code: bad.length ? 'detail.stepsBad' : 'detail.stepsOk',
+    params: { items: bad, bound: MAX_STEP_RATIO },
   };
 }
 
 function settingsAreUnique(valve) {
   const seen = new Map();
   for (const label of valve.settings) seen.set(label, (seen.get(label) || 0) + 1);
-  const dupes = [...seen.entries()].filter(([, n]) => n > 1).map(([l, n]) => `${l} appears ${n}x`);
+  const dupes = [...seen.entries()].filter(([, n]) => n > 1).map(([l, n]) => ({ label: l, times: n }));
   return {
     id: 'settings-unique',
-    name: 'No setting label appears twice',
     pass: dupes.length === 0,
-    detail: dupes.length ? dupes.join('; ') : `${valve.settings.length} distinct settings`,
+    code: dupes.length ? 'detail.settingsUniqueBad' : 'detail.settingsUniqueOk',
+    params: dupes.length ? { items: dupes } : { count: valve.settings.length },
   };
 }
 
@@ -323,14 +289,7 @@ export function validateValve(valve) {
   if (isDiagramOnly(valve)) {
     return {
       checks: [
-        {
-          id: 'diagram-only',
-          name: 'Sheet publishes flow curves, not a kv table',
-          pass: false,
-          detail:
-            'there is nothing to validate until settings are read off the diagram by hand, ' +
-            'and those values carry manual provenance',
-        },
+        { id: 'diagram-only', pass: false, code: 'detail.diagramOnly', params: {} },
       ],
       allPass: false,
       diagramOnly: true,
@@ -375,22 +334,21 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
   if (isDiagramOnly(valve)) {
     return {
       ok: false,
-      reason:
-        'this sheet publishes flow diagrams rather than a kv table, so no value can be ' +
-        'looked up. Read the setting off the diagram and enter it by hand; it will be ' +
-        'recorded as manual, not as a datasheet value.',
+      code: 'kv.diagramOnly',
+      params: {},
     };
   }
 
   const s = valve.settings.indexOf(setting);
   if (s === -1) {
-    const between =
-      intermediateSettingsAllowed(valve) === true
-        ? ' The sheet permits intermediate positions, so a value between printed settings is physically reachable but is not tabulated.'
-        : ' The sheet does not permit intermediate positions, so round to a printed setting.';
     return {
       ok: false,
-      reason: `setting ${setting} is not printed; sheet has ${valve.settings.join(', ')}.${between}`,
+      code: 'kv.noSuchSetting',
+      params: {
+        setting,
+        available: valve.settings,
+        intermediateAllowed: intermediateSettingsAllowed(valve) === true,
+      },
     };
   }
 
@@ -399,48 +357,44 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
 
   if (xp === KVS) {
     const kvs = valve.rows.find((r) => r.xp === KVS);
-    if (!kvs) return { ok: false, reason: 'no kvs row stored' };
-    return { ok: true, kv: kvs.kv[s], provenance: PROVENANCE.DATASHEET, note: 'kvs, valve fully open' };
+    if (!kvs) return { ok: false, code: 'kv.noKvsRow', params: {} };
+    return { ok: true, kv: kvs.kv[s], provenance: PROVENANCE.DATASHEET, code: 'kv.kvs', params: {} };
   }
 
   const exact = valve.rows.find((r) => r.xp === xp);
   if (exact) {
-    const caveat = xpVaries(valve)
-      ? `; the vendor states xp is not constant across this row, so this value is not usable where a constant xp is assumed`
-      : '';
+    const notes = [{ code: 'kv.printedRow', params: { xp } }];
+    if (xpVaries(valve)) notes.push({ code: 'kv.xpVariesCaveat', params: {} });
+    if (belowUsable) {
+      notes.push({ code: 'kv.belowUsable', params: { setting, floor: floor.value }, quote: floor.quote || null });
+    }
     return {
       ok: true,
       kv: exact.kv[s],
       provenance: PROVENANCE.DATASHEET,
-      note:
-        `printed row xp ${fmtXp(xp)} K${caveat}` +
-        (belowUsable
-          ? `; setting ${setting} is below the ${fmt(floor.value)} the vendor considers usable` +
-            (floor.quote ? ` ("${floor.quote}")` : '')
-          : ''),
+      notes,
       xpVaries: xpVaries(valve),
       belowUsableRange: belowUsable,
     };
   }
 
   const xpRows = valve.rows.filter((r) => r.xp !== KVS).sort(sortByXp);
-  const printed = xpRows.map((r) => `${fmtXp(r.xp)} K`).join(', ');
   const lower = [...xpRows].reverse().find((r) => r.xp < xp);
   const upper = xpRows.find((r) => r.xp > xp);
 
   if (!lower || !upper) {
     return {
       ok: false,
-      reason: `xp ${fmtXp(xp)} K lies outside the printed rows (${printed}); extrapolation is never allowed`,
+      code: 'kv.outsideRows',
+      params: { xp, printed: xpRows.map((r) => r.xp) },
     };
   }
 
   if (!allowInterpolation) {
     return {
       ok: false,
-      reason:
-        `xp ${fmtXp(xp)} K is not a printed row (${printed}). Interpolation is off for this project. ` +
-        `Pick an xp the sheet documents, or allow interpolation in the project settings.`,
+      code: 'kv.interpolationOff',
+      params: { xp, printed: xpRows.map((r) => r.xp) },
     };
   }
 
@@ -454,10 +408,7 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
     ok: true,
     kv,
     provenance: PROVENANCE.COMPUTED,
-    note:
-      `interpolated between xp ${fmtXp(lower.xp)} K and ${fmtXp(upper.xp)} K` +
-      (spreadPct === null ? '' : `, which differ ${spreadPct}% at this setting`) +
-      '; the curve between rows is not linear',
+    notes: [{ code: 'kv.interpolated', params: { lower: lower.xp, upper: upper.xp, spreadPct } }],
   };
 }
 
@@ -482,8 +433,8 @@ export function checkSelection(valve, { setting, xp, flow, dp } = {}) {
   const warnings = [];
   const notes = [];
 
-  const file = (c, finding) => {
-    const entry = { kind: c.kind, severity: c.severity, finding, quote: c.quote || null, source: c.source || null };
+  const file = (c, code, params = {}) => {
+    const entry = { kind: c.kind, severity: c.severity, code, params, quote: c.quote || null, source: c.source || null };
     if (c.severity === SEVERITY.NOT_PERMITTED) blocking.push(entry);
     else if (c.severity === SEVERITY.NOT_RECOMMENDED) warnings.push(entry);
     else notes.push(entry);
@@ -493,42 +444,42 @@ export function checkSelection(valve, { setting, xp, flow, dp } = {}) {
     switch (c.kind) {
       case CONSTRAINT.SETTING_FLOOR:
         if (typeof setting === 'number' && typeof c.value === 'number' && setting < c.value) {
-          file(c, `setting ${fmt(setting)} is below the vendor's lowest usable setting ${fmt(c.value)}`);
+          file(c, 'find.belowFloor', { setting, value: c.value });
         }
         break;
       case CONSTRAINT.SETTING_CEILING:
         if (typeof setting === 'number' && typeof c.value === 'number' && setting > c.value) {
-          file(c, `setting ${fmt(setting)} is above the vendor's highest usable setting ${fmt(c.value)}`);
+          file(c, 'find.aboveCeiling', { setting, value: c.value });
         }
         break;
       case CONSTRAINT.INTERMEDIATE_SETTINGS:
         if (setting !== undefined && !valve.settings.includes(setting)) {
-          file(c, `setting ${fmt(setting)} is not one the sheet prints`);
+          file(c, 'find.notPrinted', { setting });
         }
         break;
       case CONSTRAINT.DP_MAX:
         if (typeof dp === 'number' && typeof c.value === 'number' && dp > c.value) {
-          file(c, `${fmt(dp)} ${c.unit || 'kPa'} exceeds the maximum differential pressure ${fmt(c.value)}`);
+          file(c, 'find.dpAboveMax', { dp, unit: c.unit || 'kPa', value: c.value });
         }
         break;
       case CONSTRAINT.DP_RECOMMENDED_MAX:
         if (typeof dp === 'number' && typeof c.value === 'number' && dp > c.value) {
-          file(c, `${fmt(dp)} ${c.unit || 'kPa'} is above the recommended maximum ${fmt(c.value)}`);
+          file(c, 'find.dpAboveRecommended', { dp, unit: c.unit || 'kPa', value: c.value });
         }
         break;
       case CONSTRAINT.FLOW_MIN:
         if (typeof flow === 'number' && typeof c.value === 'number' && flow < c.value) {
-          file(c, `${fmt(flow)} ${c.unit || 'm³/h'} is below the minimum flow ${fmt(c.value)}`);
+          file(c, 'find.flowBelowMin', { flow, unit: c.unit || 'm³/h', value: c.value });
         }
         break;
       case CONSTRAINT.XP_VARIES:
         if (xp !== undefined) {
-          file(c, 'the proportional band is not constant across the row, so a constant-xp assumption does not hold here');
+          file(c, 'find.xpVaries');
         }
         break;
       default:
         if (c.severity === SEVERITY.NOT_PERMITTED || c.severity === SEVERITY.NOT_RECOMMENDED) {
-          file(c, 'vendor constraint applies; see the quoted wording');
+          file(c, 'find.generic');
         }
         break;
     }
@@ -544,7 +495,8 @@ export function checkSelection(valve, { setting, xp, flow, dp } = {}) {
     blocking.push({
       kind: CONSTRAINT.INTERMEDIATE_SETTINGS,
       severity: SEVERITY.NOT_PERMITTED,
-      finding: `setting ${fmt(setting)} is not printed, and the sheet says nothing about intermediate positions`,
+      code: 'find.notPrintedSilent',
+      params: { setting },
       quote: null,
       source: null,
     });
@@ -554,7 +506,8 @@ export function checkSelection(valve, { setting, xp, flow, dp } = {}) {
     blocking.push({
       kind: CONSTRAINT.OTHER,
       severity: SEVERITY.NOT_PERMITTED,
-      finding: 'this sheet publishes flow curves rather than a kv table, so no setting can be verified against it',
+      code: 'find.diagramOnly',
+      params: {},
       quote: null,
       source: null,
     });

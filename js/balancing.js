@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.14.0
+/* Veonin — js/balancing.js — v0.22.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -34,7 +34,7 @@ import { roomHeatLoad } from './heatload.js';
  * temperature. Starving is the worse failure and the harder one to diagnose,
  * so this rounds towards more flow and says by how much it overshot.
  */
-export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false } = {}) {
+export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false, allowIntermediateSettings = true } = {}) {
   if (isDiagramOnly(valve)) {
     return { setting: null, findings: [{ code: 'kv.diagramOnly', params: {} }] };
   }
@@ -75,6 +75,75 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false 
     };
   }
   const chosen = atOrAbove.reduce((a, b) => (b.kv < a.kv ? b : a));
+
+  // A valve whose scale permits positions between the printed marks can be set
+  // between them, and a professional tool's printout for a real system does
+  // exactly that: settings of 6,5 and 4,5 and 3,5 against a table printed in
+  // whole numbers. Returning only printed settings overshoots by up to a whole
+  // step, which on a small valve is tens of per cent of flow.
+  if (allowIntermediateSettings
+      && intermediateSettingsAllowed(valve) === true
+      && chosen.kv > requiredKv
+      && typeof chosen.setting === 'number') {
+    const below = candidates
+      .filter((c) => typeof c.setting === 'number' && c.setting < chosen.setting && c.kv < requiredKv)
+      .reduce((a, b) => (a == null || b.setting > a.setting ? b : a), null);
+    if (below != null && chosen.kv > below.kv) {
+      // GEOMETRICALLY, not linearly. Across 77 consecutive steps measured on
+      // real preset rows from two manufacturers the ratio between adjacent kv
+      // values was between 1,02 and 2,25 — multiplicative, not additive. A
+      // straight chord over a convex curve sits ABOVE it, so linear
+      // interpolation would return a setting whose true kv is lower than asked
+      // for, and low starves the circuit. The shape WITHIN one step is not
+      // published by anyone, so this is a model and is marked as one.
+      const span = chosen.setting - below.setting;
+      const fraction = Math.log(requiredKv / below.kv) / Math.log(chosen.kv / below.kv);
+      const exact = below.setting + fraction * span;
+      const granularity = valve.settingGranularity ?? null;
+      const setting = granularity != null
+        ? Math.min(chosen.setting, Math.ceil(exact / granularity) * granularity)
+        : exact;
+      const kvAtSetting = below.kv * Math.pow(chosen.kv / below.kv, (setting - below.setting) / span);
+      // Rounding up can land back on the printed setting, which happens
+      // whenever the requirement sits in the upper part of a step. That is the
+      // right answer, but it is not an interpolated one, so it falls through
+      // to the ordinary path rather than claiming to be.
+      if (setting < chosen.setting) {
+      return {
+        setting: granularity != null ? Number(setting.toFixed(6)) : setting,
+        kv: kvAtSetting,
+        requiredKv,
+        overshoot: (kvAtSetting - requiredKv) / requiredKv,
+        provenance: PROVENANCE.COMPUTED,
+        intermediate: true,
+        between: [below.setting, chosen.setting],
+        intermediateAllowed: true,
+        findings: [
+          {
+            code: 'bal.intermediateSetting',
+            severity: SEVERITY.INFORMATIONAL,
+            params: {
+              setting: granularity != null ? Number(setting.toFixed(3)) : Number(exact.toFixed(2)),
+              between: [below.setting, chosen.setting],
+              printedAlternative: chosen.setting,
+            },
+          },
+          {
+            code: 'bal.interpolationModelIsAssumed',
+            severity: SEVERITY.INFORMATIONAL,
+            params: { safeAlternative: chosen.setting },
+          },
+          ...(granularity == null ? [{
+            code: 'bal.settingGranularityUnknown',
+            severity: SEVERITY.NOT_RECOMMENDED,
+            params: { setting: Number(exact.toFixed(2)) },
+          }] : []),
+        ],
+      };
+      }
+    }
+  }
+
   const overshoot = (chosen.kv - requiredKv) / requiredKv;
   const findings = [];
   if (chosen === candidates[0] && chosen.kv > requiredKv * 1.0001) {

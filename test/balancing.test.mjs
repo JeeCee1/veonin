@@ -9,7 +9,7 @@ import { createProject, createRoom, createGroup, COUNTRY, VENTILATION_CONCEPT, T
 import { ADJACENCY } from '../js/heatload.js';
 import { MEAN_BASIS } from '../js/emitter.js';
 import { fromKPa, toKPa, dpAt } from '../js/hydraulics.js';
-import { PROVENANCE, KVS } from '../js/valves.js';
+import { PROVENANCE, KVS, CONSTRAINT, SEVERITY } from '../js/valves.js';
 import { presetTrv, detentedBalancing, diagramPublished } from '../js/examples.js';
 
 let pass = 0; const fails = [];
@@ -49,6 +49,63 @@ console.log('\nchoosing a preset for a required kv');
   const d = presetForKv(detentedBalancing, 0.05, KVS);
   check('a valve with a setting floor never returns a setting below it',
     d.setting !== 1 && d.setting === 2, String(d.setting));
+}
+
+console.log('\nintermediate settings, where the valve scale allows them');
+{
+  // A professional tool's printout for a real system gives settings of 6,5 and
+  // 4,5 and 3,5 against a table printed in whole numbers, so a valve whose
+  // scale permits positions between the marks must be allowed to use them.
+  const continuous = {
+    id: 'test-continuous', brand: 'Test', model: 'Continuous', size: 'DN 15',
+    kvSource: 'table', provenance: PROVENANCE.EXAMPLE,
+    settings: [1, 2, 3, 4, 5, 6, 7, 'N'],
+    settingGranularity: 0.5,
+    rows: [{ xp: KVS, kv: [0.04, 0.08, 0.14, 0.21, 0.31, 0.37, 0.47, 0.53] }],
+    constraints: [{
+      kind: CONSTRAINT.INTERMEDIATE_SETTINGS, severity: SEVERITY.INFORMATIONAL,
+      quote: 'Intermediate positions may be used.',
+      source: { sheet: 'test', page: 1 }, provenance: PROVENANCE.EXAMPLE,
+    }],
+  };
+
+  const low = presetForKv(continuous, 0.225, KVS);
+  check('a requirement low in a step gets a half setting', low.setting === 4.5);
+  check('...marked as interpolated, with the marks it sits between',
+    low.intermediate === true && low.between[0] === 4 && low.between[1] === 5);
+  check('...and marked computed, never datasheet', low.provenance === PROVENANCE.COMPUTED);
+  check('...and it still delivers at least the kv asked for', low.kv >= 0.225);
+  check('...which the printed setting 5 would have overshot by far more',
+    presetForKv(continuous, 0.225, KVS, { allowIntermediateSettings: false }).setting === 5);
+
+  // Interpolated GEOMETRICALLY. Across 77 steps on real rows the ratio between
+  // adjacent kv values ran 1,02 to 2,25, so the curve is multiplicative and a
+  // straight chord over it sits above it. Linear interpolation would hand back
+  // a setting whose true kv is below what was asked for.
+  const geometric = 0.21 * Math.pow(0.31 / 0.21, (4.5 - 4) / 1);
+  check('the kv at 4,5 follows the geometric model, not the linear one',
+    near(low.kv, geometric, 1e-9), `${low.kv} vs geometric ${geometric}`);
+  check('...which is below the linear midpoint, so it is the cautious reading',
+    geometric < (0.21 + 0.31) / 2);
+  check('...and the model is declared rather than presented as fact',
+    codes(low.findings).includes('bal.interpolationModelIsAssumed'));
+  check('...naming the printed setting that needs no model at all',
+    low.findings.find((f) => f.code === 'bal.interpolationModelIsAssumed').params.safeAlternative === 5);
+
+  const high = presetForKv(continuous, 0.26, KVS);
+  check('a requirement high in a step rounds up to the printed setting', high.setting === 5);
+  check('...and does NOT claim to be interpolated', high.intermediate === undefined);
+
+  check('a detented valve never gets an intermediate setting',
+    presetForKv(detentedBalancing, 0.3, KVS).intermediate === undefined);
+  check('...nor does a valve that says nothing about intermediate positions',
+    presetForKv(presetTrv, 0.26, KVS).intermediate === undefined);
+
+  const noGran = presetForKv({ ...continuous, settingGranularity: undefined }, 0.225, KVS);
+  check('with no stated granularity the exact position is given',
+    noGran.setting > 4 && noGran.setting < 5);
+  check('...and flagged, since the scale may not permit that position',
+    codes(noGran.findings).includes('bal.settingGranularityUnknown'));
 }
 
 // --- A three-circuit project ----------------------------------------------

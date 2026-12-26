@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.2.0
+// Veonin — js/text-nl.js — v0.2.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -79,9 +79,6 @@ const T = {
   // kv lookup
   'kv.printedRow': (p) => `afgedrukte rij ${xpf(p.xp)}`,
   'kv.kvs': () => 'kvs, afsluiter volledig open',
-  'kv.xpVariesCaveat': () =>
-    'de fabrikant meldt dat de p-band niet constant is over deze rij, dus deze waarde is onbruikbaar waar een constante xp wordt verondersteld',
-  'kv.belowUsable': (p) => `stand ${nf(p.setting)} ligt onder de ${nf(p.floor)} die de fabrikant bruikbaar acht`,
   'kv.interpolated': (p) =>
     `geïnterpoleerd tussen ${xpf(p.lower)} en ${xpf(p.upper)}` +
     (p.spreadPct === null ? '' : `, die bij deze stand ${p.spreadPct}% verschillen`) +

@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.2.0
+// Veonin — js/valves.js — v0.2.1
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -324,6 +324,10 @@ export function isDiagramOnly(valve) {
 /**
  * kv for a setting at a given xp.
  *
+ * Returns provenance only. The flags `xpVaries` and `belowUsableRange` say
+ * that a constraint applies; the wording for it comes from checkSelection, so
+ * that a caveat is stated once rather than once per code path.
+ *
  * Returns {ok:true, kv, provenance, note} or {ok:false, reason}. It refuses
  * rather than guessing: an xp between printed rows needs
  * allowInterpolation, which is a per-project setting and is off by default.
@@ -363,11 +367,10 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
 
   const exact = valve.rows.find((r) => r.xp === xp);
   if (exact) {
+    // Only provenance belongs here: where this number came from. Whether it
+    // may be USED is checkSelection's job, and it carries the vendor quote.
+    // Narrating constraints in both places put the same caveat on screen twice.
     const notes = [{ code: 'kv.printedRow', params: { xp } }];
-    if (xpVaries(valve)) notes.push({ code: 'kv.xpVariesCaveat', params: {} });
-    if (belowUsable) {
-      notes.push({ code: 'kv.belowUsable', params: { setting, floor: floor.value }, quote: floor.quote || null });
-    }
     return {
       ok: true,
       kv: exact.kv[s],

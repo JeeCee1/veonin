@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.1.3
+// Veonin — js/valves.js — v0.1.4
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -34,6 +34,20 @@ export const KVS = null;
  * therefore needs no separate class: it is a discrete valve whose sheet
  * tabulates many positions, plus this flag. Absent means unknown, and unknown
  * is treated as not allowed.
+ *
+ * `kvSource` — 'table' when the sheet tabulates kv per setting, 'diagram'
+ * when it publishes only flow curves. Oventrop's AV9 is the latter: its
+ * presetting values exist solely as curves of pressure drop against turns, so
+ * there is nothing to extract. A diagram valve is stored with NO rows at all
+ * and stays `unvalidated` until someone reads points off the graph by hand,
+ * which carries `manual` provenance. Reading a curve is guessing, and the app
+ * does not guess on the user's behalf.
+ *
+ * `minRecommendedSetting` — the lowest setting the vendor considers usable, as
+ * distinct from the lowest it prints. Oventrop's HydroControl M states that
+ * flow accuracy falls off at small presettings and that settings below 0,5 are
+ * not recommended. A valve sized onto a setting inside its printed range can
+ * still be below its usable range.
  *
  * `xpVaries` — the vendor states the proportional band is not constant along
  * the row. Danfoss says the xp is reduced at lower settings, so "kv at setting
@@ -207,6 +221,23 @@ const VALIDATORS = [
  */
 export function validateValve(valve) {
   requireShape(valve);
+  if (isDiagramOnly(valve)) {
+    return {
+      checks: [
+        {
+          id: 'diagram-only',
+          name: 'Sheet publishes flow curves, not a kv table',
+          pass: false,
+          detail:
+            'there is nothing to validate until settings are read off the diagram by hand, ' +
+            'and those values carry manual provenance',
+        },
+      ],
+      allPass: false,
+      diagramOnly: true,
+      ranAt: new Date().toISOString(),
+    };
+  }
   const checks = VALIDATORS.map((fn) => fn(valve));
   return { checks, allPass: checks.every((c) => c.pass), ranAt: new Date().toISOString() };
 }
@@ -219,7 +250,15 @@ export function validateValve(valve) {
 export function stateFor({ result, hasEdits }) {
   if (hasEdits) return VALIDATION_STATE.EDITED;
   if (!result) return VALIDATION_STATE.UNVALIDATED;
+  // A diagram-only sheet has not failed anything: there was never a table to
+  // check. It is unvalidated, and stays so until someone enters values.
+  if (result.diagramOnly) return VALIDATION_STATE.UNVALIDATED;
   return result.allPass ? VALIDATION_STATE.VALIDATED : VALIDATION_STATE.VALIDATION_FAILED;
+}
+
+/** A sheet that publishes curves instead of a kv table. */
+export function isDiagramOnly(valve) {
+  return valve.kvSource === 'diagram' || (Array.isArray(valve.rows) && valve.rows.length === 0);
 }
 
 // --- kv lookup --------------------------------------------------------
@@ -234,6 +273,16 @@ export function stateFor({ result, hasEdits }) {
 export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
   requireShape(valve);
 
+  if (isDiagramOnly(valve)) {
+    return {
+      ok: false,
+      reason:
+        'this sheet publishes flow diagrams rather than a kv table, so no value can be ' +
+        'looked up. Read the setting off the diagram and enter it by hand; it will be ' +
+        'recorded as manual, not as a datasheet value.',
+    };
+  }
+
   const s = valve.settings.indexOf(setting);
   if (s === -1) {
     const between =
@@ -245,6 +294,11 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
       reason: `setting ${setting} is not printed; sheet has ${valve.settings.join(', ')}.${between}`,
     };
   }
+
+  const belowUsable =
+    typeof valve.minRecommendedSetting === 'number' &&
+    typeof setting === 'number' &&
+    setting < valve.minRecommendedSetting;
 
   if (xp === KVS) {
     const kvs = valve.rows.find((r) => r.xp === KVS);
@@ -261,8 +315,14 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
       ok: true,
       kv: exact.kv[s],
       provenance: PROVENANCE.DATASHEET,
-      note: `printed row xp ${fmtXp(xp)} K${caveat}`,
+      note:
+        `printed row xp ${fmtXp(xp)} K${caveat}` +
+        (belowUsable
+          ? `; setting ${setting} is below the ${valve.minRecommendedSetting} the vendor considers usable, ` +
+            `where flow accuracy falls off`
+          : ''),
       xpVaries: Boolean(valve.xpVaries),
+      belowUsableRange: belowUsable,
     };
   }
 
@@ -337,8 +397,13 @@ function requireShape(valve) {
       throw new Error('valve.settings: each label must be a number or a string (e.g. 4 or "N")');
     }
   }
-  if (!Array.isArray(valve.rows) || valve.rows.length === 0) {
-    throw new Error('valve.rows: expected a non-empty array of kv rows');
+  if (!Array.isArray(valve.rows)) {
+    throw new Error('valve.rows: expected an array of kv rows');
+  }
+  if (valve.rows.length === 0 && valve.kvSource !== 'diagram') {
+    throw new Error(
+      "valve.rows: empty is only valid with kvSource 'diagram', where the sheet publishes no table"
+    );
   }
   for (const row of valve.rows) {
     if (!Array.isArray(row.kv)) throw new Error(`valve.rows: ${rowLabel(row)} has no kv array`);

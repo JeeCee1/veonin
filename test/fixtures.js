@@ -1,4 +1,4 @@
-// Veonin — test/fixtures.js — v0.1.3
+// Veonin — test/fixtures.js — v0.1.4
 // Synthetic valves for exercising the validators.
 //
 // These numbers are INVENTED. No manufacturer data is committed to this
@@ -101,6 +101,28 @@ export const splitNumber = {
     { xp: 2.0, kv: [0.050, 0.095, 0.155, 0.260, 0.340, 0.450] },
     { xp: KVS, kv: [0.050, 0.100, 0.180, 0.310, 0.425, 0.560] },
   ],
+};
+
+/**
+ * A sheet that publishes flow curves instead of a kv table. Real example:
+ * presetting in turns, plotted as pressure drop against turns, no table on
+ * any page. Stored with no rows at all.
+ */
+export const diagramOnly = {
+  id: 'generic-diagram-only',
+  brand: 'Generic',
+  model: 'Example diagram-published valve',
+  size: 'DN 15',
+  kvSource: 'diagram',
+  settings: [1, 2, 3, 4],
+  rows: [],
+};
+
+/** A valve whose vendor declares a usable lower bound above its printed one. */
+export const usableBound = {
+  ...sound,
+  id: 'generic-usable-bound',
+  minRecommendedSetting: 3,
 };
 
 /** A merged kvs column shows up as the top setting label twice. */

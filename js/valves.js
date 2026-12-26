@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.1.4
+// Veonin — js/valves.js — v0.1.5
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -26,35 +26,134 @@ export const PROVENANCE = {
 export const KVS = null;
 
 /**
- * Two optional valve-level facts, both read from the sheet and never inferred.
+ * How binding a vendor constraint is. This decides behaviour, so it is not
+ * cosmetic: NOT_PERMITTED makes the app refuse, NOT_RECOMMENDED makes it warn
+ * and continue, INFORMATIONAL only displays.
+ */
+export const SEVERITY = {
+  NOT_PERMITTED: 'not-permitted',
+  NOT_RECOMMENDED: 'not-recommended',
+  INFORMATIONAL: 'informational',
+};
+
+/**
+ * Machine-actionable constraint categories. A check consumes `kind`; a reader
+ * reads `quote`.
+ */
+export const CONSTRAINT = {
+  SETTING_FLOOR: 'setting-floor',             // lowest usable setting
+  SETTING_CEILING: 'setting-ceiling',
+  INTERMEDIATE_SETTINGS: 'intermediate-settings',
+  DP_MAX: 'dp-max',                           // highest permitted differential pressure
+  DP_RECOMMENDED_MAX: 'dp-recommended-max',
+  XP_VARIES: 'xp-varies',
+  FLOW_MIN: 'flow-min',
+  TEMP_MAX: 'temp-max',
+  OTHER: 'other',
+};
+
+/**
+ * Every vendor constraint lives in valve.constraints, and each one carries the
+ * vendor's own words in `quote` so the reader can judge it rather than trust
+ * our paraphrase. This is the single source of truth: there are deliberately
+ * no parallel boolean fields saying the same thing twice, because two sources
+ * for one fact is the bug this project keeps running into.
  *
- * `intermediateSettingsAllowed` — whether positions between printed settings
- * are physically permitted. Oventrop's AV6 states they are not; its
- * HydroControl runs a continuous scale where they are. A continuous valve
- * therefore needs no separate class: it is a discrete valve whose sheet
- * tabulates many positions, plus this flag. Absent means unknown, and unknown
- * is treated as not allowed.
+ *   {
+ *     kind: CONSTRAINT.SETTING_FLOOR,
+ *     severity: SEVERITY.NOT_RECOMMENDED,
+ *     value: 0.5,
+ *     unit: 'setting',
+ *     quote: 'Voreinstellungen unter 0.5 werden ... nicht empfohlen.',
+ *     source: { sheet: 'HydroControl M datasheet', page: 2 },
+ *     provenance: PROVENANCE.DATASHEET,
+ *   }
+ */
+export function constraintsOf(valve, kind) {
+  const all = Array.isArray(valve.constraints) ? valve.constraints : [];
+  return kind ? all.filter((c) => c.kind === kind) : all;
+}
+
+/** The binding lower bound on settings, if the vendor states one. */
+export function settingFloor(valve) {
+  const cs = constraintsOf(valve, CONSTRAINT.SETTING_FLOOR);
+  if (cs.length === 0) return null;
+  return cs.reduce((best, c) => (best === null || c.value > best.value ? c : best), null);
+}
+
+/**
+ * Whether positions between printed settings are permitted. Absent means
+ * unknown, and unknown is treated as not permitted.
+ */
+export function intermediateSettingsAllowed(valve) {
+  const c = constraintsOf(valve, CONSTRAINT.INTERMEDIATE_SETTINGS)[0];
+  if (!c) return false;
+  return c.severity !== SEVERITY.NOT_PERMITTED;
+}
+
+/** Whether the vendor says xp is not constant along the row. */
+export function xpVaries(valve) {
+  return constraintsOf(valve, CONSTRAINT.XP_VARIES).length > 0;
+}
+
+/**
+ * Reader-facing lines, one per constraint, for a tooltip or the report. The
+ * vendor's wording is kept whole and attributed; nothing is paraphrased away.
+ */
+export function describeConstraints(valve) {
+  return constraintsOf(valve).map((c) => ({
+    kind: c.kind,
+    severity: c.severity,
+    headline:
+      c.value === undefined
+        ? labelFor(c.kind)
+        : `${labelFor(c.kind)}: ${fmt(c.value)}${c.unit ? ' ' + c.unit : ''}`,
+    effect:
+      c.severity === SEVERITY.NOT_PERMITTED
+        ? 'The app refuses values outside this.'
+        : c.severity === SEVERITY.NOT_RECOMMENDED
+          ? 'The app allows values outside this but flags them.'
+          : 'Shown for information; no value is blocked.',
+    quote: c.quote || null,
+    source: c.source || null,
+    provenance: c.provenance || PROVENANCE.DATASHEET,
+  }));
+}
+
+function labelFor(kind) {
+  return (
+    {
+      [CONSTRAINT.SETTING_FLOOR]: 'Lowest usable setting',
+      [CONSTRAINT.SETTING_CEILING]: 'Highest usable setting',
+      [CONSTRAINT.INTERMEDIATE_SETTINGS]: 'Positions between printed settings',
+      [CONSTRAINT.DP_MAX]: 'Maximum differential pressure',
+      [CONSTRAINT.DP_RECOMMENDED_MAX]: 'Recommended maximum differential pressure',
+      [CONSTRAINT.XP_VARIES]: 'Proportional band is not constant across the row',
+      [CONSTRAINT.FLOW_MIN]: 'Minimum flow',
+      [CONSTRAINT.TEMP_MAX]: 'Maximum temperature',
+      [CONSTRAINT.OTHER]: 'Vendor note',
+    }[kind] || 'Vendor note'
+  );
+}
+
+/**
+ * `kvSource` — the one remaining valve-level field beside the table itself.
+ * 'table' when the sheet tabulates kv per setting, 'diagram' when it publishes
+ * only flow curves. Oventrop's AV9 is the latter: its presetting values exist
+ * solely as curves of pressure drop against turns. Those curves ARE vector
+ * geometry and can be reconstructed, but the axis tick labels are outlined to
+ * paths, so the calibration must be recovered before any curve can be sampled
+ * — three estimation steps, where an error in the axis fit multiplies through
+ * every derived value. So a diagram valve is stored with NO rows, stays
+ * `unvalidated`, and anything later read off the graph is `computed` or
+ * `manual`, never `datasheet`.
  *
- * `kvSource` — 'table' when the sheet tabulates kv per setting, 'diagram'
- * when it publishes only flow curves. Oventrop's AV9 is the latter: its
- * presetting values exist solely as curves of pressure drop against turns, so
- * there is nothing to extract. A diagram valve is stored with NO rows at all
- * and stays `unvalidated` until someone reads points off the graph by hand,
- * which carries `manual` provenance. Reading a curve is guessing, and the app
- * does not guess on the user's behalf.
- *
- * `minRecommendedSetting` — the lowest setting the vendor considers usable, as
- * distinct from the lowest it prints. Oventrop's HydroControl M states that
- * flow accuracy falls off at small presettings and that settings below 0,5 are
- * not recommended. A valve sized onto a setting inside its printed range can
- * still be below its usable range.
- *
- * `xpVaries` — the vendor states the proportional band is not constant along
- * the row. Danfoss says the xp is reduced at lower settings, so "kv at setting
- * 4" on a Danfoss valve is not at the same xp as at setting 7. No vendor
- * publishes the xp per cell, so nothing is stored per cell: the row keeps the
- * xp the table declares, the flag records the caveat, and anything that
- * assumes a constant xp across the row must refuse rather than proceed.
+ * Everything else a vendor states about limits lives in `constraints` above —
+ * not in fields of its own. Settings floors and ceilings, whether intermediate
+ * positions are permitted, maximum differential pressure, a varying
+ * proportional band: all of it is one constraint record carrying the vendor's
+ * own words, read through constraintsOf / settingFloor /
+ * intermediateSettingsAllowed / xpVaries and shown by describeConstraints.
  */
 
 /**
@@ -286,7 +385,7 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
   const s = valve.settings.indexOf(setting);
   if (s === -1) {
     const between =
-      valve.intermediateSettingsAllowed === true
+      intermediateSettingsAllowed(valve) === true
         ? ' The sheet permits intermediate positions, so a value between printed settings is physically reachable but is not tabulated.'
         : ' The sheet does not permit intermediate positions, so round to a printed setting.';
     return {
@@ -295,10 +394,8 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
     };
   }
 
-  const belowUsable =
-    typeof valve.minRecommendedSetting === 'number' &&
-    typeof setting === 'number' &&
-    setting < valve.minRecommendedSetting;
+  const floor = settingFloor(valve);
+  const belowUsable = floor !== null && typeof setting === 'number' && setting < floor.value;
 
   if (xp === KVS) {
     const kvs = valve.rows.find((r) => r.xp === KVS);
@@ -308,7 +405,7 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
 
   const exact = valve.rows.find((r) => r.xp === xp);
   if (exact) {
-    const caveat = valve.xpVaries
+    const caveat = xpVaries(valve)
       ? `; the vendor states xp is not constant across this row, so this value is not usable where a constant xp is assumed`
       : '';
     return {
@@ -318,10 +415,10 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
       note:
         `printed row xp ${fmtXp(xp)} K${caveat}` +
         (belowUsable
-          ? `; setting ${setting} is below the ${valve.minRecommendedSetting} the vendor considers usable, ` +
-            `where flow accuracy falls off`
+          ? `; setting ${setting} is below the ${fmt(floor.value)} the vendor considers usable` +
+            (floor.quote ? ` ("${floor.quote}")` : '')
           : ''),
-      xpVaries: Boolean(valve.xpVaries),
+      xpVaries: xpVaries(valve),
       belowUsableRange: belowUsable,
     };
   }

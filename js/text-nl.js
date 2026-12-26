@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.5.0
+// Veonin — js/text-nl.js — v0.6.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,27 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // emitters
+  'emitter.temperaturesIncomplete': () => 'aanvoer-, retour- of ruimtetemperatuur ontbreekt',
+  'emitter.basisUnknown': () =>
+    'van deze opgave is niet bekend of de gemiddelde watertemperatuur rekenkundig (EN 442-2) of logaritmisch is bepaald. Die twee zijn niet uitwisselbaar, dus wordt er niet gerekend tot dit vastligt.',
+  'emitter.returnAboveSupply': (p) =>
+    `de retourtemperatuur (${p.ret} \u00b0C) ligt boven de aanvoer (${p.supply} \u00b0C)`,
+  'emitter.waterNotAboveRoom': (p) =>
+    `het water (${p.supply}/${p.ret} \u00b0C) komt niet boven de ruimtetemperatuur van ${p.room} \u00b0C uit; er is dan geen overtemperatuur om mee af te geven`,
+  'emitter.nominalMissing': () => 'de nominale afgifte van het element ontbreekt',
+  'emitter.exponentUnknown': () =>
+    'de radiatorexponent n is niet bekend; neem de waarde van de fabrikant over of kies een type',
+  'emitter.sizingInputsIncomplete': () => 'belasting, spreiding of ruimtetemperatuur ontbreekt',
+  'emitter.spreadNotPositive': (p) => `een spreiding van ${p.spread} K is niet bruikbaar`,
+  'emitter.loadUnreachable': (p) =>
+    `${p.load} W is bij een spreiding van ${p.spread} K met dit element niet te halen, hoe hoog de aanvoertemperatuur ook wordt. Het element is te klein voor deze belasting.`,
+  'emitter.flowInputsIncomplete': () => 'belasting of spreiding ontbreekt',
+  'emitter.spreadExceedsSupply': (p) =>
+    `een spreiding van ${p.spread} K past niet bij een aanvoer van ${p.supply} \u00b0C in een ruimte van ${p.room} \u00b0C: de retour zou op of onder de ruimtetemperatuur uitkomen. Bij deze aanvoer is hooguit ${p.maxSpread} K mogelijk.`,
+  'emitter.floorHeatingSeparateModel': () =>
+    'vloerverwarming wordt niet met de radiatorexponent gedimensioneerd maar met het eigen model (EN 1264); de exponent staat hier alleen ter vergelijking',
 
   // heat load
   'element.incomplete': (p) =>

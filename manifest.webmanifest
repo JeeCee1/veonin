@@ -1,0 +1,12 @@
+{
+  "name": "Veonin — Verwarming Ontwerp en Inregelen",
+  "short_name": "Veonin",
+  "description": "Vendor-neutrale tool voor warmteverlies, radiator- en vloerverwarmingsberekening en waterzijdig inregelen.",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f9f8",
+  "theme_color": "#14532d"
+}

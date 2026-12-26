@@ -1,0 +1,8 @@
+# Manufacturer data is never committed — see README.
+valves-*.json
+library-*.json
+
+# Local junk
+.DS_Store
+Thumbs.db
+*.log

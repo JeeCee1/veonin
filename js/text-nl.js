@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.19.0
+// Veonin — js/text-nl.js — v0.20.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,27 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // cooling
+  'cool.roomConditionsMissing': () => 'ruimtetemperatuur of relatieve vochtigheid ontbreekt',
+  'cool.humidityOutOfRange': (p) =>
+    `een relatieve vochtigheid van ${p.relativeHumidityPercent} % kan niet; geef een waarde boven 0 en ten hoogste 100`,
+  'cool.supplyTempMissing': () => 'de aanvoertemperatuur voor koeling is niet opgegeven',
+  'cool.dewPointComputed': (p) =>
+    `bij ${p.roomTempC} \u00b0C en ${p.relativeHumidityPercent} % RV ligt het dauwpunt op ${String(p.dewPoint).replace('.', ',')} \u00b0C; met ${p.margin} K marge mag de aanvoer niet onder ${String(p.dewPoint + p.margin).replace('.', ',')} \u00b0C komen`,
+  'cool.belowDewPoint': (p) =>
+    `${String(p.supplyC).replace('.', ',')} \u00b0C aanvoer ligt onder het dauwpunt van ${String(p.dewPoint).replace('.', ',')} \u00b0C bij ${p.roomTempC} \u00b0C en ${p.relativeHumidityPercent} % RV. Er slaat dan condens neer op de leiding, de dekvloer en de vloerafwerking. Dit is geen comfortkwestie maar schade.`,
+  'cool.withinMarginOfDewPoint': (p) =>
+    `${String(p.supplyC).replace('.', ',')} \u00b0C aanvoer ligt boven het dauwpunt (${String(p.dewPoint).replace('.', ',')} \u00b0C) maar binnen de veiligheidsmarge; er is ${String(p.minimum).replace('.', ',')} \u00b0C aangehouden. Een badkamer na het douchen of een keuken tijdens het koken zit een uur lang ver boven de gemiddelde vochtigheid.`,
+  'cool.unknownSurface': (p) => `voor het oppervlak \u201c${p.surface}\u201d is hier geen afgiftegetal opgenomen`,
+  'cool.areaMissing': () => 'het oppervlak van het koelvlak is niet opgegeven',
+  'cool.noCoolingPossible': (p) =>
+    `bij ${p.roomTempC} \u00b0C kan het oppervlak niet onder ${String(p.minSurface).replace('.', ',')} \u00b0C komen (${p.governedBy === 'comfort' ? 'comfortgrens' : 'dauwpunt'}), dus er valt niets te koelen. Eerst ontvochtigen.`,
+  'cool.capacityIsGeneric': (p) =>
+    `gerekend met ${String(p.coefficient).replace('.', ',')} W/m\u00b2K voor ${p.surface}, wat ${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2 geeft. Dat getal is een vuistregel: de werkelijke afgifte hangt af van de vloeropbouw, de afwerking en de leidingafstand.`,
+  'cool.loadMissing': () => 'de koellast is niet opgegeven',
+  'cool.loadExceedsSurface': (p) =>
+    `de koellast van ${p.loadW} W is meer dan de ${p.capacityW} W die dit ${p.surface === 'floor' ? 'vloervlak' : 'vlak'} kan afvoeren (${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2). Inregelen verandert daar niets aan: oppervlaktekoeling werkt met ongeveer 6 K verschil waar verwarming er 20 of meer heeft. Hiervoor is een ander afgiftesysteem nodig.`,
 
   // domestic hot water
   'dhw.pipeGeometryMissing': () => 'diameter of lengte van de leiding ontbreekt',

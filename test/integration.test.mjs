@@ -1,4 +1,4 @@
-// Veonin — test/integration.test.mjs — v0.14.0
+// Veonin — test/integration.test.mjs — v0.21.0
 // One realistic project through every module, checking the things that can
 // only break BETWEEN modules: units agreeing at the seams, the same figure
 // meaning the same thing on both sides of a call, and energy balancing.
@@ -14,7 +14,7 @@ import { MEAN_BASIS, C_WATER, volumeFlow, outputAt } from '../js/emitter.js';
 import { fromKPa, toKPa, dpAt, flowAt, solveKvRelation } from '../js/hydraulics.js';
 import { solveProject } from '../js/balancing.js';
 import { buildReport } from '../js/report.js';
-import { runLoss, FITTING_METHOD, SERVICE, velocityCheck, velocity } from '../js/pipes.js';
+import { runLoss, FITTING_METHOD, SERVICE, velocityCheck, velocity, waterProperties } from '../js/pipes.js';
 import { toStorable, fromStorable } from '../js/project-store.js';
 import { kvAt, KVS, PROVENANCE, SEVERITY } from '../js/valves.js';
 import { presetTrv } from '../js/examples.js';
@@ -137,8 +137,16 @@ console.log('\nthe seam between heat load, emitter and hydraulics');
   }
 
   // And the flow itself must satisfy the energy balance it came from.
+  //
+  // The volume-to-mass conversion is by the density of the water, not by 1000.
+  // This project is designed 45/35, so the mean is 40 °C and the density is
+  // 992,2 kg/m³. Multiplying by 1000 here was how this test originally encoded
+  // the same 0,78 % error the module had, and it passed for exactly that
+  // reason — the test and the code shared the assumption.
+  const rho = waterProperties(45 - 10 / 2).rho;
+  check('the design mean is 40 °C, where water is 992,2 kg/m³', rho === 992.2);
   for (const g of s.groups) {
-    const watts = g.flow * 1000 * C_WATER * 10;    // m³/h -> kg/h, 10 K spread
+    const watts = g.flow * rho * C_WATER * 10;     // m³/h × kg/m³ -> kg/h, 10 K
     check(`${g.group}: flow times c times spread returns its load`,
       near(watts, g.load, 1e-6), `${watts.toFixed(2)} vs ${g.load.toFixed(2)} W`);
   }

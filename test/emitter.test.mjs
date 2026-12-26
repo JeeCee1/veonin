@@ -1,4 +1,4 @@
-// Veonin — test/emitter.test.mjs — v0.6.0
+// Veonin — test/emitter.test.mjs — v0.21.0
 // Hand figures are written into the comments. The two mean-temperature
 // definitions are checked against each other on purpose: the point of the
 // module is that they are not interchangeable.
@@ -138,8 +138,32 @@ console.log('\nflow, and the spread the supply temperature actually allows');
     String(massFlow({ load: 1000, spread: 10 }).kgPerHour));
   check('halving the spread doubles the flow',
     near(massFlow({ load: 1000, spread: 5 }).kgPerHour, 2 * 85.98452, 1e-4));
-  check('volume flow is reported in m³/h, the unit kv tables use',
-    near(volumeFlow({ load: 1000, spread: 10 }).m3PerHour, 0.08598452, 1e-8));
+  // Volume flow converts by the DENSITY of the water, not by 1000. An
+  // independent professional tool's printout for a real system put its kv
+  // values a uniform 0,73 % above what dividing by 1000 gives, and a
+  // least-squares fit on eighteen circuits placed the density it used at
+  // 992,5 kg/m³ — water at 40 °C, which this project's table gives as 992,2.
+  // The bias understates the flow, so every kv and preset derived from it comes
+  // out small, and small starves the circuit.
+  const atMean40 = volumeFlow({ load: 1000, spread: 10, supply: 45 });
+  check('the temperature is taken as the mean of supply and return',
+    atMean40.temperature === 40);
+  check('...so the density is 992,2, not 1000', atMean40.density === 992.2);
+  check('1000 W at 10 K is 0,086660 m³/h at 40 °C',
+    near(atMean40.m3PerHour, 0.08666047, 1e-8), String(atMean40.m3PerHour));
+  check('an explicit temperature overrides the mean',
+    volumeFlow({ load: 1000, spread: 10, supply: 45, temperature: 70 }).density === 977.8);
+
+  const noTemp = volumeFlow({ load: 1000, spread: 10 });
+  check('with no temperature at all it falls back to 1000',
+    noTemp.density === 1000 && near(noTemp.m3PerHour, 0.08598452, 1e-8));
+  check('...and says so, rather than letting the bias pass unnoticed',
+    noTemp.findings.some((f) => f.code === 'emitter.densityAssumed'));
+  check('the fallback understates the flow by about 0,78 per cent',
+    near((atMean40.m3PerHour / noTemp.m3PerHour - 1) * 100, 0.786, 0.01),
+    String((atMean40.m3PerHour / noTemp.m3PerHour - 1) * 100));
+  check('mass flow is unaffected, since it never involved a density',
+    near(massFlow({ load: 1000, spread: 10 }).kgPerHour, atMean40.kgPerHour, 1e-12));
 
   // Low-temperature reality: 35 °C supply into a 20 °C room leaves 15 K at most.
   const tooWide = massFlow({ load: 1000, spread: 20, supply: 35, room: 20 });

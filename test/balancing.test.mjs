@@ -1,4 +1,4 @@
-// Veonin — test/balancing.test.mjs — v0.8.0
+// Veonin — test/balancing.test.mjs — v0.21.0
 // A three-circuit project built to make the index circuit obvious, so the
 // head and the presets can be checked by hand rather than against the solver.
 //
@@ -94,10 +94,14 @@ console.log('\ngroup flow from the rooms it serves');
   const p = threeCircuitProject();
   const f = groupFlow(p, p.groups[0]);
   // transmission 10 × 0,50 × 1 × 30 = 150 W ; vent 0,34 × 25 × 30 = 255 ; reheat 0
-  // load 405 W ; spread 10 K -> 405 / (1,163 × 10) = 34,824 kg/h = 0,034824 m³/h
+  // load 405 W ; spread 10 K -> 405 / (1,163 × 10) = 34,8237 kg/h
+  // The design is 55/45, so the mean water temperature is 50 °C and the density
+  // is 988,0 kg/m³: 34,8237 / 988,0 = 0,0352467 m³/h. Dividing by 1000 instead
+  // would give 0,0348237, which is 0,79 % low — the error an independent tool's
+  // printout exposed.
   check('the load is 405 W', near(f.load, 405, 1e-9), String(f.load));
   check('the spread comes from the design temperatures', f.spread === 10);
-  check('the flow is 0,034824 m³/h', near(f.flow, 0.0348237, 1e-6), String(f.flow));
+  check('the flow is 0,0352467 m³/h', near(f.flow, 0.0352467, 1e-6), String(f.flow));
   check('it names the rooms it served', f.rooms[0] === 'Kamer 1');
 
   const empty = createGroup({ id: 'gx', name: 'Leeg' });
@@ -128,13 +132,13 @@ console.log('\nthe whole project: head, index circuit and presets');
 {
   const p = threeCircuitProject();
   const s = solveProject(p);
-  const flow = 0.03482373;  // m³/h, same for all three
+  const flow = 0.035246692;  // m³/h, same for all three
 
   // Valve wide open ('N' on the kvs row) is kv 0,858.
-  // Its drop at this flow: 1e5 × (0,0348237/0,858)² = 164,7 Pa — negligible.
+  // Its drop at this flow: 1e5 × (0,0352467/0,858)² = 168,8 Pa — negligible.
   const openDp = dpAt(0.858, flow);
-  check('the open valve drops about 0,16 kPa at this flow',
-    near(toKPa(openDp), 0.1647, 1e-3), String(toKPa(openDp)));
+  check('the open valve drops about 0,17 kPa at this flow',
+    near(toKPa(openDp), 0.16876, 1e-4), String(toKPa(openDp)));
 
   // Floors: 8 + 0,165 = 8,165 kPa ; 3,165 ; 1,165. The 8 kPa circuit wins.
   check('the index circuit is the one with the highest loss', s.indexCircuit === 'Groep 1');
@@ -151,15 +155,15 @@ console.log('\nthe whole project: head, index circuit and presets');
     near(g1.dpValveKPa, toKPa(openDp), 1e-6), String(g1.dpValveKPa));
   check('the index valve therefore sits wide open', g1.setting === 'N', String(g1.setting));
 
-  // Groep 2: dp_valve = 8,165 − 3 = 5,165 kPa -> required kv = 0,0348237/sqrt(0,05165) = 0,15323
-  check('Groep 2 must burn 5,165 kPa', near(g2.dpValveKPa, 5.1647, 1e-3), String(g2.dpValveKPa));
-  check('...which needs kv 0,1532', near(g2.requiredKv, 0.15323, 1e-4), String(g2.requiredKv));
+  // Groep 2: dp_valve = 8,1688 − 3 = 5,1688 kPa -> kv = 0,0352467/sqrt(0,051688) = 0,155033
+  check('Groep 2 must burn 5,169 kPa', near(g2.dpValveKPa, 5.16876, 1e-4), String(g2.dpValveKPa));
+  check('...which needs kv 0,1550', near(g2.requiredKv, 0.155033, 1e-5), String(g2.requiredKv));
   check('...so setting 3 (kv 0,178) is chosen, the smallest at or above it',
     g2.setting === 3 && near(g2.kv, 0.178, 1e-9), `${g2.setting} / ${g2.kv}`);
 
-  // Groep 3: dp_valve = 8,165 − 1 = 7,165 kPa -> kv = 0,0348237/sqrt(0,07165) = 0,13010
+  // Groep 3: dp_valve = 8,1688 − 1 = 7,1688 kPa -> kv = 0,0352467/sqrt(0,071688) = 0,131643
   check('Groep 3 must burn more, so it needs a smaller kv',
-    near(g3.requiredKv, 0.13010, 1e-4), String(g3.requiredKv));
+    near(g3.requiredKv, 0.131643, 1e-5), String(g3.requiredKv));
   check('...and is throttled further than Groep 2',
     g3.kv <= g2.kv && g3.setting === 3, `${g3.setting} / ${g3.kv}`);
 

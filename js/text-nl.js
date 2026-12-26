@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.20.0
+// Veonin — js/text-nl.js — v0.21.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -406,6 +406,8 @@ const T = {
   'emitter.flowInputsIncomplete': () => 'belasting of spreiding ontbreekt',
   'emitter.spreadExceedsSupply': (p) =>
     `een spreiding van ${p.spread} K past niet bij een aanvoer van ${p.supply} \u00b0C in een ruimte van ${p.room} \u00b0C: de retour zou op of onder de ruimtetemperatuur uitkomen. Bij deze aanvoer is hooguit ${p.maxSpread} K mogelijk.`,
+  'emitter.densityAssumed': (p) =>
+    `er is geen watertemperatuur bekend, dus is met ${p.density} kg/m\u00b3 gerekend bij het omrekenen van massa- naar volumestroom. De werkelijke dichtheid ligt rond ${String(p.percent).replace('.', ',')} % lager, wat het volumedebiet en daarmee elke daaruit afgeleide kv en voorinstelling net iets te klein maakt. Te klein betekent een ondervoede groep.`,
   'emitter.floorHeatingSeparateModel': () =>
     'vloerverwarming wordt niet met de radiatorexponent gedimensioneerd maar met het eigen model (EN 1264); de exponent staat hier alleen ter vergelijking',
 

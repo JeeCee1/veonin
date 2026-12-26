@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.9.0
+// Veonin — js/text-nl.js — v0.10.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,36 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // pipes
+  'pipe.materialUnknown': (p) => `materiaal \u201c${p.material}\u201d is niet bekend`,
+  'pipe.serviceUnstated': (p) =>
+    `voor ${p.material} is niet opgegeven wat erdoorheen stroomt. De ruwheid hangt niet alleen van het materiaal af maar ook van de toepassing: koper is 0,0015 mm in drinkwater en 0,045 mm in verwarmingswater, een factor dertig.`,
+  'pipe.noRoughnessForService': (p) =>
+    `voor ${p.material} is in deze toepassing (${p.service}) geen ruwheid bekend`,
+  'pipe.temperatureUnstated': () =>
+    'de watertemperatuur is niet opgegeven; dichtheid en viscositeit hangen daarvan af',
+  'pipe.geometryIncomplete': () => 'debiet of inwendige diameter ontbreekt',
+  'pipe.reynoldsUnavailable': () => 'het getal van Reynolds is niet te bepalen',
+  'pipe.transitionalFlow': (p) =>
+    `de stroming zit met Re ${Math.round(p.Re)} in het overgangsgebied tussen laminair en turbulent (Re 2300 tot 4000); de wrijvingsfactor is daar minder betrouwbaar dan erboven of eronder`,
+  'pipe.fittingMethodUnset': () =>
+    'er is nog niet gekozen hoe de weerstand van fittingen wordt verrekend',
+  'pipe.fittingMethodUnknown': (p) => `onbekende methode voor fittingen: ${p.method}`,
+  'pipe.lengthUnknown': () => 'de lengte van het traject is niet bekend',
+  'pipe.noFittingsListed': () =>
+    'er zijn geen fittingen opgegeven; de weerstand van bochten, T-stukken en koppelingen telt nu voor nul mee',
+  'pipe.flatUpliftUsed': (p) =>
+    `de fittingen zijn verrekend met de vlakke opslag van ${String(p.factor).replace('.', ',')} op de rechte buis. Dat is de grofste van de methoden; op korte trajecten met veel fittingen wijkt de uitkomst tientallen procenten af van een \u03b6-sommatie.`,
+  'pipe.bendRadiusUnknown': () => 'de buigstraal van de bocht is niet bekend',
+  'pipe.bendZetaFromGeometry': (p) =>
+    `\u03b6 is afgelezen uit de buigstraal (r/d = ${String(p.radiusOverDiameter).replace('.', ',')}) omdat er geen opgave van de fabrikant is; een gepubliceerde waarde gaat hierv\u00f3\u00f3r`,
+  'pipe.velocityUnknown': () => 'de stroomsnelheid is niet bekend',
+  'pipe.noGuidanceFor': (p) => `voor \u201c${p.where}\u201d is geen richtlijn voor de stroomsnelheid opgenomen`,
+  'pipe.velocitySourcesDisagree': (p) =>
+    `de bronnen zijn het hier niet eens: ${p.ranges.join(' tegenover ')}. De app kiest niet voor u; beide zijn gepubliceerde richtlijnen en ze overlappen niet.`,
+  'pipe.velocityOutsideAllGuidance': (p) =>
+    `${p.v.toFixed(2).replace('.', ',')} m/s valt buiten alle genoemde bereiken (${p.ranges.join(' en ')} m/s)`,
 
   // heating curve
   'curve.designIncomplete': () =>

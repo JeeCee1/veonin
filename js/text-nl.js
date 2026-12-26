@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.8.0
+// Veonin — js/text-nl.js — v0.9.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,25 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // heating curve
+  'curve.designIncomplete': () =>
+    'het ontwerppunt is niet compleet: binnentemperatuur, ontwerpbuitentemperatuur, aanvoer, retour en radiatorexponent zijn alle vijf nodig',
+  'curve.outdoorTempMissing': () => 'er is geen buitentemperatuur opgegeven',
+  'curve.designTempsInverted': (p) =>
+    `de binnentemperatuur (${p.indoorTemp} \u00b0C) ligt niet boven de ontwerpbuitentemperatuur (${p.outdoorDesignTemp} \u00b0C); er valt dan niets te verwarmen`,
+  'curve.designMeanInvalid': () =>
+    'de gemiddelde watertemperatuur in het ontwerppunt komt niet boven de ruimtetemperatuur uit',
+  'curve.exceedsGeneratorMax': (p) =>
+    `bij ${p.outdoorTemp} \u00b0C buiten vraagt de stookcurve ${p.supply.toFixed(1).replace('.', ',')} \u00b0C aanvoer, meer dan de ${p.maxSupply} \u00b0C die de warmteopwekker levert`,
+  'curve.aboveLtvSupply': (p) =>
+    `de aanvoertemperatuur loopt op tot ${p.supply.toFixed(1).replace('.', ',')} \u00b0C bij ${p.outdoorTemp} \u00b0C buiten, boven de LTV-grens van ${p.limit} \u00b0C`,
+  'curve.aboveLtvReturn': (p) =>
+    `de retourtemperatuur loopt op tot ${p.ret.toFixed(1).replace('.', ',')} \u00b0C bij ${p.outdoorTemp} \u00b0C buiten, boven de LTV-grens van ${p.limit} \u00b0C. Bij een condenserende ketel is juist de retour bepalend voor het rendement.`,
+  'curve.slopeNeedsTwoPoints': () =>
+    'voor een helling zijn twee verschillende buitentemperaturen nodig',
+  'curve.slopeIsNotADialSetting': () =>
+    'dit is de helling van de berekende curve tussen de twee genoemde punten, niet de standwaarde van een bepaalde regelaar: fabrikanten defini\u00ebren hun stookcurve-instelling onderling verschillend. Vergelijk de berekende aanvoertemperaturen met wat de regelaar laat zien.',
 
   // balancing
   'bal.requiredKvNotPositive': (p) => `een benodigde kv van ${p.kv} is niet bruikbaar`,

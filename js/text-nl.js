@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.16.0
+// Veonin — js/text-nl.js — v0.17.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,22 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // flow limiters
+  'lim.limiterMissing': () => 'voor deze groep is geen doorstroombegrenzer opgegeven',
+  'lim.availableDpUnknown': () => 'de beschikbare drukval over de begrenzer is niet bekend',
+  'lim.bandFromGenericFigures': (p) =>
+    `er is geen regelbereik van de fabrikant bekend; er is gerekend met de gangbare ${p.min} tot ${p.max} kPa. Neem de opgave van het datablad over zodra die er is.`,
+  'lim.belowRegulatingRange': (p) =>
+    `er is ${String(p.available).replace('.', ',')} kPa beschikbaar en de begrenzer regelt pas vanaf ${String(p.minimum).replace('.', ',')} kPa. Daaronder is het geen begrenzer maar een weerstand: het debiet volgt gewoon de druk. Dat is de vervelendste storing van dit type, want het ventiel z\u00edt er, dus de groep lijkt in orde.`,
+  'lim.aboveRegulatingRange': (p) =>
+    `er staat ${String(p.available).replace('.', ',')} kPa op de begrenzer en het regelbereik houdt op bij ${String(p.maximum).replace('.', ',')} kPa; daarboven is het debiet niet meer begrensd`,
+  'lim.nothingToSize': () => 'er is geen groep met een begrenzer om op te dimensioneren',
+  'lim.headMultipliedByLimiters': (p) =>
+    `met begrenzers wordt de opvoerhoogte ${String(p.times).replace('.', ',')} keer zo hoog: ${String(p.limiterKPa).replace('.', ',')} kPa tegenover ${String(p.presetKPa).replace('.', ',')} kPa met voorinstelbare ventielen. Die ondergrens moet de pomp elk draaiuur leveren. Daar staat tegenover dat het debiet klopt zonder inregelen en blijft kloppen als er aan andere groepen iets verandert.`,
+  'lim.presetCircuitsInheritLimiterFloor': (p) =>
+    `de opvoerhoogte wordt met ${String(p.headKPa).replace('.', ',')} kPa bepaald door ${p.setBy}. De ${p.presetCount} groepen met een voorinstelbaar ventiel erven die ondergrens, of ze er nu baat bij hebben of niet: hun ventielen moeten het verschil wegsmoren.`,
+  'lim.noLimitersPresent': () => 'er zitten geen doorstroombegrenzers in dit project',
 
   // pressure maintenance
   'press.maxTemperatureMissing': () => 'de maximale systeemtemperatuur is niet opgegeven',

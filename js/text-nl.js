@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.3.0
+// Veonin — js/text-nl.js — v0.4.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,46 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // provenance notes
+  'source.withdrawnUnverified': () =>
+    'ingetrokken bron; het getal is niet geverifieerd tegen een norm die voor dit project in bezit is',
+
+  // ventilation: why the simplified figure may not be used
+  'vent.n50Unknown': () =>
+    'de luchtdichtheid (n50) is niet bekend; zonder blowerdoortest mag de vereenvoudigde ventilatiewaarde niet worden gebruikt',
+  'vent.n50TooHigh': (p) =>
+    `n50 is ${p.n50} /h en daarmee hoger dan de grens van ${p.limit} /h; de vereenvoudigde ventilatiewaarde vervalt`,
+  'vent.conceptUnknown': () => 'het ventilatieconcept is nog niet vastgelegd',
+  'vent.mechanical': () =>
+    'het gebouw heeft mechanische ventilatie; de vereenvoudigde ventilatiewaarde geldt alleen bij natuurlijke ventilatie',
+  'vent.heatRecovery': () =>
+    'het gebouw heeft warmteterugwinning (WTW); de vereenvoudigde ventilatiewaarde is dan uitgesloten en de luchtvolumestroom moet per ruimte worden bepaald',
+  'vent.exteriorVents': (p) =>
+    `er zijn buitenluchtroosters in ${p.rooms.join(', ')}; de vereenvoudigde ventilatiewaarde vervalt daarmee`,
+  'vent.ventsUnknown': (p) =>
+    `bij ${p.count} ${p.count === 1 ? 'ruimte' : 'ruimten'} is niet vastgelegd of er een buitenluchtrooster zit. Niet ingevuld telt niet als nee.`,
+
+  // group: which method the system actually permits
+  'group.topologyUnknown': () => 'de systeemtopologie is nog niet vastgelegd',
+  'group.presetOnOnePipe': () =>
+    'dit is een eenpijpssysteem: het debiet ligt vast en verandert niet met de ventielstand, dus een berekende voorinstelling zegt hier niets. Gebruik de temperatuurmethode.',
+  'group.methodUnset': () => 'voor deze groep is nog geen inregelmethode gekozen',
+
+  // what the calculation still needs; none of these has a defensible default
+  'need.country': () => 'land (bepaalt welke nationale bijlage geldt)',
+  'need.outdoorDesignTemp': () => 'buitentemperatuur voor het ontwerp (\u03b8e)',
+  'need.ventilationConcept': () => 'ventilatieconcept',
+  'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
+  'need.thermalBridge': () => 'toeslag voor koudebruggen (\u0394U_WB)',
+  'need.rooms': () => 'ten minste \u00e9\u00e9n ruimte',
+  'need.roomIndoorTemp': (p) => `binnentemperatuur van ${p.room}`,
+  'need.roomType': (p) => `ruimtetype van ${p.room} (bepaalt de minimale luchtwisseling)`,
+  'need.roomVolume': (p) => `oppervlakte en hoogte van ${p.room}`,
+  'need.roomEnvelope': (p) => `scheidingsconstructies van ${p.room}`,
+  'need.groupMethod': (p) => `inregelmethode van ${p.group}`,
+  'need.groupEmitter': (p) => `afgifte-element van ${p.group}`,
+  'need.groupRooms': (p) => `welke ruimten bij ${p.group} horen`,
 
   // datasheet parsing
   'parse.diagramOnly': () =>

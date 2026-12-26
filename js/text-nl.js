@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.15.0
+// Veonin — js/text-nl.js — v0.16.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,32 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // pressure maintenance
+  'press.maxTemperatureMissing': () => 'de maximale systeemtemperatuur is niet opgegeven',
+  'press.temperatureBelowTable': (p) =>
+    `${p.maxTemperature} \u00b0C ligt onder de laagste tabelwaarde (${p.lowest} \u00b0C); er is met de co\u00ebffici\u00ebnt van ${p.lowest} \u00b0C gerekend. Naar beneden doorrekenen zou richting nul gaan en het vat te klein maken.`,
+  'press.temperatureAboveTable': (p) =>
+    `${p.maxTemperature} \u00b0C ligt boven de hoogste tabelwaarde (${p.highest} \u00b0C); daarvoor is hier geen uitzettingsco\u00ebffici\u00ebnt`,
+  'press.staticHeightMissing': () => 'de statische hoogte boven het expansievat is niet opgegeven',
+  'press.staticHeightNegative': (p) => `een statische hoogte van ${p.staticHeightM} m kan niet`,
+  'press.safetyValveMissing': () => 'de openingsdruk van het overstortventiel is niet opgegeven',
+  'press.safetyValveNotPositive': (p) => `een openingsdruk van ${p.safetyValveBar} bar kan niet`,
+  'press.safetyValveTooLow': (p) =>
+    `bij een overstort van ${String(p.safetyValveBar).replace('.', ',')} bar blijft er geen ruimte over voor een einddruk`,
+  'press.systemVolumeMissing': () => 'het waterinhoud van de installatie is niet opgegeven',
+  'press.noVolumeToSize': () => 'er is geen berekend volume om een vat bij te zoeken',
+  'press.beyondStandardSizes': (p) =>
+    `er is ${p.required} liter nodig, meer dan het grootste standaardvat van ${p.largest} liter; dat wordt een combinatie of een drukhoudstation`,
+  'press.prechargeBelowMinimum': (p) =>
+    `een voordruk van ${String(p.given).replace('.', ',')} bar is te laag: bij ${p.staticHeightM} m statische hoogte is minstens ${String(p.minimum).replace('.', ',')} bar nodig, anders kan het water op het hoogste punt verdampen of de installatie daar lucht aanzuigen`,
+  'press.noPressureGap': (p) =>
+    `er blijft geen ruimte tussen voordruk (${String(p.p0).replace('.', ',')} bar) en einddruk (${String(p.pe).replace('.', ',')} bar). Bij ${p.staticHeightM} m statische hoogte en een overstort van ${String(p.safetyValveBar).replace('.', ',')} bar past er geen expansievat tussen: er is een hogere overstortdruk nodig, of drukhouding met een pomp.`,
+  'press.pressureGapVerySmall': (p) =>
+    `tussen voordruk en einddruk zit maar ${String(p.gap).replace('.', ',')} bar (${String(p.p0).replace('.', ',')} tot ${String(p.pe).replace('.', ',')} bar). Het vat wordt daardoor onevenredig groot en een afwijking van een paar tienden bar verdubbelt de maat.`,
+  'press.existingVesselUnknown': () => 'de inhoud van het aanwezige expansievat is niet opgegeven',
+  'press.vesselTooSmall': (p) =>
+    `het aanwezige vat van ${p.existingL} liter is te klein: er is ${p.requiredL} liter nodig, dus ${p.recommended} liter. Een te klein vat laat het overstortventiel aanspreken zodra de installatie op temperatuur komt, en dan loopt er bij elke verwarmingsbeurt water weg.`,
 
   // the temperature method and thermal balancing
   'temp.designTempsMissing': () => 'binnen- en ontwerpbuitentemperatuur zijn allebei nodig',

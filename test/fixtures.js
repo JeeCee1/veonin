@@ -1,4 +1,4 @@
-// Veonin — test/fixtures.js — v0.1.1
+// Veonin — test/fixtures.js — v0.1.2
 // Synthetic valves for exercising the validators.
 //
 // These numbers are INVENTED. No manufacturer data is committed to this
@@ -55,6 +55,59 @@ export const shortRow = {
     { xp: 2.0, kv: [0.050, 0.095, 0.155, 0.260, 0.340] },
     { xp: KVS, kv: [0.050, 0.100, 0.180, 0.310, 0.425, 0.560] },
   ],
+};
+
+/**
+ * Danfoss-shaped: settings 1..7 then "N" for fully open, and a single kv row
+ * rather than one row per xp. Structurally valid, must pass.
+ */
+export const namedTopSetting = {
+  id: 'generic-named-top-setting',
+  brand: 'Generic',
+  model: 'Example named-setting TRV',
+  size: 'DN 15',
+  settings: [1, 2, 3, 4, 5, 6, 7, 'N'],
+  rows: [
+    { xp: 2.0, kv: [0.035, 0.075, 0.125, 0.195, 0.255, 0.338, 0.415, 0.545] },
+    { xp: KVS, kv: [0.045, 0.085, 0.145, 0.225, 0.295, 0.385, 0.475, 0.625] },
+  ],
+};
+
+/**
+ * The same table printed DESCENDING, as one real sheet prints it transposed
+ * from N down to 1. Valid data, wrong order: must still pass, because
+ * monotonicity is checked in setting order and not in array order.
+ */
+export const descendingOrder = {
+  ...namedTopSetting,
+  id: 'generic-descending',
+  settings: ['N', 7, 6, 5, 4, 3, 2, 1],
+  rows: [
+    { xp: 2.0, kv: [0.545, 0.415, 0.338, 0.255, 0.195, 0.125, 0.075, 0.035] },
+    { xp: KVS, kv: [0.625, 0.475, 0.385, 0.295, 0.225, 0.145, 0.085, 0.045] },
+  ],
+};
+
+/**
+ * A number split across two cells by table extraction — 0.345 arriving as
+ * 0.3 and 45. Widens the row and wrecks monotonicity; both must fire.
+ */
+export const splitNumber = {
+  ...sound,
+  id: 'broken-split-number',
+  settings: [1, 2, 3, 4, 5, 6],
+  rows: [
+    { xp: 1.0, kv: [0.050, 0.080, 0.135, 0.200, 0.3, 45, 0.300] },
+    { xp: 2.0, kv: [0.050, 0.095, 0.155, 0.260, 0.340, 0.450] },
+    { xp: KVS, kv: [0.050, 0.100, 0.180, 0.310, 0.425, 0.560] },
+  ],
+};
+
+/** A merged kvs column shows up as the top setting label twice. */
+export const duplicateSetting = {
+  ...namedTopSetting,
+  id: 'broken-duplicate-setting',
+  settings: [1, 2, 3, 4, 5, 6, 'N', 'N'],
 };
 
 /** No fully-open row at all. */

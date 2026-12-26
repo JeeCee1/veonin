@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.17.0
+// Veonin — js/text-nl.js — v0.18.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,28 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // in-line components
+  'comp.componentMissing': () => 'er is geen component opgegeven',
+  'comp.flowUnknown': (p) => `het debiet door de ${p.component} is niet bekend`,
+  'comp.noLossData': (p) =>
+    `van de ${p.component} is geen kv en geen gepubliceerd drukverliespunt bekend`,
+  'comp.referencePointInvalid': (p) =>
+    `het opgegeven referentiepunt van de ${p.component} kan niet kloppen: debiet en drukval moeten beide boven nul liggen`,
+  'comp.kvDerivedFromPublishedPoint': (p) =>
+    `de kv van de ${p.component} (${String(p.kv).replace('.', ',')}) is uit het gepubliceerde drukverliespunt afgeleid. Dat gaat via de kv en niet lineair: drukval loopt met het kwadraat van het debiet, dus bij half debiet is het een kwart en niet de helft.`,
+  'comp.foulingFactorGeneric': (p) =>
+    `voor de ${p.component} is met de gangbare vervuilingstoeslag van ${String(p.factor).replace('.', ',')}\u00d7 gerekend. Dat is een conventie en geen meting; het gepubliceerde drukverlies geldt voor een schoon component en een filter is het grootste deel van zijn leven niet schoon.`,
+  'comp.oneComponentDominates': (p) =>
+    `de ${p.component} is met ${String(p.kPa).replace('.', ',')} kPa goed voor ${p.share} % van het drukverlies van alle inbouwdelen samen. Juist de warmtemeter wordt bij handberekeningen vaak vergeten, omdat hij niet als onderdeel van de verwarming wordt gezien.`,
+  'comp.placementUnstated': (p) => `er is niet opgegeven waar de ${p.component} zit`,
+  'comp.noPlacementRule': (p) => `voor een ${p.component} is hier geen plaatsingsregel opgenomen`,
+  'comp.airSeparatorMisplaced': (p) =>
+    `de luchtafscheider zit op \u201c${p.placement}\u201d en hoort op het heetste punt met de laagste druk: de aanvoer direct achter de warmteopwekker. Daar komt opgeloste lucht uit het water; elders werkt hij wel, maar slecht.`,
+  'comp.dirtSeparatorMisplaced': (p) =>
+    `de vuilafscheider zit op \u201c${p.placement}\u201d en hoort in de retour v\u00f3\u00f3r de warmteopwekker en de pomp, zodat het vuil wordt gevangen voordat het die twee bereikt`,
+  'comp.combinedSeparatorCompromise': () =>
+    'een gecombineerde lucht- en vuilafscheider kan niet aan beide plaatsingsregels tegelijk voldoen: lucht wil in de warme aanvoer worden afgescheiden, vuil in de retour. Waar hij ook zit, \u00e9\u00e9n van de twee functies werkt minder goed dan een los exemplaar op de juiste plek.',
 
   // flow limiters
   'lim.limiterMissing': () => 'voor deze groep is geen doorstroombegrenzer opgegeven',

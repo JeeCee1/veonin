@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.7.0
+// Veonin — js/text-nl.js — v0.8.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,29 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // balancing
+  'bal.requiredKvNotPositive': (p) => `een benodigde kv van ${p.kv} is niet bruikbaar`,
+  'bal.noUsableSetting': (p) =>
+    `dit ventiel heeft bij xp ${p.xp == null ? '(volledig open)' : p.xp + ' K'} geen bruikbare stand`,
+  'bal.valveTooSmall': (p) =>
+    `er is kv ${p.requiredKv.toFixed(3).replace('.', ',')} nodig, maar dit ventiel levert hoogstens ${p.largestKv.toFixed(3).replace('.', ',')} (stand ${p.setting}). Het ventiel is te klein voor dit debiet; kies een grotere maat.`,
+  'bal.belowSmallestSetting': (p) =>
+    `er is kv ${p.requiredKv.toFixed(3).replace('.', ',')} nodig, minder dan de kleinste bruikbare stand ${p.setting} levert (kv ${p.kv.toFixed(3).replace('.', ',')}). Deze groep krijgt daardoor meer debiet dan berekend; dat is met dit ventiel niet verder dicht te zetten.`,
+  'bal.spreadUnknown': (p) =>
+    `voor ${p.group} is geen spreiding bekend en de ontwerptemperaturen van het project staan ook niet vast`,
+  'bal.emitterUndersized': (p) =>
+    `${p.group}: het element geeft bij de ontwerptemperaturen ${Math.round(p.output)} W af en de ruimte vraagt ${Math.round(p.load)} W. Inregelen lost dit niet op \u2014 een voorinstelling kan geen vermogen maken dat het element niet heeft.`,
+  'bal.circuitLossUnknown': (p) => `de leidingweerstand van ${p.group} is niet bekend`,
+  'bal.valveUnset': (p) => `voor ${p.group} is nog geen ventiel gekozen`,
+  'bal.nothingSolvable': () =>
+    'geen enkele groep is compleet genoeg om door te rekenen',
+  'bal.noOpenKv': () =>
+    'van geen enkel ventiel is de kv in volledig geopende stand bekend; zonder die waarde is de pompopvoerhoogte niet te bepalen',
+  'bal.noSurplusToBurn': (p) =>
+    `${p.group} heeft geen overdruk om weg te smoren; dit duidt op een rekenfout in de bepaling van de opvoerhoogte`,
+  'bal.authorityLow': (p) =>
+    `${p.group}: de ventielautoriteit is ${p.beta.toFixed(2).replace('.', ',')}, onder de vuistregel van ${String(p.minimum).replace('.', ',')}. Het regelventiel is te ruim bemeten voor de drukval die het moet opnemen; een kleinere maat helpt, een inregelafsluiter niet.`,
 
   // hydraulics
   'hyd.needTwoOfThree': (p) =>

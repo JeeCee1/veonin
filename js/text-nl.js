@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.13.0
+// Veonin — js/text-nl.js — v0.15.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,38 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // the temperature method and thermal balancing
+  'temp.designTempsMissing': () => 'binnen- en ontwerpbuitentemperatuur zijn allebei nodig',
+  'temp.targetInputsMissing': () => 'aanvoertemperatuur of spreiding ontbreekt',
+  'temp.outdoorTempMissing': () => 'de buitentemperatuur tijdens de meting is niet opgegeven',
+  'temp.steadyStateUnanswered': () =>
+    'er is niet opgegeven of de installatie was uitge\u00ebgaliseerd toen er gemeten werd. Dat kan niet uit de gegevens worden afgeleid; niet ingevuld telt niet als ja.',
+  'temp.notSteady': () =>
+    'de installatie was nog niet in evenwicht; een retourtemperatuur zegt dan niets over de ventielstand',
+  'temp.tooMildToRead': (p) =>
+    `bij ${p.outdoorTemp} \u00b0C buiten is de meting niet bruikbaar: er is ${p.threshold} \u00b0C of kouder nodig voordat de retourtemperatuur iets over het debiet zegt. Bij ${Math.round(p.fraction * 100)} % belasting is de spreiding al gehalveerd door de belasting alleen, los van hoe het ventiel staat.`,
+  'temp.readingMissing': () => 'er is geen meetwaarde opgegeven',
+  'temp.returnTooWarm': (p) =>
+    `de retour is ${String(p.error).replace('.', ',')} K te warm (${p.measured} tegenover ${p.target} \u00b0C). Er gaat te veel water doorheen: het verlaat de radiator voordat het zijn warmte heeft afgegeven. Smoren.`,
+  'temp.returnTooCool': (p) =>
+    `de retour is ${String(Math.abs(p.error)).replace('.', ',')} K te koud (${p.measured} tegenover ${p.target} \u00b0C). Er gaat te weinig water doorheen. Verder openzetten.`,
+  'temp.returnAtOrAboveSupply': (p) =>
+    `de gemeten retour (${p.measuredReturn} \u00b0C) ligt op of boven de aanvoer (${p.supply} \u00b0C); controleer of de voelers niet verwisseld zijn`,
+  'temp.designFlowMissing': () => 'het ontwerpdebiet van deze groep is niet bekend',
+  'temp.noHeatLoadBehindIt': () =>
+    'voor deze groep is geen warmtebehoefte berekend. De temperatuurmethode vervangt de voorinstelling, niet het ontwerp: sinds 1 januari 2023 is Verfahren A uitgesloten van subsidie en worden temperatuurmethoden alleen gesubsidieerd als er een ruimtegewijze berekening volgens Verfahren B onder ligt.',
+  'temp.notHydraulicallyBalancedYet': () =>
+    'thermisch inregelen komt n\u00e1 hydraulisch inregelen. Zolang de hydrauliek niet klopt, verandert elke bijstelling het debiet van alle andere groepen, zodat elke correctie de vorige ongedaan maakt.',
+  'temp.roomReadingMissing': () => 'gemeten ruimtetemperatuur of streefwaarde ontbreekt',
+  'temp.roomTooWarm': (p) =>
+    `${p.observed} \u00b0C tegenover een streefwaarde van ${p.setpoint} \u00b0C: deze ruimte wordt ${String(Math.abs(p.error)).replace('.', ',')} K te warm`,
+  'temp.roomTooCool': (p) =>
+    `${p.observed} \u00b0C tegenover een streefwaarde van ${p.setpoint} \u00b0C: deze ruimte blijft ${String(Math.abs(p.error)).replace('.', ',')} K te koud`,
+  'temp.groupsStillUnset': (p) =>
+    `${p.count} ${p.count === 1 ? 'groep heeft' : 'groepen hebben'} nog geen voorinstelling (${p.groups.join(', ')}); thermisch inregelen heeft pas zin als die vastligt`,
+  'temp.seasonNotObserved': () =>
+    'de ruimtetemperaturen zijn nog niet over een heel stookseizoen waargenomen. E\u00e9n koude ochtend zegt weinig over een ruimte die bij ander weer anders reageert; het kan wel alvast, maar reken op bijstellen.',
 
   // reading kv off a diagram
   'chart.tooFewHorizontalGridlines': (p) =>

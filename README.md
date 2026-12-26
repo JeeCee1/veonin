@@ -59,6 +59,22 @@ python3 -m http.server 8000
 Scope is derived from the worker's own location in both `sw.js` and the registration, so it
 works at a server root and at `jeecee1.github.io/veonin/` without changes.
 
+## Tests
+
+```sh
+node test/valves.test.mjs
+```
+
+No test framework and no dependencies. `package.json` exists only so Node
+treats `.js` as ES modules, matching what the browser already does — it is not
+a build step and nothing is installed from it.
+
+Fixtures in `test/fixtures.js` are invented numbers, not manufacturer data.
+They reproduce the shape of a real preset table, including the quirk that
+setting 1 is usually identical across every row, without reproducing any
+vendor's values. The library is separately checked against real datasheet
+figures outside this repository.
+
 ## Versioning
 
 `APP_VERSION` in `js/version.js` is the single source of truth, mirrored in the HTML comment

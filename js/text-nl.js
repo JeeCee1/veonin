@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.4.0
+// Veonin — js/text-nl.js — v0.5.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,17 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // heat load
+  'element.incomplete': (p) =>
+    `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
+  'vent.noMinimumForType': (p) =>
+    `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
+  'need.shielding': () =>
+    'afschermingsco\u00ebffici\u00ebnt e voor de infiltratie (hangt af van de ligging en komt uit de nationale bijlage)',
+  'need.heightCorrection': () => 'hoogtecorrectiefactor \u03b5 voor de infiltratie',
+  'need.reheatFactor': () =>
+    'opwarmtoeslag f_RH (W/m\u00b2, hangt af van de nachtverlaging en de massa van het gebouw)',
 
   // provenance notes
   'source.withdrawnUnverified': () =>

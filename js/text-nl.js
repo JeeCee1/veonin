@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.22.0
+// Veonin — js/text-nl.js — v0.23.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -326,6 +326,8 @@ const T = {
     `stand ${String(p.setting).replace('.', ',')}, tussen de afgedrukte standen ${p.between[0]} en ${p.between[1]} in. Het ventiel laat tussenstanden toe; de afgedrukte stand ${p.printedAlternative} zou aanzienlijk meer debiet geven.`,
   'bal.interpolationModelIsAssumed': (p) =>
     `de kv tussen twee afgedrukte standen is meetkundig ge\u00efnterpoleerd: over 77 gemeten stappen bij twee fabrikanten liep de verhouding tussen opeenvolgende kv-waarden van 1,02 tot 2,25, dus de reeks is vermenigvuldigend en niet optellend. Hoe de kv binnen \u00e9\u00e9n stap precies verloopt publiceert geen enkele fabrikant, dus dit is een model. Stand ${p.safeAlternative} staat in de tabel en heeft geen model nodig.`,
+  'bal.modelsDisagreeOnSetting': (p) =>
+    `meetkundig ge\u00efnterpoleerd komt deze groep op stand ${String(p.geometric).replace('.', ',')}, lineair op ${String(p.linear).replace('.', ',')}. Daar zit de vraag precies op de grens tussen twee halve standen en beide modellen liggen aan weerszijden van de benodigde kv. Hier is de meetkundige, dus ruimere, stand aangehouden; wie de uitkomst van een ander rekenpakket wil naleggen vindt daar vaak de lineaire.`,
   'bal.settingGranularityUnknown': (p) =>
     `de berekende stand is ${String(p.setting).replace('.', ',')}, maar er is niet bekend in welke stappen dit ventiel te verstellen is. Controleer op de schaal of deze stand te zetten is; zo niet, neem de eerstvolgende hogere.`,
 

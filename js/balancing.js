@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.22.0
+/* Veonin — js/balancing.js — v0.23.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -43,6 +43,8 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
   }
   const floor = settingFloor(valve);
   const order = settingOrder(valve.settings);
+  /** Set when a linear reading of the step would give a different setting. */
+  let alternative = null;
   const candidates = [];
   for (const index of order) {
     const label = valve.settings[index];
@@ -103,11 +105,30 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
       const setting = granularity != null
         ? Math.min(chosen.setting, Math.ceil(exact / granularity) * granularity)
         : exact;
+
+      // What a LINEAR reading of the same step would have given. Checked
+      // against a published Musterberechnung using this very valve: the
+      // reference tool agreed with the geometric reading on seven of eight
+      // circuits and differed on one by half a step, which is where the two
+      // models straddle the requirement. Neither can be settled without the
+      // valve's real within-step curve, which nobody publishes, so where they
+      // disagree the alternative is named rather than hidden.
+      const linearExact = below.setting + ((requiredKv - below.kv) / (chosen.kv - below.kv)) * span;
+      const linearSetting = granularity != null
+        ? Math.min(chosen.setting, Math.ceil(linearExact / granularity) * granularity)
+        : linearExact;
       const kvAtSetting = below.kv * Math.pow(chosen.kv / below.kv, (setting - below.setting) / span);
       // Rounding up can land back on the printed setting, which happens
       // whenever the requirement sits in the upper part of a step. That is the
       // right answer, but it is not an interpolated one, so it falls through
       // to the ordinary path rather than claiming to be.
+      // When the geometric reading rounds up to the printed setting but a linear
+      // one would have allowed the half step, that IS the interesting case, and
+      // it is the one the reference tool disagreed on. Record it so the printed
+      // path below can still report it, instead of swallowing it.
+      if (linearSetting !== setting) {
+        alternative = { geometric: setting, linear: linearSetting };
+      }
       if (setting < chosen.setting) {
       return {
         setting: granularity != null ? Number(setting.toFixed(6)) : setting,
@@ -116,6 +137,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
         overshoot: (kvAtSetting - requiredKv) / requiredKv,
         provenance: PROVENANCE.COMPUTED,
         intermediate: true,
+        linearSetting,
         between: [below.setting, chosen.setting],
         intermediateAllowed: true,
         findings: [
@@ -133,6 +155,11 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
             severity: SEVERITY.INFORMATIONAL,
             params: { safeAlternative: chosen.setting },
           },
+          ...(linearSetting !== setting ? [{
+            code: 'bal.modelsDisagreeOnSetting',
+            severity: SEVERITY.INFORMATIONAL,
+            params: { geometric: setting, linear: linearSetting },
+          }] : []),
           ...(granularity == null ? [{
             code: 'bal.settingGranularityUnknown',
             severity: SEVERITY.NOT_RECOMMENDED,
@@ -153,6 +180,13 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
       params: { requiredKv, setting: chosen.setting, kv: chosen.kv },
     });
   }
+  if (alternative != null) {
+    findings.push({
+      code: 'bal.modelsDisagreeOnSetting',
+      severity: SEVERITY.INFORMATIONAL,
+      params: alternative,
+    });
+  }
   return {
     setting: chosen.setting,
     kv: chosen.kv,
@@ -160,6 +194,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
     overshoot,
     provenance: chosen.provenance,
     intermediateAllowed: intermediateSettingsAllowed(valve) === true,
+    linearSetting: alternative?.linear ?? null,
     findings,
   };
 }

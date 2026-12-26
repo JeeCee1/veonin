@@ -92,6 +92,28 @@ console.log('\nintermediate settings, where the valve scale allows them');
   check('...naming the printed setting that needs no model at all',
     low.findings.find((f) => f.code === 'bal.interpolationModelIsAssumed').params.safeAlternative === 5);
 
+  // Where the two models land on different half steps, both are reported. On a
+  // published worked example using a real valve, the reference tool agreed with
+  // the geometric reading on seven circuits of eight and differed on one by
+  // half a step — the case where the models straddle the requirement.
+  // With half-step granularity over a whole-step span, a disagreement ALWAYS
+  // means the geometric reading rounds up to the printed setting while a linear
+  // one would allow the half step. So the printed path has to report it too, or
+  // the only interesting case disappears — which is what happened first.
+  const straddle = presetForKv(continuous, 0.257, KVS);
+  check('a requirement between the two models rounds up to the printed setting',
+    straddle.setting === 5);
+  check('...and still reports that a linear reading would allow 4,5',
+    straddle.linearSetting === 4.5
+    && codes(straddle.findings).includes('bal.modelsDisagreeOnSetting'));
+  check('...with the geometric reading taken, being the wider of the two',
+    straddle.setting > straddle.linearSetting);
+
+  const agreeing = presetForKv(continuous, 0.225, KVS);
+  check('where the two models agree, no alternative is reported',
+    agreeing.linearSetting === 4.5 && agreeing.setting === 4.5
+    && !codes(agreeing.findings).includes('bal.modelsDisagreeOnSetting'));
+
   const high = presetForKv(continuous, 0.26, KVS);
   check('a requirement high in a step rounds up to the printed setting', high.setting === 5);
   check('...and does NOT claim to be interpolated', high.intermediate === undefined);

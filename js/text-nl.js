@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.11.0
+// Veonin — js/text-nl.js — v0.12.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,18 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // storage
+  'store.credentialsInProject': (p) =>
+    `dit project bevat sleutel- of wachtwoordvelden (${p.paths.join(', ')}) en wordt niet opgeslagen. Een projectbestand gaat naar een installateur of monteur; wat erin staat, gaat mee. Haal die velden eruit en sla opnieuw op.`,
+  'store.notFound': () => 'dit project is niet gevonden',
+  'store.valveNotInLibrary': (p) =>
+    `${p.group} verwijst naar ventiel \u201c${p.valve}\u201d, dat niet in de ventielbibliotheek zit. Importeer het datablad opnieuw; zonder die gegevens is deze groep niet door te rekenen.`,
+  'store.schemaMissing': () => 'dit bestand heeft geen schemaversie en kan niet worden ingelezen',
+  'store.schemaFromNewerVersion': (p) =>
+    `dit project is opgeslagen met schemaversie ${p.found}, nieuwer dan de ${p.supported} die deze versie van de app kent. Werk de app bij; half inlezen zou velden stil laten vallen.`,
+  'store.noMigrationPath': (p) =>
+    `dit project heeft schemaversie ${p.found} en de app werkt met ${p.supported}; er is nog geen conversie voor`,
 
   // report
   'report.noConformityClaim': () =>

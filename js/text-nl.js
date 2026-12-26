@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.12.0
+// Veonin — js/text-nl.js — v0.13.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,30 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // reading kv off a diagram
+  'chart.tooFewHorizontalGridlines': (p) =>
+    `er zijn ${p.found} horizontale rasterlijnen gevonden; er zijn er minstens twee nodig om het tekenvlak te bepalen`,
+  'chart.tooFewVerticalGridlines': (p) =>
+    `er zijn ${p.found} verticale rasterlijnen gevonden; er zijn er minstens twee nodig`,
+  'chart.degenerateBox': () => 'het gevonden tekenvlak heeft geen breedte of hoogte',
+  'chart.axisRangeMissing': (p) => `het bereik van de ${p.axis}-as is niet opgegeven`,
+  'chart.axisRangeInvalid': (p) =>
+    `het bereik van de ${p.axis}-as (${p.min} tot ${p.max}) kan niet: een logaritmische as begint boven nul en loopt op`,
+  'chart.axesSpanDifferentDecades': (p) =>
+    `de assen beslaan een verschillend aantal decaden (x: ${p.x}, y: ${p.y}). Op deze diagrammen zijn die doorgaans gelijk; een verschil wijst op een verkeerd afgelezen asbereik.`,
+  'chart.tooFewPointsToFit': (p) => `${p.found} punt${p.found === 1 ? '' : 'en'} is te weinig voor een fit`,
+  'chart.pointsAreVertical': () => 'alle punten liggen op hetzelfde debiet; daar is geen helling uit te halen',
+  'chart.noSlope': () => 'er is geen helling bepaald',
+  'chart.slopeDisagreesWithPhysics': (p) =>
+    `de gefitte helling is ${String(p.slope).replace('.', ',')} en zou ${p.expected} moeten zijn: drukverlies loopt met het kwadraat van het debiet. Dat betekent dat de askalibratie niet klopt, niet dat dit ventiel afwijkt. Controleer het afgelezen asbereik.`,
+  'chart.dpUnitUnknown': () =>
+    'er is niet opgegeven wat \u00e9\u00e9n eenheid van de drukas waard is (mbar, kPa of bar)',
+  'chart.kvReadFromDiagram': (p) =>
+    `kv ${String(p.kv).replace('.', ',')} is van de grafiek afgelezen en niet uit een tabel overgenomen. De aflezing bij 1 bar ligt buiten het getekende bereik en is dus een extrapolatie langs de gefitte lijn; die lijn is wel op de helling gecontroleerd. Een gedrukte tabelwaarde gaat hierv\u00f3\u00f3r.`,
+  'chart.nothingToCompare': () => 'er is geen tabelwaarde om de aflezing tegen te leggen',
+  'chart.disagreesWithTabulatedKvs': (p) =>
+    `de afgelezen kvs (${String(p.reconstructed).replace('.', ',')}) wijkt ${String(p.percent).replace('.', ',')} % af van de gedrukte kvs (${String(p.tabulated).replace('.', ',')}). Zolang die twee niet overeenkomen is de aflezing van dit blad niet te vertrouwen.`,
 
   // storage
   'store.credentialsInProject': (p) =>

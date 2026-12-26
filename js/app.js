@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.1.0
+/* Veonin — js/app.js — v0.1.6
  * Scaffold bootstrap. Calculates nothing yet: its job is to prove the
  * awkward parts early — service worker scope on a GitHub Pages project
  * site, offline reload, an IndexedDB round-trip, and the tooltip component.
@@ -7,6 +7,8 @@
  */
 
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
+import { mountValveView } from './valve-view.js';
+import { EXAMPLE_VALVES } from './examples.js';
 import { selfTest } from './storage.js';
 import { attachTooltip } from './tooltip.js';
 
@@ -79,5 +81,16 @@ function demoTooltips() {
 
 showVersion();
 demoTooltips();
+mountValves();
 registerWorker();
 checkStorage();
+
+function mountValves() {
+  const root = document.getElementById('valve-view');
+  if (!root) return;
+  try {
+    mountValveView(EXAMPLE_VALVES, root);
+  } catch (err) {
+    root.textContent = `Kon de bibliotheek niet tonen: ${err.message}`;
+  }
+}

@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.1.5
+// Veonin — js/valves.js — v0.1.6
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -459,6 +459,108 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
       (spreadPct === null ? '' : `, which differ ${spreadPct}% at this setting`) +
       '; the curve between rows is not linear',
   };
+}
+
+// --- selection checking -----------------------------------------------
+
+/**
+ * Apply a valve's vendor constraints to a proposed selection.
+ *
+ * Storing a constraint and displaying it is not enough: it has to bind. This
+ * is where it binds. Returns findings split by what they do, each carrying the
+ * vendor's own wording so the report can quote the sheet rather than us.
+ *
+ *   { ok, blocking: [...], warnings: [...], notes: [...] }
+ *
+ * ok is false when any not-permitted constraint is violated. Warnings never
+ * make ok false - a not-recommended setting is the user's call to make, with
+ * the vendor's sentence in front of them.
+ */
+export function checkSelection(valve, { setting, xp, flow, dp } = {}) {
+  requireShape(valve);
+  const blocking = [];
+  const warnings = [];
+  const notes = [];
+
+  const file = (c, finding) => {
+    const entry = { kind: c.kind, severity: c.severity, finding, quote: c.quote || null, source: c.source || null };
+    if (c.severity === SEVERITY.NOT_PERMITTED) blocking.push(entry);
+    else if (c.severity === SEVERITY.NOT_RECOMMENDED) warnings.push(entry);
+    else notes.push(entry);
+  };
+
+  for (const c of constraintsOf(valve)) {
+    switch (c.kind) {
+      case CONSTRAINT.SETTING_FLOOR:
+        if (typeof setting === 'number' && typeof c.value === 'number' && setting < c.value) {
+          file(c, `setting ${fmt(setting)} is below the vendor's lowest usable setting ${fmt(c.value)}`);
+        }
+        break;
+      case CONSTRAINT.SETTING_CEILING:
+        if (typeof setting === 'number' && typeof c.value === 'number' && setting > c.value) {
+          file(c, `setting ${fmt(setting)} is above the vendor's highest usable setting ${fmt(c.value)}`);
+        }
+        break;
+      case CONSTRAINT.INTERMEDIATE_SETTINGS:
+        if (setting !== undefined && !valve.settings.includes(setting)) {
+          file(c, `setting ${fmt(setting)} is not one the sheet prints`);
+        }
+        break;
+      case CONSTRAINT.DP_MAX:
+        if (typeof dp === 'number' && typeof c.value === 'number' && dp > c.value) {
+          file(c, `${fmt(dp)} ${c.unit || 'kPa'} exceeds the maximum differential pressure ${fmt(c.value)}`);
+        }
+        break;
+      case CONSTRAINT.DP_RECOMMENDED_MAX:
+        if (typeof dp === 'number' && typeof c.value === 'number' && dp > c.value) {
+          file(c, `${fmt(dp)} ${c.unit || 'kPa'} is above the recommended maximum ${fmt(c.value)}`);
+        }
+        break;
+      case CONSTRAINT.FLOW_MIN:
+        if (typeof flow === 'number' && typeof c.value === 'number' && flow < c.value) {
+          file(c, `${fmt(flow)} ${c.unit || 'm³/h'} is below the minimum flow ${fmt(c.value)}`);
+        }
+        break;
+      case CONSTRAINT.XP_VARIES:
+        if (xp !== undefined) {
+          file(c, 'the proportional band is not constant across the row, so a constant-xp assumption does not hold here');
+        }
+        break;
+      default:
+        if (c.severity === SEVERITY.NOT_PERMITTED || c.severity === SEVERITY.NOT_RECOMMENDED) {
+          file(c, 'vendor constraint applies; see the quoted wording');
+        }
+        break;
+    }
+  }
+
+  // A setting the sheet does not print, on a valve that states nothing about
+  // intermediate positions, is still not selectable: unknown means not allowed.
+  if (
+    setting !== undefined &&
+    !valve.settings.includes(setting) &&
+    constraintsOf(valve, CONSTRAINT.INTERMEDIATE_SETTINGS).length === 0
+  ) {
+    blocking.push({
+      kind: CONSTRAINT.INTERMEDIATE_SETTINGS,
+      severity: SEVERITY.NOT_PERMITTED,
+      finding: `setting ${fmt(setting)} is not printed, and the sheet says nothing about intermediate positions`,
+      quote: null,
+      source: null,
+    });
+  }
+
+  if (isDiagramOnly(valve)) {
+    blocking.push({
+      kind: CONSTRAINT.OTHER,
+      severity: SEVERITY.NOT_PERMITTED,
+      finding: 'this sheet publishes flow curves rather than a kv table, so no setting can be verified against it',
+      quote: null,
+      source: null,
+    });
+  }
+
+  return { ok: blocking.length === 0, blocking, warnings, notes };
 }
 
 // --- helpers ----------------------------------------------------------

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.10.0
+// Veonin — js/text-nl.js — v0.11.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,21 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // report
+  'report.noConformityClaim': () =>
+    'dit rapport claimt geen conformiteit met ISSO 51 of DIN/TS 12831-1. Die normen zijn voor dit project niet in bezit. Het is een berekening volgens de gemeenschappelijke kern van EN 12831-1 met benoemde aannames, zo opgezet dat iemand die de norm w\u00e9l heeft het kan nalopen en ondertekenen.',
+  'report.noSnapshot': () => 'er is geen momentopname van de gebruikte ventielgegevens',
+  'report.snapshotUndated': () =>
+    'de momentopname van de ventielgegevens heeft geen bruikbare datum; die kan daarom niet op actualiteit worden beoordeeld',
+  'report.dataMayBeOutdated': (p) =>
+    `de ventielgegevens zijn ${p.ageDays} dagen oud (${new Date(p.stamp).toLocaleDateString('nl-NL')}), meer dan de ${p.freshnessDays} dagen die hier als vers gelden. Druk op \u201cactuele gegevens laden\u201d om opnieuw in te lezen. De datum blijft hoe dan ook in het rapport staan; alleen deze waarschuwing verdwijnt.`,
+  'report.noExponentForCurve': () =>
+    'geen van de groepen heeft een afgifte-element met een radiatorexponent, dus er is geen stookcurve te berekenen',
+  'report.curveDesignIncomplete': () =>
+    'voor de stookcurve ontbreken nog ontwerpgegevens: binnentemperatuur per ruimte en de basis van de gemiddelde watertemperatuur zijn beide nodig',
+  'report.curveShownBelowDesign': (p) =>
+    `de curve is vanaf ${p.shownFrom} \u00b0C getekend, kouder dan de ontwerpbuitentemperatuur van ${p.designFrom} \u00b0C. Onder het ontwerppunt is het een extrapolatie: de LTV-toets is daarom over het ontwerpbereik beoordeeld en niet over het getekende bereik.`,
 
   // pipes
   'pipe.materialUnknown': (p) => `materiaal \u201c${p.material}\u201d is niet bekend`,

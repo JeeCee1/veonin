@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.1.2
+// Veonin — js/valves.js — v0.1.3
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -24,6 +24,24 @@ export const PROVENANCE = {
 
 /** The kvs row is the fully-open value; it has no xp. */
 export const KVS = null;
+
+/**
+ * Two optional valve-level facts, both read from the sheet and never inferred.
+ *
+ * `intermediateSettingsAllowed` — whether positions between printed settings
+ * are physically permitted. Oventrop's AV6 states they are not; its
+ * HydroControl runs a continuous scale where they are. A continuous valve
+ * therefore needs no separate class: it is a discrete valve whose sheet
+ * tabulates many positions, plus this flag. Absent means unknown, and unknown
+ * is treated as not allowed.
+ *
+ * `xpVaries` — the vendor states the proportional band is not constant along
+ * the row. Danfoss says the xp is reduced at lower settings, so "kv at setting
+ * 4" on a Danfoss valve is not at the same xp as at setting 7. No vendor
+ * publishes the xp per cell, so nothing is stored per cell: the row keeps the
+ * xp the table declares, the flag records the caveat, and anything that
+ * assumes a constant xp across the row must refuse rather than proceed.
+ */
 
 /**
  * Settings are printed as the sheet prints them, and are not always numbers:
@@ -218,7 +236,14 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
 
   const s = valve.settings.indexOf(setting);
   if (s === -1) {
-    return { ok: false, reason: `setting ${setting} is not printed; sheet has ${valve.settings.join(', ')}` };
+    const between =
+      valve.intermediateSettingsAllowed === true
+        ? ' The sheet permits intermediate positions, so a value between printed settings is physically reachable but is not tabulated.'
+        : ' The sheet does not permit intermediate positions, so round to a printed setting.';
+    return {
+      ok: false,
+      reason: `setting ${setting} is not printed; sheet has ${valve.settings.join(', ')}.${between}`,
+    };
   }
 
   if (xp === KVS) {
@@ -229,7 +254,16 @@ export function kvAt(valve, setting, xp, { allowInterpolation = false } = {}) {
 
   const exact = valve.rows.find((r) => r.xp === xp);
   if (exact) {
-    return { ok: true, kv: exact.kv[s], provenance: PROVENANCE.DATASHEET, note: `printed row xp ${fmtXp(xp)} K` };
+    const caveat = valve.xpVaries
+      ? `; the vendor states xp is not constant across this row, so this value is not usable where a constant xp is assumed`
+      : '';
+    return {
+      ok: true,
+      kv: exact.kv[s],
+      provenance: PROVENANCE.DATASHEET,
+      note: `printed row xp ${fmtXp(xp)} K${caveat}`,
+      xpVaries: Boolean(valve.xpVaries),
+    };
   }
 
   const xpRows = valve.rows.filter((r) => r.xp !== KVS).sort(sortByXp);

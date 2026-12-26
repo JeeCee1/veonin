@@ -1,4 +1,4 @@
-// Veonin — test/fixtures.js — v0.1.2
+// Veonin — test/fixtures.js — v0.1.3
 // Synthetic valves for exercising the validators.
 //
 // These numbers are INVENTED. No manufacturer data is committed to this

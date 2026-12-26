@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.18.0
+// Veonin — js/text-nl.js — v0.19.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,33 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // domestic hot water
+  'dhw.pipeGeometryMissing': () => 'diameter of lengte van de leiding ontbreekt',
+  'dhw.pipeGeometryInvalid': (p) => `een diameter van ${p.innerDiameterM} m en een lengte van ${p.lengthM} m kan niet`,
+  'dhw.pipeContentUnknown': () => 'de waterinhoud van de leiding is niet bekend',
+  'dhw.circulationNeeded': (p) =>
+    `er zit ${String(p.litres).replace('.', ',')} liter tussen het toestel en het verste tappunt, meer dan de ${p.limit} liter waarboven circulatie of tracing nodig is`,
+  'dhw.noCirculationNeeded': (p) =>
+    `er zit ${String(p.litres).replace('.', ',')} liter in de leiding, binnen de ${p.limit} liter, dus circulatie is niet nodig`,
+  'dhw.buildingTypeMissing': () => 'het gebouwtype is niet opgegeven',
+  'dhw.volumesNeededForThisBuilding': (p) =>
+    `voor een gebouw van het type \u201c${p.buildingType}\u201d zijn de boilerinhoud en de leidinginhoud allebei nodig om te kunnen indelen`,
+  'dhw.smallBySize': (p) =>
+    `dit is een \u00e9\u00e9n- of tweegezinswoning en daarmee een Kleinanlage volgens DVGW W 551, ongeacht de inhoud${p.cylinderVolumeL != null ? ` (boiler ${p.cylinderVolumeL} l, leiding ${p.pipeContentL} l)` : ''}. De drieliterregel bepaalt of er circulatie nodig is, niet of het legionellaregime geldt; die twee worden vaak door elkaar gehaald.`,
+  'dhw.germanRegimeOnly': (p) =>
+    `dit is de Duitse indeling (DVGW W 551, Trinkwasserverordnung); voor ${p.country} gelden andere regels`,
+  'dhw.notClassified': () => 'de installatie is nog niet ingedeeld',
+  'dhw.smallSystemNoTemperatureRegime': () =>
+    'een Kleinanlage valt buiten het temperatuurregime: er is geen verplichte 60 \u00b0C aan de boileruitlaat. Dat scheelt bij een warmtepomp aanzienlijk in rendement.',
+  'dhw.heatingTempUnknown': () => 'de aanvoertemperatuur van de verwarming is niet bekend',
+  'dhw.routeUnstated': () => 'er is niet opgegeven of de leidingen hetzelfde trac\u00e9 delen',
+  'dhw.sharedChaseAcceptable': (p) =>
+    `gedeeld trac\u00e9 is hier toelaatbaar: de koudwaterleiding blijft onder de ${p.limit} \u00b0C, ook met ${p.heatingFlowTemp} \u00b0C aanvoer ernaast`,
+  'dhw.coldWaterWouldWarm': (p) =>
+    `met ${p.heatingFlowTemp} \u00b0C aanvoer in hetzelfde trac\u00e9 komt het koude drinkwater boven de ${p.limit} \u00b0C. Ontbreekt: ${p.missing.join(' en ')}${p.separationMm != null ? ` (nu ${p.separationMm} mm tussenruimte)` : ''}. Dit is een drinkwaterregel die de leidingroute van de verwarming bepaalt, niet andersom.`,
+  'dhw.everyRouteClosed': (p) =>
+    `alle ${p.count} onderzochte trac\u00e9s vallen af bij ${p.heatingFlowTemp} \u00b0C aanvoer. Er is isolatie, meer tussenruimte of een apart trac\u00e9 nodig \u2014 en dat moet nu worden besloten, niet nadat de vloer dicht is.`,
 
   // in-line components
   'comp.componentMissing': () => 'er is geen component opgegeven',

@@ -1,4 +1,4 @@
-// Veonin — test/text-coverage.test.mjs — v0.18.0
+// Veonin — test/text-coverage.test.mjs — v0.19.0
 // Every code the calculation modules can emit must have Dutch text.
 // This is the guard against the bug that prompted the split: a panel headed
 // in Dutch whose contents came out in English.
@@ -18,12 +18,12 @@ const check = (name, ok, detail = '') => {
 
 // Scan every module that can emit codes, not just the first one written.
 const MODULES = ['valves.js', 'datasheet-parse.js', 'project.js', 'heatload.js', 'emitter.js', 'hydraulics.js', 'balancing.js', 'heating-curve.js', 'pipes.js', 'report.js', 'project-store.js', 'chart-reconstruct.js', 'temperature-method.js',
-  'pressure-maintenance.js', 'flow-limiter.js', 'components.js'];
+  'pressure-maintenance.js', 'flow-limiter.js', 'components.js', 'dhw.js'];
 const src = MODULES.map((m) => readFileSync(new URL('../js/' + m, import.meta.url), 'utf8')).join('\n');
 // Codes reach the caller three ways: a direct `code:` field, a ternary
 // choosing between two, and a `file(c, 'code', params)` call. Matching only
 // the first missed two thirds of them, so match every code-shaped literal.
-const emitted = [...src.matchAll(/'((?:detail|kv|find|parse|vent|group|need|source|element|emitter|hyd|bal|curve|pipe|report|store|chart|temp|press|lim|comp)\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);
+const emitted = [...src.matchAll(/'((?:detail|kv|find|parse|vent|group|need|source|element|emitter|hyd|bal|curve|pipe|report|store|chart|temp|press|lim|comp|dhw)\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);
 const unique = [...new Set(emitted)].sort();
 
 console.log(`\n${unique.length} distinct codes emitted by ${MODULES.length} modules`);
@@ -40,17 +40,28 @@ check('...with the decimal comma', /2,0 K/.test(t('kv.printedRow', { xp: 2 })));
 check('a bad parameter is reported, not thrown', /tekstfout|ontbrekende/.test(t('detail.rowWidthsBad', {})));
 
 console.log('\nno English left where the user can see it');
-// A long string in one of these fields is display prose UNLESS it is a code
-// the Dutch layer will render. A code is `prefix.camelCase` with no spaces;
-// prose always has spaces. Pointing a `note:` at a code is the correct
-// pattern, so it must not be flagged.
-const IS_CODE = /^[a-z]+\.[A-Za-z0-9]+$/;
+// A long string in one of these fields is display prose UNLESS it is
+// MACHINE-READABLE: a finding code (`prefix.camelCase`) or an enum value
+// (`separated-and-heating-insulated`). Both are consumed by code, never shown.
+// Prose has spaces; a slug does not. Pointing a `note:` or `reason:` at either
+// is the correct pattern and must not be flagged.
+//
+// This started as codes only and flagged a kebab-case enum value, which is the
+// same false positive the credential matcher had: a guard that fires on
+// correct code gets switched off.
+const IS_MACHINE_READABLE = /^[a-z0-9]+([.-][A-Za-z0-9]+)*$/;
 const prose = [...src.matchAll(/(?:reason|note|finding|detail|name):\s*'([^']{12,})'/g)]
   .map((m) => m[1])
-  .filter((s) => !IS_CODE.test(s));
+  .filter((s) => !IS_MACHINE_READABLE.test(s));
 check('the calculation modules carry no display prose', prose.length === 0, prose.slice(0, 3).join(' | '));
 check('...and a note pointing at a code is not mistaken for prose',
-  IS_CODE.test('emitter.floorHeatingSeparateModel') && !IS_CODE.test('withdrawn; not verified'));
+  IS_MACHINE_READABLE.test('emitter.floorHeatingSeparateModel'));
+check('...nor is a kebab-case enum value',
+  IS_MACHINE_READABLE.test('separated-and-heating-insulated')
+  && IS_MACHINE_READABLE.test('return-before-generator'));
+check('...while an actual sentence still counts as prose',
+  !IS_MACHINE_READABLE.test('withdrawn; figure not verified against a norm')
+  && !IS_MACHINE_READABLE.test('Arrive early to avoid crowds'));
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

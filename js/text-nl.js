@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.6.0
+// Veonin — js/text-nl.js — v0.7.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,30 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // hydraulics
+  'hyd.needTwoOfThree': (p) =>
+    `er ${p.given === 1 ? 'is \u00e9\u00e9n waarde' : 'zijn geen waarden'} gegeven; twee van debiet, kv en \u0394p zijn nodig om de derde te bepalen`,
+  'hyd.allThreeGiven': () =>
+    'debiet, kv en \u0394p zijn alle drie gegeven; laat weg wat berekend moet worden, anders wordt er stil \u00e9\u00e9n genegeerd',
+  'hyd.kvNotPositive': (p) => `een kv van ${p.kv} is niet bruikbaar`,
+  'hyd.dpNotPositive': (p) => `bij \u0394p = ${p.dp} Pa is de kv niet te bepalen`,
+  'hyd.dpNegative': (p) => `\u0394p kan niet negatief zijn (${p.dp} Pa)`,
+  'hyd.flowNegative': (p) => `het debiet kan niet negatief zijn (${p.flow} m\u00b3/h)`,
+  'hyd.dpUnknown': () => '\u0394p is niet bekend',
+  'hyd.controlKvUnknown': () => 'de kv van het regelventiel is niet bekend',
+  'hyd.designFlowUnknown': () => 'het ontwerpdebiet is niet bekend',
+  'hyd.availableDpUnknown': () => 'de beschikbare drukval over de groep is niet bekend',
+  'hyd.valveNeedsMoreThanAvailable': (p) =>
+    `het ventiel vraagt bij ontwerpdebiet ${(p.needed / 1000).toFixed(1).replace('.', ',')} kPa terwijl er ${(p.available / 1000).toFixed(1).replace('.', ',')} kPa beschikbaar is; het ontwerpdebiet wordt zo niet gehaald`,
+  'hyd.balancingDoesNotHelpAuthority': () =>
+    'een inregelafsluiter in serie verbetert de ventielautoriteit niet. De teller (drukval over het open regelventiel bij ontwerpdebiet) en de noemer (beschikbare drukval) veranderen er geen van beide door; de inregelafsluiter neemt het overschot van het leidingwerk weg, niet van het regelventiel. Een lage autoriteit wordt opgelost met een kleiner regelventiel, niet met een inregelafsluiter.',
+  'hyd.loadFractionOutOfRange': (p) =>
+    `een deellastfractie van ${p.loadFraction} ligt buiten het bereik; geef een waarde groter dan 0 en ten hoogste 1`,
+  'hyd.noiseBorderline': (p) =>
+    `${p.kPa.toFixed(0)} kPa over het ventiel ligt in het grensgebied waar radiatorventielen hoorbaar kunnen worden`,
+  'hyd.noiseLikely': (p) =>
+    `${p.kPa.toFixed(0)} kPa over het ventiel is meer dan de ongeveer 30 kPa waarboven radiatorventielen hoorbaar worden. Dat staat los van de drukklasse: 3 bar zegt iets over sterkte, niet over stilte.`,
 
   // emitters
   'emitter.temperaturesIncomplete': () => 'aanvoer-, retour- of ruimtetemperatuur ontbreekt',

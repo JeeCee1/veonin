@@ -1,4 +1,4 @@
-// Veonin — test/text-coverage.test.mjs — v0.6.0
+// Veonin — test/text-coverage.test.mjs — v0.7.0
 // Every code the calculation modules can emit must have Dutch text.
 // This is the guard against the bug that prompted the split: a panel headed
 // in Dutch whose contents came out in English.
@@ -17,12 +17,12 @@ const check = (name, ok, detail = '') => {
 };
 
 // Scan every module that can emit codes, not just the first one written.
-const MODULES = ['valves.js', 'datasheet-parse.js', 'project.js', 'heatload.js', 'emitter.js'];
+const MODULES = ['valves.js', 'datasheet-parse.js', 'project.js', 'heatload.js', 'emitter.js', 'hydraulics.js'];
 const src = MODULES.map((m) => readFileSync(new URL('../js/' + m, import.meta.url), 'utf8')).join('\n');
 // Codes reach the caller three ways: a direct `code:` field, a ternary
 // choosing between two, and a `file(c, 'code', params)` call. Matching only
 // the first missed two thirds of them, so match every code-shaped literal.
-const emitted = [...src.matchAll(/'((?:detail|kv|find|parse|vent|group|need|source|element|emitter)\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);
+const emitted = [...src.matchAll(/'((?:detail|kv|find|parse|vent|group|need|source|element|emitter|hyd)\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);
 const unique = [...new Set(emitted)].sort();
 
 console.log(`\n${unique.length} distinct codes emitted by ${MODULES.length} modules`);

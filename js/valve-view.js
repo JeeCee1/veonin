@@ -1,4 +1,4 @@
-// Veonin — js/valve-view.js — v0.2.0
+// Veonin — js/valve-view.js — v0.2.4
 // Renders a valve: identity, kv table, validation state, the constraints its
 // vendor states, and what those constraints do to a proposed selection.
 //
@@ -86,6 +86,7 @@ function renderConstraints(valve) {
   }
   for (const c of items) {
     const card = el('div', `vv-constraint is-${c.severity}`);
+    card.dataset.kind = c.kind;
     const top = el('div', 'vv-constraint__top');
     const label = CONSTRAINT_LABEL[c.kind] || CONSTRAINT_LABEL.other;
     top.append(
@@ -105,7 +106,7 @@ function renderConstraints(valve) {
   return wrap;
 }
 
-function renderCheck(valve) {
+function renderCheck(valve, root) {
   const wrap = el('div', 'vv-check');
   const form = el('div', 'vv-check__form');
   const mk = (label, value, step) => {
@@ -144,13 +145,22 @@ function renderCheck(valve) {
       : t(kv.code, kv.params);
     out.append(line);
 
-    for (const [group, cls] of [[res.blocking, 'blocked'], [res.warnings, 'warned'], [res.notes, 'noted']]) {
+    // Only what this CHOICE triggers, and never the vendor's wording: that is
+    // displayed once, in the constraints panel above. Informational findings
+    // are omitted entirely - they apply always, so the panel already says it,
+    // and repeating them here was the same sentence twice on one screen.
+    for (const [group, cls] of [[res.blocking, 'blocked'], [res.warnings, 'warned']]) {
       for (const f of group) {
         const item = el('div', `vv-finding is-${cls}`);
         item.append(el('p', 'vv-finding__text', t(f.code, f.params)));
-        if (f.quote) item.append(el('blockquote', 'vv-quote', `“${f.quote}”`));
         out.append(item);
       }
+    }
+    // Mark which constraints the current choice actually engages, so the panel
+    // is live rather than a static list.
+    const engaged = new Set([...res.blocking, ...res.warnings, ...res.notes].map((f) => f.kind));
+    for (const card of root.querySelectorAll('.vv-constraint')) {
+      card.classList.toggle('is-engaged', engaged.has(card.dataset.kind));
     }
   };
   for (const i of [setting, xp, dp]) i.addEventListener('input', run);
@@ -167,7 +177,7 @@ export function renderValve(valve, into) {
   into.append(el('h3', 'vv-sub', 'Beperkingen van de fabrikant'));
   into.append(renderConstraints(valve));
   into.append(el('h3', 'vv-sub', 'Keuze toetsen'));
-  into.append(renderCheck(valve));
+  into.append(renderCheck(valve, into));
 }
 
 export function mountValveView(valves, root) {

@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.76.0
+/* Veonin — js/app.js — v0.78.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -65,13 +65,67 @@ function showVersion() {
 
 /** Offline matters here: a plant room is a bad place to discover otherwise. */
 async function registerWorker() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  if (!('serviceWorker' in navigator) || globalThis.location?.protocol === 'file:') return;
   try {
-    await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
+    const registration = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
+    // Ask the browser to look, rather than waiting for it to get round to it.
+    registration.update?.().catch(() => {});
   } catch {
     // A failed registration costs offline use and nothing else, so it must
     // not take the page down with it.
   }
+}
+
+/**
+ * Is the version on the server the version we are running?
+ *
+ * THIS EXISTS BECAUSE THE ANSWER WAS TWICE "NO" AND NOBODY KNEW. A
+ * cache-first service worker serves the app it installed, so a worker whose
+ * install failed goes on serving an old version indefinitely and the app
+ * cannot tell: every file it reads, including the one holding the version
+ * number, comes out of the same stale cache. It confirms its own staleness.
+ *
+ * So the check deliberately goes around the cache. The query string is what
+ * does it — the worker passes any request carrying one straight to the
+ * network — and `cache: 'no-store'` keeps the browser's own cache out of it
+ * too. What comes back is the version the SERVER has, which is the only
+ * figure that can contradict us.
+ *
+ * Failure here is silence. Offline is the normal case for this app and a
+ * version check that complained about having no network would cry wolf in
+ * exactly the situation the app was built for.
+ */
+async function checkForUpdate() {
+  // globalThis, not a bare `location`: this runs before any early return that
+  // would have shielded it, and outside a browser there is no such global.
+  const protocol = globalThis.location?.protocol;
+  if (protocol == null || protocol === 'file:') return null;
+  if (typeof fetch !== 'function') return null;
+  try {
+    const response = await fetch(`${BASE}js/version.js?v=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const served = (await response.text()).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1] ?? null;
+    if (served == null || served === APP_VERSION) return null;
+    return served;
+  } catch {
+    return null;   // offline, which is not a problem worth reporting
+  }
+}
+
+/**
+ * Say so, in the place the version is already shown.
+ *
+ * Deliberately not a banner or a dialog: this adds no chrome to a screen
+ * nobody asked to have redesigned. It changes the one line that was already
+ * lying, which is the line someone looks at when they wonder which version
+ * they are on.
+ */
+async function reportStaleness() {
+  const served = await checkForUpdate();
+  if (served == null) return;
+  const node = document.getElementById('app-version');
+  if (node) node.textContent = `v${APP_VERSION} — versie ${served} staat klaar, herlaad de pagina`;
+  console.warn(`[veonin] draait v${APP_VERSION}, server heeft v${served}`);
 }
 
 function currentReport() {
@@ -144,6 +198,7 @@ function tabs() {
 
 function start() {
   showVersion();
+  reportStaleness();
 
   const barRoot = document.getElementById('project-bar');
   if (barRoot) {

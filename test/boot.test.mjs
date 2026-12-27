@@ -11,6 +11,7 @@
 
 import { JSDOM } from 'jsdom';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -37,8 +38,53 @@ console.log('\nthe service worker precaches what actually exists');
   const paths = [...(block?.[1] ?? '').matchAll(/'([^'\n,]+)'/g)].map((m) => m[1]);
   check('it has as many entries as there are modules, plus the shell',
     paths.length >= readdirSync(root + 'js').length, `${paths.length} entries`);
-  const missing = paths.filter((p) => p !== '' && p !== './' && p !== '/' && !existsSync(root + p.replace(/^\.\//, '')));
+  const real = paths.filter((p) => p !== '' && p !== './' && p !== '/');
+  const missing = real.filter((p) => !existsSync(root + p.replace(/^\.\//, '')));
   check('every precached path exists on disk', missing.length === 0, missing.join(', '));
+
+  /**
+   * ON DISK IS NOT THE TEST THAT MATTERS. GitHub Pages serves the COMMITTED
+   * tree, so a file that exists locally and was never added passes the check
+   * above and returns 404 in production — which used to take the whole
+   * install down with it and freeze every user on the previous version. That
+   * happened twice. This is the check that would have caught it.
+   */
+  let tracked = null;
+  try {
+    tracked = new Set(execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean));
+  } catch {
+    tracked = null;  // not a checkout; the disk check above still stands
+  }
+  if (tracked) {
+    const untracked = real.filter((p) => !tracked.has(p.replace(/^\.\//, '')));
+    check('every precached path is committed, because Pages serves the repo and not the disk',
+      untracked.length === 0, untracked.join(', '));
+  }
+
+  /**
+   * The shell is the only all-or-nothing part of the install, so it must be a
+   * subset of what is precached and it must stay small. A shell that grew to
+   * hold every module would put the all-or-nothing behaviour straight back.
+   */
+  const shellBlock = sw.match(/const SHELL = \[([\s\S]*?)\]/);
+  check('the shell list is found', shellBlock != null);
+  const shell = [...(shellBlock?.[1] ?? '').matchAll(/'([^'\n,]+)'/g)].map((m) => m[1]);
+  check('the shell is a subset of the precache list',
+    shell.every((p) => paths.includes(p)), shell.filter((p) => !paths.includes(p)).join(', '));
+  check('the shell stays small, or the install is all-or-nothing again',
+    shell.length + 1 <= 8, `${shell.length + 1} entries`);
+  /**
+   * A duplicate costs a second fetch of the same file and, more to the point,
+   * means the list is being maintained by hand without anything watching it.
+   * js/pipes.js was in there twice.
+   */
+  const duplicated = paths.filter((x, i) => paths.indexOf(x) !== i);
+  check('no path is listed twice', duplicated.length === 0, duplicated.join(', '));
+
+  check('the install does not addAll the whole list',
+    !/addAll\(PRECACHE\)/.test(sw));
+  check('and tolerates a single file failing',
+    /allSettled/.test(sw));
 
   const modules = readdirSync(root + 'js').filter((f) => f.endsWith('.js'));
   const unlisted = modules.filter((f) => !paths.includes('js/' + f));

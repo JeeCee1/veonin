@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.58.0
+ * Veonin — js/booster.js — v0.59.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -338,4 +338,163 @@ export function checkAirflowChoice({ usedM3PerH, maxM3PerH }) {
     };
   }
   return { fraction, findings: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Where the temperature drop comes from. Added at v0.59.0.
+
+/**
+ * Surface area per running metre, m²/m, by radiator type.
+ *
+ * From the same published per-metre table as the watts (at 300 mm height).
+ * Only the RATIOS between types are used here, and those hold across heights
+ * because the profile is the same — a type 33 has three panels and three fin
+ * sets whatever its height.
+ */
+export const AREA_PER_METRE = Object.freeze({ 11: 7.22, 21: 8.05, 22: 11.97, 33: 17.96 });
+
+/**
+ * The anchor: one stated pair of (exchange, airflow).
+ *
+ * The published sheet gives η = 0,5 as "a good first estimate" at its nominal
+ * airflow of 56 m³/h. It does NOT say which radiator that applies to, so a
+ * type is assumed — see `ANCHOR.assumedType`. Change the anchor and
+ * everything below moves with it; that is the point of having it in one
+ * place rather than scattered through the arithmetic.
+ */
+export const ANCHOR = Object.freeze({
+  exchange: 0.5,
+  airflowM3PerH: 56,
+  assumedType: 22,
+  provenance: PROVENANCE.EXAMPLE,
+});
+
+/**
+ * Air-side exponent: how the conductance grows with airflow, UA ∝ Q^n.
+ *
+ * Forced convection over fins puts n somewhere around 0,6 to 0,8. It is
+ * ASSUMED, never measured here, and `exchangeFromType` reports the band it
+ * produces rather than only the middle.
+ *
+ * n = 1 would mean UA grows exactly in step with the airflow, which is the
+ * only case where η stays put. That is the assumption the published sheet
+ * makes implicitly by treating η and airflow as independent inputs, and it
+ * does not hold.
+ */
+export const AIR_SIDE_EXPONENT = 0.7;
+export const AIR_SIDE_EXPONENT_RANGE = Object.freeze({ low: 0.6, high: 0.8 });
+
+/**
+ * The temperature drop η, worked out instead of assumed.
+ *
+ * Treat the radiator and its fan as a heat exchanger whose water side barely
+ * changes temperature — true enough, since the water's heat capacity flow
+ * dwarfs the air's. Then η IS the exchanger effectiveness:
+ *
+ *   η   = 1 − exp(−NTU)
+ *   NTU = UA / (ṁ · c)
+ *
+ * UA is the air-side conductance, which scales with the surface the air
+ * passes. That is why the drop depends on the radiator: a type 33 has roughly
+ * one and a half times the surface of a type 22 per metre and a type 11 about
+ * six tenths of it, so at the same airflow they sit at different η.
+ *
+ * TWO CONSEQUENCES THE LINEAR MODEL MISSES.
+ *
+ * First, η falls as airflow rises: more air through the same surface has less
+ * time to pick heat up. So doubling the fan speed does not double the output.
+ *
+ * Second, there is a CEILING. As airflow grows, ṁc(1 − exp(−UA/ṁc)) tends to
+ * UA, so output tends to UA·ΔT and no further. A model linear in airflow has
+ * no ceiling and will happily promise any figure you like.
+ *
+ * WHAT IS MEASURED AND WHAT IS NOT. The surface areas are published. The
+ * anchor pair is published, though the type it belongs to is not. The
+ * air-side exponent is assumed. UA, η and the ceiling are all DERIVED from
+ * those, and the result carries the band rather than a single number
+ * pretending to be established.
+ */
+export function exchangeFromType({
+  type, airflowM3PerH, anchor = ANCHOR, exponent = AIR_SIDE_EXPONENT,
+}) {
+  const findings = [];
+  if (type == null || AREA_PER_METRE[type] == null) {
+    findings.push({ code: 'booster.unknownTypeForExchange', severity: SEVERITY.NOT_PERMITTED, params: { type } });
+  }
+  if (airflowM3PerH == null || !(airflowM3PerH > 0)) {
+    findings.push({ code: 'booster.needAirflow', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (findings.length) return { exchange: null, findings };
+
+  const mcOf = (q) => RHO_AIR * (q / 3600) * C_AIR;
+  const ntuAnchor = -Math.log(1 - anchor.exchange);
+  const uaAnchor = ntuAnchor * mcOf(anchor.airflowM3PerH);
+  const areaRatio = AREA_PER_METRE[type] / AREA_PER_METRE[anchor.assumedType];
+
+  const at = (n) => {
+    const ua = uaAnchor * areaRatio * (airflowM3PerH / anchor.airflowM3PerH) ** n;
+    return { ua, exchange: 1 - Math.exp(-ua / mcOf(airflowM3PerH)) };
+  };
+  const mid = at(exponent);
+  const lo = at(AIR_SIDE_EXPONENT_RANGE.low);
+  const hi = at(AIR_SIDE_EXPONENT_RANGE.high);
+
+  findings.push({
+    code: 'booster.exchangeIsDerived',
+    severity: SEVERITY.INFORMATIONAL,
+    params: {
+      type,
+      exchange: Number(mid.exchange.toFixed(3)),
+      low: Number(lo.exchange.toFixed(3)),
+      high: Number(hi.exchange.toFixed(3)),
+      anchorType: anchor.assumedType,
+    },
+  });
+  if (Math.abs(airflowM3PerH - anchor.airflowM3PerH) / anchor.airflowM3PerH > 0.25) {
+    findings.push({
+      code: 'booster.airflowFarFromAnchor',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: {
+        airflow: airflowM3PerH,
+        anchorAirflow: anchor.airflowM3PerH,
+        direction: airflowM3PerH > anchor.airflowM3PerH ? 'higher' : 'lower',
+      },
+    });
+  }
+
+  return {
+    exchange: mid.exchange,
+    band: { low: lo.exchange, high: hi.exchange },
+    ua: mid.ua,
+    /** No airflow beats this, whatever the fan. */
+    ceilingPerKelvin: mid.ua,
+    findings,
+    basis: [
+      { what: 'surface area ratio', provenance: PROVENANCE.DATASHEET },
+      { what: 'anchor pair', provenance: PROVENANCE.EXAMPLE },
+      { what: 'air-side exponent', provenance: PROVENANCE.EXAMPLE },
+      { what: 'exchange', provenance: PROVENANCE.COMPUTED },
+    ],
+  };
+}
+
+/** Output at this airflow against the ceiling no fan can pass. */
+export function outputCeiling({ type, airflowM3PerH, waterTemp, roomTemp, ...rest }) {
+  const e = exchangeFromType({ type, airflowM3PerH, ...rest });
+  if (e.exchange == null) return { watts: null, ceiling: null, findings: e.findings };
+  if (waterTemp == null || roomTemp == null || waterTemp <= roomTemp) {
+    return { watts: null, ceiling: null, findings: [...e.findings, { code: 'booster.needTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  const dT = waterTemp - roomTemp;
+  const watts = RHO_AIR * (airflowM3PerH / 3600) * C_AIR * e.exchange * dT;
+  const ceiling = e.ua * dT;
+  const findings = [...e.findings];
+  if (watts / ceiling > 0.85) {
+    findings.push({
+      code: 'booster.nearOutputCeiling',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { watts: Math.round(watts), ceiling: Math.round(ceiling), percent: Math.round((watts / ceiling) * 100) },
+    });
+  }
+  return { watts, ceiling, exchange: e.exchange, findings };
 }

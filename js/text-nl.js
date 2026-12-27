@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.58.0
+// Veonin — js/text-nl.js — v0.59.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,13 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.unknownTypeForExchange': (p) => `voor type ${p.type} is geen oppervlak per meter bekend`,
+  'booster.exchangeIsDerived': (p) =>
+    `temperatuurval \u03b7 = ${nf(p.exchange, 3)} voor type ${p.type}, afgeleid uit het oppervlak dat de lucht passeert (band ${nf(p.low, 3)}\u2013${nf(p.high, 3)} door de luchtzijdige exponent). Geankerd op \u03b7 = 0,5 bij 56 m\u00b3/h, waarbij is aangenomen dat die opgave een type ${p.anchorType} betreft \u2014 de bron zegt dat er niet bij`,
+  'booster.airflowFarFromAnchor': (p) =>
+    `er wordt gerekend bij ${nf(p.airflow)} m\u00b3/h terwijl het ankerpunt op ${nf(p.anchorAirflow)} m\u00b3/h ligt. Hoe verder daarvandaan, hoe zwaarder de uitkomst leunt op de aangenomen luchtzijdige exponent`,
+  'booster.nearOutputCeiling': (p) =>
+    `${nf(p.watts)} W is ${nf(p.percent)} % van het plafond van ${nf(p.ceiling)} W. Dat plafond is UA\u00b7\u0394T: m\u00e9\u00e9r lucht verplaatsen levert vrijwel niets meer op, want het oppervlak is de beperking geworden, niet de luchtstroom`,
   'booster.needAirflow': () => 'het luchtdebiet van \u00e9\u00e9n ventilator, uit de specificatie',
   'booster.needTemperatures': () => 'de watertemperatuur en de ruimtetemperatuur',
   'booster.needExchange': () =>

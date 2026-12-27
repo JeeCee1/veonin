@@ -198,5 +198,78 @@ console.log('\nrefusals and the quiet-airflow check');
   }
 }
 
+// ---------------------------------------------------------------------------
+// Where the temperature drop comes from. Added at v0.59.0.
+
+import { exchangeFromType, outputCeiling, AREA_PER_METRE, ANCHOR, AIR_SIDE_EXPONENT } from '../js/booster.js';
+
+console.log('\nthe temperature drop follows from the radiator, not the fan');
+{
+  // At the anchor airflow the anchor type must come back as the anchor value,
+  // by construction. If this drifts, the arithmetic is wrong somewhere.
+  const ref = exchangeFromType({ type: ANCHOR.assumedType, airflowM3PerH: ANCHOR.airflowM3PerH });
+  check('the anchor reproduces itself exactly', near(ref.exchange, ANCHOR.exchange, 1e-12), `${ref.exchange}`);
+
+  const byType = [11, 21, 22, 33].map((t) => exchangeFromType({ type: t, airflowM3PerH: 56 }).exchange);
+  check('a bigger type has a higher drop, throughout',
+    byType.every((e, i) => i === 0 || e > byType[i - 1]), byType.map((e) => e.toFixed(3)).join(' '));
+  check('a type 11 sits well below a type 33', byType[3] / byType[0] > 1.5);
+  check('the surface ratios are the published ones',
+    AREA_PER_METRE[33] / AREA_PER_METRE[22] > 1.4 && AREA_PER_METRE[11] / AREA_PER_METRE[22] < 0.7);
+  check('an unknown type is refused, not interpolated',
+    exchangeFromType({ type: 99, airflowM3PerH: 56 }).exchange === null);
+  check('every result says the drop was derived and on what anchor',
+    has(ref, 'booster.exchangeIsDerived'));
+}
+
+console.log('\nthe drop falls as airflow rises, which the linear model misses');
+{
+  const t22 = (q) => exchangeFromType({ type: 22, airflowM3PerH: q }).exchange;
+  const series = [28, 56, 94, 150].map(t22);
+  check('more air through the same surface picks up a smaller share',
+    series.every((e, i) => i === 0 || e < series[i - 1]), series.map((e) => e.toFixed(3)).join(' '));
+
+  // At the anchor airflow the exponent cannot matter: (Q/Q)^n = 1 for all n.
+  const at56 = exchangeFromType({ type: 22, airflowM3PerH: 56 });
+  check('at the anchor the assumed exponent cannot move the answer',
+    near(at56.band.low, at56.band.high, 1e-12));
+  const at94 = exchangeFromType({ type: 22, airflowM3PerH: 94 });
+  check('...and away from it the band opens', at94.band.high > at94.band.low);
+  check('...and the distance from the anchor is flagged', has(at94, 'booster.airflowFarFromAnchor'));
+  check('a nearby airflow is not flagged',
+    !has(exchangeFromType({ type: 22, airflowM3PerH: 60 }), 'booster.airflowFarFromAnchor'));
+
+  // The sheet holds eta at 0.5 everywhere, so it overstates above the anchor.
+  const sheetAt94 = RHO_AIR * (94 / 3600) * C_AIR * 0.5 * 15;
+  const realAt94 = outputCeiling({ type: 22, airflowM3PerH: 94, waterTemp: 35, roomTemp: 20 }).watts;
+  check('holding the drop fixed overstates output above the anchor',
+    sheetAt94 > realAt94, `${sheetAt94.toFixed(1)} vs ${realAt94.toFixed(1)}`);
+  check('...by about a tenth at this airflow, not by nothing and not by half',
+    (sheetAt94 / realAt94 - 1) > 0.05 && (sheetAt94 / realAt94 - 1) < 0.25,
+    `${((sheetAt94 / realAt94 - 1) * 100).toFixed(1)} %`);
+}
+
+console.log('\nthere is a ceiling no amount of air gets past');
+{
+  const c = outputCeiling({ type: 22, airflowM3PerH: 94, waterTemp: 35, roomTemp: 20 });
+  check('output is reported against its ceiling', c.ceiling > c.watts);
+  check('the ceiling is UA times the temperature difference',
+    near(c.ceiling, exchangeFromType({ type: 22, airflowM3PerH: 94 }).ua * 15, 1e-9));
+
+  // Push the airflow up and output must approach the ceiling, never pass it.
+  const far = outputCeiling({ type: 22, airflowM3PerH: 2000, waterTemp: 35, roomTemp: 20 });
+  check('a huge airflow does not pass the ceiling', far.watts <= far.ceiling * 1.0000001);
+  check('...and is flagged as being up against it', has(far, 'booster.nearOutputCeiling'));
+  check('a bigger type has a higher ceiling',
+    outputCeiling({ type: 33, airflowM3PerH: 56, waterTemp: 35, roomTemp: 20 }).ceiling
+    > outputCeiling({ type: 11, airflowM3PerH: 56, waterTemp: 35, roomTemp: 20 }).ceiling);
+  check('the exponent used is the stated one', AIR_SIDE_EXPONENT === 0.7);
+
+  for (const code of ['booster.unknownTypeForExchange', 'booster.exchangeIsDerived',
+    'booster.airflowFarFromAnchor', 'booster.nearOutputCeiling']) {
+    check(`${code} has text`, KNOWN_CODES.includes(code));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

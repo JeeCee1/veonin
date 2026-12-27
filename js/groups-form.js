@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.57.0
+/* Veonin — js/groups-form.js — v0.59.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -24,7 +24,7 @@ import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
-import { boostedOutput, withoutFans, PLACEMENT } from './booster.js';
+import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
 import { supplyStudy } from './design-study.js';
 
@@ -285,7 +285,11 @@ function boosterPanel(project, group, redraw) {
       button('Ventilatoren toevoegen', () => {
         emitter.booster = {
           fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER,
-          uplift: null, upliftCondition: { supply: 75, ret: 65, room: 20 }, wattsPerFan: null,
+          uplift: null, upliftCondition: { supply: 75, ret: 65, room: 20 },
+          // 6 W is a real figure from a real product, so it is a starting
+          // value rather than an invention — and it is marked derived, so it
+          // shows grey until someone types over it.
+          wattsPerFan: 6, airflowM3PerH: null,
         };
         redraw();
       }),
@@ -349,12 +353,48 @@ function boosterPanel(project, group, redraw) {
     numberField(b.upliftCondition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
     numberField(b, 'wattsPerFan', {
       label: 'Opgenomen vermogen', unit: 'W per unit',
-      hint: 'Optioneel. Telt niet mee in de afgifte, maar wel in wat de installatie verbruikt.',
+      hint: 'Voorgevuld met 6 W, het maximum van een gangbare unit. Telt niet mee in de afgifte, wel in wat de installatie verbruikt.',
+      derived: b.wattsPerFan === 6,
       onChange: () => redraw({ keepFocus: true }),
     }),
+    numberField(b, 'airflowM3PerH', {
+      label: 'Luchtdebiet per unit', unit: 'm³/h',
+      hint: 'Uit de specificatie van de ventilator. Hiermee volgt de afgifte uit de verplaatste lucht in plaats van uit een opgegeven percentage.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    exchangePanel(group, b),
     el('div', {}, lines),
     button('Ventilatoren verwijderen', () => { emitter.booster = null; redraw(); }),
   ]);
+}
+
+/**
+ * The temperature drop, derived from the radiator type already entered.
+ *
+ * The published sheet asks for η as a free input and suggests 0,5. But η is
+ * the effectiveness of a heat exchanger, so it follows from the surface the
+ * air passes — which is exactly what the radiator type already on this page
+ * records. Asking again would invite a second figure that disagrees with the
+ * first.
+ */
+function exchangePanel(group, b) {
+  const type = group.emitter?.radiatorType ?? null;
+  if (type == null || b.airflowM3PerH == null) {
+    return el('p', { class: 'vf-hint', text: 'Kies een radiatortype en vul het luchtdebiet in; dan volgt de temperatuurval uit het oppervlak dat de lucht passeert.' });
+  }
+  const e = exchangeFromType({ type, airflowM3PerH: b.airflowM3PerH });
+  const lines = [];
+  for (const f of e.findings) {
+    lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+  }
+  if (e.exchange != null) {
+    b.exchange = e.exchange;
+    lines.push(el('p', {
+      class: 'vf-hint',
+      text: `Plafond: ${showNumber(Math.round(e.ceilingPerKelvin * 10) / 10)} W per kelvin verschil tussen water en ruimte, per ventilator. Meer lucht verplaatsen komt daar niet bovenuit.`,
+    }));
+  }
+  return el('div', {}, lines);
 }
 
 /** Floor heating: what it can carry, against what the room asks. */

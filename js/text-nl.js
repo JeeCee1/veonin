@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.76.0
+// Veonin — js/text-nl.js — v0.77.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -897,6 +897,79 @@ const T = {
   'danbasic.noRadiatorCrossCheck': (p) =>
     `geen enkele radiator was te kruiscontroleren (${nf(p.skipped)} overgeslagen): daarvoor zijn afmetingen, temperaturen en de ruimtetemperatuur samen nodig`,
 
+
+  // thermal mass and the reheat surcharge
+  'mass.roomWithoutArea': (p) => `ruimte ${p.room} heeft geen oppervlak, dus telt niet mee in de massa`,
+  'mass.noFloorArea': () => 'zonder vloeroppervlak is er niets om de massa op te betrekken',
+  'mass.noLayeredElements': (p) =>
+    `geen enkel bouwdeel heeft een laagopbouw (${nf(p.skipped)} overgeslagen). Massa volgt uit dikte en dichtheid, en een kale U-waarde heeft geen van beide`,
+  'mass.needsInternalMass': (p) =>
+    `de massa is niet te bepalen zonder binnenwanden en verdiepingsvloeren. Alleen de schil geeft ${nf(p.envelopeWh)} Wh/(m\u00b2K), wat \u201c${p.wouldBe === 'light' ? 'licht' : p.wouldBe === 'heavy' ? 'zwaar' : 'middel'}\u201d zou hei\u00ebn \u2014 maar op een doorsnee woning is de schil maar een kwart van de massa, binnenwanden een kwart en verdiepingsvloeren bijna de helft. Schil alleen zit er zo twee klassen naast, en naar de gunstige kant. Voer de binnenmassa in: die telt alleen mee voor massa, nooit voor het warmteverlies`,
+  'mass.classified': (p) =>
+    `${nf(p.wh)} Wh/(m\u00b2K) over ${nf(p.floor)} m\u00b2 vloer \u2192 ${p.cls === 'light' ? 'lichte' : p.cls === 'heavy' ? 'zware' : 'middelzware'} bouwwijze (licht < ${nf(p.light)}, zwaar > ${nf(p.heavy)}). De schil is daarvan ${nf(p.envelopeShare)} %`,
+  'mass.noSetbackNoReheat': () =>
+    'zonder nachtverlaging is de opwarmtoeslag nul. Niet uit een tabel maar per definitie: er is niets afgekoeld, dus er hoeft niets opgewarmd',
+  'mass.reheatInputsMissing': (p) => `voor de opwarmtoeslag ontbreekt nog: ${p.missing.join(', ')}`,
+  'mass.reheatLookupRow': (p) =>
+    `de opwarmtoeslag staat in de nationale tabel bij: ${p.cls === 'light' ? 'lichte' : p.cls === 'heavy' ? 'zware' : 'middelzware'} bouwwijze, ${nf(p.setback)} K verlaging, ${nf(p.hours)} uur opwarmtijd. Veonin heeft die tabel niet \u2014 hij staat in ${p.country === 'NL' ? 'ISSO 51' : 'de nationale bijlage van DIN/TS 12831-1'} \u2014 en verzint er geen waarde bij: een verzonnen f_RH is op het scherm niet van een opgezochte te onderscheiden`,
+  'mass.setbackInputsMissing': (p) => `voor deze afweging ontbreekt nog: ${p.missing.join(', ')}`,
+  'mass.setbackDeltaNotPositive': () => 'het ontwerptemperatuurverschil moet groter dan nul zijn',
+  'mass.setbackCopNotPositive': () => 'COP of rendement moet groter dan nul zijn',
+  'mass.setbackNoCapacity': () =>
+    'zonder de warmtecapaciteit van het gebouw is de opwarmboete niet te berekenen. Die is dus nu nul, en dat vleit de nachtverlaging: juist de massa moet bij een slechtere COP terug',
+  'mass.setbackPays': (p) =>
+    `de nachtverlaging levert op: ${nf(p.avoided)} kWh minder verlies (${nf(p.fraction)} % van het verlies) is \u20ac ${nf(p.saved)}, de opwarmboete \u20ac ${nf(p.penalty)}, netto \u20ac ${nf(p.net)} per nacht \u2014 ongeveer \u20ac ${nf(p.season)} per stookseizoen`,
+  'mass.setbackDoesNotPay': (p) =>
+    `de nachtverlaging kost geld: ${nf(p.avoided)} kWh minder verlies (${nf(p.fraction)} % van het verlies) is \u20ac ${nf(p.saved)} besparing, maar ${p.fabric == null ? 'de opwarm' : `de ${nf(p.fabric)} kWh massawarmte die bij COP ${nf(p.reheat)} in plaats van ${nf(p.normal)} terug moet,`} kost \u20ac ${nf(p.penalty)}. Netto \u20ac ${nf(p.net)} per nacht, ongeveer \u20ac ${nf(p.season)} per seizoen`,
+  'mass.setbackFirstOrder': () =>
+    'dit is een eerste-orde schatting: de tijdconstante van het gebouw zit er niet in. Bruikbaar voor het t\u00e9ken van de uitkomst en de orde van grootte, niet als getal om te citeren',
+
+  // windows, per EN ISO 10077-1
+  'win.dimensionMissing': (p) => `de ${p.what === 'width' ? 'breedte' : p.what === 'height' ? 'hoogte' : 'kozijnbreedte'} van het raam ontbreekt`,
+  'win.frameLeavesNoGlass': (p) =>
+    `een kozijnbreedte van ${nf(p.frame)} mm laat in een raam van ${nf(p.width)}\u00d7${nf(p.height)} mm geen glas over`,
+  'win.bothAreasAndDimensions': () =>
+    'geef \u00f3f de oppervlakken \u00f3f de maten, niet allebei: ze kunnen elkaar tegenspreken',
+  'win.ugMissing': () => 'de U van het glas (Ug) ontbreekt \u2014 die komt van de beglazing zelf',
+  'win.ufMissing': () => 'de U van het kozijn (Uf) ontbreekt \u2014 die komt van het kozijnprofiel',
+  'win.areasMissing': () => 'de glas- en kozijnoppervlakken en de glasomtrek zijn nodig',
+  'win.areaNotPositive': () => 'het raamoppervlak moet groter dan nul zijn',
+  'win.psiMissing': () =>
+    'de \u03a8 van de afstandhouder tussen de ruiten ontbreekt. Dit is geen detail dat je veilig op nul zet: weglaten maakt de uitkomst niet voorzichtig maar te g\u00fanstig, en bij triple glas gaat het om tienden van een W/m\u00b2K \u2014 dezelfde orde als het verschil tussen dubbel en triple',
+  'win.computed': (p) =>
+    `Uw = ${nf(p.u)} W/m\u00b2K. Het kozijn is ${nf(p.frameFraction)} % van het raam, en de rand om het glas is goed voor ${nf(p.edgeShare)} % van het totale verlies`,
+  'win.outsideOrientationRange': (p) =>
+    `${p.what} = ${nf(p.value)} valt buiten de richtwaarden ${nf(p.min)}\u2013${nf(p.max)} voor dit type. Veonin verandert er niets aan; vaak is het de verkeerde rij in plaats van een bijzonder product`,
+  'win.glazingSwap': (p) =>
+    `alleen het glas vervangen (Ug ${nf(p.glassWas)} \u2192 ${nf(p.glassNow)}) brengt Uw van ${nf(p.was)} naar ${nf(p.now)}: ${nf(p.improvement)} % beter. Minder dan het glas zelf verbetert, want kozijn en afstandhouder blijven zoals ze waren`,
+
+  // construction build-ups
+  'layer.unknownKind': (p) =>
+    `bij soort \u201c${p.kind ?? '?'}\u201d weet Veonin niet welke kant de warmte op stroomt, en daar h\u00e1ngt de binnenste overgangsweerstand van af: 0,10 omhoog, 0,13 horizontaal, 0,17 omlaag`,
+  'layer.bothRAndLambda': (p) =>
+    `laag \u201c${p.name}\u201d heeft z\u00f3wel een R als een dikte met \u03bb. Die twee kunnen elkaar tegenspreken, en welke Veonin dan koos zou net de waarde zijn waar je niet naar kijkt. Geef er \u00e9\u00e9n`,
+  'layer.rNotPositive': (p) => `de R van laag \u201c${p.name}\u201d moet groter dan nul zijn`,
+  'layer.incomplete': (p) =>
+    `laag \u201c${p.name}\u201d heeft geen dikte met \u03bb en ook geen R. Een luchtspouw geef je als R (die hangt af van emissie en stroomrichting, niet van de breedte); een materiaallaag als dikte plus \u03bb`,
+  'layer.notPositive': (p) => `dikte en \u03bb van laag \u201c${p.name}\u201d moeten groter dan nul zijn`,
+  'layer.noLayers': () => 'deze constructie heeft nog geen lagen',
+  'layer.genericLambdaUsed': () =>
+    'er zit minstens \u00e9\u00e9n richtwaarde voor \u03bb in deze opbouw, dus de hele U is een richtwaarde. De rekenwaarde van een echt product komt uit zijn verklaring (\u03bbD omgerekend) of uit de nationale tabel: DIN 4108-4 in Duitsland, NTA 8800 Bijlage in Nederland',
+  'layer.targetUNotPositive': () => 'de gewenste U moet groter dan nul zijn',
+  'layer.lambdaNeeded': () => 'om een dikte uit te rekenen is de \u03bb van het materiaal nodig',
+  'layer.targetAlreadyMet': (p) =>
+    `U = ${nf(p.u)} wordt al gehaald zonder die laag: de rest komt samen op R = ${nf(p.r)} m\u00b2K/W`,
+  'layer.thicknessComputed': (p) =>
+    `om U = ${nf(p.u)} te halen is ${nf(p.thickness)} mm nodig bij \u03bb = ${nf(p.lambda)}. Dat is een berekende dikte, geen gemeten: hij zegt w\u00e1t voor opbouw die R zou geven, niet waar die R vandaan komt`,
+  'layer.massUnknown': (p) =>
+    `van laag \u201c${p.name}\u201d is de dichtheid of soortelijke warmte onbekend, dus de massa telt vanaf hier niet verder mee`,
+  'layer.capacitySimplified': (p) =>
+    `warmtecapaciteit ${nf(p.kJ)} kJ/m\u00b2K, geteld over de binnenste ${nf(p.depth)} mm${p.stoppedAt ? ` (gestopt bij ${p.stoppedAt})` : ''}. Dit is de vereenvoudigde vorm: lagen van binnen naar buiten tot de eerste isolatielaag en niet dieper dan 100 mm, omdat massa achter isolatie niet meedoet in een dagcyclus. Het is dus n\u00edet de thermodynamische capaciteit van de wand`,
+  'layer.typedUAgrees': (p) =>
+    `de ingevoerde U (${nf(p.typed)}) en de U uit de lagen (${nf(p.derived)}) komen overeen tot op ${nf(p.off)} %`,
+  'layer.typedUDisagrees': (p) =>
+    `de ingevoerde U is ${nf(p.typed)} maar de lagen komen op ${nf(p.derived)} \u2014 ${nf(p.off)} % verschil, boven de ${nf(p.tolerance)} % die afronding verklaart. Veonin rekent met de lagen en laat de ingevoerde waarde staan: welke van de twee fout is, is juist wat je wilt weten`,
+
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',
   'bridge.needCase': () => 'kies welk geval van toepassing is; \u0394U volgt niet uit het bouwjaar maar uit wat je kunt a\u00e1ntonen',
@@ -1109,4 +1182,19 @@ export function t(code, params = {}) {
 }
 
 /** Every code this file knows, for the coverage test. */
+/** Material names for LAMBDA_ORIENTATION, keyed on its `key`. */
+export const MATERIAL_NL = {
+  concreteReinforced: 'Beton, gewapend',
+  brick: 'Baksteen metselwerk',
+  sandLime: 'Kalkzandsteen',
+  aeratedConcrete: 'Cellenbeton',
+  screed: 'Cementdekvloer',
+  plaster: 'Pleisterlaag / gips',
+  timberSoftwood: 'Hout (naaldhout)',
+  mineralWool: 'Minerale wol',
+  eps: 'EPS',
+  pir: 'PIR / PUR',
+  glass: 'Glas',
+};
+
 export const KNOWN_CODES = Object.keys(T);

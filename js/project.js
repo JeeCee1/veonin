@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.72.0
+/* Veonin — js/project.js — v0.77.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -16,6 +16,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { uFromLayers, compareTypedU } from './construction-layers.js';
 import { maximumOutput } from './floor-heating.js';
 
 export const SCHEMA = 1;
@@ -231,6 +232,20 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      */
     constructions: [],
     /**
+     * Internal walls and intermediate floors, for THERMAL MASS ONLY.
+     *
+     * They are not envelope elements and never enter the heat load: between
+     * two rooms at the same design temperature f is zero and there is nothing
+     * to lose. But they store heat from both faces, and on an ordinary house
+     * they are three quarters of the mass — so the reheat surcharge cannot be
+     * worked out without them. Kept in their own list rather than as elements
+     * so that nothing can accidentally sum them into a load.
+     *
+     * `[{ name, layers, areaM2, faces }]` — faces 2 when heated on both
+     * sides, which is the normal case. See thermal-mass.js.
+     */
+    internalMass: [],
+    /**
      * Storeys, ordered from the bottom up.
      *
      * They carry what varies BY STOREY rather than by project: the height
@@ -271,14 +286,49 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
   };
 }
 
-export function createConstruction({ id, name, kind, u } = {}) {
+export function createConstruction({ id, name, kind, u, layers } = {}) {
   return {
     id: id ?? null,
     name: name ?? null,
     kind: kind ?? null,        // wall | window | floor | ceiling | roof | door
+    /**
+     * The U this construction resolves to. With layers it is DERIVED and this
+     * field holds whatever was typed, which stays as a cross-check rather
+     * than being overwritten — see constructionU.
+     */
     u: u ?? null,              // W/m²K
+    /**
+     * The build-up, inside first, or null when only a U is known.
+     * `[{ name, thicknessMm, lambda, lambdaKey?, density?, specificHeat? }]`
+     * or a layer with `r` for an air cavity, whose resistance is not a
+     * thickness over a conductivity. See construction-layers.js.
+     */
+    layers: layers ?? null,
     provenance: PROVENANCE.MANUAL,
   };
+}
+
+/**
+ * The U of a construction: derived from its layers when it has them, and the
+ * typed figure otherwise.
+ *
+ * The layers WIN when both exist, because a build-up can be checked and a
+ * typed number cannot — but the typed figure is not deleted, and a
+ * disagreement between the two is reported rather than resolved silently.
+ * That is the whole point of letting someone enter both: a drawing says 0.35,
+ * the layers come to 0.47, and which of those is wrong is worth knowing.
+ */
+export function constructionU(construction) {
+  if (construction == null) return { u: null, derived: false, findings: [] };
+  if (!construction.layers?.length) {
+    return { u: construction.u ?? null, derived: false, provenance: construction.provenance ?? PROVENANCE.MANUAL, findings: [] };
+  }
+  const got = uFromLayers({ layers: construction.layers, kind: construction.kind });
+  const findings = [...got.findings];
+  if (got.u != null && construction.u != null) {
+    findings.push(...compareTypedU({ typedU: construction.u, layers: construction.layers, kind: construction.kind }).findings);
+  }
+  return { u: got.u, derived: true, r: got.r, provenance: got.provenance, findings };
 }
 
 /**
@@ -306,7 +356,13 @@ export function applyConstructions(project) {
         });
         continue;
       }
-      if (found.u == null) {
+      const resolved = constructionU(found);
+      // A build-up that cannot be resolved says why, instead of the element
+      // merely reporting that the construction "has no U".
+      for (const f of resolved.findings) {
+        findings.push({ ...f, params: { ...f.params, room: room.name ?? room.id, id: element.construction } });
+      }
+      if (resolved.u == null) {
         element.u = null;
         findings.push({
           code: 'seam.constructionHasNoU',
@@ -315,8 +371,8 @@ export function applyConstructions(project) {
         });
         continue;
       }
-      element.u = found.u;
-      element.provenance = found.provenance ?? PROVENANCE.MANUAL;
+      element.u = resolved.u;
+      element.provenance = resolved.provenance ?? found.provenance ?? PROVENANCE.MANUAL;
       applied++;
     }
   }

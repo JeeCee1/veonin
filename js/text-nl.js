@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.40.0
+// Veonin — js/text-nl.js — v0.41.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -623,6 +623,22 @@ const T = {
   'find.xpVaries': () => 'de p-band is niet constant over deze rij, dus een aanname van constante xp gaat hier niet op',
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
+
+  // storeys
+  'storey.coverExceedsRoom': (p) =>
+    `${p.room}: er ligt ${nf(p.covered, 2)} m\u00b2 boven een ruimte van ${nf(p.area, 2)} m\u00b2, dus de verdieping erboven overlapt zichzelf`,
+  'storey.floorOverhangs': (p) =>
+    `${p.room}: ${nf(p.overhang, 2)} m\u00b2 van de vloer hangt over, dus dat deel grenst aan buiten en niet aan een verwarmde ruimte eronder`,
+  'storey.interfaceNotSymmetric': (p) =>
+    `van onderen gezien is ${nf(p.fromBelow, 2)} m\u00b2 gedekt en van boven ${nf(p.fromAbove, 2)} m\u00b2; dezelfde vlakken kunnen niet twee oppervlakken hebben`,
+  'storey.ceilingNotCovered': (p) =>
+    `${nf(p.area, 2)} m\u00b2 plafond heeft niets erboven en grenst dus aan het dak, niet aan een verwarmde ruimte`,
+  'storey.neighbourHasNoTemperature': (p) => `${p.room} ligt tegen deze ruimte aan maar heeft geen ontwerptemperatuur`,
+  'storey.roomHasNoTemperature': (p) => `${p.room}: de ontwerptemperatuur ontbreekt`,
+  'storey.exposedPartUsesInteriorBuildUp': (p) =>
+    `${p.room}: ${nf(p.area, 2)} m\u00b2 grenst aan buiten maar krijgt dezelfde opbouw als het binnendeel; een vloer boven een doorgang is zelden hetzelfde gebouwd als \u00e9\u00e9n tussen twee verdiepingen`,
+  'storey.partsDoNotSumToRoom': (p) =>
+    `${p.room}: de delen tellen op tot ${nf(p.total, 3)} m\u00b2 en de ruimte is ${nf(p.area, 3)} m\u00b2`,
 
   // plan -> rooms seam
   'element.floor': () => 'Vloer',

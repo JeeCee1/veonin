@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.42.0
+// Veonin — js/text-nl.js — v0.43.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -628,6 +628,24 @@ const T = {
     `de oppervlakken in dit rapport komen uit de plattegrond${p.storeys > 1 ? ` van ${nf(p.storeys)} verdiepingen` : ''}, niet uit ingetypte maten`,
   'report.exponentNotFromDatasheet': (p) =>
     `${p.group}: de exponent voor type ${p.type} is een algemene middenwaarde; bij deze ontwerptemperatuur doet die exponent het meeste werk, dus neem hem over uit het datablad`,
+
+  // underlay calibration
+  'underlay.needTwoPoints': () => 'er zijn twee punten op de tekening nodig',
+  'underlay.needRealDistance': () => 'de werkelijk gemeten afstand tussen die twee punten is nodig',
+  'underlay.referenceTooShort': (p) =>
+    `de ijkmaat is maar ${nf(p.px)} pixels lang; daarmee hangt de schaal van de hele tekening aan een hele korte meting`,
+  'underlay.noScaleYet': () => 'de tekening is nog niet geijkt',
+  'underlay.needSecondMeasurement': () => 'voor de controle is een tweede gemeten afstand nodig',
+  'underlay.calibrationConfirmed': (p) =>
+    `de tweede meting bevestigt de schaal binnen ${nf(p.percent, 1)}%`,
+  'underlay.calibrationDisagrees': (p) =>
+    `de tweede meting zou ${nf(p.predicted, 2)} m moeten zijn en is ${nf(p.measured, 2)} m: ${nf(p.percent, 1)}% verschil, meer dan de ${nf(p.threshold)}% die nog klopt. Elk afgeleid oppervlak zit er dan met dezelfde factor naast`,
+  'underlay.planIsRotated': (p) =>
+    `de tekening staat ${nf(p.degrees, 1)}\u00b0 scheef; de oppervlakken overleven dat, de windrichtingen niet \u2014 een muur die je als noordgevel natekent is dan niet de muur die op het noorden ligt`,
+  'underlay.needPrintedScaleAndDpi': () =>
+    'voor deze vergelijking zijn de gedrukte schaal en de resolutie van de afbeelding nodig',
+  'underlay.printedScaleDisagrees': (p) =>
+    `de gedrukte schaal 1:${nf(p.denominator)} wijkt ${nf(p.percent)}% af van de gemeten ijking; de afbeelding is sinds het drukken van formaat veranderd, dus ook maatvoering die op de tekening gedrukt staat is verdacht`,
 
   // storeys
   'storey.coverExceedsRoom': (p) =>

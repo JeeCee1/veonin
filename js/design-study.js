@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.57.0
+/* Veonin — js/design-study.js — v0.66.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -29,7 +29,7 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { buildingHeatLoad } from './heatload.js';
 import { outputAt, requiredSupply } from './emitter.js';
-import { roomShares, shareOf } from './project.js';
+import { roomShares, shareOf, supplyFor, temperatureLevels } from './project.js';
 
 /** The design spread, from the project, or null when it cannot be known. */
 export function designSpread(project) {
@@ -102,8 +102,19 @@ export function supplyStudy(project, { spread = null } = {}) {
       continue;
     }
 
-    const need = requiredSupply(g.emitter, { load: groupLoad, spread: useSpread, room: roomTemp });
-    const atDesign = outputAt(g.emitter, { supply: designSupply, ret: designSupply - useSpread, room: roomTemp });
+    // A group may run on its own circuit at its own temperature. Groups that
+    // name none follow the project, which is the ordinary case.
+    const own = supplyFor(project, g);
+    // Only a group on its OWN circuit brings its own spread. An inherited
+    // group must keep useSpread, which callers sweep — deriving it from the
+    // project instead silently ignored that argument and made every spread
+    // give the same answer.
+    const mySupply = own.inherited ? designSupply : (own.supply ?? designSupply);
+    const mySpread = !own.inherited && own.supply != null && own.ret != null
+      ? own.supply - own.ret : useSpread;
+
+    const need = requiredSupply(g.emitter, { load: groupLoad, spread: mySpread, room: roomTemp });
+    const atDesign = outputAt(g.emitter, { supply: mySupply, ret: mySupply - mySpread, room: roomTemp });
     const adequate = atDesign.watts != null && atDesign.watts >= groupLoad;
 
     // What nominal WOULD carry this room at the design temperature. Output
@@ -121,6 +132,9 @@ export function supplyStudy(project, { spread = null } = {}) {
       nominal: g.emitter.watts ?? null,
       exponent: g.emitter.exponent ?? null,
       requiredSupply: need.supply,
+      designSupply: mySupply,
+      designReturn: mySupply - mySpread,
+      ownCircuit: !own.inherited,
       outputAtDesign: atDesign.watts,
       adequateAtDesign: adequate,
       shortfall: adequate ? 0 : (atDesign.watts == null ? null : groupLoad - atDesign.watts),
@@ -133,10 +147,26 @@ export function supplyStudy(project, { spread = null } = {}) {
 
   if (!groups.length) return { groups: null, findings };
 
-  const solvable = groups.filter((g) => g.requiredSupply != null);
+  const { findings: levelFindings } = temperatureLevels(project);
+  findings.push(...levelFindings);
+
+  // Groups that share a temperature level constrain one another; a group on
+  // its own circuit does not constrain the rest. So the binding group is the
+  // hardest among those that INHERIT the project temperature, which is the
+  // level the generator has to serve.
+  const shared = groups.filter((g) => g.requiredSupply != null && !g.ownCircuit);
+  const solvable = shared.length ? shared : groups.filter((g) => g.requiredSupply != null);
   const binding = solvable.length
     ? solvable.reduce((a, b) => (b.requiredSupply > a.requiredSupply ? b : a))
     : null;
+
+  for (const g of groups.filter((x) => x.ownCircuit)) {
+    findings.push({
+      code: 'study.groupOnOwnCircuit',
+      severity: SEVERITY.INFORMATIONAL,
+      params: { group: g.group, supply: g.designSupply, ret: g.designReturn },
+    });
+  }
 
   // The maximum, never the average: every room has to be warm.
   const lowestFeasibleSupply = binding?.requiredSupply ?? null;

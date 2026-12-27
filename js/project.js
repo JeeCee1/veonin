@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.57.0
+/* Veonin — js/project.js — v0.66.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -403,6 +403,8 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     name: name ?? null,
     rooms,
     roomShare: {},               // roomId -> fraction, when two groups share a room
+    supplyDesign: null,          // null follows the project; a value means its own circuit
+    returnDesign: null,
     emitter: null,               // nominal rating: { watts, exponent, basis, test… }
     floorHeating: null,          // { zone, kh | spacingM + coveringR } — see floor-heating.js
     valve: null,                 // { valveId, setting, xp }
@@ -662,4 +664,65 @@ export function roomShares(project, roomLoadW = null) {
 /** A group's share of one room, or 1 when it is the only one serving it. */
 export function shareOf(shares, roomId, groupId) {
   return shares.get(roomId)?.get(groupId) ?? 1;
+}
+
+
+/**
+ * The flow and return a group is designed at.
+ *
+ * A group with its own temperatures is on its own circuit — which in practice
+ * means a mixing valve or a second generator, because one boiler outlet
+ * cannot be two temperatures. Groups that give none follow the project, and
+ * that is the ordinary case.
+ *
+ * Precedence is group, then project: the same shape as the unheated
+ * temperature on an element and the height correction on a storey. One rule,
+ * applied everywhere, is easier to trust than three.
+ */
+export function supplyFor(project, group) {
+  const own = group?.supplyDesign != null || group?.returnDesign != null;
+  if (!own) {
+    return {
+      supply: project?.design?.supplyDesign ?? null,
+      ret: project?.design?.returnDesign ?? null,
+      inherited: true,
+    };
+  }
+  return {
+    supply: group.supplyDesign ?? project?.design?.supplyDesign ?? null,
+    ret: group.returnDesign ?? project?.design?.returnDesign ?? null,
+    inherited: false,
+  };
+}
+
+/**
+ * The distinct temperature levels in a project, and which groups sit on each.
+ *
+ * Groups sharing a level constrain one another — the level must satisfy the
+ * hardest of them. Groups on their own level do not, which is the whole
+ * reason for allowing a group its own temperature: underfloor heating at 35
+ * next to radiators at 55 is two levels, not one compromise.
+ */
+export function temperatureLevels(project) {
+  const levels = new Map();
+  for (const g of project.groups ?? []) {
+    const { supply, ret, inherited } = supplyFor(project, g);
+    if (supply == null || ret == null) continue;
+    const key = `${supply}/${ret}`;
+    if (!levels.has(key)) levels.set(key, { supply, ret, key, groups: [], inherited });
+    levels.get(key).groups.push(g);
+    if (!inherited) levels.get(key).inherited = false;
+  }
+  const findings = [];
+  if (levels.size > 1) {
+    findings.push({
+      code: 'study.severalTemperatureLevels',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: {
+        count: levels.size,
+        levels: [...levels.values()].map((l) => `${l.supply}/${l.ret}`).join(', '),
+      },
+    });
+  }
+  return { levels: [...levels.values()], findings };
 }

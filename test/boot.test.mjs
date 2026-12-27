@@ -164,11 +164,18 @@ console.log('\nthe page boots without errors');
   // literal-string check above only caught two phrasings and missed the
   // radiator-type entry, which sat under "Nog te bouwen" while the module was
   // already committed. Keyed off the FILE, so it cannot go stale on its own.
-  const roadmap = (text.match(/Nog te bouwen([\s\S]*?)<\/ol>/) ?? [])[1] ?? '';
+  // The roadmap moved to the README when the page scaffold was removed, and
+  // for several releases this read an empty string and passed on nothing.
+  const readmeText = readFileSync(root + 'README.md', 'utf8');
+  const roadmap = (readmeText.match(/Nog te bouwen([\s\S]*?)<\/ol>/) ?? [])[1] ?? '';
+  check('the roadmap is somewhere this test can actually read it', roadmap.length > 0);
   const shipped = {
     'Radiatortype': 'js/radiator-type.js',
     'statusstrook': 'js/status-strip.js',
     'Voorbeeldrapport': 'js/results-view.js',
+    'Aanvoertemperatuur per groep': 'js/design-study.js',
+    'radiatorventilator': 'js/booster.js',
+    'vloerverwarming': 'js/floor-heating.js',
   };
   for (const [term, file] of Object.entries(shipped)) {
     if (!existsSync(root + file)) continue;

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.65.0
+/* Veonin — js/groups-form.js — v0.66.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,7 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
-import { createGroup, BALANCING_METHOD, TOPOLOGY } from './project.js';
+import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor } from './project.js';
 import { MEAN_BASIS } from './emitter.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
@@ -613,6 +613,30 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
               ? 'Eenpijps kan de voorinstelmethode niet gebruiken; het rapport zegt dat als het zo staat.'
               : null,
             onChange: () => redraw(),
+          }),
+          el('p', { class: 'vv-sub', text: 'Temperatuurniveau' }),
+          el('p', {
+            class: 'vf-hint',
+            text: 'Leeg laten betekent: dit circuit volgt het ontwerp van het project. '
+              + 'Vul je hier iets in, dan draait deze groep op een eigen niveau — en dat vraagt menging, '
+              + 'want één opwekker levert één temperatuur. Vloerverwarming naast radiatoren is precies dat geval.',
+          }),
+          numberField(group, 'supplyDesign', {
+            label: 'Eigen aanvoer', unit: '°C',
+            onChange: () => redraw({ keepFocus: true }),
+          }),
+          numberField(group, 'returnDesign', {
+            label: 'Eigen retour', unit: '°C',
+            onChange: () => redraw({ keepFocus: true }),
+          }),
+          el('p', {
+            class: 'vf-hint',
+            text: (() => {
+              const s = supplyFor(project, group);
+              return s.inherited
+                ? `Volgt het project: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`
+                : `Eigen circuit: ${showNumber(s.supply)}/${showNumber(s.ret)} °C. Deze groep bepaalt niet mee wat de opwekker moet leveren.`;
+            })(),
           }),
           numberField(circuitProxy(group), 'kPa', {
             label: 'Circuitverlies', unit: 'kPa',

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.61.0
+ * Veonin — js/booster.js — v0.62.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -803,4 +803,129 @@ export function airflowForType({ type, referenceType = 22, referenceM3PerH = 56 
     }],
     basis: [{ what: 'depth ratio', provenance: PROVENANCE.GENERIC }],
   };
+}
+
+// ---------------------------------------------------------------------------
+// The fan's working point, and guarding the extrapolation. Added at v0.62.0.
+
+/**
+ * Fans, from their own datasheets.
+ *
+ * These carry DATASHEET provenance because they are published specifications,
+ * unlike the uplift percentages elsewhere in this module. Both figures per
+ * fan matter: free airflow is one end of the fan curve and maximum static
+ * pressure is the other, and neither alone says what the fan does through a
+ * radiator.
+ */
+export const FAN_LIBRARY = Object.freeze([
+  Object.freeze({
+    id: 'arctic-p14-pwm-pst', brand: 'Arctic', model: 'P14 PWM PST',
+    freeAirflowM3PerH: 123.76, maxStaticPressureMmH2O: 2.40,
+    widthMm: 140, depthMm: 27, watts: 2.04, maxRpm: 1700,
+    provenance: PROVENANCE.DATASHEET,
+  }),
+  Object.freeze({
+    id: 'arctic-p8-pwm-pst', brand: 'Arctic', model: 'P8 PWM PST',
+    freeAirflowM3PerH: 39.76, maxStaticPressureMmH2O: 1.90,
+    widthMm: 80, depthMm: 25, watts: 1.08, maxRpm: 3000,
+    provenance: PROVENANCE.DATASHEET,
+  }),
+]);
+
+/**
+ * How hard the fins are to blow through, as a fraction of the fan's own
+ * maximum static pressure at its free airflow. Named, because it is assumed.
+ */
+export const FIN_RESISTANCE = Object.freeze({
+  LIGHT: 0.25, MODERATE: 0.5, HEAVY: 1.0, VERY_HEAVY: 2.0,
+});
+
+/**
+ * What the fan actually moves once it is under a radiator.
+ *
+ * A fan's rated airflow is measured at ZERO static pressure — nothing in the
+ * way. Push it through fins and it delivers less, because the working point
+ * is where the fan curve meets the system's resistance curve. Using the rated
+ * figure as if it were the installed figure is the single easiest way to
+ * overestimate a booster, and it is what everyone does.
+ *
+ * The fan curve is taken as the straight line from (Q_free, 0) to
+ * (0, P_max) — both ends published — and the system as P = k·Q². Solving
+ * gives the intersection. An Arctic P14 keeps about 83 % of its rating
+ * through light fins and about half through very heavy ones.
+ *
+ * The straight-line fan curve is a SIMPLIFICATION; real curves sag in the
+ * middle, so this is mildly optimistic. It is reported as assumed.
+ */
+export function operatingPoint({
+  freeAirflowM3PerH, maxStaticPressureMmH2O, resistance = FIN_RESISTANCE.MODERATE,
+}) {
+  const findings = [];
+  if (freeAirflowM3PerH == null || !(freeAirflowM3PerH > 0)) {
+    findings.push({ code: 'booster.needFreeAirflow', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (maxStaticPressureMmH2O == null || !(maxStaticPressureMmH2O > 0)) {
+    findings.push({ code: 'booster.needStaticPressure', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (findings.length) return { airflowM3PerH: null, findings };
+
+  // k chosen so the system would demand `resistance` × P_max at free flow.
+  const k = resistance * maxStaticPressureMmH2O / (freeAirflowM3PerH ** 2);
+  const b = maxStaticPressureMmH2O / freeAirflowM3PerH;
+  const q = (-b + Math.sqrt(b * b + 4 * k * maxStaticPressureMmH2O)) / (2 * k);
+
+  findings.push({
+    code: 'booster.ratedAirflowIsFreeAir',
+    severity: SEVERITY.NOT_RECOMMENDED,
+    params: {
+      free: Math.round(freeAirflowM3PerH),
+      working: Math.round(q),
+      percent: Math.round((q / freeAirflowM3PerH) * 100),
+    },
+  });
+
+  return {
+    airflowM3PerH: q,
+    fraction: q / freeAirflowM3PerH,
+    pressureMmH2O: k * q * q,
+    findings,
+    basis: [
+      { what: 'fan curve ends', provenance: PROVENANCE.DATASHEET },
+      { what: 'fan curve shape', provenance: PROVENANCE.EXAMPLE },
+      { what: 'fin resistance', provenance: PROVENANCE.EXAMPLE },
+      { what: 'working point', provenance: PROVENANCE.COMPUTED },
+    ],
+  };
+}
+
+/** How far past the anchor the exchange model is being asked to reach. */
+export const ANCHOR_STRETCH_LIMIT = 4;
+
+/**
+ * Refuses an exchange figure extrapolated absurdly far from its anchor.
+ *
+ * The exchange model rests on ONE published pair. Stretched fifteen-fold it
+ * produces numbers that look authoritative and are not — my own first run
+ * with seven fans per metre did exactly that. Past four times the anchor
+ * airflow the answer stops being usable and says so.
+ */
+export function checkAnchorStretch({ airflowM3PerH, anchor = ANCHOR }) {
+  if (airflowM3PerH == null) return { findings: [] };
+  const stretch = airflowM3PerH / anchor.airflowM3PerH;
+  if (stretch > ANCHOR_STRETCH_LIMIT || stretch < 1 / ANCHOR_STRETCH_LIMIT) {
+    return {
+      stretch,
+      findings: [{
+        code: 'booster.beyondAnchorRange',
+        severity: SEVERITY.NOT_PERMITTED,
+        params: {
+          airflow: Math.round(airflowM3PerH),
+          anchor: anchor.airflowM3PerH,
+          stretch: Number(stretch.toFixed(1)),
+          limit: ANCHOR_STRETCH_LIMIT,
+        },
+      }],
+    };
+  }
+  return { stretch, findings: [] };
 }

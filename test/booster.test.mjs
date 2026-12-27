@@ -424,5 +424,71 @@ console.log('\na deeper radiator takes a bigger fan');
   }
 }
 
+// ---------------------------------------------------------------------------
+// The fan's working point, and guarding the extrapolation. Added at v0.62.0.
+
+import { operatingPoint, FAN_LIBRARY, FIN_RESISTANCE, checkAnchorStretch, ANCHOR_STRETCH_LIMIT } from '../js/booster.js';
+
+console.log('\na rated airflow is free air, not installed air');
+{
+  const p14 = FAN_LIBRARY.find((f) => f.id === 'arctic-p14-pwm-pst');
+  check('fans are named brand-and-model, as the valve library is',
+    FAN_LIBRARY.every((f) => f.brand && f.model && f.name === undefined));
+  check('the library carries both ends of the fan curve',
+    p14.freeAirflowM3PerH === 123.76 && p14.maxStaticPressureMmH2O === 2.40);
+  check('published fan specs are datasheet, unlike the uplift claims',
+    FAN_LIBRARY.every((f) => f.provenance === 'datasheet'));
+
+  const o = (r) => operatingPoint({
+    freeAirflowM3PerH: p14.freeAirflowM3PerH,
+    maxStaticPressureMmH2O: p14.maxStaticPressureMmH2O,
+    resistance: r,
+  });
+  check('the working point is always below the rating', o(FIN_RESISTANCE.MODERATE).fraction < 1);
+  check('heavier fins mean less air',
+    o(FIN_RESISTANCE.VERY_HEAVY).airflowM3PerH < o(FIN_RESISTANCE.LIGHT).airflowM3PerH);
+  check('light fins keep about 83 %', near(o(FIN_RESISTANCE.LIGHT).fraction, 0.83, 0.03),
+    `${(o(FIN_RESISTANCE.LIGHT).fraction * 100).toFixed(0)} %`);
+  check('very heavy fins halve it', near(o(FIN_RESISTANCE.VERY_HEAVY).fraction, 0.50, 0.04),
+    `${(o(FIN_RESISTANCE.VERY_HEAVY).fraction * 100).toFixed(0)} %`);
+  check('the loss against the rating is always reported', has(o(FIN_RESISTANCE.MODERATE), 'booster.ratedAirflowIsFreeAir'));
+  check('...at a severity that cannot be skimmed past',
+    o(FIN_RESISTANCE.MODERATE).findings.find((f) => f.code === 'booster.ratedAirflowIsFreeAir').severity === SEVERITY.NOT_RECOMMENDED);
+  check('the curve shape is marked assumed, the ends are not',
+    o(FIN_RESISTANCE.MODERATE).basis.find((b) => b.what === 'fan curve shape').provenance === 'example'
+    && o(FIN_RESISTANCE.MODERATE).basis.find((b) => b.what === 'fan curve ends').provenance === 'datasheet');
+
+  // Two fans of the same shape lose the same fraction, which is a check that
+  // the solution scales rather than depending on absolute size.
+  const p8 = FAN_LIBRARY.find((f) => f.id === 'arctic-p8-pwm-pst');
+  const o8 = operatingPoint({ freeAirflowM3PerH: p8.freeAirflowM3PerH, maxStaticPressureMmH2O: p8.maxStaticPressureMmH2O });
+  check('the fraction depends on the curve, not the fan size',
+    near(o8.fraction, o(FIN_RESISTANCE.MODERATE).fraction, 1e-9));
+  check('missing free airflow is refused', operatingPoint({ maxStaticPressureMmH2O: 2 }).airflowM3PerH === null);
+  check('missing static pressure is refused', operatingPoint({ freeAirflowM3PerH: 100 }).airflowM3PerH === null);
+}
+
+console.log('\nthe exchange model refuses to be stretched past its one anchor');
+{
+  // Seven P14s per metre at the rating is 866 m3/h, fifteen times the anchor.
+  // My own first run did exactly this and produced confident nonsense.
+  const far = checkAnchorStretch({ airflowM3PerH: 866 });
+  check('fifteen times the anchor is refused', far.findings.some((f) => f.code === 'booster.beyondAnchorRange'));
+  check('...at not-permitted, so nothing downstream uses it',
+    far.findings[0].severity === SEVERITY.NOT_PERMITTED);
+  check('a realistic three fans per metre is allowed',
+    checkAnchorStretch({ airflowM3PerH: 186 }).findings.length === 0);
+  check('the anchor itself is allowed',
+    checkAnchorStretch({ airflowM3PerH: 56 }).findings.length === 0);
+  check('far BELOW the anchor is refused too, not only above',
+    checkAnchorStretch({ airflowM3PerH: 5 }).findings.length > 0);
+  check('the limit is the stated one', ANCHOR_STRETCH_LIMIT === 4);
+
+  for (const c of ['booster.needFreeAirflow', 'booster.needStaticPressure',
+    'booster.ratedAirflowIsFreeAir', 'booster.beyondAnchorRange']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

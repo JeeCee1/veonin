@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.61.0
+// Veonin — js/text-nl.js — v0.62.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,12 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.needFreeAirflow': () => 'het vrije debiet van de ventilator, van het blad',
+  'booster.needStaticPressure': () => 'de maximale statische druk van de ventilator, van het blad',
+  'booster.ratedAirflowIsFreeAir': (p) =>
+    `het opgegeven debiet van ${nf(p.free)} m\u00b3/h geldt bij n\u00fal tegendruk. Door lamellen heen blijft daar ongeveer ${nf(p.working)} m\u00b3/h van over, ${nf(p.percent)} %. Rekenen met het opgegeven debiet is de makkelijkste manier om een booster te overschatten`,
+  'booster.beyondAnchorRange': (p) =>
+    `${nf(p.airflow)} m\u00b3/h is ${nf(p.stretch, 1)}x het ankerpunt van ${nf(p.anchor)} m\u00b3/h. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
   'booster.needBackRadiation': () => 'de straling naar de muur achter de radiator',
   'booster.needWallU': () => 'de U-waarde van de muur achter de radiator',
   'booster.foilOnInternalWall': () =>

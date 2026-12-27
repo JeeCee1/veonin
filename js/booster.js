@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.60.0
+ * Veonin — js/booster.js — v0.61.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -615,9 +615,22 @@ export function radiationShare({
  * slow chimney air has plenty of time to pick heat up and η_nat is well under
  * one — so this is a floor, and a fan has to beat more than this to help.
  *
+ * MORE CHIMNEY, NOT A STRONGER ONE. The driving force is buoyancy,
+ * Δp = g·Δρ·H, which depends on the temperature difference and the radiator's
+ * HEIGHT — not on its depth. It is the same for a type 11 and a type 33 at
+ * the same height and temperature. A deep type simply has more channels in
+ * parallel, so more total flow at the same velocity. (Jeroen's correction;
+ * the earlier wording here said "stronger", which was wrong.)
+ *
+ * And the chimney weakens sharply as the water cools: velocity scales with
+ * the square root of the temperature difference, so it is about 0,63 times at
+ * 45/35 what it is at 75/65. That is a second reason fans do relatively more
+ * at low temperature — not only is the natural draught weaker, there is less
+ * of it to beat.
+ *
  * It is the number that explains why an independent test of a booster
- * measured a DECREASE: a deep radiator already has a strong chimney, and a
- * small fan beneath it can obstruct more than it moves.
+ * measured a DECREASE: a deep radiator has a lot of chimney already, and a
+ * fan sized for a shallower one can obstruct more than it moves.
  */
 export function naturalAirflow({ convectedW, supply, ret, room }) {
   if (convectedW == null || supply == null || ret == null || room == null) {
@@ -638,8 +651,12 @@ export function naturalAirflow({ convectedW, supply, ret, room }) {
  * Forced convection largely REPLACES the natural chimney rather than adding
  * to it, so the net gain is the difference — and the difference can be
  * negative. That is not a bug in the arithmetic; it is the honest answer for
- * a small fan under a deep radiator, and it matches the one independent test
- * that exists.
+ * an UNDERSIZED fan, and it matches the one independent test that exists.
+ *
+ * Undersized for the radiator, note — not simply small. A type 33 is about
+ * 160 mm deep against a type 22's 100, so a fan chosen for its own type moves
+ * proportionally more air. See `airflowForType`. The conclusion "deep types
+ * are bad for fans" would be the wrong lesson from the right arithmetic.
  *
  * Radiation is left out of both sides because a fan does not touch it.
  */
@@ -672,4 +689,118 @@ export function netGain({
   });
 
   return { watts, forcedW, convectedW, findings, basis: [{ what: 'net gain', provenance: PROVENANCE.COMPUTED }] };
+}
+
+// ---------------------------------------------------------------------------
+// The wall behind, and foil against it. Added at v0.61.0.
+
+/**
+ * Combined inside surface coefficient, W/(m²·K).
+ *
+ * Convection plus radiation at an ordinary inside wall surface. It appears
+ * here only as the counterweight to the wall's U in a split, so its exact
+ * value matters far less than the ratio it forms.
+ */
+export const INSIDE_SURFACE_H = 8;
+
+/** How much of the incident radiation reflective foil sends back. */
+export const FOIL_REFLECTIVITY = 0.9;
+
+/**
+ * What radiator foil is worth, which depends almost entirely on the wall.
+ *
+ * Jeroen's correction: the outer faces do not only face the room. The BACK
+ * face radiates at the wall behind, and that is exactly why reflective foil
+ * exists. Heat landing on that wall sheds two ways — inward again by
+ * convection and radiation, or outward through the wall's own resistance:
+ *
+ *   lost outward = Φ_back · U / (U + h_inside)
+ *
+ * So foil is worth a great deal on a solid uninsulated wall and almost
+ * nothing on a well-insulated one. On an INTERNAL wall it is worth nothing at
+ * all, because the far side is another heated room — the heat is not lost,
+ * only delivered next door, and the module says so rather than crediting a
+ * saving.
+ *
+ * None of this changes the radiator's rated output, which is measured in a
+ * chamber where everything radiated eventually returns. It changes how much
+ * of that output stays in the room, which is a different question and the one
+ * the occupant actually has.
+ */
+export function radiatorFoil({
+  backRadiationW, wallU, external = true, reflectivity = FOIL_REFLECTIVITY, insideH = INSIDE_SURFACE_H,
+}) {
+  const findings = [];
+  if (backRadiationW == null || !(backRadiationW > 0)) {
+    findings.push({ code: 'booster.needBackRadiation', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (wallU == null || !(wallU > 0)) {
+    findings.push({ code: 'booster.needWallU', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (findings.length) return { savedW: null, findings };
+
+  if (!external) {
+    return {
+      savedW: 0,
+      lostW: 0,
+      findings: [{ code: 'booster.foilOnInternalWall', severity: SEVERITY.INFORMATIONAL, params: {} }],
+    };
+  }
+
+  const outwardFraction = wallU / (wallU + insideH);
+  const lostW = backRadiationW * outwardFraction;
+  const savedW = lostW * reflectivity;
+
+  findings.push({
+    code: savedW < 5 ? 'booster.foilBarelyWorthIt' : 'booster.foilWorthIt',
+    severity: savedW < 5 ? SEVERITY.INFORMATIONAL : SEVERITY.INFORMATIONAL,
+    params: {
+      saved: Math.round(savedW * 10) / 10,
+      lost: Math.round(lostW * 10) / 10,
+      percent: Math.round(outwardFraction * 100),
+      wallU: Number(wallU.toFixed(2)),
+    },
+  });
+
+  return {
+    savedW,
+    lostW,
+    outwardFraction,
+    findings,
+    basis: [
+      { what: 'wall U', provenance: PROVENANCE.COMPUTED },
+      { what: 'inside surface coefficient', provenance: PROVENANCE.GENERIC },
+      { what: 'foil reflectivity', provenance: PROVENANCE.GENERIC },
+    ],
+  };
+}
+
+/**
+ * Typical built-in depth by type, mm — the space a fan has to sit in.
+ *
+ * Jeroen's point: a deeper radiator takes a bigger fan, so "deep types are
+ * bad for fans" was the wrong conclusion drawn from the right arithmetic. The
+ * fan that fails under a type 33 is a type-22-sized fan.
+ *
+ * Order of magnitude from manufacturer dimensions (Brugman 51/73/106/165,
+ * Purmo 60/70/102). Used only for the ratios.
+ */
+export const TYPE_DEPTH_MM = Object.freeze({ 11: 60, 21: 70, 22: 100, 33: 160 });
+
+/** The airflow a fan sized for THIS type would plausibly move. */
+export function airflowForType({ type, referenceType = 22, referenceM3PerH = 56 }) {
+  if (TYPE_DEPTH_MM[type] == null) {
+    return { airflowM3PerH: null, findings: [{ code: 'booster.unknownTypeForExchange', severity: SEVERITY.NOT_PERMITTED, params: { type } }] };
+  }
+  const scaled = referenceM3PerH * (TYPE_DEPTH_MM[type] / TYPE_DEPTH_MM[referenceType]);
+  return {
+    airflowM3PerH: scaled,
+    depthMm: TYPE_DEPTH_MM[type],
+    findings: [{
+      code: 'booster.airflowScaledToDepth',
+      severity: SEVERITY.INFORMATIONAL,
+      params: { type, depth: TYPE_DEPTH_MM[type], airflow: Math.round(scaled), reference: referenceType },
+    }],
+    basis: [{ what: 'depth ratio', provenance: PROVENANCE.GENERIC }],
+  };
 }

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.60.0
+// Veonin — js/text-nl.js — v0.61.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,16 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.needBackRadiation': () => 'de straling naar de muur achter de radiator',
+  'booster.needWallU': () => 'de U-waarde van de muur achter de radiator',
+  'booster.foilOnInternalWall': () =>
+    'achter een binnenmuur levert folie niets op: de warmte gaat niet verloren maar komt in de kamer ernaast terecht',
+  'booster.foilWorthIt': (p) =>
+    `van de straling naar de muur lekt ${nf(p.percent)} % naar buiten (${nf(p.lost, 1)} W) bij een U van ${nf(p.wallU, 2)}; folie houdt daar ${nf(p.saved, 1)} W van binnen`,
+  'booster.foilBarelyWorthIt': (p) =>
+    `bij een U van ${nf(p.wallU, 2)} lekt er maar ${nf(p.lost, 1)} W naar buiten, dus folie levert ${nf(p.saved, 1)} W op. Op een goed ge\u00efsoleerde muur is er weinig te winnen \u2014 folie hoort op een slechte muur`,
+  'booster.airflowScaledToDepth': (p) =>
+    `type ${p.type} is ${nf(p.depth)} mm diep, dus er past een grotere ventilator onder dan onder een type ${p.reference}: ongeveer ${nf(p.airflow)} m\u00b3/h in plaats van het referentiedebiet`,
   'booster.needRadiatorHeight': () => 'de hoogte van de radiator',
   'booster.needRating': () => 'de opgave per meter en de exponent van de radiator',
   'booster.needBothSides': () => 'zowel de gedwongen als de natuurlijke convectie',

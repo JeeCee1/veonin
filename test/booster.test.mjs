@@ -362,5 +362,67 @@ console.log('\nnet gain, which can be negative and should be when it is');
   }
 }
 
+// ---------------------------------------------------------------------------
+// The wall behind, and foil. Added at v0.61.0.
+
+import { radiatorFoil, airflowForType, TYPE_DEPTH_MM, FOIL_REFLECTIVITY, INSIDE_SURFACE_H } from '../js/booster.js';
+
+const uFromRc = (rc) => 1 / (0.13 + rc + 0.04);
+
+console.log('\nfoil is worth what the wall behind it loses, and no more');
+{
+  // Radiation landing on the wall sheds inward again or outward through it.
+  // The outward share is U/(U+h), so a bad wall loses a lot and a good one
+  // loses almost nothing.
+  const bad = radiatorFoil({ backRadiationW: 190, wallU: uFromRc(0.43) });
+  const good = radiatorFoil({ backRadiationW: 190, wallU: uFromRc(4.5) });
+  check('a solid uninsulated wall loses a sixth of it', near(bad.outwardFraction, 0.17, 0.02),
+    `${(bad.outwardFraction * 100).toFixed(1)} %`);
+  check('a well-insulated wall loses almost nothing', good.outwardFraction < 0.04,
+    `${(good.outwardFraction * 100).toFixed(1)} %`);
+  check('so foil saves far more on the bad wall', bad.savedW > good.savedW * 5,
+    `${bad.savedW.toFixed(1)} vs ${good.savedW.toFixed(1)}`);
+  check('the saving is the loss times the reflectivity',
+    near(bad.savedW, bad.lostW * FOIL_REFLECTIVITY, 1e-9));
+  check('it never saves more than was being lost', bad.savedW <= bad.lostW);
+  check('a worse wall always loses more',
+    radiatorFoil({ backRadiationW: 190, wallU: 2 }).lostW
+    > radiatorFoil({ backRadiationW: 190, wallU: 1 }).lostW);
+  check('the good wall is told it is barely worth it', has(good, 'booster.foilBarelyWorthIt'));
+  check('the bad wall is told it is', has(bad, 'booster.foilWorthIt'));
+
+  // The case that matters most and is easiest to get wrong.
+  const internal = radiatorFoil({ backRadiationW: 190, wallU: 1.0, external: false });
+  check('on an internal wall foil saves exactly nothing', internal.savedW === 0);
+  check('...and says why, rather than reporting a small number',
+    has(internal, 'booster.foilOnInternalWall'));
+
+  check('the inside surface coefficient is the stated one', INSIDE_SURFACE_H === 8);
+  check('no wall U is refused, never assumed',
+    radiatorFoil({ backRadiationW: 190 }).savedW === null);
+  check('no back radiation is refused', radiatorFoil({ wallU: 1 }).savedW === null);
+}
+
+console.log('\na deeper radiator takes a bigger fan');
+{
+  const flows = [11, 21, 22, 33].map((t) => airflowForType({ type: t }).airflowM3PerH);
+  check('airflow rises with type throughout',
+    flows.every((f, i) => i === 0 || f > flows[i - 1]), flows.map((f) => f.toFixed(1)).join(' '));
+  check('the reference type returns the reference airflow',
+    airflowForType({ type: 22 }).airflowM3PerH === 56);
+  check('a type 33 takes about 1.6 times a type 22',
+    near(flows[3] / flows[2], TYPE_DEPTH_MM[33] / TYPE_DEPTH_MM[22], 1e-9));
+  check('depths are in the manufacturer range',
+    TYPE_DEPTH_MM[11] < TYPE_DEPTH_MM[22] && TYPE_DEPTH_MM[22] < TYPE_DEPTH_MM[33]);
+  check('an unknown type is refused', airflowForType({ type: 99 }).airflowM3PerH === null);
+  check('the scaling is explained, not silent',
+    has(airflowForType({ type: 33 }), 'booster.airflowScaledToDepth'));
+
+  for (const c of ['booster.needBackRadiation', 'booster.needWallU', 'booster.foilOnInternalWall',
+    'booster.foilWorthIt', 'booster.foilBarelyWorthIt', 'booster.airflowScaledToDepth']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.55.0
+/* Veonin — js/groups-form.js — v0.57.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -23,6 +23,8 @@ import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
+import { genericTable } from './radiator-table.js';
+import { boostedOutput, withoutFans, PLACEMENT } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
 import { supplyStudy } from './design-study.js';
 
@@ -94,10 +96,30 @@ function roomPicker(project, group, redraw) {
 }
 
 function emitterPanel(project, group, redraw) {
-  // Floor heating is an emitter too, and leaving it out of this panel meant a
-  // group could only ever be a radiator. The model carried floorHeating all
-  // along; nothing offered it.
-  if (group.floorHeating != null) return floorHeatingPanel(project, group, redraw);
+  // Both kinds at once. A floor covers the room up to what its surface
+  // temperature allows; whatever is left goes to radiators in the same room,
+  // so adding a radiator must stay available even when a floor is present.
+  if (group.floorHeating != null) {
+    return el('div', {}, [
+      floorHeatingPanel(project, group, redraw),
+      group.emitter == null
+        ? fieldset('Radiator erbij', [
+          el('p', {
+            class: 'vf-hint',
+            text: 'Komt de vloer tekort, dan vult een radiator het restant aan. De oppervlaktetemperatuur begrenst de vloer, dus een hogere aanvoer helpt daar niet.',
+          }),
+          button('Radiator toevoegen', () => {
+            group.emitter = {
+              watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
+              condition: { supply: 75, ret: 65, room: 20 },
+              radiatorType: null, exponentProvenance: null,
+            };
+            redraw();
+          }),
+        ])
+        : radiatorPanel(project, group, redraw),
+    ]);
+  }
 
   if (group.emitter == null) {
     return fieldset('Afgifte', [
@@ -117,6 +139,11 @@ function emitterPanel(project, group, redraw) {
     ]);
   }
 
+  return radiatorPanel(project, group, redraw);
+}
+
+/** The radiator fields, reachable on their own or under a floor panel. */
+function radiatorPanel(project, group, redraw) {
   const emitter = group.emitter;
   const condition = emitter.condition ?? (emitter.condition = { supply: null, ret: null, room: null });
 
@@ -172,12 +199,20 @@ function emitterPanel(project, group, redraw) {
     numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'ret', { label: 'Retour', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
-    sizingPanel(project, group),
-    button('Vervang door vloerverwarming', () => {
-      group.emitter = null;
-      group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
-      redraw();
+    numberField(emitter, 'lengthMm', {
+      label: 'Lengte radiator', unit: 'mm',
+      hint: 'Nodig zodra er ventilatoren onder komen: die dekken maar een deel van de lengte.',
+      onChange: () => redraw({ keepFocus: true }),
     }),
+    sizingPanel(project, group),
+    boosterPanel(project, group, redraw),
+    group.floorHeating == null
+      ? button('Vervang door vloerverwarming', () => {
+        group.emitter = null;
+        group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
+        redraw();
+      })
+      : button('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
   ]);
 }
 
@@ -190,7 +225,7 @@ function emitterPanel(project, group, redraw) {
  * required nominal output is still given, which is the unit radiators are
  * sold in.
  */
-function sizingPanel(project, group, table = []) {
+function sizingPanel(project, group, table = genericTable()) {
   const study = supplyStudy(project);
   const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
   if (mine?.load == null) {
@@ -231,6 +266,95 @@ function sizingPanel(project, group, table = []) {
     }
   }
   return el('div', {}, lines);
+}
+
+/**
+ * Fans under or between the panels.
+ *
+ * The uplift is required input with no default, because no independently
+ * established figure exists — vendor claims run from 22 % to 80 %, and an
+ * independent test of a different booster measured a decrease. The app asks
+ * for the figure from the product's own sheet, together with the condition
+ * it was established at, and says what it is.
+ */
+function boosterPanel(project, group, redraw) {
+  const emitter = group.emitter;
+  if (emitter?.booster == null) {
+    return fieldset('Ventilatoren', [
+      el('p', { class: 'vv-empty', text: 'Geen ventilatoren onder deze radiator.' }),
+      button('Ventilatoren toevoegen', () => {
+        emitter.booster = {
+          fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER,
+          uplift: null, upliftCondition: { supply: 75, ret: 65, room: 20 }, wattsPerFan: null,
+        };
+        redraw();
+      }),
+    ]);
+  }
+
+  const b = emitter.booster;
+  const study = supplyStudy(project);
+  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  const lines = [];
+
+  if (mine?.outputAtDesign != null) {
+    const out = boostedOutput({
+      baseWatts: mine.outputAtDesign,
+      uplift: b.uplift, upliftCondition: b.upliftCondition,
+      workingCondition: {
+        supply: project.design?.supplyDesign ?? null,
+        ret: project.design?.returnDesign ?? null,
+        room: mine.roomTemp ?? null,
+      },
+      fans: b.fans, fanLengthMm: b.fanLengthMm, radiatorLengthMm: emitter.lengthMm,
+      placement: b.placement, wattsPerFan: b.wattsPerFan,
+    });
+    for (const f of out.findings) {
+      lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+    }
+    if (out.watts != null) {
+      lines.push(el('p', {
+        class: 'vf-hint',
+        text: `Met ventilatoren ${showNumber(Math.round(out.watts))} W tegen ${showNumber(Math.round(out.base))} W zonder — ${showNumber(Math.round(out.gain))} W erbij`
+          + (out.electricalW == null ? '.' : `, bij ${showNumber(out.electricalW)} W elektrisch.`),
+      }));
+    }
+    // The question the uplift distracts from.
+    const un = withoutFans({ loadW: mine.load, baseWatts: mine.outputAtDesign, boostedWatts: out.watts });
+    for (const f of un.findings) lines.push(el('p', { class: 'vf-hint vf-warn', text: t(f.code, f.params) }));
+    if (un.carriesUnpowered === true) {
+      lines.push(el('p', { class: 'vf-hint', text: 'Zonder stroom haalt deze ruimte het ook; de ventilatoren zijn een aanvulling, geen voorwaarde.' }));
+    }
+  }
+
+  return fieldset('Ventilatoren', [
+    numberField(b, 'fans', { label: 'Aantal', unit: '', onChange: () => redraw({ keepFocus: true }) }),
+    numberField(b, 'fanLengthMm', {
+      label: 'Lengte per unit', unit: 'mm',
+      hint: 'Samen met het aantal bepaalt dit welk deel van de radiator wordt bestreken.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    selectField(b, 'placement', [
+      { value: PLACEMENT.UNDER, label: 'Onder de radiator' },
+      { value: PLACEMENT.BETWEEN, label: 'Tussen de platen' },
+    ], { label: 'Plaatsing', onChange: () => redraw() }),
+    numberField(b, 'uplift', {
+      label: 'Meeropbrengst', unit: '(0–1)',
+      hint: 'Van het blad van jouw product. De app vult hier niets in: er bestaat geen onafhankelijk vastgesteld getal, en claims lopen van 22 % tot 80 %.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    el('p', { class: 'vv-sub', text: 'Conditie waarbij die opgave geldt' }),
+    numberField(b.upliftCondition, 'supply', { label: 'Aanvoer', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    numberField(b.upliftCondition, 'ret', { label: 'Retour', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    numberField(b.upliftCondition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    numberField(b, 'wattsPerFan', {
+      label: 'Opgenomen vermogen', unit: 'W per unit',
+      hint: 'Optioneel. Telt niet mee in de afgifte, maar wel in wat de installatie verbruikt.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    el('div', {}, lines),
+    button('Ventilatoren verwijderen', () => { emitter.booster = null; redraw(); }),
+  ]);
 }
 
 /** Floor heating: what it can carry, against what the room asks. */
@@ -280,15 +404,7 @@ function floorHeatingPanel(project, group, redraw) {
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('div', {}, lines),
-    button('Vervang door radiator', () => {
-      group.floorHeating = null;
-      group.emitter = {
-        watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
-        condition: { supply: 75, ret: 65, room: 20 },
-        radiatorType: null, exponentProvenance: null,
-      };
-      redraw();
-    }),
+    button('Vloerverwarming verwijderen', () => { group.floorHeating = null; redraw(); }),
   ]);
 }
 

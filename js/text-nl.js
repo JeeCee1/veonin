@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.55.0
+// Veonin — js/text-nl.js — v0.57.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -679,6 +679,31 @@ const T = {
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
+  // radiator fans ("heat boosters")
+  'booster.needFans': () => 'het aantal ventilatoren',
+  'booster.needFanLength': () => 'de lengte van \u00e9\u00e9n ventilatorunit',
+  'booster.needRadiatorLength': () => 'de lengte van de radiator',
+  'booster.needBaseOutput': () => 'de afgifte van de radiator zonder ventilatoren',
+  'booster.needLoadAndBase': () => 'de warmtevraag en de afgifte zonder ventilatoren',
+  'booster.needUplift': (p) =>
+    `de verwachte meeropbrengst in procenten. Die vult de app niet in: er bestaat geen onafhankelijk vastgesteld getal. Fabrikanten claimen ${p.claims}, en een onafhankelijke test van een ander type booster mat juist een af\u00edname. Neem een getal van het blad van jouw product en noteer bij welke conditie het geldt`,
+  'booster.needUpliftCondition': () =>
+    'de conditie waarbij de meeropbrengst is vastgesteld; een percentage zonder conditie is niet te controleren en niet over te zetten',
+  'booster.moreFanThanRadiator': (p) =>
+    `${nf(p.fans)} ventilatoren beslaan ${nf(p.covered)} mm onder een radiator van ${nf(p.radiatorLengthMm)} mm`,
+  'booster.thinCoverage': (p) =>
+    `de ventilatoren beslaan ${nf(p.percent)} % van de radiatorlengte; de meeropbrengst geldt alleen voor dat deel, de rest gedraagt zich als voorheen`,
+  'booster.upliftIsNotIndependent': (p) =>
+    `de ${nf(p.uplift)} % meeropbrengst is een opgave van de leverancier, geen onafhankelijke meting. Reken er niet mee alsof het vaststaat`,
+  'booster.upliftFromAnotherCondition': (p) =>
+    `de meeropbrengst is vastgesteld bij ${nf(p.dtClaim, 1)} K en wordt hier gebruikt bij ${nf(p.dtWork, 1)} K. Bij lagere watertemperatuur is de natuurlijke trek zwakker en voegt een ventilator relatief m\u00e9\u00e9r toe, dus dit getal ${p.direction === 'understates' ? 'onderschat' : 'overschat'} de winst hier`,
+  'booster.betweenPanelsNeedsType': () =>
+    'tussen de platen kan alleen bij een radiator met meer dan \u00e9\u00e9n plaat; bij een type 10 of 11 is er geen tussenruimte',
+  'booster.roomDependsOnFans': (p) =>
+    `zonder stroom haalt deze ruimte het niet: de radiator geeft ${nf(p.baseWatts)} W tegen een vraag van ${nf(p.loadW)} W, ${nf(p.short)} W tekort. De ventilatoren zijn dan geen aanvulling maar een voorwaarde, en een stroomstoring of een kapotte ventilator maakt de ruimte onverwarmbaar`,
+  'booster.shortEvenWithFans': (p) =>
+    `ook m\u00e9t ventilatoren blijft deze ruimte ${nf(p.short)} W tekort komen op een vraag van ${nf(p.loadW)} W`,
+
   // radiator sizing
   'sizing.needLoad': () => 'de warmtevraag van de groep',
   'sizing.needExponent': () => 'de radiatorexponent; kies een radiatortype of neem hem van het datablad',
@@ -706,6 +731,12 @@ const T = {
   'share.doesNotSumToOne': (p) => `de opgegeven verdeling voor ${p.room} telt op tot ${nf(p.total, 3)} in plaats van 1`,
   'share.partlyExplicit': (p) =>
     `voor ${p.room} is bij ${nf(p.given)} van de ${nf(p.groups)} groepen een aandeel opgegeven; geef ze allemaal of geen enkele, anders is de rest een gok`,
+  'study.floorGroupNotSizedHere': (p) =>
+    `${p.group} is vloerverwarming; die wordt niet op radiatorvermogen beoordeeld maar op wat de vloer kan dragen`,
+  'share.floorFirst': (p) =>
+    `de vloerverwarming in ${p.room} dekt ${nf(p.percent)} % van de warmtevraag over de volle ${nf(p.area, 1)} m\u00b2; de rest gaat naar de radiatoren in dezelfde ruimte`,
+  'share.floorCannotCoverRoom': (p) =>
+    `de vloer in ${p.room} draagt ${nf(p.covered)} W van de ${nf(p.load)} W en komt ${nf(p.short)} W tekort. De oppervlaktetemperatuur is de grens, dus een hogere aanvoer lost dit niet op: voeg een radiator toe of verlaag de warmtevraag`,
   'share.byNominal': (p) =>
     `de warmtevraag van ${p.room} is over ${nf(p.groups)} groepen verdeeld naar rato van hun nominale vermogen`,
   'share.splitEqually': (p) =>

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.55.0
+/* Veonin — js/project.js — v0.57.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -16,6 +16,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { maximumOutput } from './floor-heating.js';
 
 export const SCHEMA = 1;
 
@@ -551,15 +552,19 @@ export function canCompute(project) {
  * emitter, and the nominal output to work out the share. Equal is the honest
  * starting point, not a result, so it carries a finding.
  */
-export function roomShares(project) {
+export function roomShares(project, roomLoadW = null) {
   const findings = [];
   const shares = new Map(); // roomId -> Map(groupId -> fraction)
   const groups = project.groups ?? [];
 
   for (const room of project.rooms ?? []) {
     const serving = groups.filter((g) => (g.rooms ?? []).includes(room.id));
-    if (serving.length <= 1) {
-      if (serving.length === 1) shares.set(room.id, new Map([[serving[0].id, 1]]));
+    if (!serving.length) continue;
+    // One group still needs the floor check: a floor that cannot cover the
+    // room on its own is exactly the case worth saying out loud, and this
+    // short-circuit used to skip straight past it in silence.
+    if (serving.length === 1 && serving[0].floorHeating == null) {
+      shares.set(room.id, new Map([[serving[0].id, 1]]));
       continue;
     }
 
@@ -589,6 +594,48 @@ export function roomShares(project) {
 
     // The emitter IS its nominal rating: watts plus the condition it was
     // measured at. Not a bare number, and not nested under `nominal`.
+    // FLOOR HEATING FIRST. A floor covers the room up to what its surface
+    // temperature allows, over the WHOLE floor area, and radiators cover
+    // whatever is left. That is a priority, not a proportion: splitting a
+    // towel rail and a whole floor fifty-fifty, as this did before, was
+    // nowhere near right. The floor's ceiling is physical — the surface may
+    // not exceed its limit — so it is the one share that cannot be argued.
+    const floors = serving.filter((g) => g.floorHeating != null);
+    const rads = serving.filter((g) => g.floorHeating == null);
+    if (floors.length && room.area != null && room.indoorTemp != null) {
+      const loadW = roomLoadW?.get(room.id) ?? null;
+      const capacity = floors.reduce((s, g) => {
+        const max = maximumOutput({ zone: g.floorHeating.zone, indoorTemp: room.indoorTemp });
+        return max.wattsPerM2 == null ? s : s + max.wattsPerM2 * room.area;
+      }, 0);
+      if (loadW != null && capacity > 0) {
+        const covered = Math.min(capacity, loadW);
+        const floorShare = covered / loadW;
+        const entries = new Map();
+        for (const g of floors) entries.set(g.id, floorShare / floors.length);
+        const rest = 1 - floorShare;
+        if (rads.length) {
+          const ns = rads.map((g) => g.emitter?.watts ?? null);
+          const byNominal = ns.every((n) => n != null && n > 0);
+          const total = byNominal ? ns.reduce((s, n) => s + n, 0) : null;
+          rads.forEach((g, i) => entries.set(g.id, byNominal ? rest * (ns[i] / total) : rest / rads.length));
+        } else if (rest > 1e-6) {
+          findings.push({
+            code: 'share.floorCannotCoverRoom',
+            severity: SEVERITY.NOT_RECOMMENDED,
+            params: { room: who, covered: Math.round(covered), load: Math.round(loadW), short: Math.round(loadW - covered) },
+          });
+        }
+        shares.set(room.id, entries);
+        findings.push({
+          code: 'share.floorFirst',
+          severity: SEVERITY.INFORMATIONAL,
+          params: { room: who, percent: Math.round(floorShare * 100), area: room.area },
+        });
+        continue;
+      }
+    }
+
     const nominals = serving.map((g) => g.emitter?.watts ?? null);
     if (nominals.every((n) => n != null && n > 0)) {
       const total = nominals.reduce((s, n) => s + n, 0);

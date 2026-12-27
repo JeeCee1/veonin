@@ -156,5 +156,100 @@ console.log('\nevery code has Dutch text');
   }
 }
 
+// ---------------------------------------------------------------------------
+// The generic table, and floor heating taking priority over radiators.
+// Appended at v0.56.0.
+
+import { genericTable, genericHeights, genericTypes, GENERIC_SPREAD, GENERIC_CONDITION } from '../js/radiator-table.js';
+import { roomShares } from '../js/project.js';
+
+console.log('\nthe generic watts-per-metre table');
+{
+  const table = genericTable();
+  check('it covers six heights and four types', table.length === 24, `${table.length}`);
+  check('every row is marked generic, never datasheet',
+    table.every((r) => r.provenance === 'generic'));
+  check('every row carries the condition it holds at',
+    table.every((r) => r.condition === GENERIC_CONDITION));
+  check('every row carries the measured spread, so nothing reads as exact',
+    table.every((r) => r.spread === GENERIC_SPREAD));
+  check('the spread is the 3.4 % measured across four makers', near(GENERIC_SPREAD, 0.034, 1e-9));
+
+  // Output must rise with height and with type, or the table is corrupt.
+  for (const type of genericTypes()) {
+    const byHeight = genericHeights().map((h) => table.find((r) => r.type === type && r.heightMm === h).wattsPerM);
+    check(`type ${type} rises with height throughout`,
+      byHeight.every((w, i) => i === 0 || w > byHeight[i - 1]), byHeight.join(' '));
+  }
+  for (const h of genericHeights()) {
+    const byType = genericTypes().map((ty) => table.find((r) => r.type === ty && r.heightMm === h).wattsPerM);
+    check(`at ${h} mm output rises with type`,
+      byType.every((w, i) => i === 0 || w > byType[i - 1]), byType.join(' '));
+  }
+
+  // The anchor: type 22 at 600 mm is 1732 W/m, which is what Belrad's
+  // explicitly-stated 75/65/20 rating gives over its length. Two independent
+  // routes to the same watt is why the unlabelled table is read as 75/65/20.
+  check('type 22 at 600 mm is the cross-checked 1732 W/m',
+    table.find((r) => r.type === 22 && r.heightMm === 600).wattsPerM === 1732);
+  check('...which is Belrad 2771 W over 1600 mm, to the watt',
+    Math.round(2771 / 1.6) === 1732);
+
+  check('narrowing by type returns only that type',
+    genericTable({ types: [22] }).every((r) => r.type === 22));
+  check('narrowing by height returns only that height',
+    genericTable({ heights: [600] }).every((r) => r.heightMm === 600));
+
+  // A real sizing run end to end.
+  const need = requiredNominal({
+    load: 430, exponent: 1.33, working: { supply: 45, ret: 35, room: 24 }, nominalCondition: GENERIC_CONDITION,
+  });
+  const sized = proposals(need.watts, table, { nominalCondition: GENERIC_CONDITION });
+  check('a real load yields real dimensions', sized.options?.length > 0);
+  check('every proposal actually carries the load it was sized for',
+    sized.options.every((o) => (o.lengthMm / 1000) * o.wattsPerM * o.count >= need.watts));
+}
+
+console.log('\nfloor heating covers the room first, radiators take the rest');
+{
+  const base = {
+    rooms: [{ id: 'r1', name: 'Badkamer', area: 7.5, indoorTemp: 24 }],
+    groups: [
+      { id: 'fh', name: 'vloer', rooms: ['r1'], floorHeating: { zone: 'bathroom' } },
+      { id: 'rad', name: 'radiator', rooms: ['r1'], emitter: { watts: 500 } },
+    ],
+  };
+  // A bathroom floor at 24 C: limit 33 C gives dTheta 9, so 8.92 * 9^1.1
+  // per square metre over 7.5 m2 — several hundred watts more than this load.
+  const easy = roomShares(base, new Map([['r1', 400]]));
+  const easyShares = easy.shares.get('r1');
+  check('the floor takes the whole of a load it can carry', near(easyShares.get('fh'), 1, 1e-6),
+    `${easyShares.get('fh')}`);
+  check('...leaving the radiator nothing', near(easyShares.get('rad'), 0, 1e-6));
+  check('...and saying what the floor covers', easy.findings.some((f) => f.code === 'share.floorFirst'));
+
+  // A load the floor cannot carry: the remainder must go to the radiator and
+  // the two shares must still close to one.
+  const hard = roomShares(base, new Map([['r1', 5000]]));
+  const hardShares = hard.shares.get('r1');
+  check('a load past the floor is split, not refused', hardShares.get('rad') > 0);
+  check('...the shares close to exactly one',
+    near(hardShares.get('fh') + hardShares.get('rad'), 1, 1e-9));
+  check('...and the floor is capped below the whole load', hardShares.get('fh') < 1);
+
+  // No radiator and a floor that cannot cope: that is the case worth saying
+  // out loud, because a higher supply temperature will not fix it.
+  const alone = roomShares(
+    { ...base, groups: [base.groups[0]] }, new Map([['r1', 5000]]),
+  );
+  check('a floor alone that cannot cover the room is flagged',
+    alone.findings.some((f) => f.code === 'share.floorCannotCoverRoom'));
+  check('...as something to act on', alone.findings
+    .find((f) => f.code === 'share.floorCannotCoverRoom').severity === SEVERITY.NOT_RECOMMENDED);
+
+  check('share.floorFirst has text', KNOWN_CODES.includes('share.floorFirst'));
+  check('share.floorCannotCoverRoom has text', KNOWN_CODES.includes('share.floorCannotCoverRoom'));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.55.0
+/* Veonin — js/design-study.js — v0.57.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -67,7 +67,11 @@ export function supplyStudy(project, { spread = null } = {}) {
   // each group was handed the whole of it, so two radiators in one 832 W room
   // asked for 1665 W between them and nothing caught it: each group's own sum
   // was right, only the house total was not.
-  const { shares, findings: shareFindings } = roomShares(project);
+  // The split needs the room loads, because the floor's share is what it can
+  // carry OF that load, not a fraction agreed in advance.
+  const loadById = new Map((project.rooms ?? [])
+    .map((r) => [r.id, wattsByRoom.get(r.name) ?? null]));
+  const { shares, findings: shareFindings } = roomShares(project, loadById);
   findings.push(...shareFindings);
   const roomById = new Map(project.rooms.map((r) => [r.id, r]));
 
@@ -86,6 +90,13 @@ export function supplyStudy(project, { spread = null } = {}) {
       (s, r) => s + (wattsByRoom.get(r.name) ?? 0) * shareOf(shares, r.id, g.id), 0,
     );
 
+    // A floor-heating group has no radiator rating and never will. Refusing
+    // it here blocked signing for any project with underfloor heating at all
+    // — the study simply did not know the kind existed.
+    if (g.emitter == null && g.floorHeating != null) {
+      findings.push({ code: 'study.floorGroupNotSizedHere', severity: SEVERITY.INFORMATIONAL, params: { group: who } });
+      continue;
+    }
     if (g.emitter == null) {
       findings.push({ code: 'study.groupHasNoEmitter', severity: SEVERITY.NOT_PERMITTED, params: { group: who } });
       continue;

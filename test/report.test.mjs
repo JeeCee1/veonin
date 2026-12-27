@@ -12,8 +12,8 @@ import { createProject, createRoom, createGroup, COUNTRY, DELIVERABLE, VENTILATI
 import { ADJACENCY } from '../js/heatload.js';
 import { MEAN_BASIS } from '../js/emitter.js';
 import { fromKPa } from '../js/hydraulics.js';
-import { SEVERITY, PROVENANCE, KVS } from '../js/valves.js';
-import { presetTrv } from '../js/examples.js';
+import { SEVERITY, PROVENANCE, KVS, fingerprint } from '../js/valves.js';
+import { presetTrv, detentedBalancing } from '../js/examples.js';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -53,42 +53,93 @@ function completeProject() {
   return p;
 }
 
-console.log('\ndata currency: the warning can be suppressed, the date cannot');
+console.log('\ndata currency: has it CHANGED, not how old it is');
 {
-  check('the freshness window is seven days', DATA_FRESHNESS_DAYS === 7);
   const now = new Date('2026-12-27T12:00:00Z');
   check('age in days is computed from the stamp',
     near(ageInDays('2026-12-24T12:00:00Z', now), 3, 1e-9));
   check('a missing stamp gives no age', ageInDays(null, now) === null);
   check('an unparseable stamp gives no age', ageInDays('last Tuesday', now) === null);
 
-  const fresh = dataCurrency({ takenAt: '2026-12-25T12:00:00Z', rows: [] }, { now });
-  check('two days old is fresh', fresh.fresh === true && fresh.ageDays === 2);
-  check('...and raises nothing', fresh.findings.length === 0);
+  // A snapshot as the solver writes it: one row per group, each carrying a
+  // fingerprint of the rows the setting came from.
+  const snapshotOf = (valves, takenAt = '2026-01-15T12:00:00Z') => ({
+    takenAt,
+    rows: valves.map((v, i) => ({
+      group: `Groep ${i + 1}`, valveId: v.id, brand: v.brand, model: v.model, size: v.size,
+      setting: 3, kv: 0.178, xp: null, fingerprint: fingerprint(v),
+    })),
+  });
 
-  const stale = dataCurrency({ takenAt: '2026-11-01T12:00:00Z', rows: [] }, { now });
-  check('eight weeks old is not fresh', stale.fresh === false);
-  check('...and says so', codes(stale.findings).includes('report.dataMayBeOutdated'));
-  check('...informational, not a refusal: old data is still data',
-    stale.severity === SEVERITY.INFORMATIONAL);
-  check('...and the age is reported either way, fresh or stale',
-    fresh.ageDays === 2 && stale.ageDays === 56);
-  check('the stamp itself is carried, so the report can print the date',
-    stale.stamp === '2026-11-01T12:00:00Z');
+  // --- unchanged data is current, however old -----------------------------
+  const old = snapshotOf([presetTrv], '2024-03-01T12:00:00Z');   // nearly three years
+  const unchanged = dataCurrency(old, { library: [presetTrv], now });
+  check('rows that have not moved are current, even at nearly three years old',
+    unchanged.current === true);
+  check('...verified by fingerprint, not by age', unchanged.verifiedBy === 'fingerprint');
+  check('...and it says so, so nobody mistakes it for a date check',
+    codes(unchanged.findings).includes('report.valveDataUnchanged'));
+  check('...with the age still reported alongside', unchanged.ageDays > 1000);
+  check('...and no staleness warning at all',
+    !codes(unchanged.findings).includes('report.dataMayBeOutdated'));
 
-  const refreshed = dataCurrency(
-    { takenAt: '2026-11-01T12:00:00Z', rows: [] },
-    { refreshedAt: '2026-12-26T12:00:00Z', now },
-  );
-  check('pressing "load current data" makes an old snapshot fresh again',
-    refreshed.fresh === true);
-  check('...and the refresh date, not the original, is what gets printed',
-    refreshed.stamp === '2026-12-26T12:00:00Z');
+  // --- changed data is stale, however recent ------------------------------
+  const corrected = structuredClone(presetTrv);
+  corrected.rows[0].kv[3] = 0.199;                               // one value re-imported
+  const yesterday = snapshotOf([presetTrv], '2026-12-26T12:00:00Z');
+  const moved = dataCurrency(yesterday, { library: [corrected], now });
+  check('rows that changed are NOT current, even one day old', moved.current === false);
+  check('...naming which groups are affected', moved.changed.includes('Groep 1'));
+  check('...as a recommendation, since the old report is not wrong, only superseded',
+    moved.findings.find((f) => f.code === 'report.valveDataChanged').severity === SEVERITY.NOT_RECOMMENDED);
+  check('...naming the valve, so it can be found',
+    moved.findings.find((f) => f.code === 'report.valveDataChanged').params.valves[0] === 'Example Preset TRV DN 15');
+  check('an age window would have got BOTH of these backwards',
+    unchanged.ageDays > 7 && moved.ageDays <= 7);
+
+  // --- a relabelled valve is not a changed one ----------------------------
+  const relabelled = structuredClone(presetTrv);
+  relabelled.provenance = PROVENANCE.MANUAL;
+  check('correcting a label is not a data change',
+    dataCurrency(snapshotOf([presetTrv]), { library: [relabelled], now }).current === true);
+
+  // --- a valve that is gone cannot be verified ----------------------------
+  const gone = dataCurrency(snapshotOf([presetTrv]), { library: [detentedBalancing], now });
+  check('a valve no longer in the library cannot be verified', gone.current === false);
+  check('...reported as unverifiable rather than as changed',
+    codes(gone.findings).includes('report.valveNoLongerInLibrary')
+    && !codes(gone.findings).includes('report.valveDataChanged'));
+
+  // --- the fallback, and that it admits being weaker ----------------------
+  const noLibrary = dataCurrency(snapshotOf([presetTrv], '2026-12-25T12:00:00Z'), { now });
+  check('with no library to compare, it falls back to age', noLibrary.verifiedBy === 'age');
+  check('...and two days passes the window', noLibrary.fresh === true);
+  check('...but it says the check was age only, which is a weaker statement',
+    codes(noLibrary.findings).includes('report.currencyByAgeOnly'));
+  check('...naming why it could not do better',
+    noLibrary.findings.find((f) => f.code === 'report.currencyByAgeOnly').params.hasLibrary === false);
+
+  const oldNoLibrary = dataCurrency(snapshotOf([presetTrv], '2026-11-01T12:00:00Z'), { now });
+  check('eight weeks with no library to compare does warn', oldNoLibrary.fresh === false);
+  check('...on age, which is all there is', codes(oldNoLibrary.findings).includes('report.dataMayBeOutdated'));
+  check('the fallback window is seven days', DATA_FRESHNESS_DAYS === 7);
+
+  const noFingerprints = dataCurrency({ takenAt: '2026-12-25T12:00:00Z', rows: [{ group: 'A', valveId: 'x' }] }, { library: [presetTrv], now });
+  check('an older snapshot without fingerprints also falls back to age',
+    noFingerprints.verifiedBy === 'age');
+  check('...naming that reason rather than the library',
+    noFingerprints.findings.find((f) => f.code === 'report.currencyByAgeOnly').params.hasFingerprints === false);
 
   check('no snapshot at all is its own finding',
     codes(dataCurrency(null, { now }).findings).includes('report.noSnapshot'));
-  check('an undated snapshot is not treated as fresh',
-    dataCurrency({ rows: [] }, { now }).fresh === null);
+  check('an undated snapshot with nothing to compare is not called current',
+    dataCurrency({ rows: [] }, { now }).current === null);
+
+  // --- a refresh still counts in the fallback path ------------------------
+  const refreshed = dataCurrency(snapshotOf([presetTrv], '2026-11-01T12:00:00Z'), { refreshedAt: '2026-12-26T12:00:00Z', now });
+  check('pressing "load current data" makes an old snapshot fresh in the age path',
+    refreshed.fresh === true);
+  check('...and the refresh date is what gets printed', refreshed.stamp === '2026-12-26T12:00:00Z');
 }
 
 console.log('\nfindings are banded by severity');

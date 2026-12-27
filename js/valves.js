@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.2.1
+// Veonin — js/valves.js — v0.35.0
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -312,6 +312,56 @@ export function stateFor({ result, hasEdits }) {
   // check. It is unvalidated, and stays so until someone enters values.
   if (result.diagramOnly) return VALIDATION_STATE.UNVALIDATED;
   return result.allPass ? VALIDATION_STATE.VALIDATED : VALIDATION_STATE.VALIDATION_FAILED;
+}
+
+/**
+ * A stable fingerprint of the DATA a valve carries.
+ *
+ * This answers one question: are these the same rows the report was built on?
+ * It is a CHANGE DETECTOR, not a tamper seal — a 64-bit non-cryptographic hash
+ * that anyone could forge if they wanted to, which is fine, because nobody is
+ * attacking a heating calculation. What it has to be is stable: the same rows
+ * must give the same value in a browser and in Node, today and next year, with
+ * no dependency and nothing async.
+ *
+ * Only the values that change an ANSWER go in. The brand, model and size are
+ * included because a different valve is different data; a `provenance` or a
+ * `validationState` is not, because correcting a label does not change a kv.
+ */
+export function fingerprint(valve) {
+  if (valve == null) return null;
+  // Serialised explicitly rather than JSON.stringify of the whole object, so
+  // that a key added to the valve shape later cannot silently change every
+  // fingerprint and make every stored report look stale at once.
+  const parts = [
+    valve.id ?? '',
+    valve.brand ?? '',
+    valve.model ?? '',
+    valve.size ?? '',
+    valve.kvSource ?? '',
+    (valve.settings ?? []).join(','),
+    (valve.rows ?? [])
+      .map((r) => `${r.xp == null ? 'kvs' : r.xp}:${(r.kv ?? []).join(',')}`)
+      .join(';'),
+    String(valve.settingGranularity ?? ''),
+  ];
+  return hash64(parts.join('|'));
+}
+
+/**
+ * FNV-1a, 64-bit, in two 32-bit halves because JavaScript has no 64-bit
+ * integers to spare. Returns 16 lower-case hex characters.
+ */
+export function hash64(text) {
+  let h1 = 0x811c9dc5, h2 = 0x811c9dc5 ^ 0x5bf03635;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x01000193) >>> 0;
+  }
+  return (h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0'));
 }
 
 /** A sheet that publishes curves instead of a kv table. */

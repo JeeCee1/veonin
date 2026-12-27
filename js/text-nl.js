@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.34.0
+// Veonin — js/text-nl.js — v0.35.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -385,6 +385,14 @@ const T = {
   'report.noSnapshot': () => 'er is geen momentopname van de gebruikte ventielgegevens',
   'report.snapshotUndated': () =>
     'de momentopname van de ventielgegevens heeft geen bruikbare datum; die kan daarom niet op actualiteit worden beoordeeld',
+  'report.valveDataUnchanged': (p) =>
+    `de ventielgegevens achter dit rapport zijn nog precies dezelfde als in de bibliotheek${p.ageDays != null ? ` (ingelezen ${p.ageDays} ${p.ageDays === 1 ? 'dag' : 'dagen'} geleden)` : ''}. Gecontroleerd op inhoud, niet op ouderdom: ongewijzigde gegevens blijven kloppen, hoe oud ze ook zijn.`,
+  'report.valveDataChanged': (p) =>
+    `${p.count} van de ${p.of} gebruikte ventielrijen is in de bibliotheek gewijzigd sinds dit rapport is gemaakt: ${p.valves.join(', ')} (${p.groups.join(', ')}). De afgedrukte standen horen bij de oude rijen. Reken opnieuw door en vergelijk.`,
+  'report.valveNoLongerInLibrary': (p) =>
+    `${p.valves.join(', ')} zit niet meer in de bibliotheek, dus van dat ventiel is niet na te gaan of de rijen nog dezelfde zijn. Importeer het datablad opnieuw.`,
+  'report.currencyByAgeOnly': (p) =>
+    `de actualiteit van de ventielgegevens is alleen op ouderdom beoordeeld (${p.ageDays} ${p.ageDays === 1 ? 'dag' : 'dagen'})${!p.hasLibrary ? ', omdat de bibliotheek nu niet beschikbaar is om tegen te leggen' : !p.hasFingerprints ? ', omdat deze momentopname nog geen vingerafdruk van de rijen bevat' : ''}. Dat is een zwakkere uitspraak dan een inhoudelijke vergelijking: oud betekent niet gewijzigd en nieuw betekent niet ongewijzigd.`,
   'report.dataMayBeOutdated': (p) =>
     `de ventielgegevens zijn ${p.ageDays} dagen oud (${new Date(p.stamp).toLocaleDateString('nl-NL')}), meer dan de ${p.freshnessDays} dagen die hier als vers gelden. Druk op \u201cactuele gegevens laden\u201d om opnieuw in te lezen. De datum blijft hoe dan ook in het rapport staan; alleen deze waarschuwing verdwijnt.`,
   'report.noExponentForCurve': () =>

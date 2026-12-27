@@ -172,6 +172,52 @@ console.log('\na complete project produces a complete report');
   check('for own use the report is signable', r.signable === true);
 }
 
+console.log('\noptional sections appear only when the project carries them');
+{
+  const bare = buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') });
+  check('a project with none of them lists none', bare.sectionsPresent.length === 0);
+  check('...and the keys are absent, not present and empty',
+    bare.pressureMaintenance === undefined && bare.cooling === undefined
+    && bare.dhw === undefined && bare.inlineComponents === undefined);
+
+  const full = completeProject();
+  full.pressureMaintenance = { systemVolumeL: 300, maxTemperature: 70, staticHeightM: 7, safetyValveBar: 2.5 };
+  full.dhw = { buildingType: 'one-or-two-family', cylinderVolumeL: 200, pipeContentL: 4.2 };
+  full.cooling = { surface: 'floor', roomTempC: 24, relativeHumidityPercent: 60, areaM2: 20, loadW: 400 };
+  full.coldWaterRoutes = [
+    { name: 'Schacht A', sharedChase: true, heatingInsulated: true, coldWaterInsulated: true },
+    { name: 'Schacht B', sharedChase: true, heatingInsulated: false },
+  ];
+  full.inlineComponents = [{ kind: 'heat-meter', kv: 0.8 }, { kind: 'dirt-separator', kv: 5.0 }];
+  const r = buildReport(full, { now: new Date('2026-12-27T12:00:00Z') });
+
+  check('all five sections are listed when present', r.sectionsPresent.length === 5);
+
+  check('the vessel is sized at 35 litres', r.pressureMaintenance.nominalL === 35);
+  check('...with both gauge and absolute pressures',
+    r.pressureMaintenance.pressures.finalAbsolute === 3.0);
+
+  check('a two-family house is a Kleinanlage', r.dhw.systemClass === 'kleinanlage');
+  check('...so it is outside the temperature regime', r.dhw.temperatures.cylinderOutlet === null);
+  check('...but 4,2 litres of pipework still needs circulation', r.dhw.circulation.needed === true);
+
+  check('the cooling load is met at 24/60', r.cooling.adequate === true);
+
+  check('the south shaft is closed to the heating', r.coldWaterRoutes.closed.includes('Schacht B'));
+  check('...and that is a refusal in the banded findings',
+    r.findings[SEVERITY.NOT_PERMITTED].some((f) => f.code === 'dhw.coldWaterWouldWarm'));
+  check('...attributed to the route by name',
+    r.findings[SEVERITY.NOT_PERMITTED].find((f) => f.code === 'dhw.coldWaterWouldWarm').where === 'Schacht B');
+  check('...so the report is not signable', r.signable === false);
+
+  check('the components are charged at the index circuit\'s flow',
+    r.inlineComponents.group === r.balancing.indexCircuit && r.inlineComponents.dp > 0);
+  check('...which is the worst case for them', r.inlineComponents.atFlow > 0);
+
+  check('every optional finding carries a where', 
+    Object.values(r.findings).flat().every((f) => typeof f.where === 'string'));
+}
+
 console.log('\nthe deliverable decides what has to be in it');
 {
   check('own use needs three items', DELIVERABLE_ITEMS[DELIVERABLE.OWN_USE].length === 3);

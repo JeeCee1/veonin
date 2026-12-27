@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.24.0
+/* Veonin — js/project.js — v0.25.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -118,7 +118,19 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
     },
     rooms: [],
     groups: [],
-    cooling: null,               // scaffold; condensation gate lives here
+
+    /**
+     * Sections that other modules fill in. Each is null until the project has
+     * the data for it, and the report omits a null section rather than
+     * reporting it empty — an absent section and an empty one say different
+     * things, and only the second needs explaining.
+     */
+    pressureMaintenance: null,   // see pressure-maintenance.js
+    dhw: null,                   // see dhw.js
+    cooling: null,               // see cooling.js — condensation gate
+    inlineComponents: null,      // see components.js, project-wide items
+    coldWaterRoutes: null,       // see dhw.js, routes the heating may share
+
     valveSnapshot: null,         // rows actually used, stamped — see report
   };
 }

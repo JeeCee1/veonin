@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.14.0
+/* Veonin — js/report.js — v0.25.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -25,6 +25,10 @@ import { COUNTRY, DELIVERABLE, missingInputs } from './project.js';
 import { buildingHeatLoad } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, controllerParameters } from './heating-curve.js';
+import { sizeVessel, checkExistingVessel } from './pressure-maintenance.js';
+import { classify, requiredTemperatures, circulationNeeded, routesClosedToHeating } from './dhw.js';
+import { canMeetCoolingLoad } from './cooling.js';
+import { chainLoss } from './components.js';
 
 /**
  * How long a refresh of the valve library keeps the staleness warning off.
@@ -183,6 +187,56 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
     };
   })();
 
+  /**
+   * Sections that exist only when the project carries their inputs.
+   *
+   * A section the project says nothing about is left OUT of the report rather
+   * than reported as empty, because absent and empty mean different things: a
+   * project with no cooling is complete, and a project with cooling and no
+   * figures is not. Only the second needs explaining, and conflating them
+   * buries it.
+   */
+  const optional = {};
+
+  if (project.pressureMaintenance != null) {
+    const pm = project.pressureMaintenance;
+    optional.pressureMaintenance = pm.existingVesselL != null
+      ? { ...checkExistingVessel(pm.existingVesselL, pm), inputs: pm }
+      : { ...sizeVessel(pm), inputs: pm };
+  }
+
+  if (project.dhw != null) {
+    const d = project.dhw;
+    const classification = classify({ ...d, country: project.country });
+    optional.dhw = {
+      ...classification,
+      temperatures: requiredTemperatures(classification.systemClass),
+      circulation: d.pipeContentL != null ? circulationNeeded({ pipeContentL: d.pipeContentL }) : null,
+    };
+  }
+
+  if (project.coldWaterRoutes != null) {
+    optional.coldWaterRoutes = routesClosedToHeating(project.coldWaterRoutes, {
+      heatingFlowTemp: project.design.supplyDesign,
+    });
+  }
+
+  if (project.cooling != null) {
+    const c = project.cooling;
+    optional.cooling = canMeetCoolingLoad(c);
+  }
+
+  if (project.inlineComponents != null) {
+    // Charged at the index circuit's flow, which is the worst case for them.
+    const indexGroup = solved.groups.find((g) => g.isIndexCircuit);
+    optional.inlineComponents = indexGroup?.flow != null
+      ? { ...chainLoss(project.inlineComponents, indexGroup.flow), atFlow: indexGroup.flow, group: indexGroup.group }
+      : { dp: null, findings: [{ code: 'report.componentsNeedAFlow', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+
+  const optionalFindings = Object.entries(optional).flatMap(([where, section]) =>
+    (section.findings ?? []).map((f) => ({ ...f, where: f.where ?? where })));
+
   const allFindings = [
     ...missing.map((f) => ({ ...f, severity: SEVERITY.NOT_PERMITTED, where: 'inputs' })),
     ...load.findings.map((f) => ({ ...f, where: 'heatLoad' })),
@@ -192,6 +246,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
     ...curveSection.findings.map((f) => ({ ...f, where: 'curve' })),
     ...(curveSection.ltv?.findings ?? []).map((f) => ({ ...f, severity: SEVERITY.INFORMATIONAL, where: 'curve' })),
     ...(curveSection.controller?.findings ?? []).map((f) => ({ ...f, severity: SEVERITY.INFORMATIONAL, where: 'curve' })),
+    ...optionalFindings,
   ];
 
   return {
@@ -231,6 +286,9 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       snapshot: solved.snapshot,
     },
     heatingCurve: curveSection,
+    /** Present only for the sections this project actually carries. */
+    ...optional,
+    sectionsPresent: Object.keys(optional),
     deliverable: {
       kind: project.deliverable,
       required,

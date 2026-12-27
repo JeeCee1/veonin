@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.24.0
+// Veonin — js/text-nl.js — v0.25.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -280,6 +280,8 @@ const T = {
   // report
   'report.noConformityClaim': () =>
     'dit rapport claimt geen conformiteit met ISSO 51 of DIN/TS 12831-1. Die normen zijn voor dit project niet in bezit. Het is een berekening volgens de gemeenschappelijke kern van EN 12831-1 met benoemde aannames, zo opgezet dat iemand die de norm w\u00e9l heeft het kan nalopen en ondertekenen.',
+  'report.componentsNeedAFlow': () =>
+    'de inbouwdelen kunnen pas worden doorgerekend als er een maatgevende tak met een debiet is',
   'report.noSnapshot': () => 'er is geen momentopname van de gebruikte ventielgegevens',
   'report.snapshotUndated': () =>
     'de momentopname van de ventielgegevens heeft geen bruikbare datum; die kan daarom niet op actualiteit worden beoordeeld',

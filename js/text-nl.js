@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.77.0
+// Veonin — js/text-nl.js — v0.80.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -897,6 +897,18 @@ const T = {
   'danbasic.noRadiatorCrossCheck': (p) =>
     `geen enkele radiator was te kruiscontroleren (${nf(p.skipped)} overgeslagen): daarvoor zijn afmetingen, temperaturen en de ruimtetemperatuur samen nodig`,
 
+
+  // building year -> the two period tables
+  'year.missing': () => 'het bouwjaar is nog niet ingevuld',
+  'year.implausible': (p) => `${nf(p.year)} is geen plausibel bouwjaar`,
+  'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekend afwijkend niveau`,
+  'year.qualifierWins': (p) =>
+    `${p.qualifier === 'renovated' ? 'Gerenoveerd' : 'Passiefhuis'} gaat voor het bouwjaar ${nf(p.year)}. Voor de vuistregel wordt dat niveau gebruikt; startwaarden voor de constructies vult Veonin niet in, want wat een renovatie heeft gedaan is niet uit een jaartal af te leiden`,
+  'year.noLoadBand': (p) => `voor bouwjaar ${nf(p.year)} staat geen vuistregelband in de tabel`,
+  'year.noFabricBand': (p) =>
+    `voor bouwjaar ${nf(p.year)} staan geen isolatiewaarden in de tabel. Die loopt van ${nf(p.before)} tot ${nf(p.after)} en heeft een gat over 2004\u20132011. De dichtstbijzijnde periode nemen zou een gok over een gok zijn: die waarden z\u00edjn al aannames`,
+  'year.bandsResolved': (p) =>
+    `bouwjaar ${nf(p.year)} valt in de vuistregelband ${p.load} en in isolatieperiode ${p.fabric}. Twee verschillende indelingen, allebei opgezocht met hetzelfde jaar`,
 
   // thermal mass and the reheat surcharge
   'mass.roomWithoutArea': (p) => `ruimte ${p.room} heeft geen oppervlak, dus telt niet mee in de massa`,

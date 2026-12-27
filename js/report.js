@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.45.0
+/* Veonin — js/report.js — v0.80.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -34,6 +34,7 @@ import { storeyInterface } from './storeys.js';
 import { toMWS } from './hydraulics.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms } from './simplified-load.js';
+import { erasForYear } from './era-from-year.js';
 import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
@@ -326,8 +327,17 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   // area comes from the rooms rather than being entered again.
   if (project.construction != null && load.watts != null) {
     const floorAreaM2 = project.rooms.reduce((s, r) => s + (r.area ?? 0), 0);
+    /**
+     * The project stores a YEAR; the rule-of-thumb table is keyed on bands.
+     * Spreading project.construction straight in used to work because it held
+     * an `era`, and after the year replaced it the spread passed `era:
+     * undefined` — the cross-check then reported an unknown era instead of
+     * failing, which is the quiet kind of break.
+     */
+    const bands = erasForYear(project.construction.year ?? null, { qualifier: project.construction.qualifier ?? null });
+    const era = bands.load;
     optional.crossCheck = {
-      ...crossCheck({ detailedW: load.watts, floorAreaM2, ...project.construction }),
+      ...crossCheck({ detailedW: load.watts, floorAreaM2, era, specificLoad: project.construction.specificLoad ?? null }),
       perRoom: crossCheckRooms(
         // buildingHeatLoad returns { room, load: { watts } }, not { room, watts }.
         load.rooms.map((r) => ({
@@ -335,7 +345,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
           watts: r.load?.watts ?? null,
           area: project.rooms.find((x) => (x.name ?? x.id) === r.room)?.area ?? null,
         })).filter((r) => r.area != null && r.watts != null),
-        project.construction,
+        { era, specificLoad: project.construction.specificLoad ?? null },
       ),
     };
   }

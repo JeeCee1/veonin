@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.77.0
+/* Veonin — js/project.js — v0.80.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -273,7 +273,19 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * needed: the floor area is the sum of the rooms, so asking for it again
      * would create a second figure that can disagree with the first.
      */
-    construction: null,          // { era } or { specificLoad } — see simplified-load.js
+    /**
+     * When the house was built, as a YEAR, plus an optional qualifier.
+     *
+     * A year and not a period, because the two tables that need one have no
+     * boundaries in common: the rule-of-thumb bands and the fabric-default
+     * bands split the same decades differently, so neither can be derived
+     * from the other and asking for both meant asking the same question
+     * twice in two vocabularies. A year resolves both. See era-from-year.js.
+     *
+     * `{ year, qualifier }` — qualifier is 'renovated' or 'passivhaus' when
+     * the year does not describe the building, and then it wins.
+     */
+    construction: null,          // { year, qualifier } — see era-from-year.js
 
     generator: null,             // see generator.js
     pressureMaintenance: null,   // see pressure-maintenance.js

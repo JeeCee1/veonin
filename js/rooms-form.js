@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.73.0
+/* Veonin — js/rooms-form.js — v0.80.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -27,7 +27,8 @@ import {
 } from './project.js';
 import { ADJACENCY } from './heatload.js';
 import { PROVENANCE } from './valves.js';
-import { ERA_FABRIC, startingConstructions } from './era-defaults.js';
+import { startingConstructions } from './era-defaults.js';
+import { erasForYear, fabricLabel } from './era-from-year.js';
 import { t } from './text-nl.js';
 
 /**
@@ -219,22 +220,37 @@ function normTempOffer(project, room, redraw) {
 
 let lastReport = '';
 
+/**
+ * Starting values for the constructions, from the project's building year.
+ *
+ * THE PERIOD SELECT THAT USED TO BE HERE IS GONE. It asked the same question
+ * the Project tab asks, in a different vocabulary: the fabric-default periods
+ * and the rule-of-thumb periods share no boundaries, so the two selects could
+ * not be reconciled and the user had to answer twice and hope the answers
+ * agreed. The year resolves both, so this reads it instead of asking again.
+ *
+ * It refuses rather than guessing when the year falls outside what the fabric
+ * table covers — before 1965, 2004 to 2011, after 2021 — or when a qualifier
+ * says the year does not describe the building. A renovation's date says
+ * nothing about what the renovation did.
+ */
 function periodStarter(project, redraw) {
-  const select = el('select', { class: 'vf-input vf-narrow', id: 'vf-era-starter' });
-  for (const o of [{ value: '', label: '— bouwperiode —' }, ...Object.keys(ERA_FABRIC).map((v) => ({ value: v, label: v.replace(/^y/, '').replace('to', '–') }))]) {
-    select.appendChild(el('option', { value: o.value, text: o.label }));
-  }
+  const year = project.construction?.year ?? null;
+  const qualifier = project.construction?.qualifier ?? null;
+  const resolved = erasForYear(year, { qualifier });
+
   // What the last click did. A button that correctly does nothing — because
   // every code it would add is already taken — must still SAY so, or it reads
   // as broken and gets clicked again.
   const report = el('span', { class: 'vf-starter-note', role: 'status', 'aria-live': 'polite' });
 
   const apply = button('Startwaarden invullen', () => {
-    if (!select.value) {
-      report.textContent = 'Kies eerst een bouwperiode.';
+    if (resolved.fabric == null) {
+      report.textContent = resolved.findings.map((f) => t(f.code, f.params ?? {})).join(' ')
+        || 'Vul eerst het bouwjaar in op het tabblad Project.';
       return;
     }
-    const { constructions, findings } = startingConstructions(select.value);
+    const { constructions, findings } = startingConstructions(resolved.fabric);
     if (!constructions.length) {
       report.textContent = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
       return;
@@ -251,14 +267,22 @@ function periodStarter(project, redraw) {
       added.push(c.id);
     }
     lastReport = [
-      added.length ? `${added.join(', ')} toegevoegd als aanname uit ${select.value.replace(/^y/, '').replace('to', '–')}.` : null,
+      added.length ? `${added.join(', ')} toegevoegd als aanname uit ${fabricLabel(resolved.fabric)}.` : null,
       skipped.length ? `${skipped.join(', ')} bestond al en is niet overschreven — een ingevoerde waarde gaat voor een geschatte.` : null,
       added.length === 0 && skipped.length ? 'Er is dus niets veranderd.' : null,
     ].filter(Boolean).join(' ');
     redraw();
   });
+
+  // What the button will do, before it is pressed.
+  const where = resolved.fabric != null
+    ? el('span', { class: 'vf-hint', text: `uit bouwjaar ${year} → ${fabricLabel(resolved.fabric)}` })
+    : el('span', { class: 'vf-hint', text: year == null && qualifier == null
+      ? 'Vul het bouwjaar in op het tabblad Project.'
+      : resolved.findings.map((f) => t(f.code, f.params ?? {})).join(' ') });
+
   report.textContent = lastReport;
-  return el('span', { class: 'vf-starter' }, [select, apply, report]);
+  return el('span', { class: 'vf-starter' }, [apply, where, report]);
 }
 
 /**

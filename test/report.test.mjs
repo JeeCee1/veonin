@@ -379,7 +379,9 @@ console.log('\nthe cross-check runs by itself when the era is known');
 {
   const p = completeProject();
   // Two rooms of 20 m² each carrying 405 W: 810 W over 40 m² is 20,25 W/m².
-  p.construction = { era: 'after2009' };          // 30 to 45 W/m², typical 37
+  // A YEAR now, not a band: the project holds the year and the report looks
+  // it up in each table, because the two tables split the decades differently.
+  p.construction = { year: 2015 };                // -> after2009, 30 to 45 W/m²
   const r = buildReport(p, { now: new Date('2026-12-27T12:00:00Z') });
   check('the cross-check appears without being asked for',
     r.sectionsPresent.includes('crossCheck'));
@@ -392,7 +394,8 @@ console.log('\nthe cross-check runs by itself when the era is known');
   // The same building as pre-1977 construction would be absurd; as a passive
   // house the detailed figure is far too high. Either way the check fires.
   const passive = completeProject();
-  passive.construction = { era: 'passivhaus' };   // 10 to 15 W/m²
+  // A qualifier, which replaces the year rather than refining it.
+  passive.construction = { year: 2015, qualifier: 'passivhaus' };  // 10 to 15 W/m²
   check('the same building read as a passive house flags the other way',
     allCodes(buildReport(passive, { now: new Date('2026-12-27T12:00:00Z') }).findings)
       .includes('simp.detailedMuchHigher'));

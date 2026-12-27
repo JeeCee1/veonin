@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.70.0
+// Veonin — js/text-nl.js — v0.71.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -768,6 +768,29 @@ const T = {
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
+
+  // floor heating circuits
+  'circuit.needArea': () => 'het vloeroppervlak van de ruimte',
+  'circuit.needSpacing': () => 'de legafstand',
+  'circuit.needMaxLength': () => 'de maximale kringlengte',
+  'circuit.needCount': () => 'het aantal kringen',
+  'circuit.nothingLeftToLay': (p) =>
+    `er blijft geen te leggen oppervlak over: ${nf(p.uncoveredM2, 1)} m\u00b2 onbelegd van ${nf(p.areaM2, 1)} m\u00b2`,
+  'circuit.areaReduced': (p) =>
+    `${nf(p.laid, 1)} m\u00b2 belegd van ${nf(p.total, 1)} m\u00b2; ${nf(p.uncovered, 1)} m\u00b2 blijft onbelegd (vaste kasten, bad, haard)`,
+  'circuit.derived': (p) =>
+    `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m, bij ${nf(p.spacingCm)} cm legafstand en een grens van ${nf(p.maxLength)} m. Samen ${nf(p.laid)} m buis in de vloer`,
+  'circuit.countMismatch': (p) => `er zijn ${nf(p.given)} lengtes opgegeven voor ${nf(p.circuits)} kringen`,
+  'circuit.overLength': (p) =>
+    `de langste kring is ${nf(p.longest)} m en dat is over de grens van ${nf(p.maxLength)} m. Het eind van die lus blijft koud en inregelen lost dat niet op: de weerstand is te hoog geworden`,
+  'circuit.lopsided': (p) =>
+    `de kringen lopen sterk uiteen, van ${nf(p.shortest)} tot ${nf(p.longest)} m. Een verdeler knijpt alles af op de traagste kring, dus de korte kringen moeten onnodig ver dicht`,
+  'circuit.tooFew': (p) =>
+    `${nf(p.circuits)} kringen geeft ongeveer ${nf(p.perCircuit)} m per kring, over de grens van ${nf(p.maxLength)} m. Er zijn er ${nf(p.needed)} nodig`,
+  'circuit.moreThanNeeded': (p) =>
+    `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m; ${nf(p.needed)} zou volstaan. Meer kringen is geen bezwaar, alleen meer buis en meer aansluitingen`,
+  'circuit.adequate': (p) =>
+    `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m, binnen de grens van ${nf(p.maxLength)} m`,
 
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',

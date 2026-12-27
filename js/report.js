@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.25.0
+/* Veonin — js/report.js — v0.27.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -29,6 +29,7 @@ import { sizeVessel, checkExistingVessel } from './pressure-maintenance.js';
 import { classify, requiredTemperatures, circulationNeeded, routesClosedToHeating } from './dhw.js';
 import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
+import { crossCheck, crossCheckRooms } from './simplified-load.js';
 
 /**
  * How long a refresh of the valve library keeps the staleness warning off.
@@ -198,6 +199,25 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
    */
   const optional = {};
 
+  // The cross-check runs on every report that can run it, because a sanity
+  // check nobody asks for is the only kind that catches anything. The floor
+  // area comes from the rooms rather than being entered again.
+  if (project.construction != null && load.watts != null) {
+    const floorAreaM2 = project.rooms.reduce((s, r) => s + (r.area ?? 0), 0);
+    optional.crossCheck = {
+      ...crossCheck({ detailedW: load.watts, floorAreaM2, ...project.construction }),
+      perRoom: crossCheckRooms(
+        // buildingHeatLoad returns { room, load: { watts } }, not { room, watts }.
+        load.rooms.map((r) => ({
+          room: r.room,
+          watts: r.load?.watts ?? null,
+          area: project.rooms.find((x) => (x.name ?? x.id) === r.room)?.area ?? null,
+        })).filter((r) => r.area != null && r.watts != null),
+        project.construction,
+      ),
+    };
+  }
+
   if (project.pressureMaintenance != null) {
     const pm = project.pressureMaintenance;
     optional.pressureMaintenance = pm.existingVesselL != null
@@ -234,8 +254,11 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       : { dp: null, findings: [{ code: 'report.componentsNeedAFlow', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
 
-  const optionalFindings = Object.entries(optional).flatMap(([where, section]) =>
-    (section.findings ?? []).map((f) => ({ ...f, where: f.where ?? where })));
+  const optionalFindings = Object.entries(optional).flatMap(([where, section]) => [
+    ...(section.findings ?? []).map((f) => ({ ...f, where: f.where ?? where })),
+    // crossCheck nests a per-room pass whose findings would otherwise be lost.
+    ...(section.perRoom?.findings ?? []).map((f) => ({ ...f, where: f.where ?? where })),
+  ]);
 
   const allFindings = [
     ...missing.map((f) => ({ ...f, severity: SEVERITY.NOT_PERMITTED, where: 'inputs' })),

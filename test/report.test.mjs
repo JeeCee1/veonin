@@ -218,6 +218,48 @@ console.log('\noptional sections appear only when the project carries them');
     Object.values(r.findings).flat().every((f) => typeof f.where === 'string'));
 }
 
+console.log('\nthe cross-check runs by itself when the era is known');
+{
+  const p = completeProject();
+  // Two rooms of 20 m² each carrying 405 W: 810 W over 40 m² is 20,25 W/m².
+  p.construction = { era: 'after2009' };          // 30 to 45 W/m², typical 37
+  const r = buildReport(p, { now: new Date('2026-12-27T12:00:00Z') });
+  check('the cross-check appears without being asked for',
+    r.sectionsPresent.includes('crossCheck'));
+  check('20,25 W/m² against a 30 to 45 band does not agree', r.crossCheck.agree === false);
+  check('...flagged as the detailed figure being lower',
+    allCodes(r.findings).includes('simp.detailedMuchLower'));
+  check('...with the detailed W/m² computed from the rooms, not entered again',
+    near(r.crossCheck.detailedPerM2, 810 / 40, 1e-9));
+
+  // The same building as pre-1977 construction would be absurd; as a passive
+  // house the detailed figure is far too high. Either way the check fires.
+  const passive = completeProject();
+  passive.construction = { era: 'passivhaus' };   // 10 to 15 W/m²
+  check('the same building read as a passive house flags the other way',
+    allCodes(buildReport(passive, { now: new Date('2026-12-27T12:00:00Z') }).findings)
+      .includes('simp.detailedMuchHigher'));
+
+  // A stated specific load that matches puts it inside the band.
+  const agreeing = completeProject();
+  agreeing.construction = { specificLoad: 20.25 };
+  const ok = buildReport(agreeing, { now: new Date('2026-12-27T12:00:00Z') });
+  check('a matching stated W/m² agrees', ok.crossCheck.agree === true);
+  check('...and raises neither divergence finding',
+    !allCodes(ok.findings).includes('simp.detailedMuchHigher')
+    && !allCodes(ok.findings).includes('simp.detailedMuchLower'));
+  check('...and does not block signing, being a warning at worst',
+    ok.signable === true);
+
+  check('a project with no construction data gets no cross-check',
+    !buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') })
+      .sectionsPresent.includes('crossCheck'));
+
+  check('the per-room pass runs too', r.crossCheck.perRoom.rooms.length === 2);
+  check('...and its findings reach the bands rather than being lost in the nesting',
+    Object.values(r.findings).flat().some((f) => f.where === 'Kamer 1' || f.code === 'simp.roomsDiverge'));
+}
+
 console.log('\nthe deliverable decides what has to be in it');
 {
   check('own use needs three items', DELIVERABLE_ITEMS[DELIVERABLE.OWN_USE].length === 3);

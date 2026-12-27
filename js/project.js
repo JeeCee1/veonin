@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.25.0
+/* Veonin — js/project.js — v0.27.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -125,6 +125,13 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * reporting it empty — an absent section and an empty one say different
      * things, and only the second needs explaining.
      */
+    /**
+     * Construction era, for the simplified cross-check. Only the era is
+     * needed: the floor area is the sum of the rooms, so asking for it again
+     * would create a second figure that can disagree with the first.
+     */
+    construction: null,          // { era } or { specificLoad } — see simplified-load.js
+
     pressureMaintenance: null,   // see pressure-maintenance.js
     dhw: null,                   // see dhw.js
     cooling: null,               // see cooling.js — condensation gate

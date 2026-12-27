@@ -377,7 +377,15 @@ console.log('\nthe generator and the floor, reached from the report');
 
 console.log('\nthe cross-check runs by itself when the era is known');
 {
+  /**
+   * THE RULE-OF-THUMB TABLE IS GERMAN, so this section builds German
+   * projects. Until v0.81.0 it built Dutch ones and asserted that they got a
+   * cross-check — the test recorded the defect as the specification. A Dutch
+   * house from 1990 never had to meet a German 1984 standard, so comparing it
+   * against that band says nothing about the house.
+   */
   const p = completeProject();
+  p.country = 'DE';
   // Two rooms of 20 m² each carrying 405 W: 810 W over 40 m² is 20,25 W/m².
   // A YEAR now, not a band: the project holds the year and the report looks
   // it up in each table, because the two tables split the decades differently.
@@ -394,6 +402,7 @@ console.log('\nthe cross-check runs by itself when the era is known');
   // The same building as pre-1977 construction would be absurd; as a passive
   // house the detailed figure is far too high. Either way the check fires.
   const passive = completeProject();
+  passive.country = 'DE';
   // A qualifier, which replaces the year rather than refining it.
   passive.construction = { year: 2015, qualifier: 'passivhaus' };  // 10 to 15 W/m²
   check('the same building read as a passive house flags the other way',
@@ -402,6 +411,7 @@ console.log('\nthe cross-check runs by itself when the era is known');
 
   // A stated specific load that matches puts it inside the band.
   const agreeing = completeProject();
+  agreeing.country = 'DE';
   agreeing.construction = { specificLoad: 20.25 };
   const ok = buildReport(agreeing, { now: new Date('2026-12-27T12:00:00Z') });
   check('a matching stated W/m² agrees', ok.crossCheck.agree === true);
@@ -410,6 +420,14 @@ console.log('\nthe cross-check runs by itself when the era is known');
     && !allCodes(ok.findings).includes('simp.detailedMuchLower'));
   check('...and does not block signing, being a warning at worst',
     ok.signable === true);
+
+  // The defect itself, asserted so it cannot come back.
+  const dutch = completeProject();
+  dutch.country = 'NL';
+  dutch.construction = { year: 2015 };
+  const dutchReport = buildReport(dutch, { now: new Date('2026-12-27T12:00:00Z') });
+  check('a Dutch project gets NO cross-check, because the table is German',
+    dutchReport.crossCheck?.agree == null);
 
   check('a project with no construction data gets no cross-check',
     !buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') })

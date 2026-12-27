@@ -1,5 +1,5 @@
 /**
- * Veonin — js/era-from-year.js — v0.80.0
+ * Veonin — js/era-from-year.js — v0.81.0
  *
  * One building year, two tables, no second dropdown.
  *
@@ -24,6 +24,23 @@
  * "1983-1988" for the fabric. The duplication was never two questions; it was
  * one question asked twice in two incompatible vocabularies.
  *
+ * AND THE REASON THE BOUNDARIES DIFFER IS NOT TWO DOCUMENTS - IT IS TWO
+ * COUNTRIES. Jeroen asked why, and the answer is worse than a mismatch of
+ * tables. The rule-of-thumb bands are the GERMAN regulation dates: WSchV
+ * 1977, its 1984 and 1995 revisions, EnEV 2002, the 2009 tightening. The
+ * fabric table is DUTCH housing stock by build year. They split the decades
+ * differently because German and Dutch insulation rules changed in different
+ * years, which is exactly what one would expect and exactly what nobody had
+ * checked.
+ *
+ * Which means that until this version a Dutch project got a German
+ * rule-of-thumb cross-check and a German project got Dutch fabric
+ * assumptions. Both silently. So a country is now required, each table is
+ * only used for the country it describes, and the missing half is REFUSED
+ * rather than filled from the other side. That costs each project one
+ * feature, and the honest version of a cross-check that does not apply is no
+ * cross-check.
+ *
  * AND A YEAR IS NOT THE WHOLE ANSWER. "Passiefhuis" and "gerenoveerd" are not
  * periods — a 1960 house renovated in 2015 has neither 1960's fabric nor
  * 2015's, and its rule-of-thumb band is "renovated" whatever year is on the
@@ -35,8 +52,8 @@
  */
 
 import { SEVERITY } from './valves.js';
-import { SPECIFIC_LOAD } from './simplified-load.js';
-import { ERA_FABRIC } from './era-defaults.js';
+import { SPECIFIC_LOAD, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
+import { ERA_FABRIC, ERA_FABRIC_COUNTRY } from './era-defaults.js';
 
 /** Qualifiers that override the year for the rule of thumb. */
 export const QUALIFIER = Object.freeze({
@@ -93,8 +110,15 @@ export function fabricGaps() {
  * assumptions, and extrapolating an assumption produces something that reads
  * like data and is not.
  */
-export function erasForYear(year, { qualifier = null } = {}) {
+export function erasForYear(year, { qualifier = null, country = null } = {}) {
   const findings = [];
+  /**
+   * Which of the two tables may be consulted at all. A null country means
+   * neither: guessing which country a house is in from its build year is not
+   * a thing anyone should attempt.
+   */
+  const loadApplies = country != null && country === SPECIFIC_LOAD_COUNTRY;
+  const fabricApplies = country != null && country === ERA_FABRIC_COUNTRY;
   if (year == null) {
     return { load: null, fabric: null, findings: [{ code: 'year.missing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
@@ -113,19 +137,41 @@ export function erasForYear(year, { qualifier = null } = {}) {
       return { load: null, fabric: null, findings: [{ code: 'year.unknownQualifier', severity: SEVERITY.NOT_PERMITTED, params: { qualifier } }] };
     }
     return {
-      load: qualifier,
+      load: loadApplies ? qualifier : null,
       fabric: null,
       year,
       qualifier,
-      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year } }],
+      country,
+      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year } }]
+        .concat(loadApplies ? [] : [{
+          code: 'year.loadTableWrongCountry',
+          severity: SEVERITY.NOT_PERMITTED,
+          params: { country, tableCountry: SPECIFIC_LOAD_COUNTRY },
+        }]),
     };
   }
 
-  const load = bandFor(year, SPECIFIC_LOAD);
-  const fabric = bandFor(year, ERA_FABRIC);
+  const load = loadApplies ? bandFor(year, SPECIFIC_LOAD) : null;
+  const fabric = fabricApplies ? bandFor(year, ERA_FABRIC) : null;
 
-  if (load == null) findings.push({ code: 'year.noLoadBand', severity: SEVERITY.NOT_RECOMMENDED, params: { year } });
-  if (fabric == null) {
+  // A table that does not describe this country is a different refusal from a
+  // year the table has no row for, and sends the user somewhere different.
+  if (!loadApplies) {
+    findings.push({
+      code: 'year.loadTableWrongCountry',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { country, tableCountry: SPECIFIC_LOAD_COUNTRY },
+    });
+  } else if (load == null) {
+    findings.push({ code: 'year.noLoadBand', severity: SEVERITY.NOT_RECOMMENDED, params: { year } });
+  }
+  if (!fabricApplies) {
+    findings.push({
+      code: 'year.fabricTableWrongCountry',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { country, tableCountry: ERA_FABRIC_COUNTRY },
+    });
+  } else if (fabric == null) {
     const g = fabricGaps();
     findings.push({ code: 'year.noFabricBand', severity: SEVERITY.NOT_RECOMMENDED, params: { year, before: g.before, after: g.after } });
   }
@@ -137,7 +183,7 @@ export function erasForYear(year, { qualifier = null } = {}) {
     });
   }
 
-  return { load, fabric, year, qualifier: null, findings };
+  return { load, fabric, year, qualifier: null, country, findings };
 }
 
 /** A fabric key as a readable period, from its own key. */

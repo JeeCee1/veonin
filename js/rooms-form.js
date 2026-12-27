@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.80.0
+/* Veonin — js/rooms-form.js — v0.81.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -237,7 +237,7 @@ let lastReport = '';
 function periodStarter(project, redraw) {
   const year = project.construction?.year ?? null;
   const qualifier = project.construction?.qualifier ?? null;
-  const resolved = erasForYear(year, { qualifier });
+  const resolved = erasForYear(year, { qualifier, country: project.country });
 
   // What the last click did. A button that correctly does nothing — because
   // every code it would add is already taken — must still SAY so, or it reads

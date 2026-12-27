@@ -1,4 +1,4 @@
-/* Veonin — js/era-defaults.js — v0.51.0
+/* Veonin — js/era-defaults.js — v0.81.0
  * Starting insulation values from the construction period.
  *
  * WHAT THIS IS FOR
@@ -50,14 +50,26 @@ export const SURFACE_R = Object.freeze({
 /**
  * As-built insulation by construction period, Rc in m²K/W.
  *
- * Read from a published table of Dutch housing stock by build year. These are
+ * Read from a published table of DUTCH housing stock by build year. These are
  * what was BUILT in each period, not what the regulations demanded — the two
  * differ, and for a starting guess the first is the useful one.
+ *
+ * TIED TO THE NETHERLANDS, and this matters more than it looks. The periods
+ * here follow Dutch practice; the rule-of-thumb table in simplified-load.js
+ * follows the German regulation dates. That is why the two have no boundary
+ * in common and why neither can be derived from the other — they are not two
+ * views of the same thing, they are two countries. Using this table on a
+ * German house would assume Dutch building practice for it.
+ *
+ * There is no German equivalent here, and ERA_FABRIC_COUNTRY is what keeps
+ * this one from standing in for it.
  *
  * A period with no entry gets no starting values rather than the nearest
  * neighbour's: a house from a period this table does not cover is a house
  * nobody has characterised, and saying so is more useful than guessing.
  */
+export const ERA_FABRIC_COUNTRY = 'NL';
+
 export const ERA_FABRIC = Object.freeze({
   y1965to1975: { wall: 0.43, roof: 0.86, floor: 0.17 },
   y1975to1983: { wall: 1.3, roof: 1.3, floor: 0.52 },

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.80.0
+/* Veonin — js/report.js — v0.81.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -334,7 +334,12 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
      * undefined` — the cross-check then reported an unknown era instead of
      * failing, which is the quiet kind of break.
      */
-    const bands = erasForYear(project.construction.year ?? null, { qualifier: project.construction.qualifier ?? null });
+    const bands = erasForYear(project.construction.year ?? null, {
+      qualifier: project.construction.qualifier ?? null,
+      // The rule-of-thumb table is German. A Dutch project gets no cross-check
+      // rather than a German one, which is a loss and is the honest answer.
+      country: project.country,
+    });
     const era = bands.load;
     optional.crossCheck = {
       ...crossCheck({ detailedW: load.watts, floorAreaM2, era, specificLoad: project.construction.specificLoad ?? null }),

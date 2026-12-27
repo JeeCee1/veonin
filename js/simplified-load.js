@@ -1,4 +1,4 @@
-/* Veonin — js/simplified-load.js — v0.26.0
+/* Veonin — js/simplified-load.js — v0.81.0
  * The simplified heat load, and what it is actually for.
  *
  * A specific load in W/m² by construction era, multiplied by floor area. It is
@@ -24,10 +24,21 @@ import { SEVERITY, PROVENANCE } from './valves.js';
 /**
  * Specific heat load by construction era, W/m² of heated floor area.
  *
- * Handbook figures for German construction, given as ranges because that is
+ * Handbook figures for GERMAN construction, given as ranges because that is
  * how they are published and because a single number would imply a precision
  * the method does not have. Every result built on one is marked generic.
+ *
+ * THE BAND BOUNDARIES ARE THE GERMAN REGULATION DATES, which is why this
+ * table is tied to a country and cannot be used for a Dutch house: WSchV
+ * 1977 (in force 1 November 1977), its revisions of January 1984 and January
+ * 1995, EnEV 2002, and the 2009 tightening of about 30 %. A Dutch house built
+ * in 1990 did not meet a German 1984 standard and was never required to.
+ *
+ * There is no Dutch equivalent here. That is a gap, not an oversight, and
+ * SPECIFIC_LOAD_COUNTRY is what stops it being filled with this one.
  */
+export const SPECIFIC_LOAD_COUNTRY = 'DE';
+
 export const SPECIFIC_LOAD = Object.freeze({
   before1977:   { min: 150, max: 180, typical: 165, label: 'voor 1977' },
   y1977to1983:  { min: 110, max: 130, typical: 120, label: '1977–1983' },

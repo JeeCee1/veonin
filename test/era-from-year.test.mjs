@@ -35,9 +35,11 @@ console.log('\nthe two tables really do disagree, which is why this module exist
   check('neither table shares a key with the other',
     load.every((k) => !fabric.includes(k)));
   // The decisive case: one rule-of-thumb band, two fabric standards inside it.
-  const a = erasForYear(1987);
-  const b = erasForYear(1990);
-  check('1987 and 1990 share a rule-of-thumb band', a.load === b.load);
+  // Each is looked up in the country whose table it is, because the whole
+  // point is that the two tables are not about the same country.
+  const a = { load: erasForYear(1987, { country: 'DE' }).load, fabric: erasForYear(1987, { country: 'NL' }).fabric };
+  const b = { load: erasForYear(1990, { country: 'DE' }).load, fabric: erasForYear(1990, { country: 'NL' }).fabric };
+  check('1987 and 1990 share a rule-of-thumb band', a.load === b.load && a.load != null);
   check('but not a fabric period', a.fabric !== b.fabric, `${a.fabric} vs ${b.fabric}`);
 }
 
@@ -58,10 +60,10 @@ console.log('\na year resolves both tables');
     [1998, 'y1995to2001', 'y1992to2003'],
     [2019, 'after2009', 'y2015to2021'],
   ]) {
-    const r = erasForYear(year);
-    check(`${year} -> ${load} / ${fabric}`, r.load === load && r.fabric === fabric, `${r.load} / ${r.fabric}`);
+    const de = erasForYear(year, { country: 'DE' });
+    const nl = erasForYear(year, { country: 'NL' });
+    check(`${year} -> ${load} (DE) / ${fabric} (NL)`, de.load === load && nl.fabric === fabric, `${de.load} / ${nl.fabric}`);
   }
-  check('and it says what it resolved to', has(erasForYear(1987), 'year.bandsResolved'));
 }
 
 console.log('\nholes in the fabric table are refused, not filled from next door');
@@ -73,42 +75,70 @@ console.log('\nholes in the fabric table are refused, not filled from next door'
     g.gaps.length === 1 && g.gaps[0].from === 2004 && g.gaps[0].to === 2011, JSON.stringify(g.gaps));
 
   for (const year of [1960, 2007, 2024]) {
-    const r = erasForYear(year);
+    const r = erasForYear(year, { country: 'NL' });
     // The rule of thumb still works; only the fabric is missing.
     check(`${year}: no fabric, and it says so`, r.fabric === null && has(r, 'year.noFabricBand'));
-    check(`${year}: the rule of thumb still resolves`, r.load !== null);
+    // The rule of thumb is German, so a Dutch project never had one to lose.
+    check(`${year}: and the German rule of thumb is refused for a Dutch house`,
+      r.load === null && has(r, 'year.loadTableWrongCountry'));
   }
   // Extrapolating an assumption produces something that reads like data.
-  check('nothing is borrowed from the nearest period', erasForYear(1960).fabric === null);
+  check('nothing is borrowed from the nearest period', erasForYear(1960, { country: 'NL' }).fabric === null);
 }
 
 console.log('\na qualifier replaces the year and blocks the fabric defaults');
 {
-  const r = erasForYear(1960, { qualifier: QUALIFIER.RENOVATED });
+  const r = erasForYear(1960, { qualifier: QUALIFIER.RENOVATED, country: 'DE' });
   check('the rule of thumb uses the qualifier', r.load === 'renovated');
   check('the year is kept alongside it', r.year === 1960);
   // A renovation's date says nothing about what it did.
   check('no starting values are offered', r.fabric === null);
   check('and it explains why', has(r, 'year.qualifierWins'));
-  check('a passive house works the same way', erasForYear(2015, { qualifier: QUALIFIER.PASSIVHAUS }).load === 'passivhaus');
-  check('an unknown qualifier is refused', has(erasForYear(2015, { qualifier: 'nieuwbouwachtig' }), 'year.unknownQualifier'));
+  check('a passive house works the same way',
+    erasForYear(2015, { qualifier: QUALIFIER.PASSIVHAUS, country: 'DE' }).load === 'passivhaus');
+  check('an unknown qualifier is refused',
+    has(erasForYear(2015, { qualifier: 'nieuwbouwachtig', country: 'DE' }), 'year.unknownQualifier'));
 }
 
 console.log('\nbad input is refused rather than coerced');
 {
-  check('no year', has(erasForYear(null), 'year.missing'));
-  check('a year far outside anything', has(erasForYear(1500), 'year.implausible'));
-  check('a non-integer year', has(erasForYear(1987.5), 'year.implausible'));
-  check('a string is not a year', has(erasForYear('1987'), 'year.implausible'));
+  check('no year', has(erasForYear(null, { country: 'DE' }), 'year.missing'));
+  check('a year far outside anything', has(erasForYear(1500, { country: 'DE' }), 'year.implausible'));
+  check('a non-integer year', has(erasForYear(1987.5, { country: 'DE' }), 'year.implausible'));
+  check('a string is not a year', has(erasForYear('1987', { country: 'DE' }), 'year.implausible'));
+}
+
+console.log('\nneither table stands in for the other country');
+{
+  // This is the defect the module was changed for: a Dutch project used to be
+  // cross-checked against the German regulation bands, and a German project
+  // got Dutch fabric assumptions. Both silently.
+  const nl = erasForYear(1987, { country: 'NL' });
+  check('a Dutch house gets no German rule of thumb',
+    nl.load === null && has(nl, 'year.loadTableWrongCountry'));
+  check('but does get the Dutch fabric table', nl.fabric === 'y1983to1988');
+
+  const de = erasForYear(1987, { country: 'DE' });
+  check('a German house gets no Dutch fabric defaults',
+    de.fabric === null && has(de, 'year.fabricTableWrongCountry'));
+  check('but does get the German rule of thumb', de.load === 'y1984to1994');
+
+  // No country means no guessing which one it is from the year.
+  const none = erasForYear(1987);
+  check('no country, no table at all', none.load === null && none.fabric === null);
+  check('and both refusals are named',
+    has(none, 'year.loadTableWrongCountry') && has(none, 'year.fabricTableWrongCountry'));
 }
 
 console.log('\nevery code emitted here has Dutch text');
 {
   const codes = new Set();
   for (const r of [
-    erasForYear(null), erasForYear(1500), erasForYear(1987), erasForYear(1960),
-    erasForYear(2007), erasForYear(1960, { qualifier: 'renovated' }),
-    erasForYear(2015, { qualifier: 'zomaar' }),
+    erasForYear(null, { country: 'DE' }), erasForYear(1500, { country: 'DE' }),
+    erasForYear(1987, { country: 'DE' }), erasForYear(1987, { country: 'NL' }),
+    erasForYear(1987), erasForYear(1960, { country: 'NL' }), erasForYear(2007, { country: 'NL' }),
+    erasForYear(1960, { qualifier: 'renovated', country: 'DE' }),
+    erasForYear(2015, { qualifier: 'zomaar', country: 'DE' }),
   ]) for (const f of r.findings) codes.add(f.code);
   const missing = [...codes].filter((c) => !KNOWN_CODES.includes(c));
   check(`all ${codes.size} codes have text`, missing.length === 0, missing.join(', '));

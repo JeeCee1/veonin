@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.80.0
+/* Veonin — js/project-form.js — v0.81.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -359,7 +359,7 @@ function eraPanel(project) {
   const year = project.construction?.year ?? null;
   const qualifier = project.construction?.qualifier ?? null;
   if (year == null && qualifier == null) return null;
-  const r = erasForYear(year, { qualifier });
+  const r = erasForYear(year, { qualifier, country: project.country });
   const lines = r.findings.map((f) => el('p', { class: 'vf-hint', text: t(f.code, f.params ?? {}) }));
   if (r.fabric) {
     lines.push(el('p', { class: 'vf-hint', text: `Startwaarden voor de constructies komen uit ${fabricLabel(r.fabric)}.` }));

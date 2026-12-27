@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.80.0
+// Veonin — js/text-nl.js — v0.81.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -883,7 +883,7 @@ const T = {
   'danbasic.bauteilUnknown': (p) =>
     `bouwdeel “${p.element}” in ruimte ${p.room} is een naam die Veonin niet kent, dus de aangrenzing is onbekend. Niet ingevuld als “buiten”: dat is de grootste factor, dus een verkeerde gok daar maakt de warmtevraag stélselmatig te hoog terwijl het project klopt lijkt te kloppen`,
   'danbasic.bauteilGroundNotModelled': (p) =>
-    `bouwdeel “${p.element}” in ruimte ${p.room} grenst aan het aardrijk, en dat rekent Veonin nog niet. EN 12831 gebruikt daarvoor geen temperatuurfactor maar de omtrek en de maat B′; die heeft Veonin geen van beide`,
+    `bouwdeel “${p.element}” in ruimte ${p.room} grenst aan het aardrijk. Veonin rékent dat nu wel — volgens EN ISO 13370, een Europese norm die net zo goed voor Duitsland geldt als voor Nederland; de oude melding noemde EN 12831 en dat is de verkeerde norm, die gaat niet over de grond. Maar ervoor zijn het vloeroppervlak en de blootgestelde omtrek nodig, en die staan niet in een DanBasic-afdruk: vul ze bij de constructie in, dan volgt de U eruit`,
   'danbasic.elementsForUnknownRoom': (p) =>
     `er staan bouwdelen bij ruimte ${p.room}, maar die ruimte staat niet in de ruimtelijst. De afdruk spreekt zichzelf tegen`,
   'danbasic.radiatorForUnknownRoom': (p) =>
@@ -904,6 +904,10 @@ const T = {
   'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekend afwijkend niveau`,
   'year.qualifierWins': (p) =>
     `${p.qualifier === 'renovated' ? 'Gerenoveerd' : 'Passiefhuis'} gaat voor het bouwjaar ${nf(p.year)}. Voor de vuistregel wordt dat niveau gebruikt; startwaarden voor de constructies vult Veonin niet in, want wat een renovatie heeft gedaan is niet uit een jaartal af te leiden`,
+  'year.loadTableWrongCountry': (p) =>
+    `de vuistregeltabel beschrijft ${p.tableCountry === 'DE' ? 'Du\u00edtse' : 'Nederlandse'} bouw${p.country == null ? ', en er is nog geen land gekozen' : ` en dit project staat in ${p.country === 'NL' ? 'Nederland' : 'Duitsland'}`}. De banden erin zijn de Duitse regelgevingsstappen \u2014 WSchV 1977, 1984 en 1995, EnEV 2002 en 2009 \u2014 en een Nederlands huis uit 1990 voldeed nooit aan een Duitse eis uit 1984. Er is geen Nederlandse tegenhanger in deze app, dus er komt hier geen vuistregelcontrole. Dat is beter dan een controle die niet over dit huis gaat`,
+  'year.fabricTableWrongCountry': (p) =>
+    `de isolatietabel beschrijft ${p.tableCountry === 'NL' ? 'Nederlandse' : 'Duitse'} woningvoorraad${p.country == null ? ', en er is nog geen land gekozen' : ` en dit project staat in ${p.country === 'NL' ? 'Nederland' : 'Duitsland'}`}. Er is geen Duitse tegenhanger in deze app, dus Veonin vult hier geen startwaarden in. Een Nederlandse tabel op een Duits huis loslaten zou Nederlandse bouwpraktijk veronderstellen die er niet was`,
   'year.noLoadBand': (p) => `voor bouwjaar ${nf(p.year)} staat geen vuistregelband in de tabel`,
   'year.noFabricBand': (p) =>
     `voor bouwjaar ${nf(p.year)} staan geen isolatiewaarden in de tabel. Die loopt van ${nf(p.before)} tot ${nf(p.after)} en heeft een gat over 2004\u20132011. De dichtstbijzijnde periode nemen zou een gok over een gok zijn: die waarden z\u00edjn al aannames`,
@@ -954,6 +958,26 @@ const T = {
     `${p.what} = ${nf(p.value)} valt buiten de richtwaarden ${nf(p.min)}\u2013${nf(p.max)} voor dit type. Veonin verandert er niets aan; vaak is het de verkeerde rij in plaats van een bijzonder product`,
   'win.glazingSwap': (p) =>
     `alleen het glas vervangen (Ug ${nf(p.glassWas)} \u2192 ${nf(p.glassNow)}) brengt Uw van ${nf(p.was)} naar ${nf(p.now)}: ${nf(p.improvement)} % beter. Minder dan het glas zelf verbetert, want kozijn en afstandhouder blijven zoals ze waren`,
+
+  // ground contact, per EN ISO 13370
+  'ground.needArea': () => 'het vloeroppervlak ontbreekt',
+  'ground.needPerimeter': () => 'de blootgestelde omtrek ontbreekt: de lengte van de gevel die aan buiten grenst, dus zonder bouwmuren',
+  'ground.needWallThickness': () => 'de dikte van de omringende muren ontbreekt',
+  'ground.needFloorR': () => 'de warmteweerstand van de vloeropbouw zelf ontbreekt, zonder overgangsweerstanden',
+  'ground.needSoil': () => 'de warmtegeleiding van de grond ontbreekt',
+  'ground.perimeterImplausiblyLong': (p) =>
+    `een blootgestelde omtrek van ${nf(p.perimeter)} m bij ${nf(p.area)} m\u00b2 is erg lang \u2014 een compacte vorm van dat oppervlak heeft ${nf(p.compact)} m. Kan kloppen bij een lange smalle vloer, maar vaker staan oppervlak en omtrek in elkaars veld`,
+  'ground.computed': (p) =>
+    `U = ${nf(p.u)} W/m\u00b2K via EN ISO 13370: karakteristieke maat B\u2032 = ${nf(p.b)} m, equivalente dikte ${nf(p.dt)} m, \u03bb grond ${nf(p.lambda)}. Dezelfde vloeropbouw geeft in een tussenwoning een veel lagere U dan vrijstaand, want de warmte moet verder door de grond`,
+  'ground.soilAssumed': (p) =>
+    `gerekend met \u03bb = ${nf(p.lambda)} W/(m\u00b7K) voor de grond. Dat is de standaardwaarde uit de norm voor als niemand heeft gegraven; zand of grind, klei en massief gesteente lopen van 1,5 tot 3,5`,
+  'ground.noRoomsOnStorey': (p) => `er staan geen ruimten op verdieping ${p.storeyId ?? '?'}`,
+  'ground.roomWithoutHeight': (p) => `ruimte ${p.room} heeft geen hoogte, dus de gevellengte is er niet uit af te leiden`,
+  'ground.noOutdoorWalls': () => 'geen enkele wand is als buitenwand gemarkeerd, dus er is geen blootgestelde omtrek',
+  'ground.perimeterDerived': (p) =>
+    `blootgestelde omtrek ${nf(p.perimeter)} m, afgeleid uit ${nf(p.walls)} buitenwanden (oppervlak gedeeld door verdiepingshoogte). Niet gevraagd en niet uit een gebouwtype geraden: dat laatste zou een gok naar deze lengte zijn. Ramen en deuren tellen niet apart, want ze zitten in een wand waarvan het oppervlak die gevel al dekt`,
+  'ground.whatIsNotModelled': () =>
+    'niet meegerekend: randisolatie (maakt het gunstiger), stromend grondwater (ongunstiger), kruipruimtevloeren en verwarmde kelders (andere gevallen), en het jaarlijks peri\u00f3dieke deel dat over energieverbruik gaat in plaats van over ontwerpvermogen',
 
   // construction build-ups
   'layer.unknownKind': (p) =>
@@ -1046,23 +1070,6 @@ const T = {
     `de warmtevraag van ${p.room} is gelijk over ${nf(p.groups)} groepen verdeeld, omdat nog geen enkele afgifte een nominaal vermogen heeft. Dat is een startpunt, geen uitkomst: geef de afmetingen op of leg het aandeel zelf vast`,
 
   // computed design outdoor temperature
-  'climate.seriesTooShort': (p) => `${nf(p.days)} dagen is te weinig om tweedaagse gemiddelden uit te halen`,
-  'climate.needSeriesLength': () =>
-    'geef op hoeveel jaar de reeks beslaat; dat wordt niet uit de data afgeleid, want een reeks met gaten beslaat minder dan zijn spanne suggereert',
-  'climate.noUsablePairs': () => 'geen enkel aaneengesloten dagpaar in de reeks',
-  'climate.seriesTooShortForRate': (p) => `${nf(p.years)} jaar is te kort voor \u00e9\u00e9n voorval per twee jaar`,
-  'climate.fewerOccurrencesThanAsked': (p) =>
-    `slechts ${nf(p.found)} losse koudeperioden gevonden waar er ${nf(p.wanted)} verwacht werden; de uitkomst leunt dus op minder dan de regel vraagt`,
-  'climate.shorterThanTwentyYears': (p) =>
-    `de reeks beslaat ${nf(p.years)} jaar in plaats van twintig; het aantal voorvallen is evenredig meegeschaald, maar een kortere reeks vangt minder uitschieters`,
-  'climate.notTheNormFigure': (p) =>
-    `dit is berekend uit meetdata volgens de gepubliceerde definitie (telwijze: ${p.counting}), niet de Norm-Au\u00dfentemperatuur zelf. De norm hanteert eigen referentieperioden, stations en interpolatie. Voor een eigen ontwerp bruikbaar; voor een formulier dat de normwaarde vraagt niet`,
-  'climate.paddedWithMildWeather': (p) =>
-    `de koudste gevonden periode is ${nf(p.coldest, 1)} \u00b0C maar de uitkomst is ${nf(p.answer, 1)} \u00b0C: het vereiste aantal voorvallen wordt aangevuld met weer dat niet koud is. De uitkomst zegt dan vooral hoe z\u00e9ldzaam kou hier is, en dat is niet wat iemand bij 'ontwerpbuitentemperatuur' verwacht`,
-  'climate.countingMatters': (p) =>
-    `de twee telwijzen schelen ${nf(p.spread, 1)} K. De reeks wordt dus gedomineerd door enkele lange vorstperioden, en de keuze doet meer dan de data`,
-  'climate.countingBarelyMatters': (p) =>
-    `de twee telwijzen schelen ${nf(p.spread, 1)} K, dus de keuze maakt hier weinig uit`,
 
   // design study
   'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',

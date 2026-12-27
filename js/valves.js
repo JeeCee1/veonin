@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.35.0
+// Veonin — js/valves.js — v0.36.0
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.

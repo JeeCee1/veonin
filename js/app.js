@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.1.6
+/* Veonin — js/app.js — v0.36.0
  * Scaffold bootstrap. Calculates nothing yet: its job is to prove the
  * awkward parts early — service worker scope on a GitHub Pages project
  * site, offline reload, an IndexedDB round-trip, and the tooltip component.
@@ -11,6 +11,10 @@ import { mountValveView } from './valve-view.js';
 import { EXAMPLE_VALVES } from './examples.js';
 import { selfTest } from './storage.js';
 import { attachTooltip } from './tooltip.js';
+import { mountResultsView } from './results-view.js';
+import { mountStatusStrip } from './status-strip.js';
+import { demoProject } from './demo-project.js';
+import { buildReport } from './report.js';
 
 const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
 
@@ -80,6 +84,7 @@ function demoTooltips() {
 }
 
 showVersion();
+showDemoReport();
 demoTooltips();
 mountValves();
 registerWorker();
@@ -92,5 +97,25 @@ function mountValves() {
     mountValveView(EXAMPLE_VALVES, root);
   } catch (err) {
     root.textContent = `Kon de bibliotheek niet tonen: ${err.message}`;
+  }
+}
+
+/**
+ * Render the worked example. Both the strip and the report read the SAME
+ * report object, so the two cannot disagree about how complete the project is.
+ */
+function showDemoReport() {
+  const results = document.getElementById('results-view');
+  const strip = document.getElementById('status-strip');
+  if (!results && !strip) return;
+  try {
+    const report = buildReport(demoProject(), {
+      library: EXAMPLE_VALVES,
+      refreshedAt: new Date().toISOString(),
+    });
+    if (strip) mountStatusStrip(report, strip);
+    if (results) mountResultsView(report, results);
+  } catch (err) {
+    if (results) results.textContent = `Kon het voorbeeldrapport niet tonen: ${err.message}`;
   }
 }

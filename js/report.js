@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.35.0
+/* Veonin — js/report.js — v0.36.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.81.0
+/* Veonin — js/report.js — v0.83.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -578,6 +578,15 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         ventilation: r.load.ventilation?.watts ?? null,
         reheat: r.load.reheat?.watts ?? null,
         governedBy: r.load.ventilation?.governedBy ?? null,
+        /**
+         * The separate post ISSO 51 asks for, carried through so a Dutch
+         * reader sees it. Deliberately NOT added to `watts`: whether it lands
+         * on the emitters depends on the ventilation system, not the room.
+         * Null in Germany, where the flow is already inside the load.
+         */
+        ventilationAirHeating: r.load.ventilationAirHeating?.watts ?? null,
+        ventilationAirHeatingNote: r.load.ventilationAirHeating?.alreadyInLoad === true
+          ? 'alreadyInLoad' : null,
         /**
          * The per-element breakdown, carried through rather than summarised.
          * This is what makes a room checkable: which wall, how big, at what U,

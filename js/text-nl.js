@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.82.0
+// Veonin — js/text-nl.js — v0.83.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -964,6 +964,15 @@ const T = {
   'vent.noCountry': () =>
     'zonder land is er geen hygi\u00ebnische ventilatie-eis te kiezen. Duitsland geeft een luchtwisseling per uur die het volume vermenigvuldigt, Nederland een volumestroom in dm\u00b3/s die dat grotendeels niet doet \u2014 dat zijn twee verschillende grootheden, geen twee getallen',
   'vent.nlNoRequirement': (p) => `voor ruimtetype \u201c${p.type}\u201d stelt het Bbl geen ventilatie-eis`,
+  'vent.airHeatingNeedsTemperatures': () => 'voor de ventilatiepost zijn de binnen- en ontwerpbuitentemperatuur nodig',
+  'vent.airHeatingAlreadyInLoad': (p) =>
+    `in ${p.country === 'DE' ? 'Duitsland' : 'dit land'} zit het hygi\u00ebnische debiet al in de warmteverliesberekening zelf, dus een aparte ventilatiepost zou dubbel tellen`,
+  'vent.airHeatingComputed': (p) =>
+    `ventilatielucht opwarmen: ${nf(p.watts)} W bij ${nf(p.capacity)} m\u00b3/h en ${nf(p.recovery)} % warmteterugwinning. Aparte post, niet opgeteld bij het warmteverlies \u2014 of die op de afgifte-elementen landt hangt van het syst\u00e9\u00e9m af, niet van de ruimte`,
+  'vent.airHeatingNoRecoveryGiven': (p) =>
+    `ventilatielucht opwarmen: ${nf(p.watts)} W bij ${nf(p.capacity)} m\u00b3/h, gerekend z\u00f3nder warmteterugwinning omdat er geen rendement is opgegeven. Dat is het ongunstigste geval; met gebalanceerde ventilatie en WTW blijft er veel minder van over, en dat is juist waarom de norm deze post buiten de ruimtelast houdt`,
+  'vent.nlCapacityNotInLoad': (p) =>
+    `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
   'vent.nlCapacityNotDesignFlow': () =>
     'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
 

@@ -30,11 +30,14 @@ const check = (n, ok, d = '') => {
 };
 
 function project({ emitterWatts = 1500, supply = 55, ret = 45 } = {}) {
-  const p = createProject({ name: 'T', country: COUNTRY.NL });
+  // German, because the band this suite checks is reached by an undersized
+  // emitter, and a Dutch load — which carries no ventilation air — leaves
+  // these emitters ample.
+  const p = createProject({ name: 'T', country: COUNTRY.DE });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
     airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
-    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
+    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: supply, returnDesign: ret,
   });

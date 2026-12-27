@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.82.0
+/* Veonin — js/project.js — v0.83.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -183,16 +183,43 @@ export function hygienicFlow(room, { country = null } = {}) {
     const rule = NL_VENTILATION_CAPACITY.byRoomType[room.type];
     if (rule === null) return { flowM3H: 0, basis: 'none', findings: [{ code: 'vent.nlNoRequirement', severity: SEVERITY.INFORMATIONAL, params: { type: room.type } }] };
     if (rule == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
-    if (rule.fixed != null) {
-      return { flowM3H: rule.fixed * DM3S_TO_M3H, dm3s: rule.fixed, basis: 'fixed', findings: [{ code: NL_VENTILATION_CAPACITY.source.noteCode, params: {} }] };
+    /**
+     * THE DUTCH CAPACITY DOES NOT ENTER THE HEAT LOAD, and getting that wrong
+     * in v0.82.0 produced a 45 % gap between a Dutch and a German reading of
+     * one house. Jeroen's objection was the right one: physics does not
+     * change at a border, so a gap that size is a method error, not a norm
+     * difference. It was two errors pointing the same way.
+     *
+     * First, these figures are the MAXIMUM the installation must be able to
+     * deliver, not the flow assumed during design conditions. Converted:
+     * 0.7 dm³/s per m² at 2.6 m is about 0.97 air changes an hour against the
+     * German design figure of 0.5 — roughly double, which is exactly what a
+     * system sized to purge looks like.
+     *
+     * Second, and bigger: ISSO 51 does not put ventilation air in the heat
+     * load at all. The load is transmission plus INFILTRATION, with a
+     * reduction factor, and the heat needed to warm ventilation air is a
+     * SEPARATE post. EN 12831 puts the hygienic flow inside the load. Using
+     * the German structure on a Dutch project double-counts by construction.
+     *
+     * So for the load the hygienic contribution is zero here and infiltration
+     * governs, which is what ISSO 51 does. The capacity is still returned, as
+     * `capacityM3H`, for the separate post and for checking an installation
+     * against the regulation — it is simply not added to the load.
+     */
+    const dm3s = rule.fixed != null
+      ? rule.fixed
+      : (room.area == null ? null : Math.max(rule.perM2 * room.area, rule.minimum));
+    if (dm3s == null) {
+      return { flowM3H: null, findings: [{ code: 'need.roomArea', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
     }
-    if (room.area == null) return { flowM3H: null, findings: [{ code: 'need.roomArea', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
-    const dm3s = Math.max(rule.perM2 * room.area, rule.minimum);
     return {
-      flowM3H: dm3s * DM3S_TO_M3H,
+      flowM3H: 0,
+      capacityM3H: dm3s * DM3S_TO_M3H,
       dm3s,
-      basis: dm3s === rule.minimum ? 'minimum' : 'perArea',
-      findings: [{ code: NL_VENTILATION_CAPACITY.source.noteCode, params: {} }],
+      basis: rule.fixed != null ? 'fixed' : (dm3s === rule.minimum ? 'minimum' : 'perArea'),
+      inLoad: false,
+      findings: [{ code: 'vent.nlCapacityNotInLoad', severity: SEVERITY.NOT_RECOMMENDED, params: { dm3s, capacity: Math.round(dm3s * DM3S_TO_M3H) } }],
     };
   }
   return { flowM3H: null, findings: [{ code: 'vent.noCountry', severity: SEVERITY.NOT_PERMITTED, params: { country } }] };

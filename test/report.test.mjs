@@ -191,23 +191,31 @@ console.log('\na complete project produces a complete report');
    * rule. Re-derived by hand rather than read off the output:
    *
    *   room 20 m², 2.5 m high, 50 m³, 20 °C against -10 °C
-   *   infiltration  2 * 50 * 2.4 * 0.03 * 1.0   =   7.2 m³/h
-   *   NL hygienic   max(0.7 * 20, 7) = 14 dm³/s =  50.4 m³/h  <- governs
-   *   ventilation   0.34 * 50.4 * 30            = 514.08 W
+   *   infiltration  2 * 50 * 2.4 * 0.03 * 1.0   =   7.2 m³/h  <- all of it
+   *   ventilation   0.34 * 7.2 * 30             =  73.44 W
    *   transmission                               = 150 W
    *
-   * The 255 W this replaces was the GERMAN figure: 0.5 /h over 50 m³ is
-   * 25 m³/h, less than half. That gap is the defect, not a tolerance.
+   * ISSO 51 keeps ventilation AIR out of the load: transmission plus
+   * infiltration, with the air heating as a post of its own. So the hygienic
+   * flow contributes nothing here, and the Bbl capacity appears as that
+   * separate post instead.
+   *
+   * Two earlier figures this replaces: 405 W per room was the GERMAN reading
+   * (0.5 /h over 50 m³ inside the load), and 664 W was v0.82.0 putting the
+   * Dutch maximum CAPACITY inside the German structure, which double-counted.
    */
-  const roomW = 150 + 0.34 * 50.4 * 30;
-  check('the building load is 1328,16 W over two Dutch rooms',
+  const roomW = 150 + 0.34 * 7.2 * 30;
+  check('the building load is 446,88 W over two Dutch rooms',
     near(r.heatLoad.watts, 2 * roomW, 1e-9), String(r.heatLoad.watts));
+  check('...with the ventilation air as a separate post, not summed in',
+    r.heatLoad.rooms[0].ventilationAirHeating > 0);
   check('each room is broken into its three terms',
     near(r.heatLoad.rooms[0].transmission, 150, 1e-9)
-    && near(r.heatLoad.rooms[0].ventilation, 0.34 * 50.4 * 30, 1e-9)
+    && near(r.heatLoad.rooms[0].ventilation, 0.34 * 7.2 * 30, 1e-9)
     && r.heatLoad.rooms[0].reheat === 0);
+  // Infiltration, now the hygienic flow contributes nothing to a Dutch load.
   check('...and says which flow governed its ventilation',
-    r.heatLoad.rooms[0].governedBy === 'hygienic');
+    r.heatLoad.rooms[0].governedBy === 'infiltration');
   check('the worst provenance in the load is reported as generic',
     r.heatLoad.worstProvenance === PROVENANCE.GENERIC);
   /**
@@ -218,7 +226,7 @@ console.log('\na complete project produces a complete report');
    * what changed is which number came from where.
    */
   check('the national ventilation caveat reaches the report',
-    r.heatLoad.rooms[0].notes.some((n) => n.code === 'vent.nlCapacityNotDesignFlow'));
+    r.heatLoad.rooms[0].notes.some((n) => n.code === 'vent.nlCapacityNotInLoad'));
   check('...and the German one does not, since the German sheet is not used',
     !r.heatLoad.rooms[0].notes.some((n) => n.code === 'source.withdrawnUnverified'));
 
@@ -228,7 +236,8 @@ console.log('\na complete project produces a complete report');
   // Angeren is Dutch, so its ventilation flow and therefore its circuit flows
   // went up in v0.82.0; the head follows. 8.165 was the German reading.
   check('the pump head is reported in kPa for a human',
-    near(r.balancing.headKPa, 8.454, 0.01), String(r.balancing.headKPa));
+    // Follows the Dutch load, which fell when ventilation air left it.
+    near(r.balancing.headKPa, 8.051, 0.01), String(r.balancing.headKPa));
   check('the valve snapshot rides along', r.balancing.snapshot.rows.length === 2);
 
   check('the heating curve was produced', r.heatingCurve.points.length > 0);

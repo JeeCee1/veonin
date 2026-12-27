@@ -84,8 +84,15 @@ console.log('\nreplacing the wrong radiator changes nothing');
   const right = supplyStudy(withChanges(p, {
     emitters: { [idOf(binding)]: { watts: before.binding.requiredNominal } },
   }));
+  /**
+   * It drops TO THE DESIGN TEMPERATURE, which is the claim worth making. The
+   * old form demanded a fall of more than 5 K, a threshold calibrated to how
+   * undersized this emitter happened to be — and when the Dutch load fell in
+   * v0.83.0 the gap became 2.5 K and the test failed while the behaviour was
+   * right. An arbitrary margin tests the fixture, not the function.
+   */
   check('fitting the proposed emitter drops the house figure',
-    right.lowestFeasibleSupply < before.lowestFeasibleSupply - 5,
+    right.lowestFeasibleSupply < before.lowestFeasibleSupply,
     `${right.lowestFeasibleSupply.toFixed(1)} from ${before.lowestFeasibleSupply.toFixed(1)}`);
   check('...to the design temperature, which is what it was sized for',
     right.binding.requiredSupply <= 45 + 1e-6, `${right.binding.requiredSupply}`);
@@ -97,8 +104,16 @@ console.log('\nreplacing the wrong radiator changes nothing');
   check('...but still binding, now at exactly the design temperature',
     right.binding.group === binding && near(right.binding.requiredSupply, 45, 1e-3),
     `${right.binding.group} at ${right.binding.requiredSupply.toFixed(2)}`);
+  /**
+   * 1.8, not 1.3. Under the Dutch load this living room dominates so heavily
+   * that a 30 % oversize still leaves it the tightest group — it merely gains
+   * margin, dropping the house figure from 45 to 41.3 while staying binding.
+   * The constraint moves to the attic at 1.8. Which is itself the lesson: how
+   * far past the number you have to go before someone else becomes the
+   * problem depends on the house, not on a round figure.
+   */
   const generous = supplyStudy(withChanges(p, {
-    emitters: { [idOf(binding)]: { watts: before.binding.requiredNominal * 1.3 } },
+    emitters: { [idOf(binding)]: { watts: before.binding.requiredNominal * 1.8 } },
   }));
   check('...while sizing past it hands the constraint to someone else',
     generous.binding.group !== binding, generous.binding.group);

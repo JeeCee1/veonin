@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.82.0
+/* Veonin — js/heatload.js — v0.83.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -217,6 +217,45 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
   };
 }
 
+/**
+ * The heat needed to warm incoming ventilation air, as a post of its own.
+ *
+ * Reported for every country but only MEANINGFUL where the hygienic flow was
+ * kept out of the load — the Netherlands. In Germany it is already inside
+ * Φ_HL and repeating it here would invite double-counting, so it says so.
+ *
+ * `recovery` is the heat-recovery efficiency of the ventilation system, 0 for
+ * none. It is not assumed: with no value the post is given at full flow, the
+ * worst case, and flagged.
+ */
+export function ventilationAirHeating(room, { country = null, outdoorDesignTemp = null, ventilationRecovery = null } = {}) {
+  if (room?.indoorTemp == null || outdoorDesignTemp == null) {
+    return { watts: null, findings: [{ code: 'vent.airHeatingNeedsTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  const got = hygienicFlow(room, { country });
+  const capacity = got.capacityM3H ?? got.flowM3H ?? null;
+  if (capacity == null) return { watts: null, findings: got.findings };
+  if (got.inLoad !== false) {
+    return {
+      watts: null,
+      alreadyInLoad: true,
+      findings: [{ code: 'vent.airHeatingAlreadyInLoad', severity: SEVERITY.INFORMATIONAL, params: { country } }],
+    };
+  }
+  const eta = ventilationRecovery ?? 0;
+  const watts = AIR_HEAT_CAPACITY * capacity * (room.indoorTemp - outdoorDesignTemp) * (1 - eta);
+  return {
+    watts,
+    capacityM3H: capacity,
+    recovery: eta,
+    findings: [{
+      code: ventilationRecovery == null ? 'vent.airHeatingNoRecoveryGiven' : 'vent.airHeatingComputed',
+      severity: ventilationRecovery == null ? SEVERITY.NOT_RECOMMENDED : SEVERITY.INFORMATIONAL,
+      params: { watts: Math.round(watts), capacity: Math.round(capacity), recovery: Math.round(eta * 100) },
+    }],
+  };
+}
+
 /** Φ_V,i = 0,34 · V̇ · (θ_int,i − θ_e) */
 export function ventilationLoss(room, design) {
   const f = ventilationFlow(room, design);
@@ -273,8 +312,24 @@ export function roomHeatLoad(room, design) {
   if (t.watts == null || v.watts == null || r.watts == null) {
     return { watts: null, transmission: t, ventilation: v, reheat: r, findings, basis: [], notes: [] };
   }
+  /**
+   * The separate post ISSO 51 asks for, reported beside the load and never
+   * summed into it.
+   *
+   * WITHOUT THIS THE DUTCH NUMBER IS DANGEROUS IN THE OTHER DIRECTION.
+   * Excluding ventilation air from the load is what ISSO does, but a reader
+   * who sees only the load would size emitters for transmission and
+   * infiltration alone. So the post is computed and shown; it is simply not
+   * added, because whether it lands on the emitters at all depends on the
+   * SYSTEM rather than the room — balanced ventilation with heat recovery
+   * pre-warms the air and leaves little of it, which is precisely why the
+   * standard keeps it out of a per-room load.
+   */
+  const airHeating = ventilationAirHeating(room, design);
+
   return {
     watts: t.watts + v.watts + r.watts,
+    ventilationAirHeating: airHeating,
     transmission: t,
     ventilation: v,
     reheat: r,

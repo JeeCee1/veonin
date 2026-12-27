@@ -53,24 +53,33 @@ console.log('\nthe two rules are different quantities, not different numbers');
 {
   const deBath = hygienicFlow(bath, { country: COUNTRY.DE });
   const nlBath = hygienicFlow(bath, { country: COUNTRY.NL });
-  // 1.5 /h over 18.75 m³ against a fixed 14 dm³/s.
-  check('Germany scales with volume', near(deBath.flowM3H, 1.5 * 7.5 * 2.5) && deBath.basis === 'rate');
-  check('the Netherlands does not', near(nlBath.flowM3H, 14 * DM3S_TO_M3H) && nlBath.basis === 'fixed');
-  check('and they are nearly twice apart', nlBath.flowM3H / deBath.flowM3H > 1.7);
+  // 1.5 /h over 18.75 m³, inside the load.
+  check('Germany scales with volume, in the load',
+    near(deBath.flowM3H, 1.5 * 7.5 * 2.5) && deBath.basis === 'rate');
 
-  // The small wet rooms are where it is worst, because a fixed flow does not
-  // shrink with the room.
-  const deWc = hygienicFlow(wc, { country: COUNTRY.DE });
-  const nlWc = hygienicFlow(wc, { country: COUNTRY.NL });
-  check('a toilet is more than four times apart', nlWc.flowM3H / deWc.flowM3H > 4,
-    (nlWc.flowM3H / deWc.flowM3H).toFixed(2));
+  /**
+   * THE DUTCH FLOW IS ZERO IN THE LOAD, and this assertion is the correction
+   * of v0.82.0. ISSO 51 keeps ventilation air out of the heat load entirely —
+   * transmission plus infiltration, with the air heating as a separate post —
+   * while EN 12831 puts the hygienic flow inside it. Using the German
+   * structure with the Dutch CAPACITY produced a 45 % gap between two
+   * readings of one house, which is a method error, not a norm difference.
+   */
+  check('the Netherlands contributes nothing to the load', nlBath.flowM3H === 0);
+  check('but the capacity is still reported', near(nlBath.capacityM3H, 14 * DM3S_TO_M3H));
+  check('and marked as not being in the load', nlBath.inLoad === false);
 
-  // Halving the room halves the German figure and leaves the Dutch one alone.
+  // The fixed figures do not shrink with the room, which is why they are a
+  // capacity and not a rate.
   const smallBath = createRoom({ id: 'b2', name: 'Klein bad', type: 'bathWithWindow', area: 3.75, height: 2.5 });
   check('halving the room halves the German flow',
     near(hygienicFlow(smallBath, { country: COUNTRY.DE }).flowM3H, deBath.flowM3H / 2));
-  check('and leaves the Dutch flow untouched',
-    near(hygienicFlow(smallBath, { country: COUNTRY.NL }).flowM3H, nlBath.flowM3H));
+  check('and leaves the Dutch capacity untouched',
+    near(hygienicFlow(smallBath, { country: COUNTRY.NL }).capacityM3H, nlBath.capacityM3H));
+  // Converted, the Dutch capacity is about twice the German design rate —
+  // which is what a system sized to purge looks like, not a norm disagreement.
+  check('the Dutch capacity is roughly double the German design rate',
+    nlBath.capacityM3H / deBath.flowM3H > 1.7 && nlBath.capacityM3H / deBath.flowM3H < 2.1);
 }
 
 console.log('\nthe Dutch per-area rule has a floor that bites on small rooms');
@@ -78,6 +87,7 @@ console.log('\nthe Dutch per-area rule has a floor that bites on small rooms');
   const big = hygienicFlow(living, { country: COUNTRY.NL });
   check('a large living room is governed by the area rule',
     big.basis === 'perArea' && near(big.dm3s, 0.7 * 30));
+  check('and none of it reaches the load', big.flowM3H === 0);
   const small = hygienicFlow(createRoom({ id: 's', name: 'Kleine kamer', type: 'bedroom', area: 6, height: 2.5 }), { country: COUNTRY.NL });
   check('a small bedroom is governed by the 7 dm³/s minimum',
     small.basis === 'minimum' && near(small.dm3s, 7));
@@ -104,7 +114,9 @@ console.log('\nthe heat load uses the country, and an override still wins');
   const deFlow = ventilationFlow(bath, { ...design, country: COUNTRY.DE });
   const nlFlow = ventilationFlow(bath, { ...design, country: COUNTRY.NL });
   check('the same room gives different flows per country', deFlow.flow !== nlFlow.flow);
-  check('and the Dutch one is higher here', nlFlow.flow > deFlow.flow);
+  // Lower, not higher: the Dutch load carries only infiltration.
+  check('and the Dutch one is now the lower, carrying infiltration alone',
+    nlFlow.flow < deFlow.flow && near(nlFlow.flow, nlFlow.infiltration));
   check('no country blocks the calculation rather than defaulting',
     ventilationFlow(bath, design).flow === null);
 
@@ -122,8 +134,14 @@ console.log('\nthe heat load uses the country, and an override still wins');
   const nl = buildingHeatLoad(project);
   const de = buildingHeatLoad({ ...project, country: COUNTRY.DE });
   check('a Dutch and a German reading of one house differ', nl.watts !== de.watts);
-  check('and the Dutch one is the higher, as its ventilation rule is',
-    nl.watts > de.watts, `${nl.watts} vs ${de.watts}`);
+  check('and the Dutch load is the lower, with ventilation air kept out of it',
+    nl.watts < de.watts, `${nl.watts} vs ${de.watts}`);
+  // The post that makes them comparable again.
+  const post = nl.rooms[0].load.ventilationAirHeating;
+  check('the Dutch room carries a separate ventilation post', post.watts > 0);
+  check('which is not summed into the load', nl.watts < nl.watts + post.watts);
+  check('and the German room says the post would double-count',
+    de.rooms[0].load.ventilationAirHeating.alreadyInLoad === true);
 }
 
 console.log('\nevery code emitted here has Dutch text');

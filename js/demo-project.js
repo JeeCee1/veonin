@@ -1,4 +1,4 @@
-/* Veonin — js/demo-project.js — v0.82.0
+/* Veonin — js/demo-project.js — v0.83.0
  * A worked example project, so the results view has something real to render
  * before any input screen exists.
  *
@@ -36,28 +36,22 @@ import { presetTrv } from './examples.js';
  * which is ample at 75/65 and NOT ample at 45/35 — the case the report exists
  * to catch.
  *
- * THE RATINGS WENT UP 60 % IN v0.82.0, and not because anything was wrong
- * with them. This is a DUTCH example house, and until that version it was
- * ventilated by the German hygiene minima. Under the Dutch rule every
- * habitable room gains between 1.46 and 1.89 times — the whole house goes
- * from 3538 W to 5128 W — so emitters sized for the German figure were
- * undersized for the house they were supposed to serve. The attic is the one
- * that went DOWN, to 0.79, because Dutch regulation sets no requirement at
- * all for a storage room and only infiltration is left.
- *
- * The kitchen got a further nudge beyond the 60 %: it gains the most of any
- * room, 1.89, and a flat scaling left it 6 % short — which made TWO rooms bind
- * at 45/35 instead of the one this example is built around.
+ * THE RATINGS WERE SCALED UP 60 % IN v0.82.0 AND PUT BACK IN v0.83.0. That
+ * scaling answered a Dutch load of 5128 W which turned out to be wrong: it
+ * came from using the Bbl ventilation CAPACITY inside the heat load, where
+ * ISSO 51 keeps ventilation air out of it entirely. With that corrected the
+ * load is 2162 W plus a separate ventilation post, and the original ratings
+ * are the right ones again.
  */
 const ROOMS = [
-  ['Woonkamer',    'living',  32.0, 2.6, 20, 18.0, 5.2, 2400],
-  ['Keuken',       'kitchenSmall', 12.5, 2.6, 20,  8.0, 1.8, 3100],
-  ['Hal',          'hall',     6.0, 2.6, 18,  4.5, 1.2, 1100],
-  ['Badkamer',     'bathWithWindow', 7.5, 2.5, 24,  5.0, 0.9, 3350],
-  ['Slaapkamer 1', 'bedroom', 14.0, 2.5, 20, 10.0, 2.4, 2250],
-  ['Slaapkamer 2', 'bedroom', 11.0, 2.5, 20,  9.0, 1.8, 1900],
-  ['Werkkamer',    'office',   9.5, 2.5, 20,  7.5, 1.6, 1600],
-  ['Zolder',       'storage', 18.0, 2.3, 16, 13.0, 1.4, 2900],
+  ['Woonkamer',    'living',  32.0, 2.6, 20, 18.0, 5.2, 1500],
+  ['Keuken',       'kitchenSmall', 12.5, 2.6, 20,  8.0, 1.8, 1800],
+  ['Hal',          'hall',     6.0, 2.6, 18,  4.5, 1.2, 700],
+  ['Badkamer',     'bathWithWindow', 7.5, 2.5, 24,  5.0, 0.9, 2100],
+  ['Slaapkamer 1', 'bedroom', 14.0, 2.5, 20, 10.0, 2.4, 1400],
+  ['Slaapkamer 2', 'bedroom', 11.0, 2.5, 20,  9.0, 1.8, 1200],
+  ['Werkkamer',    'office',   9.5, 2.5, 20,  7.5, 1.6, 1000],
+  ['Zolder',       'storage', 18.0, 2.3, 16, 13.0, 1.4, 1800],
 ];
 
 /** A fresh project on every call: the caller is free to mutate it. */

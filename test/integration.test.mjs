@@ -43,13 +43,18 @@ const ROOMS = [
 ];
 
 function angerenLike() {
-  const p = createProject({ name: 'Elf groepen', country: COUNTRY.NL });
+  /**
+   * GERMANY, because this run is about what happens when an emitter is
+   * undersized, and only the German reading of this fixture produces one. A
+   * Dutch load carries no ventilation air, so the same emitters are ample —
+   * which is a fact about the two methods, not about these eleven groups.
+   */
+  const p = createProject({ name: 'Elf groepen', country: COUNTRY.DE });
   Object.assign(p.design, {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,
     airtightness: { n50: 1.8, provenance: PROVENANCE.MANUAL },
     shielding: 0.03,
-    country: 'DE',
     heightCorrection: 1.0,
     reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.BALANCED_HR,   // WTW, as the real house has

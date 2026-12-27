@@ -771,20 +771,6 @@ const T = {
 
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',
-  'pipe.badSize': (p) => `${p.size} is geen geldige maat; schrijf hem als buitenmaat x wanddikte, bijvoorbeeld 20.0x2.9`,
-  'pipe.needFlow': () => 'het debiet door deze leiding',
-  'pipe.needLength': () => 'de lengte van de leiding',
-  'pipe.unknownMaterial': (p) => `voor ${p.material} is geen wandruwheid bekend`,
-  'pipe.fittingsByPercent': (p) =>
-    `fittingen zijn meegerekend als ${nf(p.percent)} % opslag op het rechte leidingverlies. Dat is de vuistregel uit de praktijk; een telling per type met zeta-waarde is nauwkeuriger en is hier ook mogelijk`,
-  'pipe.noFittings': () =>
-    'er zijn geen bochten of fittingen meegerekend, dus dit is alleen het rechte leidingverlies \u2014 in werkelijkheid komt daar 20 \u00e0 40 % bij',
-  'pipe.tooFast': (p) =>
-    `${nf(p.v, 2)} m/s is sneller dan de ${nf(p.limit, 1)} m/s die voor een binnendiameter van ${nf(p.di, 1)} mm wordt aangehouden; dat geeft stromingsgeluid`,
-  'pipe.tooMuchDrop': (p) =>
-    `${nf(p.paPerM)} Pa/m ligt boven de gangbare grens van ${nf(p.limit)} Pa/m; een maat groter scheelt veel pompvermogen`,
-
-  // thermal bridge allowance
   'bridge.needCase': () => 'kies welk geval van toepassing is; \u0394U volgt niet uit het bouwjaar maar uit wat je kunt a\u00e1ntonen',
   'bridge.unknownCase': (p) => `onbekend geval: ${p.bridgeCase}`,
   'bridge.detailedIsYours': () =>

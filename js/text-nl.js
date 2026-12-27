@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.68.0
+// Veonin — js/text-nl.js — v0.69.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -768,6 +768,20 @@ const T = {
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
+
+  // thermal bridge allowance
+  'bridge.needCase': () => 'kies welk geval van toepassing is; \u0394U volgt niet uit het bouwjaar maar uit wat je kunt a\u00e1ntonen',
+  'bridge.unknownCase': (p) => `onbekend geval: ${p.bridgeCase}`,
+  'bridge.detailedIsYours': () =>
+    'bij een detailberekening per aansluiting komt het getal uit die berekening; vul het zelf in',
+  'bridge.fromGerman': (p) => `\u0394U = ${nf(p.value, 2)} W/m\u00b2K volgens GEG en DIN 4108 Beiblatt 2`,
+  'bridge.borrowedFromGermany': (p) =>
+    `\u0394U = ${nf(p.value, 2)} W/m\u00b2K is hier gel\u00e9\u00e9nd van de Duitse regels (GEG, DIN 4108 Beiblatt 2). Voor Nederland bezit Veonin geen tabel; controleer of ISSO 51 iets anders voorschrijft`,
+  'bridge.noProofIsPunitive': (p) =>
+    `${nf(p.value, 2)} is de waarde z\u00f3nder enig bewijs, en die is bewust streng. Met een gelijkwaardigheidsbewijs volgens Beiblatt 2 halveert hij, en bij categorie B gaat hij naar 0,03`,
+  'bridge.needEnvelope': () => 'het schiloppervlak en het temperatuurverschil',
+  'bridge.whatTheProofIsWorth': (p) =>
+    `het verschil tussen ${nf(p.from, 2)} en ${nf(p.to, 2)} is ${nf(p.watts)} W over ${nf(p.area)} m\u00b2 schil \u2014 \u0394U telt bij \u00e9lke U van de schil op, dus dit is geen detail`,
 
   // radiator sizing
   'sizing.needLoad': () => 'de warmtevraag van de groep',

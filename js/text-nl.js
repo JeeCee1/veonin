@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.69.0
+// Veonin — js/text-nl.js — v0.70.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -769,14 +769,35 @@ const T = {
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
 
+  // pipe sizing
+  'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',
+  'pipe.badSize': (p) => `${p.size} is geen geldige maat; schrijf hem als buitenmaat x wanddikte, bijvoorbeeld 20.0x2.9`,
+  'pipe.needFlow': () => 'het debiet door deze leiding',
+  'pipe.needLength': () => 'de lengte van de leiding',
+  'pipe.unknownMaterial': (p) => `voor ${p.material} is geen wandruwheid bekend`,
+  'pipe.fittingsByPercent': (p) =>
+    `fittingen zijn meegerekend als ${nf(p.percent)} % opslag op het rechte leidingverlies. Dat is de vuistregel uit de praktijk; een telling per type met zeta-waarde is nauwkeuriger en is hier ook mogelijk`,
+  'pipe.noFittings': () =>
+    'er zijn geen bochten of fittingen meegerekend, dus dit is alleen het rechte leidingverlies \u2014 in werkelijkheid komt daar 20 \u00e0 40 % bij',
+  'pipe.tooFast': (p) =>
+    `${nf(p.v, 2)} m/s is sneller dan de ${nf(p.limit, 1)} m/s die voor een binnendiameter van ${nf(p.di, 1)} mm wordt aangehouden; dat geeft stromingsgeluid`,
+  'pipe.tooMuchDrop': (p) =>
+    `${nf(p.paPerM)} Pa/m ligt boven de gangbare grens van ${nf(p.limit)} Pa/m; een maat groter scheelt veel pompvermogen`,
+
   // thermal bridge allowance
   'bridge.needCase': () => 'kies welk geval van toepassing is; \u0394U volgt niet uit het bouwjaar maar uit wat je kunt a\u00e1ntonen',
   'bridge.unknownCase': (p) => `onbekend geval: ${p.bridgeCase}`,
   'bridge.detailedIsYours': () =>
     'bij een detailberekening per aansluiting komt het getal uit die berekening; vul het zelf in',
   'bridge.fromGerman': (p) => `\u0394U = ${nf(p.value, 2)} W/m\u00b2K volgens GEG en DIN 4108 Beiblatt 2`,
-  'bridge.borrowedFromGermany': (p) =>
-    `\u0394U = ${nf(p.value, 2)} W/m\u00b2K is hier gel\u00e9\u00e9nd van de Duitse regels (GEG, DIN 4108 Beiblatt 2). Voor Nederland bezit Veonin geen tabel; controleer of ISSO 51 iets anders voorschrijft`,
+  'bridge.netherlandsUsesPsi': () =>
+    'Nederland rekent koudebruggen anders: niet met een \u0394U per m\u00b2 over de hele schil, maar met een lineaire \u03c8 in W/(m\u00b7K) per aansluitdetail, maal de l\u00e9ngte van die aansluiting (NTA 8800, bijlage I, afgeleid van de ISSO-referentiedetails). Een Duitse \u0394U is hier dus niet een geleend getal maar een verkeerde eenheid. Geef de aansluitingen met hun \u03c8 en lengte op',
+  'bridge.needDeltaT': () => 'het temperatuurverschil',
+  'bridge.noJunctions': () => 'er zijn geen aansluitingen opgegeven, dus de koudebruggen tellen als nul \u2014 dat is zelden waar',
+  'bridge.junctionsIncomplete': (p) =>
+    `${nf(p.missing)} van de ${nf(p.total)} aansluitingen mist een \u03c8 of een lengte`,
+  'bridge.psiTotal': (p) =>
+    `${nf(p.watts)} W over ${nf(p.count)} aansluitingen, samen ${nf(p.metres, 1)} m`,
   'bridge.noProofIsPunitive': (p) =>
     `${nf(p.value, 2)} is de waarde z\u00f3nder enig bewijs, en die is bewust streng. Met een gelijkwaardigheidsbewijs volgens Beiblatt 2 halveert hij, en bij categorie B gaat hij naar 0,03`,
   'bridge.needEnvelope': () => 'het schiloppervlak en het temperatuurverschil',

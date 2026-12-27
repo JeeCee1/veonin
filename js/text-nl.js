@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.25.0
+// Veonin — js/text-nl.js — v0.26.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,23 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // the simplified load and the cross-check
+  'simp.floorAreaMissing': () => 'het verwarmde vloeroppervlak is niet opgegeven',
+  'simp.floorAreaInvalid': (p) => `een vloeroppervlak van ${p.floorAreaM2} m\u00b2 kan niet`,
+  'simp.eraMissing': () => 'geef het bouwjaar of de isolatiestandaard, of een eigen W/m\u00b2',
+  'simp.eraUnknown': (p) => `bouwperiode \u201c${p.era}\u201d is hier niet opgenomen`,
+  'simp.isARange': (p) =>
+    `voor ${p.era} loopt de vuistregel van ${p.min} tot ${p.max} W/m\u00b2; er is met ${p.typical} gerekend. Die spreiding van ruim twintig procent is de methode zelf, niet de invoer.`,
+  'simp.noDetailedResult': () => 'er is geen uitgewerkte berekening om tegen te leggen',
+  'simp.detailedMuchHigher': (p) =>
+    `de uitgewerkte berekening komt op ${p.detailedPerM2} W/m\u00b2 en de vuistregel voor ${p.era} op ${p.simplifiedPerM2}: ${p.percent} % verschil. Welke van de twee ernaast zit, zegt dit niet \u2014 beide kan. Controleer eerst de eenvoudige fouten: een oppervlak in de verkeerde eenheid, een U-waarde met een komma te veel, een temperatuurcorrectiefactor andersom.`,
+  'simp.detailedMuchLower': (p) =>
+    `de uitgewerkte berekening komt op ${p.detailedPerM2} W/m\u00b2 en de vuistregel voor ${p.era} op ${p.simplifiedPerM2}: ${p.percent} % verschil. Een te lage uitkomst wijst vaak op een vergeten ruimte, een vergeten scheidingsconstructie of een isolatiestandaard die te gunstig is aangenomen.`,
+  'simp.roomsDiverge': (p) =>
+    `${p.count} van de ${p.of} ruimten wijkt meer dan een kwart af van de vuistregel: ${p.rooms.join(', ')}`,
+  'simp.roomsCancelOut': (p) =>
+    `het gebouwtotaal klopt, maar ${p.high} ${p.high === 1 ? 'ruimte zit' : 'ruimten zitten'} te hoog en ${p.low} te laag, dus de fouten heffen elkaar op. Dat is precies hoe twee verwisselde oppervlakken eruitzien, en op gebouwniveau is het onzichtbaar.`,
 
   // cooling
   'cool.roomConditionsMissing': () => 'ruimtetemperatuur of relatieve vochtigheid ontbreekt',

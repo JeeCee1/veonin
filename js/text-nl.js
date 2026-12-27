@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.32.0
+// Veonin — js/text-nl.js — v0.34.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -131,6 +131,26 @@ const T = {
     `${p.count} van de ${p.of} ruimten wijkt meer dan een kwart af van de vuistregel: ${p.rooms.join(', ')}`,
   'simp.roomsCancelOut': (p) =>
     `het gebouwtotaal klopt, maar ${p.high} ${p.high === 1 ? 'ruimte zit' : 'ruimten zitten'} te hoog en ${p.low} te laag, dus de fouten heffen elkaar op. Dat is precies hoe twee verwisselde oppervlakken eruitzien, en op gebouwniveau is het onzichtbaar.`,
+
+  // zoning
+  'zone.groupWithoutSupply': () =>
+    'voor minstens \u00e9\u00e9n groep is geen aanvoertemperatuur bekend en het project heeft er ook geen',
+  'zone.noZones': () => 'er zijn geen groepen met een aanvoertemperatuur om in zones te verdelen',
+  'zone.temperaturesMissing': () => 'aanvoertemperatuur of ruimtetemperatuur ontbreekt',
+  'zone.emitterShortAtZoneTemperature': (p) =>
+    `bij ${p.supply} \u00b0C aanvoer geeft dit element ${p.outputW} W af en de ruimte vraagt ${p.loadW} W: ${p.shortfallPercent} % tekort. Een voorinstelling maakt geen vermogen; op deze temperatuur is dit element te klein.`,
+  'zone.floorOnRadiatorTemperature': (p) =>
+    `de vloer hangt op een aanvoer van ${p.supply} \u00b0C, een radiatortemperatuur. Hij haalt die oppervlaktetemperatuur niet, want de thermostaat gaat dicht \u2014 maar dan draait hij in korte stoten op een vloer die voelbaar warm is, en dat is precies de klacht. De grens van ${String(p.ceilingPerM2).replace('.', ',')} W/m\u00b2 wordt dan als regeling gebruikt in plaats van als grens.`,
+  'zone.directButNotHottest': (p) =>
+    `deze zone staat op ${p.supply} \u00b0C en haalt rechtstreeks van de opwekker, die op ${p.highest} \u00b0C staat. Er is niets wat die temperatuur omlaag mengt: ${p.groups.join(', ')} krijgt gewoon ${p.highest} \u00b0C.`,
+  'zone.sharedTooFarApart': (p) =>
+    `deze zone zou de aanvoer van ${p.highest} \u00b0C delen terwijl hij op ${p.supply} \u00b0C hoort: ${p.apart} K uit elkaar, en ${p.tolerance} K is het meeste wat samen kan. ${p.groups.join(', ')} heeft een eigen gemengde kring nodig.`,
+  'zone.mixedEmitterKinds': (p) =>
+    `op \u00e9\u00e9n aanvoertemperatuur van ${p.supply} \u00b0C hangen zowel radiatoren als vloerverwarming (${p.groups.join(', ')}). Welke temperatuur er ook wordt gekozen, \u00e9\u00e9n van de twee klopt niet: op radiatortemperatuur wordt de vloer te warm, op vloertemperatuur zijn de radiatoren te klein. Twee kringen is hier het antwoord, niet een compromis in de temperatuur.`,
+  'zone.needsHydraulicSeparation': (p) =>
+    `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.join(', ')} \u00b0C). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een hydraulische scheiding voor. Leg vast hoe dat is opgelost.`,
+  'zone.generatorServesHottest': (p) =>
+    `met ${p.zones} zones moet de opwekker de heetste bedienen: ${p.highest} \u00b0C. Niet het gemiddelde van ${String(p.mean).replace('.', ',')} \u00b0C \u2014 daarmee wordt geen enkele zone bediend.`,
 
   // the heat generator
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',

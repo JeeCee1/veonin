@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.33.0
+/* Veonin — js/project.js — v0.45.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -54,8 +54,14 @@ export const TOPOLOGY = Object.freeze({
  */
 export const DELIVERABLE = Object.freeze({
   OWN_USE: 'own-use',
-  VDZ: 'vdz',                           // VdZ Fachunternehmererklärung (DE)
-  FACHUNTERNEHMER: 'fachunternehmer',   // other third-party declaration
+  VDZ: 'vdz',                           // VdZ confirmation form, Verfahren B (DE)
+  FACHUNTERNEHMER: 'fachunternehmer',   // other third-party declaration (DE)
+  /**
+   * The Dutch EPBD III documentation under the Bouwbesluit. Listed beside the
+   * German ones but not comparable to them: it asks who did what, not what was
+   * calculated. See DELIVERABLE_ITEMS in report.js.
+   */
+  EPBD_NL: 'epbd-nl',
 });
 
 /** Reduced feature set. Pro is built first; diy is a later reduction of it. */

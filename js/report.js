@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.44.0
+/* Veonin — js/report.js — v0.45.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -31,6 +31,7 @@ import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
 import { partyWallPairs } from './plan-to-rooms.js';
 import { storeyInterface } from './storeys.js';
+import { toMWS } from './hydraulics.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms } from './simplified-load.js';
 import { pumpData, recommendMode } from './pump.js';
@@ -69,11 +70,55 @@ export const NATIONAL_ANNEX = Object.freeze({
  * a heat load figure, the design flows with the required excess temperatures,
  * the pump data, the kv values and settings, and an execution plan.
  */
+/**
+ * What each deliverable has to contain.
+ *
+ * These were guessed when the scaffold was written. They are now read off the
+ * actual requirements, and the two countries turn out to want DIFFERENT KINDS
+ * OF THING, which is the part that matters:
+ *
+ * GERMANY asks for calculation results. GEG §60c points at Verfahren B of the
+ * ZVSHK/VdZ Fachregel, and the VdZ confirmation form wants, per heating
+ * circuit: the system type, the design flow and return temperatures, the total
+ * flow IN L/H and the pump head IN METRES — plus, as evidence behind it, the
+ * room-by-room heat load to DIN EN 12831, the flow per heating surface, the
+ * presetting of every thermostatic or regulating valve, and for existing
+ * systems the optimisation of the supply temperature.
+ *
+ * THE NETHERLANDS asks for a record of who did what. The EPBD III
+ * documentation under the Bouwbesluit is administrative: client, building,
+ * building type, installer and registration number, system type, component
+ * types and serial numbers, a description of the work, the calculated energy
+ * performance, the date and a signature. It does not ask for the calculation
+ * at all.
+ *
+ * So a Dutch obligation is not a smaller German one. Almost nothing Veonin
+ * computes is required for it, and most of what IS required is typed in.
+ *
+ * The Dutch obligation also has triggers and an exemption that no calculation
+ * can tell you about: it applies after the heat generator is replaced, or when
+ * a third of the emitters are placed, replaced or altered, and it does not
+ * apply at all when the system has no flow control to adjust.
+ */
 export const DELIVERABLE_ITEMS = Object.freeze({
   [DELIVERABLE.OWN_USE]: ['heatLoad', 'flows', 'settings'],
-  [DELIVERABLE.VDZ]: ['heatLoad', 'flows', 'pump', 'settings', 'executionPlan'],
-  [DELIVERABLE.FACHUNTERNEHMER]: ['heatLoad', 'flows', 'pump', 'settings', 'executionPlan'],
+  [DELIVERABLE.VDZ]: ['heatLoad', 'flows', 'pump', 'settings', 'totalFlow', 'designTemperatures', 'executionPlan'],
+  [DELIVERABLE.FACHUNTERNEHMER]: ['heatLoad', 'flows', 'pump', 'settings', 'totalFlow', 'designTemperatures', 'executionPlan'],
+  /**
+   * Administrative, not technical. Every item here is entered rather than
+   * computed, so the app can hold them but can never derive them — and
+   * saying so is more useful than pretending the report covers it.
+   */
+  [DELIVERABLE.EPBD_NL]: ['administrative'],
 });
+
+/** The Dutch documentation fields, so they can be held rather than invented. */
+export const EPBD_NL_FIELDS = Object.freeze([
+  'clientName', 'clientAddress', 'buildingAddress', 'buildingKind',
+  'installerName', 'installerRegistration', 'systemKind',
+  'componentTypesAndSerials', 'workDescription', 'energyPerformance',
+  'date', 'signature',
+]);
 
 /** Days between two instants, or null. */
 export function ageInDays(takenAt, now = new Date()) {
@@ -546,6 +591,21 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     balancing: {
       head: solved.head,
       headKPa: solved.headKPa,
+      /**
+       * The same head in metres water column, and the total flow in l/h.
+       *
+       * Not a second calculation — a second UNIT. The VdZ form asks for the
+       * pump head in metres and the total flow in l/h, and a form filled in
+       * with kPa and m³/h is a form filled in wrongly. The conversion belongs
+       * here, once, rather than in whoever is holding the pen.
+       */
+      headMWS: solved.head == null ? null : toMWS(solved.head),
+      totalFlow: solved.groups.some((g) => g.flow != null)
+        ? solved.groups.reduce((s, g) => s + (g.flow ?? 0), 0)
+        : null,
+      totalFlowLPerH: solved.groups.some((g) => g.flow != null)
+        ? solved.groups.reduce((s, g) => s + (g.flow ?? 0), 0) * 1000
+        : null,
       indexCircuit: solved.indexCircuit,
       groups: solved.groups,
       snapshot: solved.snapshot,
@@ -562,7 +622,10 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         flows: solved.groups.some((g) => g.flow != null),
         pump: optional.pump?.adequate === true,
         settings: solved.groups.some((g) => g.setting != null),
-        executionPlan: false,   // not produced by this app
+        totalFlow: solved.groups.some((g) => g.flow != null),
+        designTemperatures: project.design?.supplyDesign != null && project.design?.returnDesign != null,
+        executionPlan: false,       // a drawing; not produced by this app
+        administrative: false,      // entered, never derived — see DELIVERABLE_ITEMS
       },
     },
     findings: groupFindings(allFindings),
@@ -587,7 +650,10 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         flows: solved.groups.some((g) => g.flow != null),
         pump: optional.pump?.adequate === true,
         settings: solved.groups.some((g) => g.setting != null),
+        totalFlow: solved.groups.some((g) => g.flow != null),
+        designTemperatures: project.design?.supplyDesign != null && project.design?.returnDesign != null,
         executionPlan: false,
+        administrative: false,
       };
       return required.every((item) => present[item] === true);
     })(),

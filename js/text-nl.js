@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.31.0
+// Veonin — js/text-nl.js — v0.32.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -131,6 +131,29 @@ const T = {
     `${p.count} van de ${p.of} ruimten wijkt meer dan een kwart af van de vuistregel: ${p.rooms.join(', ')}`,
   'simp.roomsCancelOut': (p) =>
     `het gebouwtotaal klopt, maar ${p.high} ${p.high === 1 ? 'ruimte zit' : 'ruimten zitten'} te hoog en ${p.low} te laag, dus de fouten heffen elkaar op. Dat is precies hoe twee verwisselde oppervlakken eruitzien, en op gebouwniveau is het onzichtbaar.`,
+
+  // the heat generator
+  'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
+  'gen.undersized': (p) =>
+    `de opwekker levert ${p.ratedW} W en er is ${p.requiredW} W nodig (${p.buildingLoadW} W verwarming${p.dhwAllowanceW ? ` plus ${p.dhwAllowanceW} W tapwater` : ''})`,
+  'gen.heatPumpOversized': (p) =>
+    `de warmtepomp is met ${p.ratedW} W ${String(p.times).replace('.', ',')} keer zo groot als de ${p.requiredW} W die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
+  'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
+  'gen.noSolvedFlows': () => 'er zijn nog geen doorgerekende groepsdebieten om tegen te leggen',
+  'gen.belowMinimumFlowAtDesign': (p) =>
+    `het ontwerpdebiet van alle groepen samen is ${String(p.designFlow).replace('.', ',')} m\u00b3/h en de opwekker vraagt minstens ${String(p.minFlow).replace('.', ',')}. Daar is met regelen niets aan te doen: er is een bypass, een open verdeler of een buffer nodig.`,
+  'gen.belowMinimumFlowAtPartLoad': (p) =>
+    `bij ontwerplast stroomt er ${String(p.designFlow).replace('.', ',')} m\u00b3/h, maar bij ${p.loadPercent} % last nog ${String(p.partFlow).replace('.', ',')} en de opwekker vraagt ${String(p.minFlow).replace('.', ',')}. Onder ongeveer ${p.atPercent} % last komt het debiet eronder en beveiligt de opwekker zichzelf \u2014 wat de bewoner merkt als: de verwarming doet het niet.`,
+  'gen.cyclingInputsMissing': () => 'vermogen of minimale warmtebehoefte ontbreekt',
+  'gen.modulationUnknown': () =>
+    'het modulatiebereik van de opwekker is niet bekend; dat wordt hier niet aangenomen, want een ruim bereik is precies wat vaak ontbreekt',
+  'gen.modulatesLowEnough': (p) =>
+    `de opwekker gaat terug tot ${p.floorW} W en de kleinste warmtevraag is ${p.minimumLoadW} W, dus hij hoeft niet te pendelen`,
+  'gen.needsBuffer': (p) =>
+    `de opwekker gaat niet verder terug dan ${p.floorW} W en de kleinste warmtevraag is ${p.minimumLoadW} W. Om een draaibeurt van ${p.minutes} minuten te halen bij ${p.hysteresisK} K schakelverschil is ongeveer ${p.bufferL} liter buffer nodig \u2014 leidinginhoud telt daarin mee.`,
+  'gen.supplyInputsMissing': () => 'de maximale of de benodigde aanvoertemperatuur ontbreekt',
+  'gen.cannotReachSupply': (p) =>
+    `de stookcurve vraagt ${String(p.requiredSupplyC).replace('.', ',')} \u00b0C${p.atOutdoorC != null ? ` bij ${p.atOutdoorC} \u00b0C buiten` : ''} en de opwekker komt niet boven ${p.maxSupplyC} \u00b0C: ${String(p.shortfallK).replace('.', ',')} K tekort. Bij een warmtepomp zakt dat plafond juist als het kouder wordt, dus precies wanneer de curve het meeste vraagt.`,
 
   // floor heating
   'floor.indoorTempMissing': () => 'de ruimtetemperatuur is niet opgegeven',

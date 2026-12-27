@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.45.0
+/* Veonin — js/project.js — v0.47.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -124,6 +124,16 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head
     },
+    /**
+     * Reusable build-ups: enter a U-value once, then name it per element.
+     *
+     * An element carries BOTH the construction id and the U it resolved to.
+     * The id is what the user chose; the U is what the calculation reads, and
+     * heatload's contract stays untouched. applyConstructions() re-resolves
+     * them, so editing a construction updates every wall that names it
+     * instead of leaving a hundred stale copies behind.
+     */
+    constructions: [],
     rooms: [],
     groups: [],
 
@@ -149,6 +159,58 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
 
     valveSnapshot: null,         // rows actually used, stamped — see report
   };
+}
+
+export function createConstruction({ id, name, kind, u } = {}) {
+  return {
+    id: id ?? null,
+    name: name ?? null,
+    kind: kind ?? null,        // wall | window | floor | ceiling | roof | door
+    u: u ?? null,              // W/m²K
+    provenance: PROVENANCE.MANUAL,
+  };
+}
+
+/**
+ * Copy each construction's U onto the elements that name it.
+ *
+ * Returns findings for elements naming a construction that does not exist or
+ * has no U. Those are refusals: an element with no U cannot be calculated,
+ * and silently leaving the previous value in place would be worse — the
+ * number on screen would no longer be the number the user chose.
+ */
+export function applyConstructions(project) {
+  const byId = new Map((project.constructions ?? []).map((c) => [c.id, c]));
+  const findings = [];
+  let applied = 0;
+  for (const room of project.rooms ?? []) {
+    for (const element of room.envelope ?? []) {
+      if (element.construction == null) continue;
+      const found = byId.get(element.construction);
+      if (found == null) {
+        element.u = null;
+        findings.push({
+          code: 'seam.unknownConstruction',
+          severity: SEVERITY.NOT_PERMITTED,
+          params: { room: room.name ?? room.id, id: element.construction },
+        });
+        continue;
+      }
+      if (found.u == null) {
+        element.u = null;
+        findings.push({
+          code: 'seam.constructionHasNoU',
+          severity: SEVERITY.NOT_PERMITTED,
+          params: { room: room.name ?? room.id, id: element.construction },
+        });
+        continue;
+      }
+      element.u = found.u;
+      element.provenance = found.provenance ?? PROVENANCE.MANUAL;
+      applied++;
+    }
+  }
+  return { applied, findings };
 }
 
 export function createRoom({ id, name, type, area, height, indoorTemp } = {}) {

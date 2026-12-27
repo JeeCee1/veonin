@@ -8,6 +8,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { KNOWN_CODES, t } from '../js/text-nl.js';
+import { N_MIN } from '../js/project.js';
 
 let pass = 0;
 const failures = [];
@@ -96,6 +97,23 @@ check('...nor is a kebab-case enum value',
 check('...while an actual sentence still counts as prose',
   !IS_MACHINE_READABLE.test('withdrawn; figure not verified against a norm')
   && !IS_MACHINE_READABLE.test('Arrive early to avoid crowds'));
+
+console.log('\nenum keys the user picks from are labelled in Dutch');
+{
+  // The room-type select showed 'living — n_min 0,5 1/h': the enum key, in
+  // English, in a dropdown a Dutch user picks from. A key added to N_MIN
+  // without a label here would do it again silently, so the two are checked
+  // against each other rather than kept in step by hand.
+  const form = readFileSync(new URL('../js/rooms-form.js', import.meta.url), 'utf8');
+  const labels = (form.match(/const ROOM_TYPE_NL = \{([\s\S]*?)\};/) ?? [])[1] ?? '';
+  const keys = Object.keys(N_MIN.byRoomType);
+  check('there are room types to label', keys.length > 5, `${keys.length}`);
+  const missing = keys.filter((k) => !new RegExp(`\\b${k}:`).test(labels));
+  check('every room type has a Dutch label', missing.length === 0, missing.join(', '));
+  check('...and no label is left as the bare key',
+    !/'(living|bedroom|kitchenSmall|bathWithWindow)'/.test(labels));
+}
+
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

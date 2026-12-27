@@ -1,4 +1,4 @@
-/* Veonin — js/demo-project.js — v0.36.0
+/* Veonin — js/demo-project.js — v0.47.0
  * A worked example project, so the results view has something real to render
  * before any input screen exists.
  *
@@ -17,7 +17,7 @@
  */
 
 import {
-  createProject, createRoom, createGroup,
+  createProject, createRoom, createGroup, createConstruction, applyConstructions,
   COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, BALANCING_METHOD,
 } from './project.js';
 import { ADJACENCY } from './heatload.js';
@@ -70,23 +70,32 @@ export function demoProject() {
   // it is the sum of the rooms, and asking twice invites two answers.
   p.construction = { era: 'after2009', provenance: PROVENANCE.MANUAL };
 
+  // Build-ups entered once and named per element, which is how the Ruimten
+  // tab is meant to be used: editing AW1 here changes every wall at once.
+  p.constructions = [
+    createConstruction({ id: 'AW1', name: 'Buitenmuur', kind: 'wall', u: 0.28 }),
+    createConstruction({ id: 'AF1', name: 'Raam, HR++', kind: 'window', u: 1.20 }),
+    createConstruction({ id: 'DA1', name: 'Dak', kind: 'roof', u: 0.35 }),
+    createConstruction({ id: 'VL1', name: 'Vloer boven kruipruimte', kind: 'floor', u: 0.45 }),
+  ];
+
   ROOMS.forEach(([name, type, area, height, indoorTemp, wallArea, windowArea, emitterW], i) => {
     const room = createRoom({ id: `r${i}`, name, type, area, height, indoorTemp });
     room.ventilation.hasExteriorVent = true;   // exhaust system: supply through vents
     room.envelope = [
-      { name: 'Buitenmuur', area: wallArea, u: 0.28, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
-      { name: 'Raam', area: windowArea, u: 1.20, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
+      { name: 'Buitenmuur', construction: 'AW1', area: wallArea, adjacency: ADJACENCY.OUTDOOR },
+      { name: 'Raam', construction: 'AF1', area: windowArea, adjacency: ADJACENCY.OUTDOOR },
     ];
     // The attic sits under the roof and over an unheated space, so it carries
     // the two adjacencies the f-factor actually turns on.
     if (name === 'Zolder') {
       room.envelope.push(
-        { name: 'Dak', area: 22.0, u: 0.35, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
+        { name: 'Dak', construction: 'DA1', area: 22.0, adjacency: ADJACENCY.OUTDOOR },
       );
     }
     if (name === 'Hal') {
       room.envelope.push(
-        { name: 'Vloer boven kruipruimte', area: 6.0, u: 0.45, adjacency: ADJACENCY.UNHEATED, provenance: PROVENANCE.MANUAL },
+        { name: 'Vloer boven kruipruimte', construction: 'VL1', area: 6.0, adjacency: ADJACENCY.UNHEATED },
       );
     }
     p.rooms.push(room);
@@ -103,6 +112,9 @@ export function demoProject() {
     g.valve = { definition: presetTrv, openSetting: 'N', xp: KVS };
     p.groups.push(g);
   });
+
+  // Resolve the named build-ups onto the elements before anyone reads them.
+  applyConstructions(p);
 
   return p;
 }

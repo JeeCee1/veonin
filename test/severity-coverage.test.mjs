@@ -34,7 +34,7 @@ function project({ emitterWatts = 1500, supply = 55, ret = 45 } = {}) {
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
     airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
-    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: supply, returnDesign: ret,
   });

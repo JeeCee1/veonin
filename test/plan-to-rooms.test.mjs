@@ -158,7 +158,7 @@ console.log('\nthe whole way through to a heat load');
     rooms: out.rooms,
     design: {
       outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10, unheatedTemp: 8,
-      airtightness: { n50: 2.4 }, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+      airtightness: { n50: 2.4 }, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
     },
   };
   const load = buildingHeatLoad(project);
@@ -261,7 +261,7 @@ console.log('\na whole house: storeys drawn one over another');
     rooms: out.rooms,
     design: {
       outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10, unheatedTemp: 8,
-      airtightness: { n50: 2.4 }, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+      airtightness: { n50: 2.4 }, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
     },
   });
   check('a two-storey house computes from plans alone', load.blocked.length === 0, load.blocked.join(','));

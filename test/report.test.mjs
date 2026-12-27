@@ -186,24 +186,49 @@ console.log('\na complete project produces a complete report');
   check('the Dutch annex is ISSO 51, the German one DIN/TS 12831-1',
     NATIONAL_ANNEX.NL.norm === 'ISSO 51:2023' && NATIONAL_ANNEX.DE.norm === 'DIN/TS 12831-1:2020');
 
-  // Each room: transmission 150 + ventilation 255 + reheat 0 = 405 W
-  check('the building load is 810 W over two rooms', near(r.heatLoad.watts, 810, 1e-9), String(r.heatLoad.watts));
+  /**
+   * Angeren is a DUTCH house, and from v0.82.0 it is ventilated by the Dutch
+   * rule. Re-derived by hand rather than read off the output:
+   *
+   *   room 20 m², 2.5 m high, 50 m³, 20 °C against -10 °C
+   *   infiltration  2 * 50 * 2.4 * 0.03 * 1.0   =   7.2 m³/h
+   *   NL hygienic   max(0.7 * 20, 7) = 14 dm³/s =  50.4 m³/h  <- governs
+   *   ventilation   0.34 * 50.4 * 30            = 514.08 W
+   *   transmission                               = 150 W
+   *
+   * The 255 W this replaces was the GERMAN figure: 0.5 /h over 50 m³ is
+   * 25 m³/h, less than half. That gap is the defect, not a tolerance.
+   */
+  const roomW = 150 + 0.34 * 50.4 * 30;
+  check('the building load is 1328,16 W over two Dutch rooms',
+    near(r.heatLoad.watts, 2 * roomW, 1e-9), String(r.heatLoad.watts));
   check('each room is broken into its three terms',
     near(r.heatLoad.rooms[0].transmission, 150, 1e-9)
-    && near(r.heatLoad.rooms[0].ventilation, 255, 1e-9)
+    && near(r.heatLoad.rooms[0].ventilation, 0.34 * 50.4 * 30, 1e-9)
     && r.heatLoad.rooms[0].reheat === 0);
   check('...and says which flow governed its ventilation',
     r.heatLoad.rooms[0].governedBy === 'hygienic');
   check('the worst provenance in the load is reported as generic',
     r.heatLoad.worstProvenance === PROVENANCE.GENERIC);
-  check('the withdrawn-source caveat reaches the report',
-    r.heatLoad.rooms[0].notes.some((n) => n.code === 'source.withdrawnUnverified'));
+  /**
+   * A Dutch project no longer carries the German withdrawn-sheet caveat,
+   * because it no longer uses that sheet. It carries the Dutch one instead:
+   * the Bbl figure is a required CAPACITY and not the ISSO design air change.
+   * Both are caveats about where the number came from, which is the point —
+   * what changed is which number came from where.
+   */
+  check('the national ventilation caveat reaches the report',
+    r.heatLoad.rooms[0].notes.some((n) => n.code === 'vent.nlCapacityNotDesignFlow'));
+  check('...and the German one does not, since the German sheet is not used',
+    !r.heatLoad.rooms[0].notes.some((n) => n.code === 'source.withdrawnUnverified'));
 
   check('the index circuit is named', r.balancing.indexCircuit === 'Groep 1');
   check('both groups got a setting',
     r.balancing.groups.every((g) => g.setting != null));
+  // Angeren is Dutch, so its ventilation flow and therefore its circuit flows
+  // went up in v0.82.0; the head follows. 8.165 was the German reading.
   check('the pump head is reported in kPa for a human',
-    near(r.balancing.headKPa, 8.165, 0.01), String(r.balancing.headKPa));
+    near(r.balancing.headKPa, 8.454, 0.01), String(r.balancing.headKPa));
   check('the valve snapshot rides along', r.balancing.snapshot.rows.length === 2);
 
   check('the heating curve was produced', r.heatingCurve.points.length > 0);

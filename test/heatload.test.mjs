@@ -41,6 +41,9 @@ const design = {
   thermalBridgeSurcharge: 0.10,
   airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
   shielding: 0.03,
+  // The hygienic minima asserted below are the German air-change rates. The
+  // Dutch rule is a flow, not a rate, and gives different numbers entirely.
+  country: 'DE',
   heightCorrection: 1.0,
   reheatFactor: 11,
 };
@@ -181,7 +184,9 @@ console.log('\nreheat and the total');
 
 console.log('\nthe building total refuses while any room is blocked');
 {
-  const p = createProject({ country: COUNTRY.NL });
+  // German, like the design fixture above: the sums asserted here were
+  // derived from the German hygiene minima.
+  const p = createProject({ country: COUNTRY.DE });
   Object.assign(p.design, design, { ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE });
   const a = referenceRoom();
   const b = referenceRoom(); b.id = 'r2'; b.name = 'Slaapkamer'; b.indoorTemp = null;

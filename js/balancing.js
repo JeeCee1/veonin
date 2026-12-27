@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.23.0
+/* Veonin — js/balancing.js — v0.82.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -205,7 +205,19 @@ export function groupFlow(project, group) {
   if (!rooms.length) {
     return { flow: null, findings: [{ code: 'need.groupRooms', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
-  const loads = rooms.map((r) => roomHeatLoad(r, project.design));
+  /**
+   * The country travels with the design, because the hygienic ventilation
+   * rule is national and project.design does not hold it. This call site was
+   * missed when that became true, and the whole balancing section went null
+   * with a vent.noCountry on every group — loudly, which is the point: the
+   * alternative was it quietly carrying on with German minima.
+   */
+  // The project's country wins, but a design that states one is not wiped:
+  // the first version of this merge overwrote design.country with null for
+  // any project literal that had no country of its own, which blocked every
+  // room rather than using the country that was sitting right there.
+  const design = { ...project.design, country: project.country ?? project.design?.country ?? null };
+  const loads = rooms.map((r) => roomHeatLoad(r, design));
   const blocked = loads.filter((l) => l.watts == null);
   if (blocked.length) return { flow: null, findings: blocked.flatMap((l) => l.findings) };
 

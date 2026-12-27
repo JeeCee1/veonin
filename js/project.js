@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.80.0
+/* Veonin — js/project.js — v0.82.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -83,6 +83,24 @@ export const PROFILE = Object.freeze({ PRO: 'pro', DIY: 'diy' });
  * report has to say so, which is what supersededBy is for.
  */
 export const N_MIN = Object.freeze({
+  /**
+   * GERMANY ONLY, and this was a real defect until v0.82.0: the table was not
+   * keyed by country and heatload.js read it for every project, so a Dutch
+   * house was ventilated to German hygiene minima.
+   *
+   * It is not a different NUMBER, it is a different QUANTITY — the same trap
+   * as the thermal bridges. Germany states an air change RATE in 1/h, which
+   * multiplies the room's volume. The Netherlands states a volumetric FLOW in
+   * dm³/s, fixed per room type or per square metre of FLOOR, with a floor
+   * under it that does not scale with volume at all. On an ordinary house the
+   * two are 1.8 to 4.5 times apart, worst in the small wet rooms: a Dutch
+   * toilet gets 7 dm³/s whatever its size, a German one 1.5 times a volume
+   * that is often under 4 m³.
+   *
+   * See NL_VENTILATION_CAPACITY below for what the Netherlands has instead,
+   * and why it is not simply dropped in here as a replacement.
+   */
+  country: COUNTRY.DE,
   source: {
     provenance: PROVENANCE.GENERIC,
     document: 'DIN EN 12831 Beiblatt 1',
@@ -102,6 +120,83 @@ export const N_MIN = Object.freeze({
     storage: 0.5,
   }),
 });
+
+/**
+ * What the Netherlands requires instead, in dm³/s.
+ *
+ * AND WHY IT IS NOT A DROP-IN FOR N_MIN. These are Bbl figures (formerly
+ * Bouwbesluit), determined per NEN 1087/8087, and they state the CAPACITY the
+ * ventilation provision must be able to deliver. They are not the design air
+ * change a heat-load calculation runs on — that is ISSO 51's, and ISSO 51 is
+ * not held here. So these are offered as a regulatory floor and a
+ * cross-check, and the caller is told which of the two it is holding. Using a
+ * required capacity as a design flow would overstate the loss as surely as
+ * the German table understated it.
+ *
+ * `perM2` applies to the room's FLOOR area, not its volume, and `minimum` is
+ * an absolute floor rather than something to interpolate towards. Where a
+ * fixed figure is given it replaces both.
+ */
+export const NL_VENTILATION_CAPACITY = Object.freeze({
+  country: COUNTRY.NL,
+  source: {
+    provenance: PROVENANCE.GENERIC,
+    document: 'Bbl, capaciteit bepaald volgens NEN 1087/8087',
+    noteCode: 'vent.nlCapacityNotDesignFlow',
+  },
+  byRoomType: Object.freeze({
+    living: { perM2: 0.7, minimum: 7 },
+    bedroom: { perM2: 0.7, minimum: 7 },
+    office: { perM2: 0.7, minimum: 7 },
+    kitchenSmall: { fixed: 21 },
+    kitchenLarge: { fixed: 21 },
+    bathWithWindow: { fixed: 14 },
+    bathNoWindow: { fixed: 14 },
+    wc: { fixed: 7 },
+    hall: { perM2: 0.7, minimum: 7 },
+    storage: null,              // "geen eis"
+  }),
+});
+
+/** dm³/s to m³/h. */
+export const DM3S_TO_M3H = 3.6;
+
+/**
+ * The hygienic flow for a room, in m³/h, from whichever national rule applies.
+ *
+ * Returns a flow rather than a rate, because only one of the two countries
+ * expresses it as a rate and converting the other into one would invent a
+ * dependence on volume that the Dutch rule does not have.
+ */
+export function hygienicFlow(room, { country = null } = {}) {
+  if (room?.type == null) {
+    return { flowM3H: null, findings: [{ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: room?.name ?? room?.id ?? '?' } }] };
+  }
+  if (country === COUNTRY.DE) {
+    const n = N_MIN.byRoomType[room.type];
+    const volume = roomVolume(room);
+    if (n == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
+    if (volume == null) return { flowM3H: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
+    return { flowM3H: n * volume, rate: n, basis: 'rate', findings: [{ code: N_MIN.source.noteCode, params: {} }] };
+  }
+  if (country === COUNTRY.NL) {
+    const rule = NL_VENTILATION_CAPACITY.byRoomType[room.type];
+    if (rule === null) return { flowM3H: 0, basis: 'none', findings: [{ code: 'vent.nlNoRequirement', severity: SEVERITY.INFORMATIONAL, params: { type: room.type } }] };
+    if (rule == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
+    if (rule.fixed != null) {
+      return { flowM3H: rule.fixed * DM3S_TO_M3H, dm3s: rule.fixed, basis: 'fixed', findings: [{ code: NL_VENTILATION_CAPACITY.source.noteCode, params: {} }] };
+    }
+    if (room.area == null) return { flowM3H: null, findings: [{ code: 'need.roomArea', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
+    const dm3s = Math.max(rule.perM2 * room.area, rule.minimum);
+    return {
+      flowM3H: dm3s * DM3S_TO_M3H,
+      dm3s,
+      basis: dm3s === rule.minimum ? 'minimum' : 'perArea',
+      findings: [{ code: NL_VENTILATION_CAPACITY.source.noteCode, params: {} }],
+    };
+  }
+  return { flowM3H: null, findings: [{ code: 'vent.noCountry', severity: SEVERITY.NOT_PERMITTED, params: { country } }] };
+}
 
 // ---------------------------------------------------------------------------
 // Construction

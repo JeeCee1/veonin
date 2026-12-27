@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.81.0
+// Veonin — js/text-nl.js — v0.82.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -958,6 +958,14 @@ const T = {
     `${p.what} = ${nf(p.value)} valt buiten de richtwaarden ${nf(p.min)}\u2013${nf(p.max)} voor dit type. Veonin verandert er niets aan; vaak is het de verkeerde rij in plaats van een bijzonder product`,
   'win.glazingSwap': (p) =>
     `alleen het glas vervangen (Ug ${nf(p.glassWas)} \u2192 ${nf(p.glassNow)}) brengt Uw van ${nf(p.was)} naar ${nf(p.now)}: ${nf(p.improvement)} % beter. Minder dan het glas zelf verbetert, want kozijn en afstandhouder blijven zoals ze waren`,
+
+  // ventilation, which is a national rule and not the same quantity twice
+  'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,
+  'vent.noCountry': () =>
+    'zonder land is er geen hygi\u00ebnische ventilatie-eis te kiezen. Duitsland geeft een luchtwisseling per uur die het volume vermenigvuldigt, Nederland een volumestroom in dm\u00b3/s die dat grotendeels niet doet \u2014 dat zijn twee verschillende grootheden, geen twee getallen',
+  'vent.nlNoRequirement': (p) => `voor ruimtetype \u201c${p.type}\u201d stelt het Bbl geen ventilatie-eis`,
+  'vent.nlCapacityNotDesignFlow': () =>
+    'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
 
   // ground contact, per EN ISO 13370
   'ground.needArea': () => 'het vloeroppervlak ontbreekt',

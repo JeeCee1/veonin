@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.54.0
+/* Veonin — js/heatload.js — v0.82.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
-import { N_MIN, roomVolume } from './project.js';
+import { N_MIN, roomVolume, hygienicFlow } from './project.js';
 
 /** ρ·c of air, Wh/(m³·K). The one constant in the ventilation term. */
 export const AIR_HEAT_CAPACITY = 0.34;
@@ -157,7 +157,7 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
  *   V̇_min = n_min · V
  *   V̇     = max(V̇_inf, V̇_min)
  */
-export function ventilationFlow(room, { airtightness, shielding, heightCorrection }) {
+export function ventilationFlow(room, { airtightness, shielding, heightCorrection, country = null }) {
   const findings = [];
   const who = room.name ?? room.id;
   const volume = roomVolume(room);
@@ -172,20 +172,31 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
   if (epsilon == null) findings.push({ code: 'need.heightCorrection', severity: SEVERITY.NOT_PERMITTED, params: {} });
   if (findings.length) return { flow: null, findings, basis: [] };
 
-  const nMin = room.ventilation.airChangeOverride ?? N_MIN.byRoomType[room.type];
-  if (nMin == null) {
-    return {
-      flow: null,
-      findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: who, type: room.type } }],
-      basis: [],
-    };
+  /**
+   * THE HYGIENIC FLOW IS A NATIONAL RULE, and this line used to read the
+   * German table for every project. Germany gives an air change rate that
+   * multiplies the volume; the Netherlands gives a volumetric flow that
+   * largely does not. So a FLOW is asked for and the country decides which
+   * rule produced it — a rate is no longer assumed to exist at all.
+   */
+  const usedOverride = room.ventilation.airChangeOverride != null;
+  let hygienic;
+  let nMin = room.ventilation.airChangeOverride ?? null;
+  let notes = [];
+  if (usedOverride) {
+    hygienic = nMin * volume;
+  } else {
+    const got = hygienicFlow(room, { country });
+    if (got.flowM3H == null) return { flow: null, findings: got.findings, basis: [] };
+    hygienic = got.flowM3H;
+    // Reported for continuity with the German form; null where the national
+    // rule is a flow and dividing by volume would invent a rate.
+    nMin = got.rate ?? null;
+    notes = got.findings;
   }
 
   const infiltration = INFILTRATION_FACTOR * volume * airtightness.n50 * shielding * epsilon;
-  const hygienic = nMin * volume;
   const flow = Math.max(infiltration, hygienic);
-
-  const usedOverride = room.ventilation.airChangeOverride != null;
   return {
     flow,
     infiltration,
@@ -200,8 +211,9 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
       ['ε', PROVENANCE.GENERIC],
       ['n_min', usedOverride ? PROVENANCE.MANUAL : PROVENANCE.GENERIC],
     ]),
-    // Only when n_min came from the withdrawn sheet rather than the user.
-    notes: usedOverride ? [] : [{ code: N_MIN.source.noteCode, params: {} }],
+    // Which national rule produced the hygienic flow, with its caveats. Empty
+    // when the user entered a rate themselves.
+    notes,
   };
 }
 
@@ -278,7 +290,17 @@ export function roomHeatLoad(room, design) {
 
 /** The building total, and the rooms that could not be computed. */
 export function buildingHeatLoad(project) {
-  const rooms = project.rooms.map((room) => ({ room: room.name ?? room.id, load: roomHeatLoad(room, project.design) }));
+  /**
+   * The country travels with the design, because the hygienic ventilation
+   * rule is national and project.design does not hold it. Merged here rather
+   * than being threaded through every signature below.
+   */
+  // The project's country wins, but a design that states one is not wiped:
+  // the first version of this merge overwrote design.country with null for
+  // any project literal that had no country of its own, which blocked every
+  // room rather than using the country that was sitting right there.
+  const design = { ...project.design, country: project.country ?? project.design?.country ?? null };
+  const rooms = project.rooms.map((room) => ({ room: room.name ?? room.id, load: roomHeatLoad(room, design) }));
   const blocked = rooms.filter((r) => r.load.watts == null);
   if (blocked.length) {
     return { watts: null, rooms, blocked: blocked.map((b) => b.room), findings: blocked.flatMap((b) => b.load.findings) };

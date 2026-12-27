@@ -112,8 +112,10 @@ console.log('\nthe strip agrees with the report it was given');
     s.blocking === complete.findings[SEVERITY.NOT_PERMITTED].length + complete.findings.unclassified.length,
     `${s.blocking}`);
   check('the strip renders five stats', root.children.length === 5, `${root.children.length}`);
+  // The example house is Dutch and was ventilated by German minima until
+  // v0.82.0; 3.538 was that reading, 5.128 is the Dutch one.
   check('the total appears with a Dutch thousands separator',
-    root.textContent.includes('3.538') || root.textContent.includes('3538'), root.textContent.slice(0, 80));
+    root.textContent.includes('5.128') || root.textContent.includes('5128'), root.textContent.slice(0, 80));
 }
 
 console.log('\nevery field the view reads exists on the report');

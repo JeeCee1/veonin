@@ -134,7 +134,15 @@ console.log('\nintermediate settings, where the valve scale allows them');
 // Every room identical, so each circuit carries the same load and flow and the
 // index circuit is decided purely by circuit loss.
 function threeCircuitProject() {
-  const p = createProject({ name: 'Test', country: COUNTRY.NL });
+  /**
+   * GERMANY, because every figure asserted downstream — the flows, the kv
+   * values, the chosen settings — was hand-derived from the German hygiene
+   * minima. The Dutch rule is a different quantity and would move all of
+   * them; it is covered directly in ventilation-country.test.mjs. The
+   * project's own country wins over the design's, which is why setting it on
+   * the design alone had no effect.
+   */
+  const p = createProject({ name: 'Test', country: COUNTRY.DE });
   Object.assign(p.design, {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,

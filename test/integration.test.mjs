@@ -49,6 +49,7 @@ function angerenLike() {
     thermalBridgeSurcharge: 0.10,
     airtightness: { n50: 1.8, provenance: PROVENANCE.MANUAL },
     shielding: 0.03,
+    country: 'DE',
     heightCorrection: 1.0,
     reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.BALANCED_HR,   // WTW, as the real house has

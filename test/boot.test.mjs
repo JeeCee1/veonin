@@ -106,6 +106,22 @@ console.log('\nthe page boots without errors');
     !text.includes('Er wordt nog niets gerekend'));
   check('...nor list modules as unbuilt that are built',
     !text.includes('Module 1 —') && !text.includes('Module 7 —'));
+
+  // A feature whose module exists may not still sit in the roadmap. The
+  // literal-string check above only caught two phrasings and missed the
+  // radiator-type entry, which sat under "Nog te bouwen" while the module was
+  // already committed. Keyed off the FILE, so it cannot go stale on its own.
+  const roadmap = (text.match(/Nog te bouwen([\s\S]*?)<\/ol>/) ?? [])[1] ?? '';
+  const shipped = {
+    'Radiatortype': 'js/radiator-type.js',
+    'statusstrook': 'js/status-strip.js',
+    'Voorbeeldrapport': 'js/results-view.js',
+  };
+  for (const [term, file] of Object.entries(shipped)) {
+    if (!existsSync(root + file)) continue;
+    check(`${file} exists, so "${term}" is not listed as still to build`,
+      !roadmap.toLowerCase().includes(term.toLowerCase()), roadmap.slice(0, 120));
+  }
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

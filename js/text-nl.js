@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.36.0
+// Veonin — js/text-nl.js — v0.37.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -607,6 +607,32 @@ const T = {
   'find.xpVaries': () => 'de p-band is niet constant over deze rij, dus een aanname van constante xp gaat hier niet op',
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
+
+  // radiator type
+  'source.genericDepthBands': () =>
+    'inbouwdiepten zijn bandbreedtes over meerdere fabrikanten, niet de maat uit \u00e9\u00e9n datablad',
+  'rad.nothingMeasured': () =>
+    'om het radiatortype te bepalen is minstens de inbouwdiepte of het aantal panelen nodig',
+  'rad.noTypeForPanels': (p) => `geen bekend paneeltype met ${nf(p.panels)} panelen`,
+  'rad.noTypeForPanelsAndFins': (p) =>
+    `geen bekend type met ${nf(p.panels)} panelen en ${nf(p.fins)} convectorplaten`,
+  'rad.depthOutsideAllBands': (p) =>
+    `${nf(p.depthMm)} mm valt buiten elke bekende bandbreedte; is dit de inbouwdiepte of de afstand tot de wand?`,
+  'rad.typeAmbiguous': (p) =>
+    `dit kan type ${p.candidates} zijn; tel het aantal convectorplaten door het bovenrooster om het vast te stellen`,
+  'rad.countPanelsToConfirm': (p) =>
+    `op diepte alleen komt type ${p.candidates} in aanmerking; het aantal panelen maakt het eenduidig`,
+  'rad.depthContradictsCount': (p) =>
+    `geteld als type ${p.type}, maar ${nf(p.depthMm)} mm ligt buiten de bandbreedte ${nf(p.min)}\u2013${nf(p.max)} mm van dat type; één van beide is verkeerd afgelezen`,
+  'rad.unknownType': (p) => `type ${p.type} is hier niet bekend`,
+  'rad.noGenericExponent': (p) =>
+    `voor type ${p.type} is geen algemene exponent beschikbaar; neem die uit het datablad over`,
+  'rad.exponentIsGeneric': (p) =>
+    `exponent ${nf(p.used)} is een middenwaarde uit de band ${nf(p.min)}\u2013${nf(p.max)} voor type ${p.type}, geen bladwaarde; vervang hem door de exponent uit het datablad`,
+  'rad.exponentMattersHere': (p) =>
+    `bij deze ontwerptemperatuur scheelt de exponentband voor type ${p.type} ongeveer ${nf(p.percent)}% in afgifte, dus de bladwaarde is hier niet vrijblijvend`,
+  'rad.sensitivityInputsMissing': () =>
+    'voor deze vergelijking zijn het temperatuurverschil en de nominale afgifte nodig',
 };
 
 /** Render a code with its parameters into Dutch. Unknown codes surface, never silently vanish. */

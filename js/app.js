@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.36.0
+/* Veonin — js/app.js — v0.37.0
  * Scaffold bootstrap. Calculates nothing yet: its job is to prove the
  * awkward parts early — service worker scope on a GitHub Pages project
  * site, offline reload, an IndexedDB round-trip, and the tooltip component.

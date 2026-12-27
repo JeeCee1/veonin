@@ -46,8 +46,11 @@ const src = MODULES.map(read).join('\n');
 // modules whose Dutch IS their content — the worked example's room names, and
 // the views, which render text by design.
 const CARRIES_DUTCH_BY_DESIGN = new Set([
-  'demo-project.js', 'examples.js', 'results-view.js', 'status-strip.js',
-  'valve-view.js', 'tooltip.js', 'app.js',
+  'demo-project.js', 'examples.js', 'app.js',
+  // Views and forms: rendering Dutch IS what they do.
+  'results-view.js', 'status-strip.js', 'design-view.js', 'valve-view.js',
+  'tooltip.js', 'tabs.js', 'form.js', 'project-form.js', 'rooms-form.js',
+  'groups-form.js', 'project-bar.js',
 ]);
 const calcSrc = MODULES.filter((m) => !CARRIES_DUTCH_BY_DESIGN.has(m)).map(read).join('\n');
 // Codes reach the caller three ways: a direct `code:` field, a ternary

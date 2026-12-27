@@ -1,4 +1,4 @@
-/* Veonin — js/storage.js — v0.1.0
+/* Veonin — js/storage.js — v0.50.0
  * IndexedDB wrapper. Everything stays on the device: no server, no account.
  *
  * Stores:
@@ -12,11 +12,15 @@
  */
 
 const DB_NAME = 'veonin';
-const DB_VERSION = 1;
+// Bumped to 2 to add the history store. onupgradeneeded only creates
+// stores that are missing, so an existing database gains the new one and
+// keeps everything already in it.
+const DB_VERSION = 2;
 const STORES = {
   projects: { keyPath: 'id' },
   valves: { keyPath: 'id' },
   meta: { keyPath: 'key' },
+  history: { keyPath: 'id' },
 };
 
 let dbPromise = null;

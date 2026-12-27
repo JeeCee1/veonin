@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.44.0
+// Veonin — js/text-nl.js — v0.50.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -654,6 +654,15 @@ const T = {
     'voor deze vergelijking zijn de gedrukte schaal en de resolutie van de afbeelding nodig',
   'underlay.printedScaleDisagrees': (p) =>
     `de gedrukte schaal 1:${nf(p.denominator)} wijkt ${nf(p.percent)}% af van de gemeten ijking; de afbeelding is sinds het drukken van formaat veranderd, dus ook maatvoering die op de tekening gedrukt staat is verdacht`,
+
+  'store.versionNotFound': () => 'deze versie staat niet meer in de geschiedenis',
+
+  // autosave marker
+  'save.idle': () => 'nog niets gewijzigd',
+  'save.pending': () => 'wijziging nog niet opgeslagen',
+  'save.saving': () => 'bezig met opslaan',
+  'save.saved': (p) => `opgeslagen om ${p.at instanceof Date ? p.at.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '—'}`,
+  'save.failed': () => 'opslaan mislukt — je wijzigingen staan alleen nog op het scherm',
 
   // design study
   'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',

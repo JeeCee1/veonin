@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.12.1
+/* Veonin — js/project-store.js — v0.50.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -25,6 +25,7 @@
 
 import { SCHEMA } from './project.js';
 import { put, get, getAll, remove } from './storage.js';
+import { SEVERITY } from './valves.js';
 
 export const STORE = 'projects';
 
@@ -208,3 +209,94 @@ export async function listProjects() {
 }
 
 export const deleteProject = (id) => remove(STORE, id);
+
+// ---------------------------------------------------------------------------
+// Version history
+// ---------------------------------------------------------------------------
+
+export const HISTORY_STORE = 'history';
+
+/** How many versions are kept per project. */
+export const HISTORY_DEPTH = 10;
+
+/**
+ * The shortest gap between two kept versions, in milliseconds.
+ *
+ * Autosave fires on every change, and ten versions a keystroke apart are not
+ * a history — they are the last four seconds of typing, which is the one
+ * stretch you can already see on screen. Spacing them out turns ten entries
+ * into something like half an hour of work to fall back through, which is the
+ * horizon that actually matters when you notice a mistake made a while ago.
+ */
+export const HISTORY_INTERVAL_MS = 3 * 60 * 1000;
+
+/**
+ * Save, and keep a spaced-out version alongside.
+ *
+ * The current record is always written: that is the autosave. A history entry
+ * is added only when the newest one for this project is older than the
+ * interval, so the history stays a ladder rather than a transcript.
+ */
+export async function saveProjectWithHistory(project, options = {}) {
+  const result = await saveProject(project, options);
+  if (result.id == null) return { ...result, versioned: false };
+
+  const now = options.now ?? new Date();
+  const versions = await listVersions(result.id);
+  const newest = versions[0];
+  const due = newest == null
+    || (now.getTime() - new Date(newest.savedAt).getTime()) >= (options.intervalMs ?? HISTORY_INTERVAL_MS);
+  if (!due) return { ...result, versioned: false };
+
+  const { record } = toStorable(project, { id: result.id, now });
+  if (record == null) return { ...result, versioned: false };
+  await put(HISTORY_STORE, {
+    id: `${result.id}@${now.toISOString()}`,
+    projectId: result.id,
+    savedAt: now.toISOString(),
+    record,
+  });
+
+  // Oldest first out, so the ladder keeps its top rungs.
+  const after = await listVersions(result.id);
+  for (const stale of after.slice(HISTORY_DEPTH)) {
+    await remove(HISTORY_STORE, stale.id);
+  }
+  return { ...result, versioned: true };
+}
+
+/** Newest first. Identity only — enough to choose one, never the whole project. */
+export async function listVersions(projectId) {
+  const all = await getAll(HISTORY_STORE);
+  return all
+    .filter((v) => v.projectId === projectId)
+    .sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))
+    .map((v) => ({
+      id: v.id,
+      projectId: v.projectId,
+      savedAt: v.savedAt,
+      rooms: v.record?.project?.rooms?.length ?? 0,
+      groups: v.record?.project?.groups?.length ?? 0,
+    }));
+}
+
+/**
+ * Bring a version back as a project.
+ *
+ * Returns it rather than writing it, because restoring over the current
+ * project is the caller's decision and the thing being replaced may itself be
+ * worth keeping. The restore is not complete until the caller saves.
+ */
+export async function restoreVersion(id, valveLibrary = []) {
+  const entry = await get(HISTORY_STORE, id);
+  if (entry == null) {
+    return { project: null, findings: [{ code: 'store.versionNotFound', severity: SEVERITY.NOT_PERMITTED, params: { id } }] };
+  }
+  return fromStorable(entry.record, valveLibrary);
+}
+
+/** Every version of a project goes when the project does. */
+export async function deleteProjectWithHistory(id) {
+  for (const v of await listVersions(id)) await remove(HISTORY_STORE, v.id);
+  return deleteProject(id);
+}

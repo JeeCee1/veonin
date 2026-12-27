@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.46.0
+/* Veonin — js/project-form.js — v0.50.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -96,8 +96,12 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
   const construction = constructionProxy(project);
   const status = el('div', { class: 'vf-status' });
 
+  // Updating the missing-list is not the same as the user changing something.
+  // Calling onChange on mount made merely LOOKING at the tab schedule a save,
+  // so the marker said 'opgeslagen' before anything had been edited.
+  const refreshStatus = () => status.replaceChildren(missingPanel(project));
   const changed = () => {
-    status.replaceChildren(missingPanel(project));
+    refreshStatus();
     if (onChange) onChange(project);
   };
 
@@ -180,6 +184,6 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     ]),
   );
 
-  changed();
-  return { refresh: changed };
+  refreshStatus();
+  return { refresh: refreshStatus };
 }

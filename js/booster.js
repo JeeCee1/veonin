@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.63.0
+ * Veonin — js/booster.js — v0.64.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -997,4 +997,126 @@ export function checkExchangeConsistency({
   }
 
   return { consistent: true, gain, findings };
+}
+
+// ---------------------------------------------------------------------------
+// The whole thing, at the right scale. Added at v0.64.0.
+
+/**
+ * How much better forced convection conducts than natural, as a multiple.
+ *
+ * THIS IS THE ONE NUMBER THAT MATTERS, and everything else was circling it.
+ *
+ * The published anchor implies 5,5: one P12 at 56 m³/h with η 0,5 over its
+ * own 120 mm gives 108 W/K per metre, against about 19,5 W/K per metre that
+ * a type 22 manages naturally at 45/35. Forced convection typically reaches
+ * three to ten times natural, so 5,5 is plausible — and unverified.
+ *
+ * The answer scales almost linearly with it. For three P14s on a metre of
+ * type 22 at 45/35: +13 % at a ratio of 3, +71 % at 5,5, +128 % at 8. Any
+ * single figure quoted without this ratio beside it is decoration.
+ */
+export const CONDUCTANCE_RATIO = Object.freeze({
+  LOW: 3, ANCHOR: 5.5, HIGH: 8,
+});
+
+/**
+ * Forced conductance per metre of covered radiator, W/(K·m).
+ *
+ * Held as an ABSOLUTE value, not as a multiple of the natural one. Forced
+ * convection depends on air velocity and barely on temperature, while natural
+ * convection weakens as the water cools. Tying the two together — which an
+ * earlier version of this function did — makes the ratio constant and
+ * silently cancels the temperature effect that is the whole reason anyone
+ * fits fans to a heat-pump system.
+ *
+ * The anchor value is what the published pair implies: one P12 at 56 m³/h
+ * over its own 120 mm works out at 108 W/(K·m). The band spans the
+ * three-to-ten range quoted for forced against natural convection, taken at
+ * the 45/35 natural conductance of a type 22.
+ */
+export const FORCED_UA_PER_M = Object.freeze({
+  LOW: 19.5 * CONDUCTANCE_RATIO.LOW,
+  ANCHOR: 108,
+  HIGH: 19.5 * CONDUCTANCE_RATIO.HIGH,
+});
+
+/**
+ * Output of a radiator with fans under part of it.
+ *
+ * THE SCALE ERROR THIS FIXES. An earlier version compared one fan's airflow
+ * against a whole metre of natural convection and concluded the model was
+ * broken. It was not — the comparison was. A 120 mm fan sits under 12 % of a
+ * metre, so it competes with 12 % of that metre's natural convection, not all
+ * of it. Covered strips go forced; the rest carries on naturally; radiation
+ * is untouched by either.
+ *
+ * Returns a BAND rather than a figure, because the conductance ratio above is
+ * the dominant unknown and pretending otherwise would be the same mistake
+ * every vendor page makes.
+ */
+export function boostedRadiator({
+  lengthM, naturalConvectedWPerM, radiatedW = 0, supply, ret, room, fans = [],
+}) {
+  const findings = [];
+  if (lengthM == null || !(lengthM > 0)) findings.push({ code: 'booster.needRadiatorLength', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (naturalConvectedWPerM == null || !(naturalConvectedWPerM > 0)) findings.push({ code: 'booster.needNaturalConvection', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (supply == null || ret == null || room == null) findings.push({ code: 'booster.needTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (!fans.length) findings.push({ code: 'booster.needFans', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (findings.length) return { watts: null, findings };
+
+  const dT = (supply + ret) / 2 - room;
+  if (dT <= 0) {
+    return { watts: null, findings: [{ code: 'booster.waterNotWarmerThanRoom', severity: SEVERITY.NOT_PERMITTED, params: { waterTemp: (supply + ret) / 2, roomTemp: room } }] };
+  }
+
+  const coveredM = fans.reduce((s, f) => s + (f.widthMm ?? 0) / 1000, 0);
+  if (coveredM > lengthM + 1e-9) {
+    return {
+      watts: null,
+      findings: [{ code: 'booster.moreFanThanRadiator', severity: SEVERITY.NOT_PERMITTED, params: { covered: Math.round(coveredM * 1000), radiatorLengthMm: Math.round(lengthM * 1000), fans: fans.length } }],
+    };
+  }
+
+  // Log-mean correction: the air warms as it passes, so the driving
+  // difference is smaller than the full water-to-room one.
+  const LOG_MEAN_FACTOR = 0.72;
+
+  const at = (forcedUAPerM) => {
+    const forced = forcedUAPerM * coveredM * dT * LOG_MEAN_FACTOR;
+    const stillNatural = naturalConvectedWPerM * (lengthM - coveredM);
+    return forced + stillNatural + radiatedW;
+  };
+
+  const base = naturalConvectedWPerM * lengthM + radiatedW;
+  const mid = at(FORCED_UA_PER_M.ANCHOR);
+
+  findings.push({
+    code: 'booster.resultIsABand',
+    severity: SEVERITY.NOT_RECOMMENDED,
+    params: {
+      low: Math.round(((at(FORCED_UA_PER_M.LOW) / base) - 1) * 100),
+      mid: Math.round(((mid / base) - 1) * 100),
+      high: Math.round(((at(FORCED_UA_PER_M.HIGH) / base) - 1) * 100),
+      ratio: CONDUCTANCE_RATIO.ANCHOR,
+    },
+  });
+  findings.push({
+    code: 'booster.coverage',
+    severity: SEVERITY.INFORMATIONAL,
+    params: { percent: Math.round((coveredM / lengthM) * 100), fans: fans.length },
+  });
+
+  return {
+    watts: mid,
+    band: { low: at(FORCED_UA_PER_M.LOW), high: at(FORCED_UA_PER_M.HIGH) },
+    withoutFans: base,
+    coveredM,
+    findings,
+    basis: [
+      { what: 'natural convection', provenance: PROVENANCE.GENERIC },
+      { what: 'coverage', provenance: PROVENANCE.COMPUTED },
+      { what: 'conductance ratio', provenance: PROVENANCE.EXAMPLE },
+    ],
+  };
 }

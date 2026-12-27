@@ -533,5 +533,77 @@ console.log('\nthe exchange model is checked against the radiator it describes')
   }
 }
 
+// ---------------------------------------------------------------------------
+// The whole thing, at the right scale. Added at v0.64.0.
+
+import { boostedRadiator, CONDUCTANCE_RATIO, FORCED_UA_PER_M } from '../js/booster.js';
+
+const P14W = { widthMm: 140 };
+const natAt = (dT) => 390 * (dT / 20) ** 1.33;
+const run = (supply, ret, fans, lengthM = 1) => {
+  const dT = (supply + ret) / 2 - 20;
+  return boostedRadiator({
+    lengthM, naturalConvectedWPerM: natAt(dT), radiatedW: 122 * (dT / 20) ** 1.23,
+    supply, ret, room: 20, fans,
+  });
+};
+const bandOf = (r) => r.findings.find((f) => f.code === 'booster.resultIsABand').params;
+
+console.log('\nfans compete with the strip they sit under, not the whole radiator');
+{
+  // The scale error that made an earlier version declare itself broken: a
+  // 140 mm fan covers 14 % of a metre, so it competes with 14 % of that
+  // metre's natural convection.
+  const three = run(45, 35, [P14W, P14W, P14W]);
+  check('coverage is the fans\u2019 own widths', near(three.coveredM, 0.42, 1e-9));
+  check('the uncovered part keeps working naturally', three.watts > 0);
+  check('more fans give more output',
+    run(45, 35, [P14W, P14W, P14W, P14W]).watts > three.watts);
+  check('more fan than radiator is refused',
+    run(45, 35, Array(8).fill(P14W)).watts === null);
+  check('no fans at all is refused', run(45, 35, []).watts === null);
+  check('the output without fans is reported alongside', three.withoutFans > 0 && three.watts > three.withoutFans);
+  check('coverage is stated, not left to be worked out', has(three, 'booster.coverage'));
+}
+
+console.log('\nthe gain grows as the water cools, which is the whole point');
+{
+  const gain = (s, r) => {
+    const x = run(s, r, [P14W, P14W, P14W]);
+    return x.watts / x.withoutFans - 1;
+  };
+  const warm = gain(75, 65); const cool = gain(45, 35); const cold = gain(30, 25);
+  check('cooler water gives a bigger relative gain', cool > warm && cold > cool,
+    `${(warm * 100).toFixed(0)} / ${(cool * 100).toFixed(0)} / ${(cold * 100).toFixed(0)} %`);
+
+  // This is the property an earlier version silently destroyed by tying the
+  // forced conductance to the natural one: if both scale together the ratio
+  // is constant and the temperature effect vanishes. Forced convection
+  // depends on air velocity, not on how warm the water is.
+  check('forced conductance is held absolute, not as a multiple of natural',
+    FORCED_UA_PER_M.ANCHOR === 108);
+  check('...and the band spans the quoted three-to-ten range',
+    FORCED_UA_PER_M.LOW < FORCED_UA_PER_M.ANCHOR && FORCED_UA_PER_M.ANCHOR < FORCED_UA_PER_M.HIGH);
+  check('the anchor ratio is the one the published pair implies',
+    near(CONDUCTANCE_RATIO.ANCHOR, 5.5, 0.01));
+}
+
+console.log('\nthe answer is a band, because one unknown dominates it');
+{
+  const b = bandOf(run(45, 35, [P14W, P14W, P14W]));
+  check('a band is returned, never a lone figure', b.low < b.mid && b.mid < b.high);
+  check('...and it is wide, because it honestly is', b.high - b.low > 50,
+    `${b.low}-${b.high} %`);
+  check('...reported as something to resolve, not as detail',
+    run(45, 35, [P14W]).findings.find((f) => f.code === 'booster.resultIsABand').severity === SEVERITY.NOT_RECOMMENDED);
+  check('the conductance ratio is marked assumed',
+    run(45, 35, [P14W]).basis.find((x) => x.what === 'conductance ratio').provenance === 'example');
+  check('water no warmer than the room is refused', run(20, 20, [P14W]).watts === null);
+
+  for (const c of ['booster.needNaturalConvection', 'booster.coverage', 'booster.resultIsABand']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

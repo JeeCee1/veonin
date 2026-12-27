@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.63.0
+// Veonin — js/text-nl.js — v0.64.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,10 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.needNaturalConvection': () => 'de natuurlijke convectie van de radiator per meter',
+  'booster.coverage': (p) => `${nf(p.fans)} ventilatoren dekken ${nf(p.percent)} % van de radiatorlengte`,
+  'booster.resultIsABand': (p) =>
+    `de winst ligt tussen ${nf(p.low)} % en ${nf(p.high)} %, met ${nf(p.mid)} % als middenwaarde. Die spreiding komt v\u00f3\u00f3ral van \u00e9\u00e9n onbekende: hoeveel beter gedwongen convectie geleidt dan natuurlijke. Het ankerpunt impliceert ${nf(p.ratio, 1)}x, en voor gedwongen convectie is drie tot tien keer gangbaar. Eén meting van de uitblaastemperatuur legt dit vast`,
   'booster.modelBelowNatural': (p) =>
     `het model geeft ${nf(p.forced)} W geblazen tegen ${nf(p.natural)} W die deze radiator v\u00e1nzelf al afgeeft. Een ventilator kan een radiator niet minder laten leveren, dus het ankerpunt klopt niet voor deze radiator \u2014 of het debiet ligt onder het natuurlijke debiet en de ventilator remt. Gebruik deze uitkomst niet`,
   'booster.gainBeyondBelief': (p) =>

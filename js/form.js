@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.85.0
+/* Veonin — js/form.js — v0.87.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -235,6 +235,75 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
   ]);
+}
+
+/**
+ * A list of layers, inside first.
+ *
+ * Built once and shared, because two parked features were both waiting on it:
+ * construction build-ups since v0.77.0 and the floor covering's own
+ * resistance. Both had a working model and no way to type anything into it,
+ * which is the "door with no handle" this project keeps catching itself
+ * building.
+ *
+ * ORDER MATTERS AND IS NOT ALPHABETICAL. Inside first, because that is how
+ * the heat travels and how the mass rule counts — the penetration depth is
+ * measured from the warm side. So the rows carry move controls rather than
+ * leaving the order to the sequence they were typed in.
+ *
+ * A layer gives either a thickness with a conductivity, or a resistance on
+ * its own for an air cavity. The model refuses both at once; this offers both
+ * fields and lets it.
+ */
+export function layerList(layers, { onChange = null, materials = null, materialName = null } = {}) {
+  const rows = layers.map((layer, i) => {
+    const move = (to) => {
+      if (to < 0 || to >= layers.length) return;
+      const [item] = layers.splice(i, 1);
+      layers.splice(to, 0, item);
+      if (onChange) onChange();
+    };
+    const pick = materials
+      ? selectField({
+        get key() { return layer.lambdaKey ?? null; },
+        set key(v) {
+          layer.lambdaKey = v;
+          const found = materials.find((m) => m.key === v);
+          // Filling lambda from the pick is the whole point of the list; it
+          // stays editable afterwards, because a product's own declaration
+          // beats an orientation value.
+          if (found) layer.lambda = found.typical;
+          if (onChange) onChange();
+        },
+      }, 'key', materials.map((m) => ({ value: m.key, label: `${materialName?.(m.key) ?? m.key} — λ ${String(m.typical).replace('.', ',')}` })), {
+        label: 'Materiaal',
+        emptyLabel: '— eigen waarde —',
+      })
+      : null;
+
+    return el('div', { class: 'vf-layer' }, [
+      el('span', { class: 'vf-layer-no', text: `${i + 1}` }),
+      textField(layer, 'name', { label: 'Laag', onChange: () => { if (onChange) onChange(); } }),
+      pick,
+      numberField(layer, 'thicknessMm', { label: 'Dikte', unit: 'mm', onChange: () => { if (onChange) onChange(); } }),
+      numberField(layer, 'lambda', { label: 'λ', unit: 'W/mK', onChange: () => { if (onChange) onChange(); } }),
+      numberField(layer, 'r', { label: 'of R', unit: 'm²K/W', hint: 'Alleen voor een luchtspouw.', onChange: () => { if (onChange) onChange(); } }),
+      el('div', { class: 'vf-layer-moves' }, [
+        button('↑', () => move(i - 1)),
+        button('↓', () => move(i + 1)),
+        button('Weg', () => { layers.splice(i, 1); if (onChange) onChange(); }),
+      ]),
+    ]);
+  });
+
+  rows.push(button('Laag toevoegen (buitenste)', () => {
+    layers.push({ name: null, thicknessMm: null, lambda: null });
+    if (onChange) onChange();
+  }));
+  if (!layers.length) {
+    rows.unshift(el('p', { class: 'vf-hint', text: 'Nog geen lagen. Begin bij de binnenste laag — de kant waar de warmte vandaan komt.' }));
+  }
+  return el('div', { class: 'vf-layers' }, rows);
 }
 
 /** A labelled text field, same contract: empty is null. */

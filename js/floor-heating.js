@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.31.0
+/* Veonin — js/floor-heating.js — v0.87.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -58,6 +58,42 @@ export const COVERING_R = Object.freeze({
   thickCarpet:   0.15,
 });
 export const COVERING_R_MAX = 0.15;
+
+/**
+ * The covering's resistance worked out from what it is MADE of.
+ *
+ * Jeroen asked how a user is meant to know this figure. The dropdown above is
+ * one answer and it only reaches as far as the names in it: a 14 mm oak floor
+ * on a 2 mm foam underlay is not "massief hout", and picking the nearest name
+ * quietly rounds a number the floor's whole output hangs on. Fifteen
+ * hundredths is the point at which Veonin refuses the build-up entirely, so
+ * the difference between 0.10 and 0.14 is the difference between a floor that
+ * works and one that does not.
+ *
+ * A covering is layers like any other construction, so it is computed the
+ * same way — minus the surface resistances, which belong to the floor as a
+ * whole and are already in the build-up coefficient below. Including them
+ * here would count them twice and make every covering look worse than it is.
+ */
+export function coveringRFromLayers(layers, layerResistance) {
+  const findings = [];
+  if (!layers?.length) {
+    return { r: null, findings: [{ code: 'floor.coveringNoLayers', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  let r = 0;
+  for (const layer of layers) {
+    const one = layerResistance(layer);
+    findings.push(...one.findings);
+    if (one.r == null) return { r: null, findings };
+    r += one.r;
+  }
+  findings.push({
+    code: r > COVERING_R_MAX ? 'floor.coveringFromLayersTooHigh' : 'floor.coveringFromLayers',
+    severity: r > COVERING_R_MAX ? SEVERITY.NOT_PERMITTED : SEVERITY.INFORMATIONAL,
+    params: { r: Number(r.toFixed(3)), layers: layers.length, max: COVERING_R_MAX },
+  });
+  return { r, provenance: PROVENANCE.COMPUTED, findings };
+}
 
 /**
  * Maximum specific output from the surface-temperature limit alone.

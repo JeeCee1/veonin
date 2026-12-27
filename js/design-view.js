@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.86.0
+/* Veonin — js/design-view.js — v0.87.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -183,6 +183,18 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
 
   const supplyField = field('vd-supply', 'Aanvoer', state.supply ?? 45, { step: '1', min: '20', max: '90', unit: '°C' });
   const spreadField = field('vd-spread', 'Spreiding', state.spread ?? 10, { step: '1', min: '2', max: '30', unit: 'K' });
+  /**
+   * The return, derived and shown — the Project tab's spelling of the same
+   * decision. Not a field: there are only two degrees of freedom here and a
+   * third box would let them contradict.
+   */
+  const returnNote = el('p', { class: 'vn-hint' });
+  const showReturn = () => {
+    returnNote.textContent = state.supply == null || state.spread == null
+      ? ''
+      : `Dat is dezelfde keuze als ${num(state.supply, 1)} / ${num(state.supply - state.spread, 1)} °C, zoals het tabblad Project hem spelt.`;
+  };
+  showReturn();
 
   /**
    * Says what these two controls are, because they look exactly like the two
@@ -206,7 +218,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   const projectSupply = project.design?.supplyDesign ?? null;
   const projectReturn = project.design?.returnDesign ?? null;
 
-  const controls = el('div', { class: 'vd-controls' }, [supplyField, spreadField]);
+  const controls = el('div', { class: 'vd-controls' }, [supplyField, spreadField, returnNote]);
   root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Verander het ontwerp en zie wat het kost. Dit is geen rapport: hier wordt nog besloten.' }),
     el('p', { class: 'vn-hint', text: projectSupply == null
@@ -224,13 +236,13 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   if (supplyInput?.addEventListener) {
     supplyInput.addEventListener('input', () => {
       const v = Number(supplyInput.value);
-      if (Number.isFinite(v)) { state.supply = v; render(); }
+      if (Number.isFinite(v)) { state.supply = v; showReturn(); render(); }
     });
   }
   if (spreadInput?.addEventListener) {
     spreadInput.addEventListener('input', () => {
       const v = Number(spreadInput.value);
-      if (Number.isFinite(v) && v > 0) { state.spread = v; render(); }
+      if (Number.isFinite(v) && v > 0) { state.spread = v; showReturn(); render(); }
     });
   }
 

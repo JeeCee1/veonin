@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.86.0
+// Veonin — js/text-nl.js — v0.87.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -987,6 +987,13 @@ const T = {
     `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
   'vent.nlCapacityNotDesignFlow': () =>
     'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
+
+  // floor covering resistance, worked out instead of picked
+  'floor.coveringNoLayers': () => 'er zijn nog geen lagen opgegeven voor de vloerbedekking',
+  'floor.coveringFromLayers': (p) =>
+    `vloerbedekking R = ${nf(p.r)} m\u00b2K/W uit ${nf(p.layers)} lagen. Berekend uit wat er ligt, niet gekozen uit een rijtje namen \u2014 en dat scheelt: 14 mm eiken op 2 mm schuim komt op 0,128 terwijl \u201cmassief hout\u201d in de lijst 0,10 zegt`,
+  'floor.coveringFromLayersTooHigh': (p) =>
+    `vloerbedekking R = ${nf(p.r)} m\u00b2K/W uit ${nf(p.layers)} lagen, boven de grens van ${nf(p.max)}. Boven die waarde komt er te weinig warmte door de vloer en is de opbouw niet meer door te rekenen; dit is precies waarom de weerstand uitrekenen beter is dan hem uit een rijtje kiezen`,
 
   // ground contact, per EN ISO 13370
   'ground.needArea': () => 'het vloeroppervlak ontbreekt',

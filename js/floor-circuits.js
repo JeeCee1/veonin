@@ -1,5 +1,5 @@
 /**
- * Veonin — js/floor-circuits.js — v0.71.0
+ * Veonin — js/floor-circuits.js — v0.71.1
  *
  * How many floor-heating circuits a room needs, both ways round.
  *
@@ -14,11 +14,29 @@
  *   circuits    = ceil(pipe length / max circuit length)
  *
  * MAX CIRCUIT LENGTH is a pressure-drop limit dressed as a rule of thumb.
- * Past it the circuit needs more head than the others, the manifold cannot
- * balance it, and the far end of the loop runs cold. 80 m is the usual
- * figure for 16 mm pipe and it is the default here, but it depends on the
- * bore: a 20 mm loop carries further for the same drop. The limit is
- * therefore offered as a value, not buried.
+ * 80 m is the usual figure for 16 mm pipe and it is the default here, but it
+ * depends on the bore: a 20 mm loop carries further for the same drop. The
+ * limit is therefore a value you can change, not a constant buried in the
+ * arithmetic.
+ *
+ * WHAT GOING OVER IT ACTUALLY COSTS — and an earlier version of this file
+ * overstated it. It claimed the far end of a long loop runs cold and that
+ * no balancing fixes it. That is true of a MEANDER, where the water cools
+ * progressively in one direction. It is NOT true of a SPIRAL, where supply
+ * and return runs alternate across the floor so the surface temperature
+ * stays even however far the water has travelled. Jeroen caught this.
+ *
+ * What remains true of both: at a fixed flow a longer loop simply cools
+ * further, so the MEAN water temperature falls — 33,1 °C over a 60 m loop
+ * against 30,5 °C over 140 m, on the same supply and flow. In a spiral that
+ * is an even reduction in output, not a cold corner, and it is answered by
+ * raising the flow. Which brings the pressure back: the same circuit at 90,
+ * 120, 180 and 240 l/h drops 8,2, 13,5, 27,2 and 45,1 kPa. Steeply, because
+ * loss goes with the square of velocity.
+ *
+ * So over-length in a spiral is a trade between pump head and output, worth
+ * flagging and not worth refusing. In a meander it is that AND an uneven
+ * floor, which is a different matter.
  *
  * CIRCUITS SHOULD BE SIMILAR IN LENGTH. A manifold balances by throttling
  * every circuit down to the slowest, so one long loop makes every other
@@ -32,6 +50,15 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 
 /** The usual working limit for a 16 mm circuit, in metres. */
 export const MAX_CIRCUIT_LENGTH_M = 80;
+
+/**
+ * How the loop is laid, which decides what going over the limit costs.
+ *
+ * SPIRAL alternates supply and return runs across the floor, so the surface
+ * stays even however far the water has gone. MEANDER runs out and back in
+ * one direction, so the far end is genuinely cooler.
+ */
+export const PATTERN = Object.freeze({ SPIRAL: 'spiral', MEANDER: 'meander' });
 
 /**
  * Longer circuits are possible in a larger bore, because the limit is a
@@ -119,7 +146,7 @@ export function circuitsNeeded({
  */
 export function checkCircuits({
   circuits, areaM2, spacingM, maxLengthM = MAX_CIRCUIT_LENGTH_M, leadM = DEFAULT_LEAD_M,
-  measuredLengthsM = null,
+  measuredLengthsM = null, pattern = PATTERN.SPIRAL,
 }) {
   const findings = [];
   if (circuits == null || !(circuits > 0)) {
@@ -140,9 +167,12 @@ export function checkCircuits({
     const longest = Math.max(...measuredLengthsM);
     const shortest = Math.min(...measuredLengthsM);
     if (longest > maxLengthM) {
+      // Not a refusal in a spiral: it is a pump-head and output trade, and
+      // the user may knowingly accept it. In a meander it also leaves the
+      // far end cooler, which is a comfort fault rather than a choice.
       findings.push({
-        code: 'circuit.overLength',
-        severity: SEVERITY.NOT_PERMITTED,
+        code: pattern === PATTERN.MEANDER ? 'circuit.overLengthMeander' : 'circuit.overLengthSpiral',
+        severity: pattern === PATTERN.MEANDER ? SEVERITY.NOT_PERMITTED : SEVERITY.NOT_RECOMMENDED,
         params: { longest: Math.round(longest), maxLength: maxLengthM },
       });
     }
@@ -168,8 +198,8 @@ export function checkCircuits({
   const perCircuitM = (needed.laidLengthM + circuits * leadM) / circuits;
   if (perCircuitM > maxLengthM) {
     findings.push({
-      code: 'circuit.tooFew',
-      severity: SEVERITY.NOT_PERMITTED,
+      code: pattern === PATTERN.MEANDER ? 'circuit.tooFewMeander' : 'circuit.tooFewSpiral',
+      severity: pattern === PATTERN.MEANDER ? SEVERITY.NOT_PERMITTED : SEVERITY.NOT_RECOMMENDED,
       params: {
         circuits, needed: needed.circuits,
         perCircuit: Math.round(perCircuitM), maxLength: maxLengthM,

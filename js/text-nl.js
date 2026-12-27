@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.71.0
+// Veonin — js/text-nl.js — v0.71.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -781,12 +781,16 @@ const T = {
   'circuit.derived': (p) =>
     `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m, bij ${nf(p.spacingCm)} cm legafstand en een grens van ${nf(p.maxLength)} m. Samen ${nf(p.laid)} m buis in de vloer`,
   'circuit.countMismatch': (p) => `er zijn ${nf(p.given)} lengtes opgegeven voor ${nf(p.circuits)} kringen`,
-  'circuit.overLength': (p) =>
-    `de langste kring is ${nf(p.longest)} m en dat is over de grens van ${nf(p.maxLength)} m. Het eind van die lus blijft koud en inregelen lost dat niet op: de weerstand is te hoog geworden`,
+  'circuit.overLengthSpiral': (p) =>
+    `de langste kring is ${nf(p.longest)} m, over de richtlijn van ${nf(p.maxLength)} m. In een slakkenhuis geeft dat g\u00e9\u00e9n koud uiteinde \u2014 aanvoer en retour liggen naast elkaar, dus de vloer blijft gelijkmatig. Wat het w\u00e9l kost: bij gelijk debiet koelt het water verder af, dus de gemiddelde watertemperatuur en daarmee de afgifte zakt. Meer debiet compenseert dat, maar het drukverlies loopt kwadratisch op`,
+  'circuit.overLengthMeander': (p) =>
+    `de langste kring is ${nf(p.longest)} m, over de grens van ${nf(p.maxLength)} m. Bij een meander koelt het water in \u00e9\u00e9n richting af, dus het eind van de lus wordt merkbaar kouder. Leg deze kring als slakkenhuis of splits hem`,
   'circuit.lopsided': (p) =>
     `de kringen lopen sterk uiteen, van ${nf(p.shortest)} tot ${nf(p.longest)} m. Een verdeler knijpt alles af op de traagste kring, dus de korte kringen moeten onnodig ver dicht`,
-  'circuit.tooFew': (p) =>
-    `${nf(p.circuits)} kringen geeft ongeveer ${nf(p.perCircuit)} m per kring, over de grens van ${nf(p.maxLength)} m. Er zijn er ${nf(p.needed)} nodig`,
+  'circuit.tooFewSpiral': (p) =>
+    `${nf(p.circuits)} kringen geeft ongeveer ${nf(p.perCircuit)} m per kring, over de richtlijn van ${nf(p.maxLength)} m. Met ${nf(p.needed)} kringen blijf je eronder. In een slakkenhuis is dit geen comfortprobleem maar een afweging: langere kringen vragen meer pompdruk of leveren minder af`,
+  'circuit.tooFewMeander': (p) =>
+    `${nf(p.circuits)} kringen geeft ongeveer ${nf(p.perCircuit)} m per kring, over de grens van ${nf(p.maxLength)} m. Bij een meander wordt het eind van zo'n lus merkbaar kouder; er zijn ${nf(p.needed)} kringen nodig`,
   'circuit.moreThanNeeded': (p) =>
     `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m; ${nf(p.needed)} zou volstaan. Meer kringen is geen bezwaar, alleen meer buis en meer aansluitingen`,
   'circuit.adequate': (p) =>

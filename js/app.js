@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.47.0
+/* Veonin — js/app.js — v0.48.0
  * Bootstrap: one project, one strip, five tabs.
  *
  * Every tab reads the SAME project object, and the strip reads the report
@@ -18,6 +18,7 @@ import { EXAMPLE_VALVES } from './examples.js';
 import { mountTabs } from './tabs.js';
 import { mountProjectForm } from './project-form.js';
 import { mountRoomsForm } from './rooms-form.js';
+import { mountGroupsForm } from './groups-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountStatusStrip } from './status-strip.js';
@@ -107,7 +108,11 @@ function start() {
       label: 'Ruimten',
       render: (panel) => mountRoomsForm(project, panel, { onChange: changed }),
     },
-    { id: 'groepen', label: 'Groepen', render: notYet('Groep-invoer') },
+    {
+      id: 'groepen',
+      label: 'Groepen',
+      render: (panel) => mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }),
+    },
     {
       id: 'ontwerp',
       label: 'Ontwerp',

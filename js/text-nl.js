@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.59.0
+// Veonin — js/text-nl.js — v0.60.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,20 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.needRadiatorHeight': () => 'de hoogte van de radiator',
+  'booster.needRating': () => 'de opgave per meter en de exponent van de radiator',
+  'booster.needBothSides': () => 'zowel de gedwongen als de natuurlijke convectie',
+  'booster.radiationExceedsOutput': (p) => `voor type ${p.type} komt de berekende straling boven de totale afgifte uit; controleer hoogte en opgave`,
+  'booster.splitIsDerived': (p) =>
+    `${nf(p.percent)} % van de afgifte van dit type ${p.type} is straling, berekend met Stefan-Boltzmann over de buitenvlakken (band ${nf(p.low)}\u2013${nf(p.high)} % door het aangenomen stralende oppervlak). De rest is convectie, en alleen d\u00e1\u00e1r kan een ventilator iets aan doen`,
+  'booster.beatsTheChimney': (p) =>
+    `de ventilatoren verplaatsen ${nf(p.fan)} m\u00b3/h tegen minstens ${nf(p.natural)} m\u00b3/h die de natuurlijke schoorsteen al verplaatst \u2014 een factor ${nf(p.ratio, 2)}`,
+  'booster.barelyBeatsTheChimney': (p) =>
+    `de ventilatoren verplaatsen ${nf(p.fan)} m\u00b3/h tegen minstens ${nf(p.natural)} m\u00b3/h die de schoorsteen al doet: een factor ${nf(p.ratio, 2)}, en die ondergrens is royaal gerekend. Zo weinig verschil levert nauwelijks winst op en kan de stroming zelfs hinderen \u2014 dat is wat een onafhankelijke test van een booster als af\u00edname mat`,
+  'booster.netGainPositive': (p) =>
+    `netto ${nf(p.watts)} W erbij: ${nf(p.forced)} W gedwongen convectie tegen ${nf(p.natural)} W die er zonder ventilatoren al was`,
+  'booster.netGainNegative': (p) =>
+    `netto ${nf(p.watts)} W, dus gé\u00e9n winst: de gedwongen stroom voert ${nf(p.forced)} W af waar de natuurlijke convectie al ${nf(p.natural)} W deed. Deze radiator heeft een sterke schoorsteen; meer of krachtiger ventilatoren zijn nodig, of ze horen onder een minder diep type`,
   'booster.unknownTypeForExchange': (p) => `voor type ${p.type} is geen oppervlak per meter bekend`,
   'booster.exchangeIsDerived': (p) =>
     `temperatuurval \u03b7 = ${nf(p.exchange, 3)} voor type ${p.type}, afgeleid uit het oppervlak dat de lucht passeert (band ${nf(p.low, 3)}\u2013${nf(p.high, 3)} door de luchtzijdige exponent). Geankerd op \u03b7 = 0,5 bij 56 m\u00b3/h, waarbij is aangenomen dat die opgave een type ${p.anchorType} betreft \u2014 de bron zegt dat er niet bij`,

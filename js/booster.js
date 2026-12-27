@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.59.0
+ * Veonin — js/booster.js — v0.60.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -497,4 +497,179 @@ export function outputCeiling({ type, airflowM3PerH, waterTemp, roomTemp, ...res
     });
   }
   return { watts, ceiling, exchange: e.exchange, findings };
+}
+
+// ---------------------------------------------------------------------------
+// Radiation, natural convection, and the net gain. Added at v0.60.0.
+
+/** Stefan-Boltzmann constant, W/(m²·K⁴). */
+export const SIGMA = 5.67e-8;
+/** Emissivity of painted steel in the far infrared. */
+export const EMISSIVITY = 0.9;
+/**
+ * Radiating height multiplier.
+ *
+ * Only the OUTER faces of a radiator see the room: the front of the front
+ * panel and the back of the back panel. The fins sit in narrow channels and
+ * radiate mostly at each other, so they cancel. Two times the height is
+ * therefore the generous reading — the back face radiates at a wall that
+ * warms and sends some of it back, so the net is lower. The band is carried
+ * with every answer rather than hidden.
+ */
+export const RADIATING_HEIGHT_FACTOR = 2.0;
+export const RADIATING_HEIGHT_RANGE = Object.freeze({ low: 1.0, high: 2.0 });
+
+/**
+ * How much of a radiator's output is radiation, from first principles.
+ *
+ * Jeroen asked whether this follows from physics rather than a lookup. It
+ * does, and better than a lookup would: radiation is Stefan-Boltzmann over
+ * the faces that see the room, and convection is then simply the rest of the
+ * published output. Nothing is fitted.
+ *
+ *   Φ_rad  = ε·σ·A_rad·(T_s⁴ − T_room⁴)
+ *   Φ_conv = Φ_rated − Φ_rad
+ *
+ * THE SPLIT DEPENDS MOSTLY ON TYPE, NOT TEMPERATURE. Every type has the same
+ * two outer faces, so every type radiates about the same per metre — but a
+ * type 33 has two and a half times the total surface of a type 11, so its
+ * radiation is a much smaller share of a much larger output. At 75/65/20 the
+ * radiated share runs about 39 % for a type 11, 28 % for a 21, 22 % for a 22
+ * and 16 % for a 33.
+ *
+ * Temperature moves it only gently, and upward as things get colder: for a
+ * type 22 it goes from about 22 % at 75/65 to about 25 % at 35/30, because
+ * convection falls off faster than radiation does.
+ */
+export function radiationShare({
+  type, heightMm, supply, ret, room, lengthM = 1,
+  ratedWattsPerM = null, exponent = null, heightFactor = RADIATING_HEIGHT_FACTOR,
+}) {
+  const findings = [];
+  if (supply == null || ret == null || room == null) {
+    findings.push({ code: 'booster.needTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (heightMm == null || !(heightMm > 0)) {
+    findings.push({ code: 'booster.needRadiatorHeight', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (ratedWattsPerM == null || exponent == null) {
+    findings.push({ code: 'booster.needRating', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+  if (findings.length) return { radiated: null, findings };
+
+  const meanWater = (supply + ret) / 2;
+  const dT = meanWater - room;
+  if (dT <= 0) return { radiated: null, findings: [{ code: 'booster.waterNotWarmerThanRoom', severity: SEVERITY.NOT_PERMITTED, params: { waterTemp: meanWater, roomTemp: room } }] };
+
+  // Surface sits a little under the mean water temperature.
+  const surfaceC = meanWater - 2;
+  const at = (factor) => {
+    const area = factor * (heightMm / 1000) * lengthM;
+    return EMISSIVITY * SIGMA * area
+      * ((surfaceC + 273.15) ** 4 - (room + 273.15) ** 4);
+  };
+
+  const total = ratedWattsPerM * lengthM * (dT / 50) ** exponent;
+  const radiated = at(heightFactor);
+  const convected = total - radiated;
+
+  if (convected <= 0) {
+    return {
+      radiated: null,
+      findings: [...findings, { code: 'booster.radiationExceedsOutput', severity: SEVERITY.NOT_PERMITTED, params: { type } }],
+    };
+  }
+
+  findings.push({
+    code: 'booster.splitIsDerived',
+    severity: SEVERITY.INFORMATIONAL,
+    params: {
+      type,
+      percent: Math.round((radiated / total) * 100),
+      low: Math.round((at(RADIATING_HEIGHT_RANGE.low) / total) * 100),
+      high: Math.round((at(RADIATING_HEIGHT_RANGE.high) / total) * 100),
+    },
+  });
+
+  return {
+    total,
+    radiated,
+    convected,
+    fraction: radiated / total,
+    findings,
+    basis: [
+      { what: 'rated output', provenance: PROVENANCE.GENERIC },
+      { what: 'emissivity', provenance: PROVENANCE.GENERIC },
+      { what: 'radiating area', provenance: PROVENANCE.EXAMPLE },
+      { what: 'split', provenance: PROVENANCE.COMPUTED },
+    ],
+  };
+}
+
+/**
+ * The least air the natural chimney is already moving, m³/h.
+ *
+ * THIS BOUND NEEDS NO ASSUMPTION. Natural convection carries its heat in air
+ * too: Φ_conv = ρ·(Q/3600)·c·η_nat·ΔT. Since an effectiveness cannot exceed
+ * one, Q_nat ≥ Φ_conv / (ρ·c/3600·ΔT). The real figure is higher, because
+ * slow chimney air has plenty of time to pick heat up and η_nat is well under
+ * one — so this is a floor, and a fan has to beat more than this to help.
+ *
+ * It is the number that explains why an independent test of a booster
+ * measured a DECREASE: a deep radiator already has a strong chimney, and a
+ * small fan beneath it can obstruct more than it moves.
+ */
+export function naturalAirflow({ convectedW, supply, ret, room }) {
+  if (convectedW == null || supply == null || ret == null || room == null) {
+    return { minM3PerH: null, findings: [{ code: 'booster.needTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  const dT = (supply + ret) / 2 - room;
+  if (dT <= 0) return { minM3PerH: null, findings: [{ code: 'booster.waterNotWarmerThanRoom', severity: SEVERITY.NOT_PERMITTED, params: { waterTemp: (supply + ret) / 2, roomTemp: room } }] };
+  return {
+    minM3PerH: convectedW / ((RHO_AIR * C_AIR / 3600) * dT),
+    findings: [],
+    basis: [{ what: 'natural airflow floor', provenance: PROVENANCE.COMPUTED }],
+  };
+}
+
+/**
+ * What the fans actually ADD, which is the question all of this was for.
+ *
+ * Forced convection largely REPLACES the natural chimney rather than adding
+ * to it, so the net gain is the difference — and the difference can be
+ * negative. That is not a bug in the arithmetic; it is the honest answer for
+ * a small fan under a deep radiator, and it matches the one independent test
+ * that exists.
+ *
+ * Radiation is left out of both sides because a fan does not touch it.
+ */
+export function netGain({
+  forcedW, convectedW, fanAirflowTotalM3PerH = null, naturalFloorM3PerH = null,
+}) {
+  const findings = [];
+  if (forcedW == null || convectedW == null) {
+    return { watts: null, findings: [{ code: 'booster.needBothSides', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  const watts = forcedW - convectedW;
+
+  if (fanAirflowTotalM3PerH != null && naturalFloorM3PerH != null && naturalFloorM3PerH > 0) {
+    const ratio = fanAirflowTotalM3PerH / naturalFloorM3PerH;
+    findings.push({
+      code: ratio < 1.5 ? 'booster.barelyBeatsTheChimney' : 'booster.beatsTheChimney',
+      severity: ratio < 1.5 ? SEVERITY.NOT_RECOMMENDED : SEVERITY.INFORMATIONAL,
+      params: {
+        fan: Math.round(fanAirflowTotalM3PerH),
+        natural: Math.round(naturalFloorM3PerH),
+        ratio: Number(ratio.toFixed(2)),
+      },
+    });
+  }
+
+  findings.push({
+    code: watts > 0 ? 'booster.netGainPositive' : 'booster.netGainNegative',
+    severity: watts > 0 ? SEVERITY.INFORMATIONAL : SEVERITY.NOT_RECOMMENDED,
+    params: { watts: Math.round(watts), forced: Math.round(forcedW), natural: Math.round(convectedW) },
+  });
+
+  return { watts, forcedW, convectedW, findings, basis: [{ what: 'net gain', provenance: PROVENANCE.COMPUTED }] };
 }

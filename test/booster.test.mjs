@@ -271,5 +271,96 @@ console.log('\nthere is a ceiling no amount of air gets past');
   }
 }
 
+// ---------------------------------------------------------------------------
+// Radiation, natural convection and net gain. Added at v0.60.0.
+
+import { radiationShare, naturalAirflow, netGain, SIGMA, EMISSIVITY, RADIATING_HEIGHT_FACTOR } from '../js/booster.js';
+
+const RATED = { 11: 980, 21: 1345, 22: 1732, 33: 2389 };
+const EXP = { 11: 1.29, 21: 1.33, 22: 1.33, 33: 1.32 };
+const share = (type, supply, ret, room = 20, lengthM = 1) => radiationShare({
+  type, heightMm: 600, supply, ret, room, lengthM,
+  ratedWattsPerM: RATED[type], exponent: EXP[type],
+});
+
+console.log('\nthe radiated share follows from Stefan-Boltzmann, nothing fitted');
+{
+  check('the constants are the physical ones', SIGMA === 5.67e-8 && EMISSIVITY === 0.9);
+
+  // Every type has the same two outer faces, so each radiates the same per
+  // metre at the same temperature. That is the whole reason the SHARE differs.
+  const rads = [11, 21, 22, 33].map((t) => share(t, 75, 65).radiated);
+  check('every type radiates the same per metre', rads.every((r) => near(r, rads[0], 0.01)));
+  const fracs = [11, 21, 22, 33].map((t) => share(t, 75, 65).fraction);
+  check('so the SHARE falls as the type gets deeper',
+    fracs.every((f, i) => i === 0 || f < fracs[i - 1]), fracs.map((f) => (f * 100).toFixed(1)).join(' '));
+  check('a type 11 is around 39 % radiation', near(fracs[0] * 100, 38.5, 1.5), `${(fracs[0] * 100).toFixed(1)}`);
+  check('a type 22 is around 22 %', near(fracs[2] * 100, 21.8, 1.5), `${(fracs[2] * 100).toFixed(1)}`);
+  check('a type 33 is around 16 %', near(fracs[3] * 100, 15.8, 1.5), `${(fracs[3] * 100).toFixed(1)}`);
+  check('radiation plus convection is the whole output',
+    near(share(22, 75, 65).radiated + share(22, 75, 65).convected, share(22, 75, 65).total, 1e-9));
+
+  // Temperature moves it gently, and UPWARD as things get colder, because
+  // convection falls off faster than radiation.
+  const warm = share(22, 75, 65).fraction;
+  const cold = share(22, 35, 30).fraction;
+  check('the radiated share rises as the water cools', cold > warm, `${(warm * 100).toFixed(1)} -> ${(cold * 100).toFixed(1)}`);
+  check('...but only gently, a few points', (cold - warm) * 100 < 6);
+
+  check('a longer radiator radiates proportionally more',
+    near(share(22, 75, 65, 20, 2).radiated, share(22, 75, 65, 20, 1).radiated * 2, 1e-9));
+  check('the assumed radiating area is carried as a band',
+    has(share(22, 75, 65), 'booster.splitIsDerived'));
+  const band = share(22, 75, 65).findings.find((f) => f.code === 'booster.splitIsDerived').params;
+  check('...and the band is real, not a decoration', band.low < band.high);
+  check('the radiating area is marked assumed, the split computed',
+    share(22, 75, 65).basis.find((b) => b.what === 'radiating area').provenance === 'example'
+    && share(22, 75, 65).basis.find((b) => b.what === 'split').provenance === 'computed');
+  check('the generous factor is two times the height', RADIATING_HEIGHT_FACTOR === 2.0);
+  check('missing temperatures are refused',
+    radiationShare({ type: 22, heightMm: 600, ratedWattsPerM: 1732, exponent: 1.33 }).radiated === null);
+  check('a missing rating is refused',
+    radiationShare({ type: 22, heightMm: 600, supply: 75, ret: 65, room: 20 }).radiated === null);
+}
+
+console.log('\nthe natural chimney already moves air, and that bound is assumption-free');
+{
+  const s = share(22, 45, 35);
+  const n = naturalAirflow({ convectedW: s.convected, supply: 45, ret: 35, room: 20 });
+  // Phi = rho*(Q/3600)*c*eta*dT with eta <= 1 gives Q >= Phi/(rho*c/3600*dT).
+  check('the floor is the output divided by air capacity times the difference',
+    near(n.minM3PerH, s.convected / ((1.2 * 1000 / 3600) * 20), 1e-9));
+  check('a deeper type has a stronger chimney',
+    naturalAirflow({ convectedW: share(33, 45, 35).convected, supply: 45, ret: 35, room: 20 }).minM3PerH
+    > naturalAirflow({ convectedW: share(11, 45, 35).convected, supply: 45, ret: 35, room: 20 }).minM3PerH);
+  check('water no warmer than the room is refused',
+    naturalAirflow({ convectedW: 100, supply: 20, ret: 20, room: 20 }).minM3PerH === null);
+}
+
+console.log('\nnet gain, which can be negative and should be when it is');
+{
+  const big = netGain({ forcedW: 400, convectedW: 200, fanAirflowTotalM3PerH: 200, naturalFloorM3PerH: 50 });
+  check('more forced than natural is a gain', big.watts === 200 && has(big, 'booster.netGainPositive'));
+  check('...and comfortably beating the chimney is noted', has(big, 'booster.beatsTheChimney'));
+
+  const bad = netGain({ forcedW: 200, convectedW: 400, fanAirflowTotalM3PerH: 60, naturalFloorM3PerH: 50 });
+  check('less forced than natural is a LOSS, reported as one', bad.watts === -200);
+  check('...and named, not hidden behind a positive-sounding figure',
+    has(bad, 'booster.netGainNegative'));
+  check('...at a severity a reader has to see',
+    bad.findings.find((f) => f.code === 'booster.netGainNegative').severity === SEVERITY.NOT_RECOMMENDED);
+  check('barely beating the chimney is flagged separately',
+    has(bad, 'booster.barelyBeatsTheChimney'));
+  check('radiation is in neither side, since a fan cannot touch it',
+    netGain({ forcedW: 400, convectedW: 200 }).watts === 200);
+  check('one side missing is refused', netGain({ forcedW: 400 }).watts === null);
+
+  for (const c of ['booster.needRadiatorHeight', 'booster.needRating', 'booster.needBothSides',
+    'booster.radiationExceedsOutput', 'booster.splitIsDerived', 'booster.beatsTheChimney',
+    'booster.barelyBeatsTheChimney', 'booster.netGainPositive', 'booster.netGainNegative']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

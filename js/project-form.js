@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.73.0
+/* Veonin — js/project-form.js — v0.73.1
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -28,10 +28,9 @@ import { t } from './text-nl.js';
  * belong to a national annex Veonin does not hold, so they are not invented.
  */
 const SHIELDING_SITUATIONS = [
-  { value: 'sheltered', label: 'Beschut \u2014 rijtjeshuis tussen buren, stadscentrum' },
-  { value: 'moderate', label: 'Gemiddeld \u2014 twee-onder-een-kap, dorpsbebouwing' },
-  { value: 'exposed', label: 'Open \u2014 vrijstaand, weinig in de omgeving' },
-  { value: 'veryExposed', label: 'Zeer open \u2014 polder, kust, hoogbouw boven de omgeving' },
+  { value: 'good', label: 'Goed afgeschermd \u2014 middelhoge bebouwing in een stadscentrum, bosrijk gebied' },
+  { value: 'moderate', label: 'Matig afgeschermd \u2014 vrij staand tussen bomen of andere gebouwen, buitenwijk' },
+  { value: 'none', label: 'Geen afscherming \u2014 winderig gebied, hoogbouw boven de omgeving' },
 ];
 
 const COUNTRIES = [
@@ -261,14 +260,17 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         label: 'Afschermingsco\u00ebffici\u00ebnt e', unit: '',
         hint: 'Het getal dat bij de gekozen ligging hoort, uit de nationale bijlage. Veonin bezit die tabel niet en vult hier dus niets in.',
         tip: {
-          title: 'Waarom staat hier geen getal',
+          title: 'Waar komt dit getal vandaan',
           body: 'De afschermingsco\u00ebffici\u00ebnt zegt hoeveel wind er werkelijk op de schil staat, en dus hoeveel lucht er bij '
-            + 'dezelfde n50 naar binnen lekt. Een rijtjeshuis tussen buren krijgt een lagere waarde dan een vrijstaand huis in een '
-            + 'open polder. De indeling in situaties staat hierboven; de getallen staan in de nationale bijlage bij EN 12831.',
-          source: 'Nationale bijlage bij EN 12831 \u2014 niet in bezit',
-          range: 'Twee keer gezocht naar een vrij gepubliceerde tabel en niet gevonden. Vul het getal in uit de bijlage, of van je '
-            + 'rekenprogramma, en noteer welke je gebruikt hebt.',
-          consequence: 'Deze waarde vermenigvuldigt het hele infiltratieverlies. Een verkeerde keuze schaalt dus elk ventilatieverlies mee.',
+            + 'dezelfde n50 naar binnen lekt. De klasse-indeling hierboven is de gepubliceerde indeling uit DIN/TS 12831-1, '
+            + 'mét de voorbeelden die daar staan. Boven de 50 meter geldt altijd "geen afscherming", hoe de omgeving er ook uitziet. '
+            + 'Hij hangt daarnaast af van het aantal aan wind blootgestelde gevels mét openingen.',
+          source: 'Klassen uit DIN/TS 12831-1; de getallenmatrix staat in de norm zelf en is niet vrij gepubliceerd',
+          range: 'Gevonden voorbeelden uit gepubliceerde berekeningen liggen rond 0,02 tot 0,05. Dat is een indicatie van de orde '
+            + 'van grootte, g\u00e9\u00e9n vervanging van de tabel: vul het getal in dat bij jouw klasse en gevelaantal hoort.',
+          consequence: 'LET OP voor Duitse projecten: DIN/TS 12831-1:2020 werkt niet meer met deze \u00e9\u00e9ne co\u00ebffici\u00ebnt e, '
+            + 'maar met f_qv,z en f_fac,z \u2014 een ventilatiezonefactor en een gevelaantalfactor apart. Dit veld volgt nog de oudere '
+            + 'EN 12831-opzet. Voor een VdZ-formulier dat de nieuwe methode vraagt klopt dat niet.',
         },
       }),
       field(project.design, 'heightCorrection', {

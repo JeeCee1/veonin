@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.28.0
+/* Veonin — js/project.js — v0.33.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -134,6 +134,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      */
     construction: null,          // { era } or { specificLoad } — see simplified-load.js
 
+    generator: null,             // see generator.js
     pressureMaintenance: null,   // see pressure-maintenance.js
     dhw: null,                   // see dhw.js
     cooling: null,               // see cooling.js — condensation gate
@@ -163,6 +164,7 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     name: name ?? null,
     rooms,
     emitter: null,               // { kind, exponent, nominal… }
+    floorHeating: null,          // { zone, kh | spacingM + coveringR } — see floor-heating.js
     valve: null,                 // { valveId, setting, xp }
     method: method ?? null,
     pipeRun: null,

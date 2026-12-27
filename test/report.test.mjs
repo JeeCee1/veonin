@@ -23,6 +23,8 @@ const check = (n, ok, d = '') => {
 const near = (a, b, tol) => a != null && Math.abs(a - b) < tol;
 const codes = (l) => l.map((f) => f.code);
 const allCodes = (bands) => Object.values(bands).flat().map((f) => f.code);
+const bareSections = () =>
+  buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') }).sectionsPresent;
 
 function completeProject() {
   const p = createProject({ name: 'Angeren', country: COUNTRY.NL });
@@ -229,6 +231,72 @@ console.log('\noptional sections appear only when the project carries them');
 
   check('every optional finding carries a where', 
     Object.values(r.findings).flat().every((f) => typeof f.where === 'string'));
+}
+
+console.log('\nthe generator and the floor, reached from the report');
+{
+  const p = completeProject();
+  // Two rooms of 405 W each: 810 W total.
+  p.generator = {
+    kind: 'heat-pump', ratedW: 6000, minFlowM3PerHour: 0.5,
+    modulationMin: 0.30, minimumLoadW: 400, maxSupplyC: 50,
+  };
+  const r = buildReport(p, { now: new Date('2026-12-27T12:00:00Z') });
+  check('the generator section appears', r.sectionsPresent.includes('generator'));
+  check('6 kW against an 810 W load is adequate but far oversized',
+    r.generator.capacity.adequate === true
+    && allCodes(r.findings).includes('gen.heatPumpOversized'));
+  check('...and the design flow is nowhere near a 0,5 m³/h minimum',
+    allCodes(r.findings).includes('gen.belowMinimumFlowAtDesign'));
+  check('...which is a refusal, so the report is not signable',
+    r.findings[SEVERITY.NOT_PERMITTED].some((f) => f.code === 'gen.belowMinimumFlowAtDesign')
+    && r.signable === false);
+  check('a unit modulating to 1,8 kW against a 400 W minimum load needs a buffer',
+    allCodes(r.findings).includes('gen.needsBuffer'));
+  check('...with a size attached',
+    r.generator.cycling.bufferL > 0);
+  // A 50 °C ceiling against a 55/45 design genuinely cannot work, and the check
+  // reads the curve at the design point to find it rather than trusting a
+  // nameplate. My first expectation here was that this passed; it does not,
+  // and the module is right.
+  check('the supply check reads the curve at the design point, not a nameplate',
+    r.generator.supply != null && r.generator.supply.ok === false);
+  check('...naming the shortfall against the 55 °C the curve asks for',
+    near(r.generator.supply.shortfallK, 5, 0.01));
+  const reachable = completeProject();
+  reachable.generator = { ...p.generator, maxSupplyC: 60 };
+  check('a 60 °C ceiling carries the same curve',
+    buildReport(reachable, { now: new Date('2026-12-27T12:00:00Z') }).generator.supply.ok === true);
+
+  // A floor-heating group, checked against the surface ceiling.
+  const f = completeProject();
+  f.groups[0].floorHeating = { zone: 'occupied', spacingM: 0.1, coveringR: 0.05 };
+  const rf = buildReport(f, { now: new Date('2026-12-27T12:00:00Z') });
+  check('the floor-heating section appears', rf.sectionsPresent.includes('floorHeating'));
+  check('405 W over 20 m² is 20 W/m², well under the 100 W/m² ceiling',
+    rf.floorHeating.groups[0].adequate === true);
+  check('...with the ceiling reported', near(rf.floorHeating.groups[0].ceiling, 100, 0.1));
+  check('...and its findings attributed to the group',
+    rf.floorHeating.findings.every((x) => x.where === 'Groep 1'));
+
+  // A room the floor cannot carry. Shrinking the floor alone does not do it:
+  // the ventilation term shrinks with the volume, so the load falls too. It
+  // takes a small floor with a large, poor external wall — which is exactly
+  // the real case, a conservatory or a dormer.
+  const tight = completeProject();
+  tight.rooms[0].area = 6;
+  tight.rooms[0].envelope = [
+    { name: 'Buitenmuur', area: 14, u: 1.40, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
+    { name: 'Raam', area: 6, u: 2.80, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
+  ];
+  tight.groups[0].floorHeating = { zone: 'occupied', spacingM: 0.1, coveringR: 0 };
+  const rt = buildReport(tight, { now: new Date('2026-12-27T12:00:00Z') });
+  check('a load above the surface ceiling is refused from the report too',
+    allCodes(rt.findings).includes('floor.loadExceedsSurfaceLimit'));
+  check('...and blocks signing', rt.signable === false);
+
+  check('a project with neither gets neither',
+    !bareSections().includes('generator') && !bareSections().includes('floorHeating'));
 }
 
 console.log('\nthe cross-check runs by itself when the era is known');

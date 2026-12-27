@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.28.0
+/* Veonin — js/report.js — v0.33.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -31,6 +31,8 @@ import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
 import { crossCheck, crossCheckRooms } from './simplified-load.js';
 import { pumpData, recommendMode } from './pump.js';
+import { capacityCheck, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
+import { canCarryRoom } from './floor-heating.js';
 
 /**
  * How long a refresh of the valve library keeps the staleness warning off.
@@ -242,6 +244,58 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
         ...recommended.findings,
       ],
     };
+  }
+
+  if (project.generator != null && load.watts != null) {
+    const g = project.generator;
+    // The supply the curve actually asks for at the design point, not a
+    // nameplate figure — a heat pump's ceiling falls exactly when the curve
+    // asks for most.
+    const coldest = curveSection.points?.find?.((pt) => pt.outdoorTemp === project.design.outdoorDesignTemp);
+    optional.generator = {
+      capacity: capacityCheck({ ...g, buildingLoadW: load.watts }),
+      minimumFlow: g.minFlowM3PerHour != null
+        ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: solved.groups })
+        : null,
+      cycling: g.modulationMin != null && g.minimumLoadW != null
+        ? cyclingCheck({ ...g })
+        : null,
+      supply: coldest != null && g.maxSupplyC != null
+        ? supplyTemperatureCheck({ maxSupplyC: g.maxSupplyC, requiredSupplyC: coldest.supply, atOutdoorC: coldest.outdoorTemp })
+        : null,
+    };
+    optional.generator.findings = [
+      ...optional.generator.capacity.findings,
+      ...(optional.generator.minimumFlow?.findings ?? []),
+      ...(optional.generator.cycling?.findings ?? []),
+      ...(optional.generator.supply?.findings ?? []),
+    ];
+  }
+
+  // Floor-heating groups are checked against the surface-temperature ceiling,
+  // which no amount of balancing gets past.
+  const floorGroups = project.groups.filter((g) => g.floorHeating != null);
+  if (floorGroups.length) {
+    const rooms = new Map(project.rooms.map((r) => [r.id, r]));
+    optional.floorHeating = {
+      groups: floorGroups.map((g) => {
+        const room = rooms.get(g.rooms[0]);
+        const roomLoad = load.rooms.find((x) => x.room === (room?.name ?? room?.id));
+        return {
+          group: g.name ?? g.id,
+          ...canCarryRoom({
+            loadW: roomLoad?.load?.watts ?? null,
+            areaM2: room?.area ?? null,
+            indoorTemp: room?.indoorTemp ?? null,
+            supply: project.design.supplyDesign,
+            ret: project.design.returnDesign,
+            ...g.floorHeating,
+          }),
+        };
+      }),
+    };
+    optional.floorHeating.findings = optional.floorHeating.groups
+      .flatMap((g) => g.findings.map((f) => ({ ...f, where: g.group })));
   }
 
   if (project.pressureMaintenance != null) {

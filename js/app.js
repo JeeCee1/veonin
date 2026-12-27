@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.78.0
+/* Veonin — js/app.js — v0.79.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -63,10 +63,46 @@ function showVersion() {
   set('app-long-name', APP_LONG_NAME);
 }
 
+/** One automatic reload per tab, so a reclaiming worker cannot spin the page. */
+const RELOADED_KEY = 'veonin:reloaded-for-update';
+
 /** Offline matters here: a plant room is a bad place to discover otherwise. */
 async function registerWorker() {
   if (!('serviceWorker' in navigator) || globalThis.location?.protocol === 'file:') return;
   try {
+    /**
+     * ONE RELOAD WHEN A NEW WORKER TAKES OVER, and this is the actual bug
+     * behind "0.69 online".
+     *
+     * There was never a freeze. A cache-first worker serves the files the
+     * PREVIOUS one installed, so the page you are looking at is always the
+     * version from your last visit: the new worker installs in the
+     * background, claims the page, and the already-loaded modules carry on
+     * regardless. One more reload shows the current version. Visit rarely
+     * enough and that reads exactly like being stuck eight versions back,
+     * which is how it was reported — twice.
+     *
+     * So the reload is done here instead of being left to the user, who has
+     * no way of knowing it is needed.
+     *
+     * TWO GUARDS, because an automatic reload is a loop waiting to happen.
+     * There must have been a controller before: on a first install there is
+     * no stale page to replace, and reloading would be a flicker for nothing.
+     * And it happens at most once per tab, so a worker that somehow keeps
+     * re-claiming cannot spin the page.
+     */
+    const hadController = navigator.serviceWorker.controller != null;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      try {
+        if (sessionStorage.getItem(RELOADED_KEY)) return;
+        sessionStorage.setItem(RELOADED_KEY, '1');
+      } catch {
+        return;   // no sessionStorage, no guard, so no automatic reload
+      }
+      globalThis.location?.reload();
+    });
+
     const registration = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
     // Ask the browser to look, rather than waiting for it to get round to it.
     registration.update?.().catch(() => {});
@@ -124,7 +160,7 @@ async function reportStaleness() {
   const served = await checkForUpdate();
   if (served == null) return;
   const node = document.getElementById('app-version');
-  if (node) node.textContent = `v${APP_VERSION} — versie ${served} staat klaar, herlaad de pagina`;
+  if (node) node.textContent = `v${APP_VERSION} — versie ${served} wordt geladen`;
   console.warn(`[veonin] draait v${APP_VERSION}, server heeft v${served}`);
 }
 

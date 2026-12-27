@@ -23,6 +23,27 @@ const root = new URL('..', import.meta.url).pathname;
 const html = readFileSync(root + 'index.html', 'utf8');
 const sw = readFileSync(root + 'sw.js', 'utf8');
 
+console.log('\nthe automatic reload cannot become a loop');
+{
+  /**
+   * The app reloads itself once when a new worker claims the page, because
+   * otherwise every visitor sees the version from their previous visit. An
+   * unguarded reload on controllerchange is a spinning page, and a spinning
+   * page is an app nobody can use — worse than the staleness it fixes. These
+   * are source-level checks: jsdom has no service worker to exercise.
+   */
+  const app = readFileSync(root + 'js/app.js', 'utf8');
+  check('it reloads when the controller changes', /controllerchange/.test(app));
+  check('but only if there WAS a controller, so a first install does not flicker',
+    /hadController/.test(app));
+  check('and at most once per tab', /sessionStorage/.test(app) && /RELOADED_KEY/.test(app));
+  // Without a place to record the one reload there must be no reload at all.
+  check('no storage means no automatic reload',
+    /catch \{[\s\S]{0,120}return;[\s\S]{0,80}\}/.test(app));
+  check('the reload is inside the handler, not at module level',
+    app.indexOf('controllerchange') < app.indexOf('location?.reload()'));
+}
+
 console.log('\nthe service worker precaches what actually exists');
 {
   // Only the PRECACHE array, not every quoted string in the file. The array

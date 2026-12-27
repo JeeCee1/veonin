@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.67.0
+/* Veonin — js/project-form.js — v0.73.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -21,6 +21,18 @@ import { SPECIFIC_LOAD } from './simplified-load.js';
 import { PROVENANCE } from './valves.js';
 import { missingInputs } from './project.js';
 import { t } from './text-nl.js';
+
+/**
+ * Where the building stands, which is what the shielding coefficient is
+ * about. The SITUATIONS are describable and so are offered; the numbers
+ * belong to a national annex Veonin does not hold, so they are not invented.
+ */
+const SHIELDING_SITUATIONS = [
+  { value: 'sheltered', label: 'Beschut \u2014 rijtjeshuis tussen buren, stadscentrum' },
+  { value: 'moderate', label: 'Gemiddeld \u2014 twee-onder-een-kap, dorpsbebouwing' },
+  { value: 'exposed', label: 'Open \u2014 vrijstaand, weinig in de omgeving' },
+  { value: 'veryExposed', label: 'Zeer open \u2014 polder, kust, hoogbouw boven de omgeving' },
+];
 
 const COUNTRIES = [
   { value: COUNTRY.NL, label: 'Nederland' },
@@ -237,17 +249,26 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
             + 'en bepaalt n50 de hele ventilatiepost. Een geraden n50 is daarom vooral riskant bij oudere woningen.',
         },
       }),
+      selectField({
+        get situation() { return project.design.shieldingSituation ?? null; },
+        set situation(v) { project.design.shieldingSituation = v; },
+      }, 'situation', SHIELDING_SITUATIONS, {
+        label: 'Ligging van het gebouw',
+        hint: 'Bepaalt de afschermingsco\u00ebffici\u00ebnt. De situatie is te kiezen; het getal erbij staat in de nationale bijlage.',
+        onChange: redraw,
+      }),
       field(project.design, 'shielding', {
-        label: 'Afschermingscoëfficiënt e', unit: '',
-        hint: 'Hoe beschut het gebouw staat.',
+        label: 'Afschermingsco\u00ebffici\u00ebnt e', unit: '',
+        hint: 'Het getal dat bij de gekozen ligging hoort, uit de nationale bijlage. Veonin bezit die tabel niet en vult hier dus niets in.',
         tip: {
-          title: 'Afschermingscoëfficiënt e',
-          body: 'Hoeveel wind het gebouw vangt. Een vrijstaand huis in open veld krijgt meer wind door zijn kieren dan een '
-            + 'tussenwoning in een straat, bij dezelfde n50.',
-          source: 'EN 12831-1; de tabel met waarden staat in de nationale bijlage, en die is voor dit project niet in bezit.',
-          range: 'Ik noem hier geen getallen: ik heb ze niet uit de norm kunnen aflezen, en een uit het hoofd opgeschreven bereik zou in dit venster net zo stellig staan als een bronvaste waarde. Neem e over uit de nationale bijlage of uit de software waarmee je het vergelijkt.',
-          consequence: 'Vermenigvuldigt rechtstreeks met n50 in de infiltratie. Verdubbelen verdubbelt de infiltratiepost — '
-            + 'maar alleen in ruimten waar de infiltratie het hygiënisch minimum overtreft.',
+          title: 'Waarom staat hier geen getal',
+          body: 'De afschermingsco\u00ebffici\u00ebnt zegt hoeveel wind er werkelijk op de schil staat, en dus hoeveel lucht er bij '
+            + 'dezelfde n50 naar binnen lekt. Een rijtjeshuis tussen buren krijgt een lagere waarde dan een vrijstaand huis in een '
+            + 'open polder. De indeling in situaties staat hierboven; de getallen staan in de nationale bijlage bij EN 12831.',
+          source: 'Nationale bijlage bij EN 12831 \u2014 niet in bezit',
+          range: 'Twee keer gezocht naar een vrij gepubliceerde tabel en niet gevonden. Vul het getal in uit de bijlage, of van je '
+            + 'rekenprogramma, en noteer welke je gebruikt hebt.',
+          consequence: 'Deze waarde vermenigvuldigt het hele infiltratieverlies. Een verkeerde keuze schaalt dus elk ventilatieverlies mee.',
         },
       }),
       field(project.design, 'heightCorrection', {

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.54.0
+/* Veonin — js/rooms-form.js — v0.73.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -447,8 +447,15 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     if (onChange) onChange(project);
     // Re-rendering under the cursor loses focus, which makes a number field
     // unusable. Typing into one keeps the caret where it was.
-    if (keepFocus && active?.id && typeof root.querySelector === 'function') {
-      const again = root.querySelector(`#${CSS.escape(active.id)}`);
+    //
+    // Matched by data-focus-key, not by id: nextId renumbers every field on
+    // every rebuild, so this lookup never found anything and the intent
+    // above was never actually delivered. On iOS that closed the keyboard
+    // after every single keystroke.
+    const focusKey = active?.getAttribute?.('data-focus-key') ?? null;
+    if (keepFocus && focusKey && typeof root.querySelector === 'function') {
+      const quoted = focusKey.replace(/["\\]/g, (c) => `\\${c}`);
+      const again = root.querySelector(`[data-focus-key="${quoted}"]`);
       if (again?.focus) {
         again.focus();
         if (at != null && again.setSelectionRange) again.setSelectionRange(at, at);

@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.67.0
+/* Veonin — js/form.js — v0.73.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -92,6 +92,9 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
     id, type: 'text', inputmode: 'decimal',
     class: `vf-input${derived ? ' is-derived' : ''}`,
     value: showNumber(target?.[key]), step, min, max,
+    // The id is renumbered on every rebuild, so it cannot find this field
+    // again. This can: it is the same for the same field every time.
+    'data-focus-key': `${key}|${label ?? ''}`,
   });
   if (input.addEventListener) {
     input.addEventListener('input', () => {
@@ -107,11 +110,45 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   ]);
 }
 
+/**
+ * Rebuilds `root` without throwing the keyboard off the screen.
+ *
+ * Every number field fires its onChange on each KEYSTROKE, and callers
+ * answer that by rebuilding the panel. The rebuilt input is a different DOM
+ * node, so focus lands nowhere — on a desktop that loses the caret, on iOS
+ * the keyboard closes after every single digit. Callers have been passing
+ * `keepFocus: true` since the forms were written and nothing ever read it.
+ *
+ * Fields carry a data-focus-key that survives a rebuild, so the one that had
+ * focus can be found again and the caret put back where it was.
+ */
+export function rebuildKeepingFocus(root, build) {
+  const active = root?.ownerDocument?.activeElement ?? null;
+  const key = active?.getAttribute?.('data-focus-key') ?? null;
+  const start = active?.selectionStart ?? null;
+  const end = active?.selectionEnd ?? null;
+
+  build();
+
+  if (key == null) return;
+  const quoted = key.replace(/[\\"]/g, (c) => `\\${c}`);
+  const again = root.querySelector?.(`[data-focus-key="${quoted}"]`);
+  if (again?.focus == null) return;
+  again.focus({ preventScroll: true });
+  // Putting the caret back matters as much as the focus: landing at
+  // position 0 means the next digit goes to the front of the number.
+  if (start != null && again.setSelectionRange) {
+    const max = (again.value ?? '').length;
+    try { again.setSelectionRange(Math.min(start, max), Math.min(end ?? start, max)); } catch { /* not a text input */ }
+  }
+}
+
 /** A labelled text field, same contract: empty is null. */
 export function textField(target, key, { label, hint = null, placeholder = null, tip = null, onChange = null } = {}) {
   const id = nextId(key);
   const input = el('input', {
     id, type: 'text', class: 'vf-input', value: target?.[key] ?? '', placeholder,
+    'data-focus-key': `${key}|${label ?? ''}`,
   });
   if (input.addEventListener) {
     input.addEventListener('input', () => {

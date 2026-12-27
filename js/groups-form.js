@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.71.0
+/* Veonin — js/groups-form.js — v0.73.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -504,8 +504,19 @@ function floorHeatingPanel(project, group, redraw) {
     }),
     el('p', { class: 'vf-hint', text: fh.coveringR == null ? '' : `Rλ = ${showNumber(fh.coveringR)} m²K/W` }),
     numberField(fh, 'kh', {
-      label: 'kh uit tabel', unit: 'W/m²K',
-      hint: 'Als het systeemblad een kh geeft, gaat die voor op legafstand en Rλ.',
+      label: 'Warmtedoorgang kh', unit: 'W/m²K',
+      hint: 'Alleen invullen als het systeemblad van jouw vloerverwarming er een geeft. Dan gaat die voor op legafstand en Rλ.',
+      tip: {
+        title: 'Welke tabel is dat?',
+        body: 'kh is de warmtedoorgangscoëfficiënt van de vloerconstructie boven de buizen: hoeveel watt per m² de vloer afgeeft '
+          + 'per kelvin verschil tussen het water en de ruimte. Fabrikanten van vloerverwarmingssystemen publiceren hem per '
+          + 'systeemopbouw, in de tabellen of diagrammen bij hun EN 1264-verklaring — per legafstand, per dekvloerdikte en per '
+          + 'weerstand van de vloerbedekking.',
+        source: 'Het systeemblad van je eigen vloerverwarming, niet een algemene norm',
+        range: 'Laat je hem leeg, dan rekent Veonin hem uit legafstand en Rλ. Dat is een benadering; het blad van jouw systeem is beter.',
+        consequence: 'Een kh van het blad hoort bij één bepaalde opbouw. Gebruik hem niet bij een andere dekvloerdikte of legafstand '
+          + 'dan waar hij voor is opgegeven.',
+      },
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('div', {}, lines),
@@ -551,8 +562,15 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const at = active && active.selectionStart != null ? active.selectionStart : null;
     draw();
     if (onChange) onChange(project);
-    if (keepFocus && active?.id && typeof root.querySelector === 'function') {
-      const again = root.querySelector(`#${CSS.escape(active.id)}`);
+    // Matched by data-focus-key, not by id. nextId renumbers every field on
+    // every rebuild, so the id lookup here never found anything and the
+    // keyboard closed after every keystroke on iOS. CSS.escape is not used
+    // on the value: it is for identifiers, and it would turn the space in
+    // "watts|Nominale afgifte" into a backslash-space inside the quotes.
+    const focusKey = active?.getAttribute?.('data-focus-key') ?? null;
+    if (keepFocus && focusKey && typeof root.querySelector === 'function') {
+      const quoted = focusKey.replace(/["\\]/g, (c) => `\\${c}`);
+      const again = root.querySelector(`[data-focus-key="${quoted}"]`);
       if (again?.focus) {
         again.focus();
         if (at != null && again.setSelectionRange) again.setSelectionRange(at, at);

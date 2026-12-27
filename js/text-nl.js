@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.72.0
+// Veonin — js/text-nl.js — v0.73.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -76,6 +76,20 @@ const PROV_NL = {
   datasheet: 'datablad', manual: 'handmatig ingevoerd', computed: 'berekend',
   generic: 'algemene waarde', example: 'voorbeeldwaarde',
 };
+
+/**
+ * Dutch for the floor-heating zones.
+ *
+ * The raw enum was reaching the reader — "in zone occupied" in an otherwise
+ * Dutch sentence. Same reason PROV_NL exists: an identifier is for the code,
+ * not for the person reading the report.
+ */
+const ZONE_NL = {
+  occupied: 'verblijfszone',
+  bathroom: 'badkamer',
+  peripheral: 'randzone',
+};
+const zoneNl = (z) => ZONE_NL[z] ?? z;
 
 const T = {
   // validator details
@@ -198,11 +212,11 @@ const T = {
 
   // floor heating
   'floor.indoorTempMissing': () => 'de ruimtetemperatuur is niet opgegeven',
-  'floor.unknownZone': (p) => `voor zone \u201c${p.zone}\u201d is hier geen oppervlaktegrens opgenomen`,
+  'floor.unknownZone': (p) => `voor de ${zoneNl(p.zone)} is hier geen oppervlaktegrens opgenomen`,
   'floor.roomWarmerThanFloorLimit': (p) =>
-    `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in deze zone (${p.zone}) niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,
+    `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in de ${zoneNl(p.zone)} niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,
   'floor.limitFromSurfaceTemperature': (p) =>
-    `in zone \u201c${p.zone}\u201d mag het vloeroppervlak niet boven ${p.limit} \u00b0C komen, wat bij ${p.indoorTemp} \u00b0C binnen neerkomt op hoogstens ${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2. Dat is een plafond: leidingafstand, aanvoertemperatuur en inregelen veranderen er niets aan.`,
+    `in de ${zoneNl(p.zone)} mag het vloeroppervlak niet boven ${p.limit} \u00b0C komen, wat bij ${p.indoorTemp} \u00b0C binnen neerkomt op hoogstens ${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2. Dat is een plafond: leidingafstand, aanvoertemperatuur en inregelen veranderen er niets aan.`,
   'floor.temperaturesIncomplete': () => 'aanvoer, retour of ruimtetemperatuur ontbreekt',
   'floor.needKhOrBuildUp': () =>
     'geef de K_H-waarde van de fabrikant, of leidingafstand \u00e9n warmteweerstand van de vloerafwerking zodat die geschat kan worden',

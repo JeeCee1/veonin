@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.73.0
+/* Veonin — js/groups-form.js — v0.85.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -24,6 +24,13 @@ import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable, nominalFromDimensions } from './radiator-table.js';
+
+/** How a zone gets its temperature; mirrors ZONE_SOURCE in zoning.js. */
+const ZONE_SOURCES = [
+  { value: 'direct', label: 'Direct van de opwekker' },
+  { value: 'mixed', label: 'Eigen mengcircuit' },
+  { value: 'shared', label: 'Deelt een ander niveau' },
+];
 import { COVERING_R } from './floor-heating.js';
 
 const COVERING_OPTIONS = [
@@ -627,18 +634,25 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
             onChange: () => redraw(),
           }),
           el('p', { class: 'vv-sub', text: 'Temperatuurniveau' }),
-          el('p', {
-            class: 'vf-hint',
-            text: 'Leeg laten betekent: dit circuit volgt het ontwerp van het project. '
-              + 'Vul je hier iets in, dan draait deze groep op een eigen niveau — en dat vraagt menging, '
-              + 'want één opwekker levert één temperatuur. Vloerverwarming naast radiatoren is precies dat geval.',
-          }),
+          /**
+           * The explanation belongs ON the field, not in a paragraph above
+           * it. A hint sitting one element away is read once when the panel
+           * is new and never again, and this one carries the consequence —
+           * filling it in creates a ZONE, which is what the report then
+           * checks for separation and mixing. Jeroen asked for it here.
+           */
           numberField(group, 'supplyDesign', {
             label: 'Eigen aanvoer', unit: '°C',
+            hint: 'Leeg laten: deze groep volgt het ontwerp van het project. Invullen: deze groep wordt een '
+              + 'eigen zone, op een eigen temperatuurniveau. Dat vraagt menging, want één opwekker levert één '
+              + 'temperatuur — en het rapport gaat dan ook vragen of de zones hydraulisch gescheiden zijn. '
+              + 'Vloerverwarming naast radiatoren is precies dit geval, maar het is er niet toe beperkt.',
             onChange: () => redraw({ keepFocus: true }),
           }),
           numberField(group, 'returnDesign', {
             label: 'Eigen retour', unit: '°C',
+            hint: 'Hoort bij de eigen aanvoer hierboven: samen bepalen ze de spreiding van deze zone. '
+              + 'Allebei leeg laten om het project te volgen.',
             onChange: () => redraw({ keepFocus: true }),
           }),
           el('p', {
@@ -649,6 +663,22 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
                 ? `Volgt het project: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`
                 : `Eigen circuit: ${showNumber(s.supply)}/${showNumber(s.ret)} °C. Deze groep bepaalt niet mee wat de opwekker moet leveren.`;
             })(),
+          }),
+          /**
+           * How this circuit GETS its temperature. Assumed until now — the
+           * first zone direct off the generator, the rest mixed — which is
+           * right often enough to be invisible and wrong exactly where it
+           * matters: a floor running straight off a heat pump with radiators
+           * boosted above it is the reverse, and the check read that
+           * backwards without saying so.
+           */
+          selectField(group, 'zoneSource', ZONE_SOURCES, {
+            label: 'Hoe gevoed',
+            emptyLabel: '\u2014 afleiden uit de temperaturen \u2014',
+            hint: 'Direct betekent rechtstreeks van de opwekker, en dan moet dit het heetste niveau zijn. '
+              + 'Gemengd is een eigen mengcircuit. Gedeeld is meeliften op een ander niveau, wat alleen kan '
+              + 'als de twee minder dan 3 K uit elkaar liggen.',
+            onChange: () => redraw({ keepFocus: true }),
           }),
           numberField(circuitProxy(group), 'kPa', {
             label: 'Circuitverlies', unit: 'kPa',

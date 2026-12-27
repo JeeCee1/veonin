@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.84.0
+/* Veonin — js/form.js — v0.85.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -205,6 +205,36 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
     const max = (again.value ?? '').length;
     try { again.setSelectionRange(Math.min(start, max), Math.min(end ?? start, max)); } catch { /* not a text input */ }
   }
+}
+
+/**
+ * A three-state checkbox: yes, no, and nobody has said.
+ *
+ * A plain checkbox cannot express the third, and the third is the one this app
+ * runs on — "not decided" and "no" are different answers everywhere else here,
+ * and a checkbox that starts unticked would silently mean "no". So this is a
+ * select with an empty option, drawn as a field like the others.
+ */
+export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', onChange = null } = {}) {
+  const id = nextId(key);
+  const select = el('select', { id, class: 'vf-input' });
+  const current = target?.[key];
+  for (const [value, text] of [['', '— nog niet besloten —'], ['true', yes], ['false', no]]) {
+    const option = el('option', { value, text });
+    if (String(current ?? '') === value) option.selected = true;
+    select.appendChild(option);
+  }
+  if (select.addEventListener) {
+    select.addEventListener('change', () => {
+      target[key] = select.value === '' ? null : select.value === 'true';
+      if (onChange) onChange(target[key]);
+    });
+  }
+  return el('div', { class: 'vf-field' }, [
+    withTip(el('label', { for: id, text: label }), tip),
+    el('div', { class: 'vf-control' }, [select]),
+    hint ? el('p', { class: 'vf-hint', text: hint }) : null,
+  ]);
 }
 
 /** A labelled text field, same contract: empty is null. */

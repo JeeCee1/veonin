@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.83.0
+/* Veonin — js/project.js — v0.84.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -158,6 +158,37 @@ export const NL_VENTILATION_CAPACITY = Object.freeze({
   }),
 });
 
+/**
+ * Dutch airtightness defaults, qv;10 in dm³/(s·m² Ag).
+ *
+ * ALSO SECOND-HAND, from Vabi's table book rather than ISSO 51 itself. Worth
+ * having for the same reason as the temperatures: with nothing here the field
+ * stays empty, and an empty airtightness field is the one that gets filled
+ * with whatever number is nearest to hand.
+ *
+ * qv;10 IS NOT n50, and the two must not be swapped. qv;10 is a flow per
+ * square metre of use area at 10 Pa; n50 is air changes per hour at 50 Pa.
+ * Veonin's calculation takes n50, so a qv;10 cannot be dropped into it — the
+ * conversion needs the building's volume and the pressure exponent, and
+ * neither is a constant. These are held for the Dutch route and for checking
+ * what was entered, not as n50 in disguise.
+ *
+ * `threshold` is the value ISSO's own method branches on: below or at 2.0 the
+ * infiltration is determined one way, above it another.
+ */
+export const NL_AIRTIGHTNESS = Object.freeze({
+  country: COUNTRY.NL,
+  source: {
+    provenance: PROVENANCE.GENERIC,
+    document: 'ISSO 51 — niet in bezit; overgenomen uit het Vabi-tabellenboek',
+    noteCode: 'source.secondHandISSO',
+  },
+  unit: 'dm3/(s.m2 Ag)',
+  balancedVentilation: 0.625,
+  balancedWellSealed: 0.40,     // aantoonbaar zeer goede kierdichting
+  threshold: 2.0,
+});
+
 /** dm³/s to m³/h. */
 export const DM3S_TO_M3H = 3.6;
 
@@ -244,15 +275,45 @@ export function hygienicFlow(room, { country = null } = {}) {
  * material, so they are offered — carrying supersededBy, exactly as N_MIN
  * does, so a report can never present them as current.
  *
- * THE NETHERLANDS has no table here, and that is deliberate. ISSO 51:2023
- * sets the design indoor temperatures and is not held; the one figure I found
- * second-hand is that it uses a notably higher temperature for all habitable
- * rooms, bedrooms included, which would make a Dutch calculation of the same
- * house come out higher than a German one. A difference that large is exactly
- * what must not be guessed at, so nothing is offered for NL and the caller is
- * told why.
+ * THE NETHERLANDS now has a table, and it is SECOND-HAND. It is not read off
+ * ISSO 51, which this project does not hold; it comes from Vabi's published
+ * table book, Vabi being the calculation software most Dutch practitioners
+ * use, cross-read against a bureau's description of the 2023 edition. Both
+ * agree that habitable rooms moved from 20 to 22 °C in ISSO 51:2023.
+ *
+ * It is offered because the alternative turned out to be worse. With nothing
+ * here the Dutch temperatures had to be typed by hand every time, which is
+ * exactly the situation where a user reaches for the German figure because it
+ * is the one on screen — and 20 against 22 °C is a tenth of the load on a
+ * -10 °C design day. A sourced second-hand figure that says it is second-hand
+ * beats an empty field that quietly becomes a German one.
+ *
+ * The slashed pairs are the two editions, newest first: 22/20 for habitable
+ * rooms means 22 since 2023 and 20 before it. Veonin uses the current figure
+ * and keeps the older one so an existing calculation can be reproduced.
  */
 export const ROOM_TEMPERATURE = Object.freeze({
+  NL: Object.freeze({
+    source: {
+      provenance: PROVENANCE.GENERIC,
+      document: 'ISSO 51:2023 — niet in bezit; overgenomen uit het Vabi-tabellenboek',
+      noteCode: 'source.secondHandISSO',
+    },
+    byRoomType: Object.freeze({
+      living: 22,
+      bedroom: 22,          // ISSO 51 makes no exception for bedrooms
+      office: 22,
+      kitchenSmall: 22,
+      kitchenLarge: 22,
+      bathWithWindow: 22,
+      bathNoWindow: 22,
+      wc: 20,
+      hall: 20,             // verkeersruimte
+      storage: 15,          // no ISSO figure found; the lowest German band
+    }),
+    /** What the edition before 2023 used, so an older run can be reproduced. */
+    previousEdition: Object.freeze({ living: 20, bedroom: 20, office: 20, hall: 18 }),
+  }),
   DE: Object.freeze({
     source: {
       provenance: PROVENANCE.GENERIC,

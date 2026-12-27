@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.73.0
+/* Veonin — js/form.js — v0.84.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -113,17 +113,81 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
 /**
  * Rebuilds `root` without throwing the keyboard off the screen.
  *
- * Every number field fires its onChange on each KEYSTROKE, and callers
- * answer that by rebuilding the panel. The rebuilt input is a different DOM
- * node, so focus lands nowhere — on a desktop that loses the caret, on iOS
- * the keyboard closes after every single digit. Callers have been passing
- * `keepFocus: true` since the forms were written and nothing ever read it.
+ * Every number field fires its onChange on each KEYSTROKE and callers answer
+ * that by rebuilding the panel, which replaces the input the user is typing
+ * in with a different DOM node.
  *
- * Fields carry a data-focus-key that survives a rebuild, so the one that had
- * focus can be found again and the caret put back where it was.
+ * THE FIRST FIX DID NOT WORK AND COULD NOT HAVE. It gave each field a stable
+ * data-focus-key, found the field again after the rebuild and restored focus
+ * and caret. That is enough on a desktop and does nothing on iOS: once the
+ * focused element leaves the DOM Safari dismisses the software keyboard, and
+ * calling focus() on a NEW element afterwards does not bring it back — only a
+ * fresh user gesture does. So the keyboard still closed on every digit, and I
+ * reported it as fixed because the caret behaved on a desktop.
+ *
+ * THE INPUT MUST NOT BE REMOVED AT ALL. So when the element with focus lives
+ * inside the tree about to be rebuilt, the rebuild is DEFERRED until that
+ * field is done being typed in — on blur, or on change, whichever comes
+ * first. The model is already up to date either way, because the field writes
+ * to it on each keystroke before any of this; what waits is only the redraw.
+ *
+ * The cost is that panels which recompute from the field — a derived figure,
+ * a resolved period — do not move while you type, and catch up when you leave
+ * the box. That is a real loss and it is smaller than a keyboard that shuts
+ * after every character.
+ *
+ * The focus-key path is kept for the rebuilds that DO go ahead: a redraw
+ * triggered from somewhere else while a field happens to hold focus still
+ * needs the caret put back.
  */
-export function rebuildKeepingFocus(root, build) {
+const PENDING = new WeakMap();
+
+function isEditable(node) {
+  if (node == null) return false;
+  const tag = node.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
   const active = root?.ownerDocument?.activeElement ?? null;
+
+  /**
+   * Deferred, not skipped. A rebuild that is dropped loses whatever it was
+   * going to show; this one happens as soon as the field is left.
+   */
+  /**
+   * `ignore` is the field that has just blurred. Without it this could defer
+   * for ever: a browser that fires blur BEFORE moving activeElement would see
+   * the same element still focused, defer again, and the panel would never
+   * redraw. Rather than trust the ordering, the element that triggered the
+   * run is excluded by name.
+   */
+  if (root && isEditable(active) && active !== ignore && root.contains?.(active) && active !== root) {
+    const already = PENDING.get(active);
+    if (already) {
+      // Keep the LATEST build, so a deferred redraw is never stale.
+      already.build = build;
+      return;
+    }
+    const state = { build };
+    const run = () => {
+      active.removeEventListener?.('blur', run);
+      active.removeEventListener?.('change', run);
+      PENDING.delete(active);
+      // Run through this function again, so a field that still has focus —
+      // the user tabbed to another box — defers once more instead of being
+      // yanked out from under them.
+      // Excluding the field that just blurred, and only that one: tabbing to
+      // another box must still defer rather than pull it out from under you.
+      rebuildKeepingFocus(root, state.build, { ignore: active });
+    };
+    state.run = run;
+    PENDING.set(active, state);
+    active.addEventListener?.('blur', run, { once: false });
+    active.addEventListener?.('change', run, { once: false });
+    return;
+  }
+
   const key = active?.getAttribute?.('data-focus-key') ?? null;
   const start = active?.selectionStart ?? null;
   const end = active?.selectionEnd ?? null;

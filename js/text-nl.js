@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.83.0
+// Veonin — js/text-nl.js — v0.84.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -958,6 +958,9 @@ const T = {
     `${p.what} = ${nf(p.value)} valt buiten de richtwaarden ${nf(p.min)}\u2013${nf(p.max)} voor dit type. Veonin verandert er niets aan; vaak is het de verkeerde rij in plaats van een bijzonder product`,
   'win.glazingSwap': (p) =>
     `alleen het glas vervangen (Ug ${nf(p.glassWas)} \u2192 ${nf(p.glassNow)}) brengt Uw van ${nf(p.was)} naar ${nf(p.now)}: ${nf(p.improvement)} % beter. Minder dan het glas zelf verbetert, want kozijn en afstandhouder blijven zoals ze waren`,
+
+  'source.secondHandISSO': () =>
+    'de Nederlandse ontwerpbinnentemperaturen komen hier uit tweede hand: niet van ISSO 51 zelf, maar uit het gepubliceerde Vabi-tabellenboek, naast een beschrijving van de uitgave 2023. Beide noemen 22 \u00b0C voor verblijfsruimten, waar dat v\u00f3\u00f3r 2023 20 \u00b0C was. Controleer ze tegen ISSO 51 als je die hebt \u2014 het verschil van 20 naar 22 \u00b0C is op een ontwerpdag van \u221210 \u00b0C ongeveer een tiende van de warmtevraag',
 
   // ventilation, which is a national rule and not the same quantity twice
   'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,

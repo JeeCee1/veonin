@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.66.0
+// Veonin — js/text-nl.js — v0.68.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -392,6 +392,8 @@ const T = {
   'store.notFound': () => 'dit project is niet gevonden',
   'store.valveNotInLibrary': (p) =>
     `${p.group} verwijst naar ventiel \u201c${p.valve}\u201d, dat niet in de ventielbibliotheek zit. Importeer het datablad opnieuw; zonder die gegevens is deze groep niet door te rekenen.`,
+  'store.fieldsFilledIn': (p) =>
+    `${nf(p.count)} velden zijn aangevuld die dit project nog niet had (${p.fields}); het is sinds het opslaan uitgebreid`,
   'store.schemaMissing': () => 'dit bestand heeft geen schemaversie en kan niet worden ingelezen',
   'store.schemaFromNewerVersion': (p) =>
     `dit project is opgeslagen met schemaversie ${p.found}, nieuwer dan de ${p.supported} die deze versie van de app kent. Werk de app bij; half inlezen zou velden stil laten vallen.`,

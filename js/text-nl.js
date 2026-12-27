@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.28.0
+// Veonin — js/text-nl.js — v0.31.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -131,6 +131,28 @@ const T = {
     `${p.count} van de ${p.of} ruimten wijkt meer dan een kwart af van de vuistregel: ${p.rooms.join(', ')}`,
   'simp.roomsCancelOut': (p) =>
     `het gebouwtotaal klopt, maar ${p.high} ${p.high === 1 ? 'ruimte zit' : 'ruimten zitten'} te hoog en ${p.low} te laag, dus de fouten heffen elkaar op. Dat is precies hoe twee verwisselde oppervlakken eruitzien, en op gebouwniveau is het onzichtbaar.`,
+
+  // floor heating
+  'floor.indoorTempMissing': () => 'de ruimtetemperatuur is niet opgegeven',
+  'floor.unknownZone': (p) => `voor zone \u201c${p.zone}\u201d is hier geen oppervlaktegrens opgenomen`,
+  'floor.roomWarmerThanFloorLimit': (p) =>
+    `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in deze zone (${p.zone}) niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,
+  'floor.limitFromSurfaceTemperature': (p) =>
+    `in zone \u201c${p.zone}\u201d mag het vloeroppervlak niet boven ${p.limit} \u00b0C komen, wat bij ${p.indoorTemp} \u00b0C binnen neerkomt op hoogstens ${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2. Dat is een plafond: leidingafstand, aanvoertemperatuur en inregelen veranderen er niets aan.`,
+  'floor.temperaturesIncomplete': () => 'aanvoer, retour of ruimtetemperatuur ontbreekt',
+  'floor.needKhOrBuildUp': () =>
+    'geef de K_H-waarde van de fabrikant, of leidingafstand \u00e9n warmteweerstand van de vloerafwerking zodat die geschat kan worden',
+  'floor.coveringBeyondStandard': (p) =>
+    `een warmteweerstand van ${String(p.coveringR).replace('.', ',')} m\u00b2K/W voor de vloerafwerking valt buiten EN 1264, dat tot ${String(p.max).replace('.', ',')} gaat`,
+  'floor.khEstimated': (p) =>
+    `K_H is geschat op ${String(p.kh).replace('.', ',')} uit de leidingafstand (${p.spacingM} m) en de vloerafwerking (R ${String(p.coveringR).replace('.', ',')}). Een opgave van de systeemleverancier gaat hierv\u00f3\u00f3r; deze schatting is geen systeemcertificaat.`,
+  'floor.loadOrAreaMissing': () => 'belasting of vloeroppervlak ontbreekt',
+  'floor.loadExceedsSurfaceLimit': (p) =>
+    `deze ruimte vraagt ${String(p.requiredPerM2).replace('.', ',')} W/m\u00b2 en de oppervlaktegrens laat ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2 toe. Daar is niets aan te regelen: er is ${String(p.shortfallM2).replace('.', ',')} m\u00b2 meer vloer nodig, een tweede afgifte-element, of minder warmteverlies.`,
+  'floor.buildUpBelowRequired': (p) =>
+    `de vloeropbouw levert ${String(p.actualPerM2).replace('.', ',')} W/m\u00b2 en er is ${String(p.requiredPerM2).replace('.', ',')} nodig. Dit zit nog w\u00e9l onder de oppervlaktegrens van ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2, dus het is op te lossen: hogere aanvoertemperatuur, kleinere leidingafstand, of een dunnere vloerafwerking.`,
+  'floor.coveringChangesOutput': (p) =>
+    `van R ${String(p.fromR).replace('.', ',')} naar R ${String(p.toR).replace('.', ',')} gaat de afgifte van ${String(p.before).replace('.', ',')} naar ${String(p.after).replace('.', ',')} W/m\u00b2, ${p.percent} % minder. Er verandert niets aan de installatie: een kleed over de vloer koelt de kamer af en dat is vrijwel nooit waar iemand het zoekt.`,
 
   // cooling
   'cool.roomConditionsMissing': () => 'ruimtetemperatuur of relatieve vochtigheid ontbreekt',

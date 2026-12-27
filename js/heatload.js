@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.36.0
+/* Veonin — js/heatload.js — v0.39.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -126,8 +126,10 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
     }
     const uEffective = el.u + thermalBridgeSurcharge;
     const w = el.area * uEffective * f * dTheta;
-    perElement.push({ element: el.name ?? '?', area: el.area, u: el.u, uEffective, f, watts: w });
-    inputs.push([`U ${el.name ?? '?'}`, el.provenance ?? PROVENANCE.MANUAL]);
+    // The label may be a CODE (from the floor plan) or a typed name. Passed
+    // through either way: rendering it is the text layer's job, not this one's.
+    perElement.push({ element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
+    inputs.push([`U ${el.nameCode ?? el.name ?? '?'}`, el.provenance ?? PROVENANCE.MANUAL]);
     watts += w;
   }
   if (findings.length) return { watts: null, findings, perElement, basis: [] };

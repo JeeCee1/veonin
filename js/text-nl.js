@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.38.0
+// Veonin — js/text-nl.js — v0.39.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -58,11 +58,15 @@ export const CHECK_NAME = {
 
 /** Module identifiers rendered in Dutch. The modules emit names, never prose. */
 const DIM = {
-  width: 'breedte', length: 'lengte', kneeWallHeight: 'kniewandhoogte',
+  width: 'breedte', length: 'lengte', height: 'hoogte', x: 'x', y: 'y',
+  kneeWallHeight: 'kniewandhoogte',
   collarHeight: 'borstweringhoogte', projection: 'uitbouw',
   frontHeight: 'voorhoogte', pitchDeg: 'dakhelling',
 };
 const dim = (n) => DIM[n] ?? String(n);
+/** Compass sides, likewise: the modules name them in English. */
+const SIDE_NL = { north: 'noord', east: 'oost', south: 'zuid', west: 'west' };
+const side = (s) => SIDE_NL[s] ?? String(s);
 
 const T = {
   // validator details
@@ -615,6 +619,24 @@ const T = {
   'find.xpVaries': () => 'de p-band is niet constant over deze rij, dus een aanname van constante xp gaat hier niet op',
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
+
+  // floor plan
+  'element.exteriorWall': (p) => p.side ? `Buitenmuur ${side(p.side)}` : 'Buitenmuur',
+  'element.sharedWall': (p) => p.side ? `Binnenmuur ${side(p.side)}` : 'Binnenmuur',
+  'element.window': (p) => p.side ? `Raam ${side(p.side)}` : 'Raam',
+  'plan.roomNeedsId': () => 'elke ruimte op de plattegrond heeft een eigen kenmerk nodig',
+  'plan.duplicateRoomId': (p) => `het kenmerk ${p.id} komt meer dan eens voor`,
+  'plan.needCoordinate': (p) => `${p.room}: ${dim(p.name)} ontbreekt op de plattegrond`,
+  'plan.notPositive': (p) => `${p.room}: ${dim(p.name)} kan niet ${nf(p.value)} zijn`,
+  'plan.roomsOverlap': (p) =>
+    `${p.a} en ${p.b} overlappen elkaar op de plattegrond; ruimten mogen elkaar raken, niet overlappen`,
+  'plan.needStoreyHeight': (p) =>
+    `${p.room}: de verdiepingshoogte is nodig om muurlengte in oppervlak om te rekenen`,
+  'plan.windowNotPositive': (p) => `${p.room}: een raam heeft een breedte en een hoogte groter dan nul nodig`,
+  'plan.windowsExceedWall': (p) =>
+    `${p.room}: de ramen aan de ${side(p.side)}zijde beslaan ${nf(p.glass, 2)} m\u00b2 van een muur van ${nf(p.gross, 2)} m\u00b2`,
+  'plan.roomHasNoExteriorWall': (p) =>
+    `${p.room} grenst nergens aan buiten; dat kan kloppen voor een inpandige ruimte, maar is meestal een tekenfout`,
 
   // roof geometry
   'roof.needPitch': () => 'de dakhelling is nodig; zonder die hoek is het schuine oppervlak niet te bepalen',

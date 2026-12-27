@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.47.0
+/* Veonin — js/project.js — v0.52.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -104,6 +104,85 @@ export const N_MIN = Object.freeze({
 // ---------------------------------------------------------------------------
 // Construction
 // ---------------------------------------------------------------------------
+
+/**
+ * Design indoor temperature by room type, per country.
+ *
+ * The same shape as N_MIN above, and for the same reason: these are figures a
+ * norm gives, not figures a user should have to know. They differ BY COUNTRY,
+ * so the table is keyed by country first — a Dutch calculation and a German
+ * one of the same house do not start from the same room temperatures.
+ *
+ * GERMANY carries the same provenance problem as N_MIN. The figures below are
+ * the Norm-Innentemperaturen of DIN EN 12831 Beiblatt 1, which is WITHDRAWN:
+ * DIN/TS 12831-1:2020 replaced it and holds its own table, which this project
+ * does not possess. They survive in practice and in published teaching
+ * material, so they are offered — carrying supersededBy, exactly as N_MIN
+ * does, so a report can never present them as current.
+ *
+ * THE NETHERLANDS has no table here, and that is deliberate. ISSO 51:2023
+ * sets the design indoor temperatures and is not held; the one figure I found
+ * second-hand is that it uses a notably higher temperature for all habitable
+ * rooms, bedrooms included, which would make a Dutch calculation of the same
+ * house come out higher than a German one. A difference that large is exactly
+ * what must not be guessed at, so nothing is offered for NL and the caller is
+ * told why.
+ */
+export const ROOM_TEMPERATURE = Object.freeze({
+  DE: Object.freeze({
+    source: {
+      provenance: PROVENANCE.GENERIC,
+      document: 'DIN EN 12831 Beiblatt 1',
+      supersededBy: 'DIN/TS 12831-1:2020',
+      noteCode: 'source.withdrawnUnverified',
+    },
+    byRoomType: Object.freeze({
+      living: 20,
+      bedroom: 20,
+      office: 20,
+      kitchenSmall: 20,
+      kitchenLarge: 20,
+      bathWithWindow: 24,
+      bathNoWindow: 24,
+      wc: 20,
+      hall: 15,          // beheizte Nebenräume
+      storage: 10,       // unbeheizte Nebenräume
+    }),
+  }),
+});
+
+/**
+ * The design temperature a norm would give for this room type, or nothing.
+ *
+ * Never written into the room by this function: the caller decides whether to
+ * accept it, and the room keeps whatever the user put there. A norm figure
+ * that silently overwrote an entered one would be the worst of both.
+ */
+export function normIndoorTemp(country, roomType) {
+  const table = ROOM_TEMPERATURE[String(country)];
+  if (table == null) {
+    return {
+      temp: null,
+      findings: [{ code: 'temp.noTableForCountry', severity: SEVERITY.NOT_RECOMMENDED, params: { country: String(country) } }],
+    };
+  }
+  const temp = table.byRoomType[String(roomType)];
+  if (temp == null) {
+    return {
+      temp: null,
+      findings: [{ code: 'temp.noFigureForRoomType', severity: SEVERITY.NOT_RECOMMENDED, params: { type: String(roomType) } }],
+    };
+  }
+  return {
+    temp,
+    source: table.source,
+    findings: [{
+      code: table.source.noteCode,
+      severity: SEVERITY.INFORMATIONAL,
+      params: { document: table.source.document, supersededBy: table.source.supersededBy },
+    }],
+  };
+}
 
 export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
   return {

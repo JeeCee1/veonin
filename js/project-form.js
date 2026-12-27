@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.51.0
+/* Veonin — js/project-form.js — v0.52.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -191,15 +191,26 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           title: 'Afschermingscoëfficiënt e',
           body: 'Hoeveel wind het gebouw vangt. Een vrijstaand huis in open veld krijgt meer wind door zijn kieren dan een '
             + 'tussenwoning in een straat, bij dezelfde n50.',
-          source: 'EN 12831-1; de nationale bijlage geeft de tabel met waarden',
-          range: 'Ordegrootte 0,01 tot 0,05, afhankelijk van afscherming en van het aantal gevels met kieren.',
+          source: 'EN 12831-1; de tabel met waarden staat in de nationale bijlage, en die is voor dit project niet in bezit.',
+          range: 'Ik noem hier geen getallen: ik heb ze niet uit de norm kunnen aflezen, en een uit het hoofd opgeschreven bereik zou in dit venster net zo stellig staan als een bronvaste waarde. Neem e over uit de nationale bijlage of uit de software waarmee je het vergelijkt.',
           consequence: 'Vermenigvuldigt rechtstreeks met n50 in de infiltratie. Verdubbelen verdubbelt de infiltratiepost — '
             + 'maar alleen in ruimten waar de infiltratie het hygiënisch minimum overtreft.',
         },
       }),
       field(project.design, 'heightCorrection', {
         label: 'Hoogtecorrectie ε', unit: '',
-        hint: 'Correctie voor de hoogte van de ruimte boven maaiveld.',
+        hint: 'Voor de hoogte van de ruimte boven maaiveld — niet voor de hoogte van de locatie.',
+        tip: {
+          title: 'Hoogtecorrectie ε — en de andere hoogtecorrectie',
+          body: 'Deze ε corrigeert de infiltratie voor de hoogte van de RUIMTE boven maaiveld: hoger in het gebouw staat '
+            + 'meer wind, dus lekt er bij dezelfde n50 meer lucht naar binnen. Het is dus eigenlijk een waarde per '
+            + 'verdieping, en staat hier voorlopig op projectniveau.',
+          source: 'EN 12831-1, in de infiltratieformule samen met de afschermingscoëfficiënt e.',
+          range: 'Geen getallen van mij: de tabel staat in de nationale bijlage en die is niet in bezit.',
+          consequence: 'Let op de naamsverwarring. DIN/TS 12831-1:2020 kent óók een Höhenkorrektur, maar die corrigeert '
+            + 'de ontwerpBUITENtemperatuur voor de hoogte van de LOCATIE boven zeeniveau. Dat is een andere grootheid, '
+            + 'op een andere plek in de berekening, en die zit hier niet in.',
+        },
       }),
       field(project.design, 'reheatFactor', {
         label: 'Opwarmtoeslag', unit: 'W/m²',
@@ -208,8 +219,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           title: 'Opwarmtoeslag',
           body: 'Extra vermogen per m² vloeroppervlak om de woning na een periode van verlaagde temperatuur binnen een '
             + 'afgesproken tijd weer op temperatuur te krijgen.',
-          source: 'EN 12831-1; de hoogte hangt af van de afgesproken opwarmtijd en de massa van het gebouw',
-          range: 'Nul bij continu stoken. Bij nachtverlaging en een opwarmtijd van enkele uren loopt het op tot ordegrootte 10 à 20 W/m².',
+          source: 'EN 12831-1; de hoogte hangt af van de afgesproken opwarmtijd en de massa van het gebouw. De tabel staat in de nationale bijlage, die voor dit project niet in bezit is.',
+          range: 'Nul bij continu stoken — dat is een besluit, geen tabelwaarde. Voor de toeslag bij nachtverlaging noem ik geen getal: dat hangt af van de afgesproken opwarmtijd en de bouwmassa, en ik heb de tabel niet.',
           consequence: 'Telt op bij elke ruimte en dus bij elk afgifte-element. Bij een warmtepomp met lage aanvoertemperatuur '
             + 'is een forse opwarmtoeslag vaak de reden dat radiatoren niet meer passen — terwijl continu stoken bij zo’n systeem meestal zuiniger is.',
         },

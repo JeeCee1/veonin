@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.51.0
+// Veonin — js/text-nl.js — v0.52.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -671,6 +671,11 @@ const T = {
     `voor bouwperiode ${p.era} staan geen isolatiewaarden in de tabel; de dichtstbijzijnde periode nemen zou een gok over een gok zijn`,
   'era.noGlazingForPeriod': (p) =>
     `voor ${p.era} geeft de tabel geen beglazing; die hangt sterker af van latere vervanging dan van het bouwjaar`,
+
+  // norm indoor temperatures
+  'temp.noTableForCountry': (p) =>
+    `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
+  'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // design study
   'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',

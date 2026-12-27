@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.51.0
+/* Veonin — js/rooms-form.js — v0.52.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -21,7 +21,7 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
-import { createRoom, createConstruction, applyConstructions, N_MIN } from './project.js';
+import { createRoom, createConstruction, applyConstructions, N_MIN, normIndoorTemp } from './project.js';
 import { ADJACENCY } from './heatload.js';
 import { ERA_FABRIC, startingConstructions } from './era-defaults.js';
 import { t } from './text-nl.js';
@@ -138,6 +138,30 @@ function constructionRows(project, redraw) {
  * Existing codes are never overwritten — a value someone typed outranks one
  * derived from a build year, always.
  */
+/**
+ * What the norm would give for this room type, offered rather than applied.
+ *
+ * Never written in silently. A norm figure that overwrote an entered one
+ * would be the worst of both: it looks like the user's answer and is not.
+ * Shown only when it DIFFERS from what is there, since confirming a value
+ * that already matches is noise.
+ */
+function normTempOffer(project, room, redraw) {
+  if (room.type == null || project.country == null) return null;
+  const { temp, findings } = normIndoorTemp(project.country, room.type);
+  if (temp == null) {
+    return el('p', { class: 'vf-hint', text: findings.map((f) => t(f.code, f.params ?? {})).join(' ') });
+  }
+  if (room.indoorTemp === temp) {
+    return el('p', { class: 'vf-hint', text: `Komt overeen met de norm (${showNumber(temp)} °C).` });
+  }
+  const note = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
+  return el('div', { class: 'vf-offer' }, [
+    el('span', { class: 'vf-hint', text: `De norm geeft ${showNumber(temp)} °C voor deze ruimtesoort. ${note}` }),
+    button('Overnemen', () => { room.indoorTemp = temp; redraw(); }),
+  ]);
+}
+
 let lastReport = '';
 
 function periodStarter(project, redraw) {
@@ -398,9 +422,19 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           numberField(room, 'height', { label: 'Hoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }),
           numberField(room, 'indoorTemp', {
             label: 'Ontwerptemperatuur', unit: '°C',
-            hint: 'Nooit afgeleid uit het soort ruimte. Leeg laten betekent dat het rapport erom vraagt.',
+            hint: 'Leeg laten betekent dat het rapport erom vraagt.',
+            tip: {
+              title: 'Ontwerptemperatuur van de ruimte',
+              body: 'De temperatuur die deze ruimte moet halen bij de ontwerpbuitentemperatuur. Niet de temperatuur die '
+                + 'je comfortabel vindt, maar waar de installatie op gedimensioneerd wordt.',
+              source: 'Per land uit de nationale norm. Veonin biedt alleen aan wat het kan onderbouwen.',
+              range: 'Verschilt per land: dezelfde woning levert in Nederland en Duitsland niet dezelfde kamertemperaturen op.',
+              consequence: 'Werkt door in élk element van de ruimte, want het verschil met buiten is de drijvende kracht. '
+                + 'Twee graden hoger bij een ontwerpbuiten van −10 is bijna 7% meer verlies over de hele ruimte.',
+            },
             onChange: () => redraw({ keepFocus: true }),
           }),
+          normTempOffer(project, room, redraw),
         ]),
         fieldset('Schil', [
           el('p', { class: 'vf-hint', text: 'Per element het oppervlak en de constructie. De U komt uit de constructie; de f-factor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.' }),

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.37.0
+// Veonin — js/text-nl.js — v0.38.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -55,6 +55,14 @@ export const CHECK_NAME = {
   'kv-rises-with-xp': 'kv daalt nooit als xp stijgt; kvs is het plafond',
   'diagram-only': 'Dit blad publiceert krommen, geen kv-tabel',
 };
+
+/** Module identifiers rendered in Dutch. The modules emit names, never prose. */
+const DIM = {
+  width: 'breedte', length: 'lengte', kneeWallHeight: 'kniewandhoogte',
+  collarHeight: 'borstweringhoogte', projection: 'uitbouw',
+  frontHeight: 'voorhoogte', pitchDeg: 'dakhelling',
+};
+const dim = (n) => DIM[n] ?? String(n);
 
 const T = {
   // validator details
@@ -607,6 +615,30 @@ const T = {
   'find.xpVaries': () => 'de p-band is niet constant over deze rij, dus een aanname van constante xp gaat hier niet op',
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
+
+  // roof geometry
+  'roof.needPitch': () => 'de dakhelling is nodig; zonder die hoek is het schuine oppervlak niet te bepalen',
+  'roof.pitchOutOfRange': (p) =>
+    `${nf(p.pitchDeg)}\u00b0 is geen dakhelling; een plat dak en een verticale wand hebben hier geen betekenis`,
+  'roof.needDimension': (p) => `maat ontbreekt: ${dim(p.name)}`,
+  'roof.dimensionNotPositive': (p) => `maat ${dim(p.name)} kan niet ${nf(p.value)} zijn`,
+  'roof.noKneeWall': () => 'zonder kniewand loopt de schuinte vanaf de vloer',
+  'roof.collarBelowKneeWall': (p) =>
+    `de borstwering op ${nf(p.collarHeight)} m ligt onder de kniewand van ${nf(p.kneeWallHeight)} m`,
+  'roof.collarAboveRidge': (p) =>
+    `op ${nf(p.collarHeight)} m is er geen vlak plafond: de schuintes komen al bij ${nf(p.ridgeHeight)} m bij de nok samen, dus de hoogte of de helling klopt niet`,
+  'roof.dormerNeedsProjectionOrHeight': () =>
+    'geef de uitbouw \u00f3f de voorhoogte van de dakkapel; de andere volgt uit de dakhelling',
+  'roof.dormerDoesNotClose': (p) =>
+    `bij ${nf(p.pitchDeg)}\u00b0 hoort bij een uitbouw van ${nf(p.projection)} m een voorhoogte van ${nf(p.impliedHeight, 2)} m, niet ${nf(p.frontHeight)} m; het platte dak sluit dan niet op de schuinte aan`,
+  'roof.dormerNotPositive': (p) =>
+    `een dakkapel met uitbouw ${nf(p.projection)} m en voorhoogte ${nf(p.frontHeight)} m bestaat niet`,
+  'roof.windowLargerThanFace': (p) =>
+    `het raam van ${nf(p.windowArea, 2)} m\u00b2 is groter dan het voorvlak van ${nf(p.face, 2)} m\u00b2`,
+  'roof.dormerDimensionDerived': (p) =>
+    `${p.which.split(', ').map(dim).join(' en ')} is afgeleid uit de dakhelling: uitbouw ${nf(p.projection, 2)} m bij voorhoogte ${nf(p.frontHeight, 2)} m`,
+  'roof.dormersExceedSlope': (p) =>
+    `de dakkapellen nemen ${nf(p.removed, 2)} m\u00b2 weg uit een schuinte van ${nf(p.slope, 2)} m\u00b2`,
 
   // radiator type
   'source.genericDepthBands': () =>

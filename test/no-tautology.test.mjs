@@ -32,10 +32,28 @@ const check = (n, ok, d = '') => {
   else { fails.push(n); console.log(`  FAIL ${n}${d ? ' — ' + d : ''}`); }
 };
 
+/**
+ * Comment lines are stripped before scanning.
+ *
+ * Without this the guard fires on prose that DESCRIBES the pattern — it caught
+ * a comment in boot.test.mjs explaining why a literal true had been removed
+ * from that very file. A guard that flags its own documentation is the noise
+ * problem it exists to prevent, and noise is how guards get switched off.
+ */
+function codeOnly(text) {
+  return text
+    .split('\n')
+    .filter((line) => {
+      const t = line.trim();
+      return !(t.startsWith('//') || t.startsWith('*') || t.startsWith('/*'));
+    })
+    .join('\n');
+}
+
 const files = readdirSync(here).filter((f) => f.endsWith('.mjs') && f !== SELF);
 const hits = [];
 for (const f of files) {
-  const text = readFileSync(join(here, f), 'utf8');
+  const text = codeOnly(readFileSync(join(here, f), 'utf8'));
   for (const { re, why } of PATTERNS) {
     for (const m of text.match(re) ?? []) hits.push({ file: f, found: m.trim(), why });
   }
@@ -59,6 +77,10 @@ for (const line of PLANTED) {
 }
 check('...and does not flag an ordinary assertion',
   !PATTERNS.some(({ re }) => { re.lastIndex = 0; return re.test("  check('x', near(a.kv, 0.3, 1e-9));"); }));
+check('a comment describing the pattern is not flagged, only real code',
+  codeOnly("  // a check(..., true) in the happy path reads as a tautology\n  const x = 1;").trim() === 'const x = 1;');
+check('...while the same text as code still is',
+  codeOnly("  check('x', true);").includes("check('x', true)"));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

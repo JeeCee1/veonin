@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.43.1
+// Veonin — js/text-nl.js — v0.44.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -654,6 +654,20 @@ const T = {
     'voor deze vergelijking zijn de gedrukte schaal en de resolutie van de afbeelding nodig',
   'underlay.printedScaleDisagrees': (p) =>
     `de gedrukte schaal 1:${nf(p.denominator)} wijkt ${nf(p.percent)}% af van de gemeten ijking; de afbeelding is sinds het drukken van formaat veranderd, dus ook maatvoering die op de tekening gedrukt staat is verdacht`,
+
+  // design study
+  'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',
+  'study.needDesignSupply': () => 'de ontwerpaanvoertemperatuur is nodig',
+  'study.spreadNotPositive': (p) => `een spreiding van ${nf(p.spread)} K bestaat niet`,
+  'study.loadIncomplete': (p) => `het warmteverlies is nog niet rond: ${p.rooms}`,
+  'study.groupHasNoRooms': (p) => `groep ${p.group} heeft geen ruimte`,
+  'study.groupHasNoEmitter': (p) => `groep ${p.group} heeft nog geen afgifte-element`,
+  'study.bindingGroup': (p) =>
+    `${p.group} is maatgevend: die vraagt ${nf(p.supply, 1)} \u00b0C aanvoer, en daarmee doet de hele woning dat`,
+  'study.bindingGroupIsAlone': (p) =>
+    `alleen ${p.group} houdt de aanvoertemperatuur hoog. Daarna komt ${p.next} op ${nf(p.nextSupply, 1)} \u00b0C, dus dat \u00e9\u00e9n element vervangen scheelt ${nf(p.headroom, 1)} K voor de hele woning. Een ander element vervangen verandert niets`,
+  'study.shortAtDesign': (p) =>
+    `${nf(p.count)} van ${nf(p.total)} groepen haalt het niet bij de ontwerptemperatuur: ${p.groups}`,
 
   // storeys
   'storey.coverExceedsRoom': (p) =>

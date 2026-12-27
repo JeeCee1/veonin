@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.42.0
+/* Veonin — js/report.js — v0.44.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -518,6 +518,25 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         ventilation: r.load.ventilation?.watts ?? null,
         reheat: r.load.reheat?.watts ?? null,
         governedBy: r.load.ventilation?.governedBy ?? null,
+        /**
+         * The per-element breakdown, carried through rather than summarised.
+         * This is what makes a room checkable: which wall, how big, at what U,
+         * with which temperature factor, for how many watts. The report used
+         * to drop it and keep only the three totals, which left nothing to
+         * check the totals against.
+         */
+        perElement: r.load.transmission?.perElement ?? [],
+        /** Infiltration against the hygienic minimum, and which one won. */
+        ventilationDetail: r.load.ventilation?.detail
+          ? {
+            flow: r.load.ventilation.detail.flow,
+            infiltration: r.load.ventilation.detail.infiltration,
+            hygienic: r.load.ventilation.detail.hygienic,
+            nMin: r.load.ventilation.detail.nMin,
+            governedBy: r.load.ventilation.detail.governedBy,
+            dTheta: r.load.ventilation.dTheta ?? null,
+          }
+          : null,
         basis: r.load.basis ?? [],
         notes: r.load.notes ?? [],
       })),

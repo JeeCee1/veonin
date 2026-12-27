@@ -91,15 +91,25 @@ console.log('\nthe page boots without errors');
   const text = window.document.body.textContent.replace(/\s+/g, ' ').trim();
   check('the page rendered real content, not a blank shell', text.length > 1000, `${text.length} chars`);
 
-  // The elements the view modules reach for. A renamed id is a blank section.
-  for (const id of ['valve-view', 'sw-status', 'db-status']) {
+  // The elements the view modules reach for. A renamed id is a blank section,
+  // and nothing throws when getElementById returns null — the section simply
+  // does not appear, which is exactly the kind of silence this catches.
+  for (const id of ['status-strip', 'design-view', 'results-view']) {
     check(`the element #${id} the scripts expect is present`,
       window.document.getElementById(id) != null);
   }
-  check('the valve view actually rendered a table into its container',
-    window.document.querySelector('#valve-view table') != null);
-  check('...with more than a header row',
-    (window.document.querySelectorAll('#valve-view tr').length ?? 0) > 1);
+  check('the design view rendered its controls',
+    window.document.querySelector('#design-view input') != null);
+  check('...and its group table', window.document.querySelector('#design-view table') != null);
+  check('...with a row per group, not just a header',
+    (window.document.querySelectorAll('#design-view tbody tr').length ?? 0) > 1);
+  check('the report rendered its sections',
+    (window.document.querySelectorAll('#results-view section').length ?? 0) >= 4);
+  check('the status strip rendered its stats',
+    (window.document.querySelectorAll('#status-strip .vr-stat').length ?? 0) === 5);
+  check('the scaffold is gone from the page',
+    window.document.getElementById('valve-view') == null
+    && window.document.getElementById('sw-status') == null);
 
   // The page must not still claim things that stopped being true.
   check('the page does not claim that nothing is calculated yet',

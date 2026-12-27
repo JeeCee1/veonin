@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.71.1
+// Veonin — js/text-nl.js — v0.72.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -768,6 +768,21 @@ const T = {
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
+
+  // distributors and the tree
+  'dist.parentMissing': (p) => `${p.name} hangt aan verdeler ${p.parentId}, die niet bestaat`,
+  'dist.cycle': (p) => `${p.name} zit in een kring van verdelers die naar zichzelf terugwijst`,
+  'dist.groupOnMissingDistributor': (p) => `${p.group} hangt aan verdeler ${p.distributorId}, die niet bestaat`,
+  'dist.groupsWithoutDistributor': (p) =>
+    `${nf(p.count)} groepen hangen rechtstreeks aan de opwekker, zonder verdeler. Dat mag, maar in het strangschema verschijnen ze dan als losse takken`,
+  'dist.separatePumps': (p) =>
+    `${nf(p.count)} verdelers hebben een eigen pomp en zijn daarmee hydraulisch gescheiden: wat er\u00e1chter zit telt niet mee in de opvoerhoogte van de hoofdpomp`,
+  'dist.levelFromMixing': (p) =>
+    `${p.group} draait op ${nf(p.supply, 1)} \u00b0C, gemengd door ${p.distributor}`,
+  'dist.mixingWithoutPump': (p) =>
+    `${p.name} mengt terug naar ${nf(p.supply, 1)} \u00b0C maar heeft geen eigen pomp. Een mengventiel verlaagt de temperatuur door retourwater bij te mengen, en dat secundaire circuit moet rondgepompt worden \u2014 zonder pomp staat het stil`,
+  'dist.pumpWithoutMixing': (p) =>
+    `${p.name} heeft een eigen pomp zonder mengventiel. Dat kan kloppen (hydraulische scheiding, of een lange tak), maar meestal hoort een eigen pomp bij mengen`,
 
   // floor heating circuits
   'circuit.needArea': () => 'het vloeroppervlak van de ruimte',

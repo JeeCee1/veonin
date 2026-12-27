@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.66.0
+/* Veonin — js/project.js — v0.72.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -243,6 +243,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * second figure that can disagree with the first.
      */
     storeys: [],
+    distributors: [],           // the Strangschema tree; empty means a flat system
     rooms: [],
     groups: [],
 
@@ -402,6 +403,7 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     id: id ?? null,
     name: name ?? null,
     rooms,
+    distributorId: null,         // which distributor it hangs on; null is the generator
     roomShare: {},               // roomId -> fraction, when two groups share a room
     supplyDesign: null,          // null follows the project; a value means its own circuit
     returnDesign: null,

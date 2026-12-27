@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.33.0
+/* Veonin — js/report.js — v0.34.1
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -33,6 +33,7 @@ import { crossCheck, crossCheckRooms } from './simplified-load.js';
 import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
+import { zoneConfigurationCheck, generatorSupplyForZones } from './zoning.js';
 
 /**
  * How long a refresh of the valve library keeps the staleness warning off.
@@ -244,6 +245,17 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
         ...recommended.findings,
       ],
     };
+  }
+
+  // Zoning is checked on every project: a single-zone house passes silently,
+  // and the case worth catching — a floor and radiators on one temperature —
+  // is invisible from any single group.
+  {
+    const zoning = zoneConfigurationCheck(project);
+    if (zoning.zones.length) {
+      optional.zoning = { ...zoning, generatorSupply: generatorSupplyForZones(project) };
+      optional.zoning.findings = [...zoning.findings, ...optional.zoning.generatorSupply.findings];
+    }
   }
 
   if (project.generator != null && load.watts != null) {

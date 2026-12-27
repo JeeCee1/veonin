@@ -180,8 +180,14 @@ console.log('\noptional sections appear only when the project carries them');
   // The pump is NOT in this set: a solve that produced a head has everything
   // the pump needs, and the declaration asks for pump data, so it is always
   // there rather than waiting to be switched on.
-  check('a project with none of the optional inputs gets the pump and nothing else',
-    bare.sectionsPresent.length === 1 && bare.sectionsPresent[0] === 'pump');
+  // Two sections are not optional in this sense: the pump, because a solve that
+  // produced a head has everything it needs and the declaration asks for it;
+  // and zoning, because the case worth catching cannot be seen from any single
+  // group, so it has to run whether or not anyone asked.
+  check('a project with none of the optional inputs still gets the pump and zoning',
+    bare.sectionsPresent.length === 2
+    && bare.sectionsPresent.includes('pump') && bare.sectionsPresent.includes('zoning'),
+    bare.sectionsPresent.join(','));
   check('...and the other keys are absent, not present and empty',
     bare.pressureMaintenance === undefined && bare.cooling === undefined
     && bare.dhw === undefined && bare.inlineComponents === undefined);
@@ -205,8 +211,10 @@ console.log('\noptional sections appear only when the project carries them');
   full.inlineComponents = [{ kind: 'heat-meter', kv: 0.8 }, { kind: 'dirt-separator', kv: 5.0 }];
   const r = buildReport(full, { now: new Date('2026-12-27T12:00:00Z') });
 
-  check('all five optional sections are listed when present, beside the pump',
-    r.sectionsPresent.length === 6 && r.sectionsPresent.includes('pump'));
+  check('all five optional sections are listed when present, beside the two standing ones',
+    r.sectionsPresent.length === 7
+    && r.sectionsPresent.includes('pump') && r.sectionsPresent.includes('zoning'),
+    r.sectionsPresent.join(','));
 
   check('the vessel is sized at 35 litres', r.pressureMaintenance.nominalL === 35);
   check('...with both gauge and absolute pressures',
@@ -297,6 +305,21 @@ console.log('\nthe generator and the floor, reached from the report');
 
   check('a project with neither gets neither',
     !bareSections().includes('generator') && !bareSections().includes('floorHeating'));
+
+  // Zoning runs on everything, because the case worth catching cannot be seen
+  // from any single group.
+  check('zoning is checked on every project', bareSections().includes('zoning'));
+  const plain = buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') });
+  check('...and a single-zone house passes silently',
+    plain.zoning.singleZone === true && plain.zoning.findings.length === 0);
+
+  const both = completeProject();
+  both.groups[1].floorHeating = { zone: 'occupied', spacingM: 0.1, coveringR: 0.05 };
+  const rb = buildReport(both, { now: new Date('2026-12-27T12:00:00Z') });
+  check('a floor and radiators on one temperature is caught from the report',
+    allCodes(rb.findings).includes('zone.mixedEmitterKinds'));
+  check('...as a recommendation, so it does not block a signature by itself',
+    rb.findings[SEVERITY.NOT_RECOMMENDED].some((f) => f.code === 'zone.mixedEmitterKinds'));
 }
 
 console.log('\nthe cross-check runs by itself when the era is known');

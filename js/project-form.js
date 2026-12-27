@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.50.0
+/* Veonin — js/project-form.js — v0.51.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -137,11 +137,30 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       field(project.design, 'unheatedTemp', {
         label: 'Onverwarmde ruimte', unit: '°C',
-        hint: 'Temperatuur van kruipruimte, garage of zolder. Hieruit volgt de f-factor per element; die wordt niet apart ingevoerd.',
+        hint: 'Van kruipruimte, garage of zolder.',
+        tip: {
+          title: 'Temperatuur van onverwarmde ruimten',
+          body: 'De ontwerptemperatuur van ruimten die niet verwarmd worden maar wel binnen de schil liggen. '
+            + 'Hieruit volgt de temperatuurcorrectiefactor f per element: f = (θi − θu) / (θi − θe).',
+          source: 'EN 12831-1; f wordt berekend, niet ingevoerd',
+          range: 'Kruipruimte doorgaans 5 tot 10 °C, een aangebouwde garage iets lager, een onverwarmde zolder onder een geïsoleerd dak hoger.',
+          consequence: 'Hoe dichter bij de binnentemperatuur, hoe kleiner f en hoe minder verlies. Bij θi 20 en θe −10 geeft '
+            + 'θu 8 een f van 0,40 en θu 15 een f van 0,17 — ruim twee keer zo weinig verlies over dezelfde vloer.',
+        },
       }),
       field(project.design, 'thermalBridgeSurcharge', {
         label: 'Koudebruggentoeslag ΔU', unit: 'W/m²K',
-        hint: 'Opgeteld bij de U van elk element. Nul invullen als de koudebruggen afzonderlijk berekend zijn en in de elementen zitten.',
+        hint: 'Opgeteld bij de U van elk element.',
+        tip: {
+          title: 'Koudebruggentoeslag ΔU_WB',
+          body: 'Een opslag op de U-waarde van elk schil-element, als vereenvoudigde manier om koudebruggen mee te nemen: '
+            + 'de aansluiting van kozijn op muur, de doorgaande betonvloer, de dakrand. Daar loopt warmte sneller naar buiten '
+            + 'dan de U-waarde van het vlak alleen zegt.',
+          source: 'EN 12831-1, vereenvoudigde route voor koudebruggen',
+          range: 'Doorgaans 0,05 tot 0,15 W/m²K. Nul is geldig, maar alléén als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten.',
+          consequence: 'De toeslag werkt door op elk element tegelijk. Bij een goed geïsoleerde woning is dat relatief veel: '
+            + 'bij U 0,28 is een toeslag van 0,10 al ruim een derde erbovenop. Te hoog kiezen maakt de hele woning zwaarder dan hij is, te laag maakt elke buitenmuur te licht.',
+        },
       }),
     ]),
 
@@ -153,11 +172,30 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       field(air, 'n50', {
         label: 'Luchtdichtheid n50', unit: '1/h',
-        hint: 'Uit een blowerdoortest. Zonder meting is dit een aanname, en dat staat dan in het rapport.',
+        hint: 'Uit een blowerdoortest, of een aanname op grond van het bouwjaar.',
+        tip: {
+          title: 'Luchtdichtheid n50',
+          body: 'Het aantal keer dat de volledige gebouwinhoud per uur wordt ververst bij een drukverschil van 50 pascal, '
+            + 'gemeten met een blowerdoortest. Hieruit volgt de infiltratie — de lucht die door kieren naar binnen lekt.',
+          source: 'Blowerdoortest volgens EN ISO 9972, of een aanname op grond van bouwjaar',
+          range: 'Zonder blowerdoortest is dit een aanname. Veonin vult hem niet uit het bouwjaar in: voor de isolatiewaarden bestaat een bronvaste tabel per bouwperiode, voor n50 vond ik die niet, en een verzonnen kental zou in het rapport net zo stellig staan als een gemeten waarde.',
+          consequence: 'De infiltratie en het hygiënisch minimum zijn een MAXIMUM van de twee, nooit een som. '
+            + 'Bij een luchtdichte woning wint het hygiënisch minimum en doet n50 niets; bij een lekke woning wint de infiltratie '
+            + 'en bepaalt n50 de hele ventilatiepost. Een geraden n50 is daarom vooral riskant bij oudere woningen.',
+        },
       }),
       field(project.design, 'shielding', {
         label: 'Afschermingscoëfficiënt e', unit: '',
-        hint: 'Hoe beschut het gebouw staat. Samen met de hoogtecorrectie bepaalt dit de infiltratie uit n50.',
+        hint: 'Hoe beschut het gebouw staat.',
+        tip: {
+          title: 'Afschermingscoëfficiënt e',
+          body: 'Hoeveel wind het gebouw vangt. Een vrijstaand huis in open veld krijgt meer wind door zijn kieren dan een '
+            + 'tussenwoning in een straat, bij dezelfde n50.',
+          source: 'EN 12831-1; de nationale bijlage geeft de tabel met waarden',
+          range: 'Ordegrootte 0,01 tot 0,05, afhankelijk van afscherming en van het aantal gevels met kieren.',
+          consequence: 'Vermenigvuldigt rechtstreeks met n50 in de infiltratie. Verdubbelen verdubbelt de infiltratiepost — '
+            + 'maar alleen in ruimten waar de infiltratie het hygiënisch minimum overtreft.',
+        },
       }),
       field(project.design, 'heightCorrection', {
         label: 'Hoogtecorrectie ε', unit: '',
@@ -165,7 +203,16 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       field(project.design, 'reheatFactor', {
         label: 'Opwarmtoeslag', unit: 'W/m²',
-        hint: 'Extra vermogen om na nachtverlaging weer op te warmen. Nul is een geldig antwoord; leeg betekent nog niet besloten.',
+        hint: 'Nul is een geldig antwoord; leeg betekent nog niet besloten.',
+        tip: {
+          title: 'Opwarmtoeslag',
+          body: 'Extra vermogen per m² vloeroppervlak om de woning na een periode van verlaagde temperatuur binnen een '
+            + 'afgesproken tijd weer op temperatuur te krijgen.',
+          source: 'EN 12831-1; de hoogte hangt af van de afgesproken opwarmtijd en de massa van het gebouw',
+          range: 'Nul bij continu stoken. Bij nachtverlaging en een opwarmtijd van enkele uren loopt het op tot ordegrootte 10 à 20 W/m².',
+          consequence: 'Telt op bij elke ruimte en dus bij elk afgifte-element. Bij een warmtepomp met lage aanvoertemperatuur '
+            + 'is een forse opwarmtoeslag vaak de reden dat radiatoren niet meer passen — terwijl continu stoken bij zo’n systeem meestal zuiniger is.',
+        },
       }),
     ]),
 

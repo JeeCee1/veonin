@@ -1,4 +1,4 @@
-/* Veonin — js/tooltip.js — v0.1.0
+/* Veonin — js/tooltip.js — v0.51.0
  * Tap-to-open info affordance. Touch-first: never hover-only, because the
  * target device is a tablet in a meterkast.
  *
@@ -101,7 +101,12 @@ export function attachTooltip(anchor, content) {
   return button;
 }
 
-document.addEventListener('click', closeOpen);
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeOpen();
-});
+// Guarded, because this module is imported by the form helpers and those are
+// exercised against a minimal DOM stub in the tests. A missing addEventListener
+// must not take the import down with it.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('click', closeOpen);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeOpen();
+  });
+}

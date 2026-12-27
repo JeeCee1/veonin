@@ -23,7 +23,15 @@ const PATTERNS = [
   { re: /check\([^)]*,\s*true\s*\)/g, why: 'a literal true as the assertion' },
   { re: /\|\|\s*true\b/g, why: 'an assertion short-circuited to true' },
   { re: /&&\s*false\b/g, why: 'an assertion short-circuited to false' },
-  { re: /\b(\w+)\s*===\s*\1\b/g, why: 'a value compared with itself' },
+  // The lookbehind matters: `c.kind === kind` compares a PROPERTY with a
+  // parameter and is not a tautology, but \\b alone matched it because the
+  // dot satisfies the word boundary. Without this the guard fires on
+  // correct code, and a guard that cries wolf gets switched off.
+  { re: /(?<![.\w])(\w+)\s*===\s*\1\b/g, why: 'a value compared with itself' },
+  // Narrowing the rule above let `a.b === a.b` through, which IS a
+  // tautology. This catches the property-path form without catching a
+  // property compared with a variable of the same name.
+  { re: /(\w+\.\w+)\s*===\s*\1\b/g, why: 'a property compared with itself' },
 ];
 
 let pass = 0; const fails = [];

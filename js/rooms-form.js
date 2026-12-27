@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.49.0
+/* Veonin — js/rooms-form.js — v0.51.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -23,6 +23,7 @@
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
 import { createRoom, createConstruction, applyConstructions, N_MIN } from './project.js';
 import { ADJACENCY } from './heatload.js';
+import { ERA_FABRIC, startingConstructions } from './era-defaults.js';
 import { t } from './text-nl.js';
 
 /**
@@ -126,6 +127,61 @@ function constructionRows(project, redraw) {
   });
 }
 
+/**
+ * Fill the construction list from a build period.
+ *
+ * Its own period list, deliberately NOT the one on the Project tab. Those
+ * periods come from a rule-of-thumb table of W/m² and these from a published
+ * table of as-built Rc; the boundaries do not line up, and mapping one onto
+ * the other would invent a precision neither has.
+ *
+ * Existing codes are never overwritten — a value someone typed outranks one
+ * derived from a build year, always.
+ */
+let lastReport = '';
+
+function periodStarter(project, redraw) {
+  const select = el('select', { class: 'vf-input vf-narrow', id: 'vf-era-starter' });
+  for (const o of [{ value: '', label: '— bouwperiode —' }, ...Object.keys(ERA_FABRIC).map((v) => ({ value: v, label: v.replace(/^y/, '').replace('to', '–') }))]) {
+    select.appendChild(el('option', { value: o.value, text: o.label }));
+  }
+  // What the last click did. A button that correctly does nothing — because
+  // every code it would add is already taken — must still SAY so, or it reads
+  // as broken and gets clicked again.
+  const report = el('span', { class: 'vf-starter-note', role: 'status', 'aria-live': 'polite' });
+
+  const apply = button('Startwaarden invullen', () => {
+    if (!select.value) {
+      report.textContent = 'Kies eerst een bouwperiode.';
+      return;
+    }
+    const { constructions, findings } = startingConstructions(select.value);
+    if (!constructions.length) {
+      report.textContent = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
+      return;
+    }
+    const taken = new Set((project.constructions ?? []).map((c) => c.id));
+    const added = [];
+    const skipped = [];
+    for (const c of constructions) {
+      if (taken.has(c.id)) { skipped.push(c.id); continue; }
+      project.constructions.push(createConstruction(c));
+      const made = project.constructions[project.constructions.length - 1];
+      made.provenance = c.provenance;
+      made.fromEra = c.fromEra;
+      added.push(c.id);
+    }
+    lastReport = [
+      added.length ? `${added.join(', ')} toegevoegd als aanname uit ${select.value.replace(/^y/, '').replace('to', '–')}.` : null,
+      skipped.length ? `${skipped.join(', ')} bestond al en is niet overschreven — een ingevoerde waarde gaat voor een geschatte.` : null,
+      added.length === 0 && skipped.length ? 'Er is dus niets veranderd.' : null,
+    ].filter(Boolean).join(' ');
+    redraw();
+  });
+  report.textContent = lastReport;
+  return el('span', { class: 'vf-starter' }, [select, apply, report]);
+}
+
 function constructionsPanel(project, redraw) {
   const table = el('table', { class: 'vv-table vf-table' }, [
     el('thead', {}, [el('tr', {}, [
@@ -142,10 +198,13 @@ function constructionsPanel(project, redraw) {
   return fieldset('Constructies', [
     el('p', { class: 'vf-hint', text: 'Eén keer invoeren, daarna per element bij naam noemen. Een U hier wijzigen verandert elk element dat deze code gebruikt. Een constructie die nog gebruikt wordt kan niet weg.' }),
     table,
-    button('Constructie toevoegen', () => {
-      project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));
-      redraw();
-    }),
+    el('div', { class: 'vf-rowbar' }, [
+      button('Constructie toevoegen', () => {
+        project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));
+        redraw();
+      }),
+      periodStarter(project, redraw),
+    ]),
   ]);
 }
 

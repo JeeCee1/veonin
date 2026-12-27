@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.50.0
+// Veonin — js/text-nl.js — v0.51.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -663,6 +663,14 @@ const T = {
   'save.saving': () => 'bezig met opslaan',
   'save.saved': (p) => `opgeslagen om ${p.at instanceof Date ? p.at.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '—'}`,
   'save.failed': () => 'opslaan mislukt — je wijzigingen staan alleen nog op het scherm',
+
+  // starting values from the build period
+  'era.fromBuildPeriod': (p) =>
+    `${nf(p.count)} constructies ingevuld als aanname op grond van de bouwperiode ${p.era}. Dat zijn geen gemeten waarden: het rapport vermeldt ze als aanname, en één gemeten U is er meer waard dan alle vier geschat`,
+  'era.noFabricForPeriod': (p) =>
+    `voor bouwperiode ${p.era} staan geen isolatiewaarden in de tabel; de dichtstbijzijnde periode nemen zou een gok over een gok zijn`,
+  'era.noGlazingForPeriod': (p) =>
+    `voor ${p.era} geeft de tabel geen beglazing; die hangt sterker af van latere vervanging dan van het bouwjaar`,
 
   // design study
   'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',

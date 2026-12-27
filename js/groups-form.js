@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.59.0
+/* Veonin — js/groups-form.js — v0.65.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -23,8 +23,19 @@ import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
-import { genericTable } from './radiator-table.js';
-import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType } from './booster.js';
+import { genericTable, nominalFromDimensions } from './radiator-table.js';
+import { COVERING_R } from './floor-heating.js';
+
+const COVERING_OPTIONS = [
+  { value: 'tile', label: 'Tegel of steen' },
+  { value: 'thinVinyl', label: 'Dunne vinyl' },
+  { value: 'laminate', label: 'Laminaat' },
+  { value: 'engineeredWood', label: 'Meerlaags hout' },
+  { value: 'thickWood', label: 'Massief hout' },
+  { value: 'carpet', label: 'Tapijt' },
+  { value: 'thickCarpet', label: 'Dik tapijt' },
+];
+import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType, FAN_LIBRARY } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
 import { supplyStudy } from './design-study.js';
 
@@ -177,7 +188,13 @@ function radiatorPanel(project, group, redraw) {
     }),
     numberField(emitter, 'watts', {
       label: 'Nominale afgifte', unit: 'W',
-      hint: 'Zoals op het blad, bij de condities hieronder.',
+      hint: 'Van het blad van jouw radiator. Laat je hem leeg en vul je type, hoogte en lengte in, dan volgt een generieke waarde uit de tabel.',
+      derived: emitter.wattsProvenance === 'generic',
+      onChange: () => { emitter.wattsProvenance = 'manual'; redraw({ keepFocus: true }); },
+    }),
+    numberField(emitter, 'heightMm', {
+      label: 'Hoogte radiator', unit: 'mm',
+      hint: 'Samen met type en lengte bepaalt dit de generieke afgifte.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     numberField(emitter, 'exponent', {
@@ -196,9 +213,15 @@ function radiatorPanel(project, group, redraw) {
       onChange: () => redraw(),
     }),
     el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
-    numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
-    numberField(condition, 'ret', { label: 'Retour', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
-    numberField(condition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    el('p', {
+      class: 'vf-hint',
+      text: 'Dit is de testconditie waarbij het nominale vermogen hierboven is gemeten — 75/65/20 volgens EN 442 — níet je eigen ontwerpconditie. '
+        + 'Die twee verwisselen laat de app rekenen alsof de radiator bij jouw aanvoertemperatuur zijn volle vermogen geeft, en dan valt hij te klein uit. '
+        + 'Alleen aanpassen als het blad van jouw radiator een andere testconditie noemt.',
+    }),
+    numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => redraw({ keepFocus: true }) }),
+    numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => redraw({ keepFocus: true }) }),
+    numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
     numberField(emitter, 'lengthMm', {
       label: 'Lengte radiator', unit: 'mm',
       hint: 'Nodig zodra er ventilatoren onder komen: die dekken maar een deel van de lengte.',
@@ -285,7 +308,7 @@ function boosterPanel(project, group, redraw) {
       button('Ventilatoren toevoegen', () => {
         emitter.booster = {
           fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER,
-          uplift: null, upliftCondition: { supply: 75, ret: 65, room: 20 },
+          uplift: null,
           // 6 W is a real figure from a real product, so it is a starting
           // value rather than an invention — and it is marked derived, so it
           // shows grey until someone types over it.
@@ -304,7 +327,13 @@ function boosterPanel(project, group, redraw) {
   if (mine?.outputAtDesign != null) {
     const out = boostedOutput({
       baseWatts: mine.outputAtDesign,
-      uplift: b.uplift, upliftCondition: b.upliftCondition,
+      uplift: b.uplift,
+      // Both conditions are the design one: the fans work where the system works.
+      upliftCondition: {
+        supply: project.design?.supplyDesign ?? null,
+        ret: project.design?.returnDesign ?? null,
+        room: mine.roomTemp ?? null,
+      },
       workingCondition: {
         supply: project.design?.supplyDesign ?? null,
         ret: project.design?.returnDesign ?? null,
@@ -332,10 +361,36 @@ function boosterPanel(project, group, redraw) {
   }
 
   return fieldset('Ventilatoren', [
+    selectField({
+      get fanId() { return b.fanId ?? null; },
+      set fanId(v) {
+        b.fanId = v;
+        const f = FAN_LIBRARY.find((x) => x.id === v);
+        if (f == null) return;
+        // Everything the datasheet gives, filled in at once. Each stays
+        // editable and each shows grey until it is typed over.
+        b.fanLengthMm = f.widthMm;
+        b.freeAirflowM3PerH = f.freeAirflowM3PerH;
+        b.maxStaticPressureMmH2O = f.maxStaticPressureMmH2O;
+        b.wattsPerFan = f.watts;
+        b.fromLibrary = true;
+      },
+    }, 'fanId', FAN_LIBRARY.map((f) => ({ value: f.id, label: `${f.brand} ${f.model}` })), {
+      label: 'Ventilator',
+      hint: 'Vult debiet, druk, breedte en opgenomen vermogen in uit het blad. Een ander model vul je met de hand in.',
+      onChange: () => redraw(),
+    }),
     numberField(b, 'fans', { label: 'Aantal', unit: '', onChange: () => redraw({ keepFocus: true }) }),
     numberField(b, 'fanLengthMm', {
-      label: 'Lengte per unit', unit: 'mm',
+      label: 'Breedte per unit', unit: 'mm',
       hint: 'Samen met het aantal bepaalt dit welk deel van de radiator wordt bestreken.',
+      derived: b.fromLibrary === true,
+      onChange: () => { b.fromLibrary = false; redraw({ keepFocus: true }); },
+    }),
+    numberField(b, 'maxStaticPressureMmH2O', {
+      label: 'Max. statische druk', unit: 'mmH₂O',
+      hint: 'Het andere uiteinde van de ventilatorkromme. Nodig om te weten wat er door de lamellen heen overblijft van het opgegeven debiet.',
+      derived: b.fromLibrary === true,
       onChange: () => redraw({ keepFocus: true }),
     }),
     selectField(b, 'placement', [
@@ -347,10 +402,14 @@ function boosterPanel(project, group, redraw) {
       hint: 'Van het blad van jouw product. De app vult hier niets in: er bestaat geen onafhankelijk vastgesteld getal, en claims lopen van 22 % tot 80 %.',
       onChange: () => redraw({ keepFocus: true }),
     }),
-    el('p', { class: 'vv-sub', text: 'Conditie waarbij die opgave geldt' }),
-    numberField(b.upliftCondition, 'supply', { label: 'Aanvoer', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
-    numberField(b.upliftCondition, 'ret', { label: 'Retour', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
-    numberField(b.upliftCondition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    // The condition the fans work at is the design condition, which the
+    // project already holds and the room already sets. Asking for it again
+    // only creates a second figure that can disagree with the first.
+    el('p', {
+      class: 'vf-hint',
+      text: `Gerekend bij ${showNumber(project.design?.supplyDesign)}/${showNumber(project.design?.returnDesign)} `
+        + `in een ruimte van ${showNumber(mine?.roomTemp)} °C — uit het ontwerp en de ruimte, niet apart op te geven.`,
+    }),
     numberField(b, 'wattsPerFan', {
       label: 'Opgenomen vermogen', unit: 'W per unit',
       hint: 'Voorgevuld met 6 W, het maximum van een gangbare unit. Telt niet mee in de afgifte, wel in wat de installatie verbruikt.',
@@ -428,16 +487,28 @@ function floorHeatingPanel(project, group, redraw) {
       hint: 'De maximale vloertemperatuur verschilt per zone; daar zit de bovengrens van wat een vloer kan afgeven.',
       onChange: () => redraw(),
     }),
-    numberField(fh, 'spacingM', {
-      label: 'Legafstand', unit: 'm',
+    // The model keeps metres because every formula downstream is in SI; the
+    // field shows centimetres because that is how a legafstand is spoken of.
+    numberField({
+      get spacingCm() { return fh.spacingM == null ? null : fh.spacingM * 100; },
+      set spacingCm(v) { fh.spacingM = v == null ? null : v / 100; },
+    }, 'spacingCm', {
+      label: 'Legafstand', unit: 'cm',
       hint: 'Hart op hart. Samen met de weerstand van de vloerbedekking bepaalt dit de afgifte per m².',
       onChange: () => redraw({ keepFocus: true }),
     }),
-    numberField(fh, 'coveringR', {
-      label: 'Rλ vloerbedekking', unit: 'm²K/W',
-      hint: 'Van de afwerkvloer erboven. Tapijt kost hier het meest.',
-      onChange: () => redraw({ keepFocus: true }),
+    selectField({
+      get covering() {
+        const hit = Object.entries(COVERING_R).find(([, r]) => r === fh.coveringR);
+        return hit ? hit[0] : null;
+      },
+      set covering(v) { fh.coveringR = v == null ? null : COVERING_R[v]; },
+    }, 'covering', COVERING_OPTIONS, {
+      label: 'Vloerbedekking',
+      hint: 'Bepaalt de weerstand boven de buizen. Tapijt kost hier het meest en kan een vloer zomaar ontoereikend maken.',
+      onChange: () => redraw(),
     }),
+    el('p', { class: 'vf-hint', text: fh.coveringR == null ? '' : `Rλ = ${showNumber(fh.coveringR)} m²K/W` }),
     numberField(fh, 'kh', {
       label: 'kh uit tabel', unit: 'W/m²K',
       hint: 'Als het systeemblad een kh geeft, gaat die voor op legafstand en Rλ.',

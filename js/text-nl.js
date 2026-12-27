@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.64.0
+// Veonin — js/text-nl.js — v0.65.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -761,6 +761,11 @@ const T = {
     `zonder stroom haalt deze ruimte het niet: de radiator geeft ${nf(p.baseWatts)} W tegen een vraag van ${nf(p.loadW)} W, ${nf(p.short)} W tekort. De ventilatoren zijn dan geen aanvulling maar een voorwaarde, en een stroomstoring of een kapotte ventilator maakt de ruimte onverwarmbaar`,
   'booster.shortEvenWithFans': (p) =>
     `ook m\u00e9t ventilatoren blijft deze ruimte ${nf(p.short)} W tekort komen op een vraag van ${nf(p.loadW)} W`,
+
+  'rad.noGenericForDimensions': (p) => `voor type ${p.type} op ${nf(p.height)} mm hoogte staat geen generieke waarde in de tabel`,
+  'rad.needLength': () => 'de lengte van de radiator',
+  'rad.nominalFromGeneric': (p) =>
+    `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
 
   // radiator sizing
   'sizing.needLoad': () => 'de warmtevraag van de groep',

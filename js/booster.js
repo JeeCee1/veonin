@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.64.0
+ * Veonin — js/booster.js — v0.65.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -828,6 +828,18 @@ export const FAN_LIBRARY = Object.freeze([
     id: 'arctic-p8-pwm-pst', brand: 'Arctic', model: 'P8 PWM PST',
     freeAirflowM3PerH: 39.76, maxStaticPressureMmH2O: 1.90,
     widthMm: 80, depthMm: 25, watts: 1.08, maxRpm: 3000,
+    provenance: PROVENANCE.DATASHEET,
+  }),
+  // The anchor's own fan: the sheet's 56 and 94 m3/h are this one running
+  // quiet and flat out, which is how the anchor was finally pinned down.
+  // Independently measured by Cybenetics at 52.15 cfm and 1.76 mmH2O against
+  // the rated 56.3 and 2.20 - so a real fan delivers about 93 % of its rated
+  // airflow and 80 % of its rated pressure before any fins are in the way.
+  Object.freeze({
+    id: 'arctic-p12-pwm-pst', brand: 'Arctic', model: 'P12 PWM PST',
+    freeAirflowM3PerH: 95.70, maxStaticPressureMmH2O: 2.20,
+    widthMm: 120, depthMm: 25, watts: 1.2, maxRpm: 1800,
+    measuredAirflowM3PerH: 88.6, measuredPressureMmH2O: 1.76,
     provenance: PROVENANCE.DATASHEET,
   }),
 ]);

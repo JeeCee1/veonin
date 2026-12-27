@@ -59,7 +59,13 @@ for path in targets:
 # from the git diff.
 # index.html carries it twice — the header comment and the footer — and the
 # boot test checks both, so both are app-version markers.
+# sw.js carries it TWICE as well: the cache name and its own header comment.
+# The header was missed, so sw.js announced v0.62.0 while serving a v0.64.0
+# cache. Nothing caught it because the guard only ever looked at the cache
+# name. Both are listed now, and test/boot.test.mjs compares every marker in
+# every file against APP_VERSION rather than a hand-kept list.
 for path, pattern in [('sw.js', r'veonin-v\d+\.\d+\.\d+'),
+                      ('sw.js', r'sw\.js — v\d+\.\d+\.\d+'),
                       ('index.html', r'Veonin v\d+\.\d+\.\d+'),
                       ('index.html', r'index\.html — v\d+\.\d+\.\d+')]:
     s = open(path, encoding='utf-8').read()

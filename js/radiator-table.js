@@ -1,5 +1,5 @@
 /**
- * Veonin — js/radiator-table.js — v0.56.0
+ * Veonin — js/radiator-table.js — v0.65.0
  *
  * A GENERIC watts-per-metre table for steel panel radiators.
  *
@@ -95,4 +95,45 @@ export function genericHeights() {
 export function genericTypes() {
   return [...new Set(Object.values(PER_METRE).flatMap((b) => Object.keys(b).map(Number)))]
     .sort((a, b) => a - b);
+}
+
+/**
+ * Nominal output from dimensions, the reverse of `proposals`.
+ *
+ * The app could say what length a required output needs; it could not say
+ * what output a radiator you already have delivers. Both directions matter:
+ * one is for choosing, the other for recording what is on the wall.
+ *
+ * Marked GENERIC, like everything else from this table — a datasheet figure
+ * for the actual radiator beats it and should replace it.
+ */
+export function nominalFromDimensions({ type, heightMm, lengthMm }) {
+  const findings = [];
+  if (type == null || PER_METRE[heightMm]?.[type] == null) {
+    findings.push({
+      code: 'rad.noGenericForDimensions',
+      severity: 'not-permitted',
+      params: { type: type ?? null, height: heightMm ?? null },
+    });
+  }
+  if (lengthMm == null || !(lengthMm > 0)) {
+    findings.push({ code: 'rad.needLength', severity: 'not-permitted', params: {} });
+  }
+  if (findings.length) return { watts: null, findings };
+
+  const wattsPerM = PER_METRE[heightMm][type];
+  const watts = wattsPerM * (lengthMm / 1000);
+  findings.push({
+    code: 'rad.nominalFromGeneric',
+    severity: 'informational',
+    params: { watts: Math.round(watts), type, height: heightMm, perMetre: wattsPerM },
+  });
+  return {
+    watts,
+    wattsPerM,
+    condition: GENERIC_CONDITION,
+    provenance: PROVENANCE.GENERIC,
+    spread: GENERIC_SPREAD,
+    findings,
+  };
 }

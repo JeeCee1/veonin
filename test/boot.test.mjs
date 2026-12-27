@@ -147,6 +147,19 @@ console.log('\nthe page boots without errors');
   check('...nor list modules as unbuilt that are built',
     !text.includes('Module 1 —') && !text.includes('Module 7 —'));
 
+  // EVERY version marker in the shipped files, not a hand-kept list of two.
+  // sw.js announced v0.62.0 while serving a v0.64.0 cache for two releases,
+  // because the guard only looked at the cache name and the bump tool only
+  // rewrote that. A marker nobody checks is a marker that drifts.
+  for (const file of ['sw.js', 'index.html', 'js/version.js']) {
+    const body = readFileSync(root + file, 'utf8');
+    const marks = [...body.matchAll(/v?(\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+    const APP_VERSION = readFileSync(root + 'js/version.js', 'utf8').match(/APP_VERSION = '([\d.]+)'/)[1];
+    const wrong = marks.filter((m) => m !== APP_VERSION);
+    check(`${file} carries only v${APP_VERSION}`, wrong.length === 0,
+      `also found ${[...new Set(wrong)].join(', ')}`);
+  }
+
   // A feature whose module exists may not still sit in the roadmap. The
   // literal-string check above only caught two phrasings and missed the
   // radiator-type entry, which sat under "Nog te bouwen" while the module was

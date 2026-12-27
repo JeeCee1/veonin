@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-import.js — v0.75.0
+ * Veonin — js/danbasic-import.js — v0.76.0
  *
  * Reads a DanBasic project back out of its own PDF printout.
  *
@@ -44,18 +44,117 @@ export const PAGE_KIND = Object.freeze({
   ROOMS: 'Zusammenstellung der Räume',
   ELEMENTS: 'Bauteile',
   RADIATORS: 'Heizkörperliste',
+  FLOOR: 'Fußbodenheizungsauslegung',
+  MATERIALS: 'Massenzusammenstellung',
   UNKNOWN: null,
 });
 
-/** What a page is, from its own heading. */
+/**
+ * The furniture every page of a DanBasic printout carries: a date and a page
+ * number, put there by the printer rather than by the engineer.
+ *
+ * Requiring it is what stops ordinary German prose being read as a printout.
+ * "Bauteile" is simply the word for building elements, so a 124-page
+ * manufacturer manual matched the old heading test on page after page and
+ * would have imported as a house. A heading ALONE is not evidence; a heading
+ * sitting in a printed frame is.
+ */
+const FURNITURE = /Datum:/i;
+const PAGE_NUMBER = /Seite:/i;
+
+/**
+ * What a page is, from its own heading — and only if it is a printed page.
+ *
+ * TWO DIALECTS. The headings differ between DanBasic builds: one prints
+ * "Zusammenstellung der Räume (vereinfachte Heizlast)", another
+ * "Vereinfachte Raumheizlast / Raumzusammenstellung". Both are the room
+ * schedule. Both spellings are matched rather than one being treated as the
+ * correct one, because neither is: they are two versions of the same tool.
+ */
 export function pageKind(text) {
   const head = text.split('\n').slice(0, 4).join(' ');
+  if (!FURNITURE.test(head) || !PAGE_NUMBER.test(head)) return PAGE_KIND.UNKNOWN;
   if (/Ventilauslegung/i.test(head)) return PAGE_KIND.VALVES;
-  if (/Zusammenstellung der R[äa]ume/i.test(head)) return PAGE_KIND.ROOMS;
+  if (/Fu[ßs]bodenheizungsauslegung/i.test(head)) return PAGE_KIND.FLOOR;
+  if (/Massenzusammenstellung/i.test(head)) return PAGE_KIND.MATERIALS;
   if (/Heizk[öo]rperliste/i.test(head)) return PAGE_KIND.RADIATORS;
-  if (/^|\s/.test(head) && /Bauteile/i.test(head)) return PAGE_KIND.ELEMENTS;
+  if (/Bauteile/i.test(head)) return PAGE_KIND.ELEMENTS;
+  if (/Zusammenstellung der R[äa]ume/i.test(head)) return PAGE_KIND.ROOMS;
+  /**
+   * Last, and only when nothing above matched. In the newer build
+   * "Raumzusammenstellung" is printed in the frame of EVERY page, not just
+   * the room schedule, so testing it early made each page a room page and
+   * cost the radiators and valves entirely. The room schedule's own heading
+   * is "Vereinfachte Raumheizlast"; this is the fallback behind it.
+   */
+  if (/Vereinfachte Raumheizlast|Raumzusammenstellung/i.test(head)) return PAGE_KIND.ROOMS;
   return PAGE_KIND.UNKNOWN;
 }
+
+/**
+ * A room number, in either of the forms the two builds print: `001`, or
+ * `00.001` where the leading pair is the Wohneinheit (the storey, in
+ * practice, and the manifold it hangs on).
+ */
+const ROOM_NO = String.raw`(\d{2}\.\d{3}|\d{3})`;
+
+/** Which build printed this file. */
+export const DIALECT = Object.freeze({
+  COMPACT: 'compact',   // room numbers as `001`
+  UNIT: 'unit',         // room numbers as `00.001`, the leading pair a Wohneinheit
+});
+
+/**
+ * Which build printed a set of pages, from the form of its room numbers.
+ *
+ * DECIDED ONCE FOR THE WHOLE FILE, and this is the point. The first attempt
+ * ran both parsers per page and kept whichever returned rows, which was wrong
+ * in the worst available way: the newer build's radiator parser MATCHES an
+ * older row and misreads it, taking the flow temperature for the length and
+ * the height for the depth. It returned sixteen confident rows that were all
+ * wrong, and being non-empty, it won. Two parsers that can both match the
+ * same line cannot be chosen between by asking which one matched.
+ *
+ * The room number carries through every page of a printout, so one look
+ * settles it for all of them.
+ */
+export function dialect(pages) {
+  let dotted = 0;
+  let plain = 0;
+  for (const page of pages) {
+    for (const line of String(page.text ?? '').split('\n')) {
+      if (/^\d{2}\.\d{3}\s+\S/.test(line)) dotted += 1;
+      else if (/^\d{3}\s+\S/.test(line)) plain += 1;
+    }
+  }
+  return dotted > plain ? DIALECT.UNIT : DIALECT.COMPACT;
+}
+
+/**
+ * Panel-radiator build depths run from about 47 mm for a type 10 to 210 mm
+ * for a deep type 33. A row claiming 900 is not a deep radiator; it is a
+ * misread column, and saying so beats importing it.
+ */
+const MAX_PLAUSIBLE_DEPTH_MM = 300;
+
+/**
+ * How far a valve row may stray from Q = kv*sqrt(dp) and still count as read.
+ *
+ * Five per cent, which is loose enough for the rounding a printout does to
+ * every column and far tighter than any column misalignment: shifting a
+ * column by one produces errors in the tens or hundreds of per cent, not in
+ * the single digits.
+ */
+const VALVE_EQUATION_TOLERANCE_PCT = 5;
+
+/**
+ * How far a manifold's circuit flows may stray from the total it printed.
+ *
+ * Two per cent, which covers the rounding of each circuit's l/min to one
+ * decimal across a dozen circuits and nothing else. A dropped circuit shows
+ * up as tens of per cent.
+ */
+const MANIFOLD_SUM_TOLERANCE_PCT = 2;
 
 const num = (s) => {
   if (s == null) return null;
@@ -65,6 +164,11 @@ const num = (s) => {
 
 /** A line that starts a room: a three-digit number then a name. */
 const ROOM_START = /^(\d{3})\s+(\S.*?)\s{1,}/;
+
+/** An element row that names its room, in either numbering. */
+const WITH_ROOM = new RegExp(
+  String.raw`^${ROOM_NO}\s+(.+?)\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\s.-]*?)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$`,
+);
 
 /**
  * Rooms with their temperature and heat load.
@@ -99,7 +203,9 @@ export function parseElements(text) {
   const byRoom = new Map();
   let current = null;
   for (const line of text.split('\n')) {
-    const withRoom = line.match(/^(\d{3})\s+(.+?)\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\s.-]*?)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$/);
+    // Both room-number forms: the newer build's `00.001` was silently dropped
+    // here, so that file arrived with an empty envelope and no complaint.
+    const withRoom = line.match(WITH_ROOM);
     if (withRoom) {
       current = withRoom[1];
       if (!byRoom.has(current)) byRoom.set(current, []);
@@ -112,6 +218,153 @@ export function parseElements(text) {
     }
   }
   return byRoom;
+}
+
+/**
+ * The richer room schedule, which the newer build prints.
+ *
+ * `00.001 Raamnaam 21.0 14.1 559 130 689`   (invented, like every example here)
+ *  number name   temp area  transmission ventilation load
+ *
+ * THIS VARIANT CARRIES THE FLOOR AREA, and the older one does not. That is
+ * the difference between a project that can be recalculated and one that
+ * cannot, so it is worth parsing separately rather than squeezing both into
+ * one regex: the loose version would read the older file's heat load as an
+ * area and report a room of several hundred square metres.
+ *
+ * The split of transmission against ventilation loss is kept too. Veonin
+ * computes both itself, and having the other tool's split is a far sharper
+ * cross-check than one total: two numbers that sum correctly but disagree
+ * individually point straight at the air change rate.
+ */
+export function parseRoomsDetailed(text) {
+  const out = [];
+  const re = new RegExp(String.raw`^${ROOM_NO}\s+(.+?)\s+(-?\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$`);
+  for (const line of text.split('\n')) {
+    const m = line.match(re);
+    if (!m) continue;
+    out.push({
+      number: m[1],
+      unit: m[1].includes('.') ? m[1].split('.')[0] : null,
+      name: m[2].trim(),
+      indoorTemp: num(m[3]),
+      areaM2: num(m[4]),
+      transmissionW: Number(m[5]),
+      ventilationW: Number(m[6]),
+      loadW: Number(m[7]),
+    });
+  }
+  return out;
+}
+
+/**
+ * The outdoor design temperature, which the newer build prints under the
+ * room schedule as `Norm-Außentemperatur: -10.0 °C`.
+ *
+ * Worth hunting for specifically: it is the one project-wide figure a
+ * printout carries, and without it no element against an unheated space can
+ * be calculated at all.
+ */
+export function parseOutdoorDesignTemp(text) {
+  const m = text.match(/Norm-Au[ßs]entemperatur:\s*(-?\d+[.,]\d+)/i);
+  return m ? num(m[1]) : null;
+}
+
+/**
+ * Floor-heating circuits, per room, grouped by the manifold they hang on.
+ *
+ * `00.001 Raamnaam 01 7.0 Nein 2.0 70.0 105.0`
+ *  room   name    no area bath flow length dp
+ *
+ * A continuation line gives a further circuit in the same room and omits the
+ * room, exactly as the element and valve pages do.
+ *
+ * WHY THIS MATTERS MORE THAN THE REST. Veonin derives circuit counts from
+ * area and spacing and then checks them; here is the same calculation done by
+ * another tool, with the pressure drop it arrived at. Length against area
+ * gives the spacing that was actually laid, and the pressure drop at a stated
+ * flow over a stated length is a direct test of the pipe hydraulics — which
+ * is the one part of this app with no published table to check against.
+ *
+ * `Wohneinheit` is the manifold. Its own line carries the total flow,
+ * differential pressure and flow temperature, which is the distributor
+ * structure a printout was supposed not to have.
+ */
+export function parseFloorCircuits(text) {
+  const manifolds = [];
+  let current = null;
+  let room = null;
+  let roomName = null;
+  const unitRe = /Heizkreise in Wohneinheit:\s*(\S+)\s*(.*)$/i;
+  const withRoom = new RegExp(String.raw`^${ROOM_NO}\s+(.+?)\s+(\d{2})\s+(\d+[.,]\d+)\s+(\S+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$`);
+  const continued = /^(\d{2})\s+(\d+[.,]\d+)\s+(\S+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$/;
+
+  for (const line of text.split('\n')) {
+    const u = line.match(unitRe);
+    if (u) {
+      /**
+       * A repeated heading is the SAME manifold continuing, not a second one.
+       * Every continuation page reprints it, so starting a new manifold each
+       * time produced one with the circuits and another with the totals, and
+       * the sum check then failed against a total that belonged to the other
+       * half. Keyed on the Wohneinheit, which is what names it.
+       */
+      const unit = u[1];
+      current = manifolds.find((m) => m.unit === unit);
+      if (!current) {
+        current = { unit, name: (u[2] ?? '').trim() || null, circuits: [], totalFlowLPerH: null, dpMbar: null, supplyC: null };
+        manifolds.push(current);
+      }
+      current.name ??= (u[2] ?? '').trim() || null;
+      room = null;
+      continue;
+    }
+    if (!current) continue;
+
+    const tot = line.match(/Gesamtmassenstrom am Verteiler:\s*(\d+[.,]\d+)/i);
+    if (tot) { current.totalFlowLPerH = num(tot[1]); continue; }
+    const dp = line.match(/Differenzdruck am Verteiler:\s*(\d+[.,]\d+)/i);
+    if (dp) { current.dpMbar = num(dp[1]); continue; }
+    const vl = line.match(/Vorlauftemperatur:\s*(\d+[.,]\d+)/i);
+    if (vl) { current.supplyC = num(vl[1]); continue; }
+
+    /**
+     * A room printed on a line of its own, NAME BEFORE NUMBER.
+     *
+     * This build does that when a room's circuits begin on a fresh page: the
+     * row-leading room number is dropped and the room is announced above the
+     * rows instead. Without this the circuits that follow have no room to
+     * belong to and are discarded — silently, and only the manifold's own
+     * flow total gave it away.
+     */
+    const lone = line.match(/^(\S.*?)\s+(\d{2}\.\d{3})\s*$/);
+    if (lone) { room = lone[2]; roomName = lone[1].trim(); continue; }
+
+    let m = line.match(withRoom);
+    if (m) {
+      room = m[1]; roomName = m[2].trim();
+      current.circuits.push(circuit(room, roomName, m.slice(3)));
+      continue;
+    }
+    m = line.match(continued);
+    if (m && room != null) current.circuits.push(circuit(room, roomName, m.slice(1)));
+  }
+  return manifolds;
+}
+
+/** One circuit row, from the six columns every variant shares. */
+function circuit(room, roomName, [no, area, bath, flow, length, dp]) {
+  return {
+    room,
+    roomName,
+    number: no,
+    areaM2: num(area),
+    // "Ja"/"Nein" — a bathroom or edge-zone surcharge, not a number.
+    surcharge: /^ja$/i.test(bath) ? true : /^nein$/i.test(bath) ? false : null,
+    flowLPerMin: num(flow),
+    lengthM: num(length),
+    dpMbar: num(dp),
+  };
 }
 
 /**
@@ -140,6 +393,130 @@ export function parseRadiators(text) {
       supply: Number(m[9]),
       ret: ret ? Number(ret[1]) : null,
       watts: Number(m[10]),
+    });
+  }
+  return out;
+}
+
+/**
+ * Radiators, as the newer build prints them.
+ *
+ * `00.006 Raamnaam 01 Plattenheizkörper flach 33 158 900 1600 41/30 1059`
+ * `02 Plattenheizkörper flach 33 158 900 1400 927`
+ * `01.002 Raamnaam twee 01 Handtuchheizkörper m 1500/750 97 1470 750 41/33 223`
+ *
+ * THREE SHAPE DIFFERENCES from the older build, each of which breaks a
+ * regex written for the other:
+ *
+ *   The temperatures are printed as one `41/30` field instead of a flow on
+ *   this line and a return wrapped onto the next, and a continuation row
+ *   omits them entirely — the radiator sits on the same pair as the one
+ *   above, which is why they were printed once.
+ *
+ *   A towel radiator has NO type number. The panel row has four numbers
+ *   before the temperatures and the towel row has three, so the type cannot
+ *   be taken positionally. It is peeled off the end of the product text
+ *   only when it is a two-digit number that is actually a panel type.
+ *
+ *   The product text contains digits and slashes of its own
+ *   ("Handtuchheizkörper m 1500/750"), so the parse is anchored from the END
+ *   of the line, where the layout is fixed, and whatever remains in front is
+ *   the product. Anchoring at the front would let the model designation eat
+ *   the dimensions.
+ */
+export function parseRadiatorsDetailed(text) {
+  const out = [];
+  let room = null;
+  let roomName = null;
+  let supply = null;
+  let ret = null;
+  /**
+   * Anchored at both ends, because it is matched against the PREFIX that the
+   * tail left behind rather than against the line. Unanchored, the non-greedy
+   * product group stopped at the first space and "Heizkörper profiliert 33"
+   * arrived as "Heizkörper" with no type at all.
+   */
+  const head = new RegExp(String.raw`^(?:${ROOM_NO}\s+(.+?)\s+)?(\d{2})\s+(\S.*?)\s*$`);
+  const tail = /(\d+)\s+(\d+)\s+(\d+)(?:\s+(\d+)\/(\d+))?\s+(\d+)\s*$/;
+
+  for (const line of text.split('\n')) {
+    const t = line.match(tail);
+    if (!t) continue;
+    const h = line.slice(0, t.index).match(head);
+    if (!h) continue;
+    // ROOM_NO carries a capture group of its own, so the position and the
+    // product sit one further along than the pattern reads at a glance.
+    if (h[1]) { room = h[1]; roomName = h[2].trim(); }
+    if (room == null) continue;
+
+    // Stated on this row, or inherited from the row that stated them.
+    if (t[4] != null) { supply = Number(t[4]); ret = Number(t[5]); }
+
+    let product = h[4].trim();
+    let type = null;
+    const peel = product.match(/^(.*?)\s+(\d{2})$/);
+    if (peel && PANEL_TYPES.has(Number(peel[2]))) { product = peel[1].trim(); type = Number(peel[2]); }
+
+    out.push({
+      room,
+      roomName,
+      position: h[3] ?? null,
+      maker: product || null,
+      type,
+      depthMm: Number(t[1]),
+      heightMm: Number(t[2]),
+      lengthMm: Number(t[3]),
+      supply, ret,
+      // Inherited temperatures are flagged: a reader should be able to tell
+      // a figure that was printed from one that was carried down.
+      temperatureInherited: t[4] == null,
+      watts: Number(t[6]),
+    });
+  }
+  return out;
+}
+
+/** The panel types that print as a bare number after the product text. */
+const PANEL_TYPES = new Set([10, 11, 20, 21, 22, 30, 33]);
+
+/**
+ * Valves, as the newer build prints them.
+ *
+ * `00.006 Raamnaam 01 RA-C DN 15 76.1 0.750 30.0`
+ * `01.002 Raamnaam twee 01 RA-N DN 20 20.7 0.130 30.0 1.50 1.0`
+ *
+ * The setting and the proportional band are OPTIONAL here: a valve with no
+ * presetting mechanism prints three numbers and stops. The older build wrote
+ * "N" in that column instead. Both mean the same thing and both are recorded
+ * as a missing setting rather than as zero, which would read as shut.
+ *
+ * `Summe:` subtotal lines are skipped — they are the printer adding up, and
+ * importing one as a valve would invent a position.
+ */
+export function parseValvesDetailed(text) {
+  const out = [];
+  let room = null;
+  let roomName = null;
+  const re = new RegExp(
+    String.raw`^(?:${ROOM_NO}\s+(.+?)\s+)?(\d{2})\s+(\S.*?)\s+DN\s*(\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)(?:\s+(N|\d+[.,]\d+)\s+(\d+[.,]\d+))?\s*$`,
+  );
+  for (const line of text.split('\n')) {
+    if (/^\s*Summe:/i.test(line)) continue;
+    const m = line.match(re);
+    if (!m) continue;
+    if (m[1]) { room = m[1]; roomName = m[2].trim(); }
+    if (room == null) continue;
+    out.push({
+      room,
+      roomName,
+      position: m[3],
+      product: m[4].trim(),
+      dn: Number(m[5]),
+      flowKgPerH: num(m[6]),
+      kv: num(m[7]),
+      dpMbar: num(m[8]),
+      setting: m[9] == null || m[9] === 'N' ? null : num(m[9]),
+      xpK: m[10] == null ? null : num(m[10]),
     });
   }
   return out;
@@ -184,48 +561,174 @@ export function parseValves(text) {
  * schedule. What is missing is reported so an imported project does not look
  * more complete than it is.
  */
+/**
+ * Group consecutive pages into runs of the same kind.
+ *
+ * A printed table spills onto further pages, and a spilled page carries no
+ * heading and none of the printed frame — which is exactly what the furniture
+ * test in pageKind refuses. So an unheaded page is attached to the run before
+ * it, and ONLY to a run: a file in which nothing was recognised has no run
+ * for a page to join, so a manufacturer's manual still matches nothing.
+ *
+ * Runs are parsed as one text rather than page by page, which is also what
+ * makes a continuation row work at all. `02 6.4 Nein 1.9 64.0 96.0` means
+ * nothing on its own — the room and the manifold it belongs to were printed
+ * on the page before.
+ */
+export function pageRuns(pages) {
+  const runs = [];
+  let current = null;
+  for (const page of pages) {
+    const kind = pageKind(page.text);
+    if (kind) {
+      if (!current || current.kind !== kind) { current = { kind, texts: [] }; runs.push(current); }
+      current.texts.push(page.text);
+    } else if (current) {
+      current.texts.push(page.text);
+    }
+  }
+  return runs.map((r) => ({ kind: r.kind, text: r.texts.join('\n') }));
+}
+
 export function importDanBasic(pages) {
   const findings = [];
   const seen = new Set();
   let rooms = [];
-  let elements = new Map();
+  const elements = new Map();
   let radiators = [];
   let valves = [];
+  let manifolds = [];
+  let outdoorDesignTemp = null;
 
-  for (const page of pages) {
-    const kind = pageKind(page.text);
-    if (kind) seen.add(kind);
-    if (kind === PAGE_KIND.ROOMS) rooms = rooms.concat(parseRooms(page.text));
-    else if (kind === PAGE_KIND.ELEMENTS) {
-      for (const [k, v] of parseElements(page.text)) {
+  const build = dialect(pages);
+  for (const run of pageRuns(pages)) {
+    seen.add(run.kind);
+    if (run.kind === PAGE_KIND.ROOMS) {
+      rooms = rooms.concat(build === DIALECT.UNIT ? parseRoomsDetailed(run.text) : parseRooms(run.text));
+      outdoorDesignTemp ??= parseOutdoorDesignTemp(run.text);
+    } else if (run.kind === PAGE_KIND.FLOOR) {
+      manifolds = manifolds.concat(parseFloorCircuits(run.text));
+    } else if (run.kind === PAGE_KIND.ELEMENTS) {
+      for (const [k, v] of parseElements(run.text)) {
         elements.set(k, (elements.get(k) ?? []).concat(v));
       }
-    } else if (kind === PAGE_KIND.RADIATORS) radiators = radiators.concat(parseRadiators(page.text));
-    else if (kind === PAGE_KIND.VALVES) valves = valves.concat(parseValves(page.text));
+    } else if (run.kind === PAGE_KIND.RADIATORS) {
+      radiators = radiators.concat(build === DIALECT.UNIT ? parseRadiatorsDetailed(run.text) : parseRadiators(run.text));
+    } else if (run.kind === PAGE_KIND.VALVES) {
+      valves = valves.concat(build === DIALECT.UNIT ? parseValvesDetailed(run.text) : parseValves(run.text));
+    }
   }
 
   if (!seen.size) {
     return { project: null, findings: [{ code: 'danbasic.notADanBasicPrintout', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
+  // Floor-heating and material pages are optional: a house with no floor
+  // heating is not an incomplete printout.
   for (const want of [PAGE_KIND.ROOMS, PAGE_KIND.ELEMENTS, PAGE_KIND.RADIATORS, PAGE_KIND.VALVES]) {
     if (!seen.has(want)) {
       findings.push({ code: 'danbasic.pageMissing', severity: SEVERITY.NOT_RECOMMENDED, params: { kind: want } });
     }
   }
 
+  /**
+   * Rows whose geometry cannot be a radiator. This exists because a column
+   * misread is silent by nature — every field parses, the numbers are just
+   * in the wrong boxes — and the only way to catch it is to ask whether the
+   * result describes a real object.
+   */
+  const implausible = radiators.filter((r) => r.depthMm != null && r.depthMm > MAX_PLAUSIBLE_DEPTH_MM);
+  if (implausible.length) {
+    findings.push({
+      code: 'danbasic.radiatorGeometryImplausible',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { count: implausible.length, of: radiators.length, maxDepth: MAX_PLAUSIBLE_DEPTH_MM },
+    });
+  }
+
+  /**
+   * Does the valve table satisfy the valve equation?
+   *
+   * Q = kv * sqrt(dp) is not a guideline, it is the definition of kv, so a
+   * table of flows, kv values and pressure drops that does not satisfy it has
+   * not been read correctly — or its columns do not mean what their headings
+   * suggest. On the older build all eighteen rows agree to within 1.4 %,
+   * which is what makes that parse trustworthy. On the newer one they do not:
+   * some rows match and the ones carrying a presetting are out by a factor,
+   * which suggests the kv column there is the fully-open kvs while the flow
+   * follows the preset value. That is a guess, so the numbers are kept and
+   * marked unverified rather than being presented as read.
+   */
+  const checkable = valves.filter((v) => v.kv > 0 && v.dpMbar > 0 && v.flowKgPerH > 0);
+  let worstValveError = null;
+  for (const v of checkable) {
+    const predicted = v.kv * Math.sqrt(v.dpMbar / 1000) * 1000;
+    const err = Math.abs(predicted - v.flowKgPerH) / v.flowKgPerH * 100;
+    worstValveError = worstValveError == null ? err : Math.max(worstValveError, err);
+  }
+  if (worstValveError != null) {
+    const ok = worstValveError <= VALVE_EQUATION_TOLERANCE_PCT;
+    findings.push({
+      code: ok ? 'danbasic.valveTableConsistent' : 'danbasic.valveTableInconsistent',
+      severity: ok ? SEVERITY.INFORMATIONAL : SEVERITY.NOT_RECOMMENDED,
+      params: { checked: checkable.length, worst: Math.round(worstValveError * 10) / 10, tolerance: VALVE_EQUATION_TOLERANCE_PCT },
+    });
+  }
+
+  /**
+   * Whether each manifold's circuit flows add up to the total it printed.
+   *
+   * This is the floor-heating equivalent of the valve equation: the total at
+   * the manifold is the sum of what leaves it, and if the parse dropped a
+   * circuit the sum comes up short. It caught exactly that — a manifold whose
+   * circuits were printed on an unheaded continuation page summed to 750 l/h
+   * against a printed 1091 — which is why unheaded pages are now joined to
+   * the run before them.
+   */
+  for (const man of manifolds) {
+    if (man.totalFlowLPerH == null) continue;
+    const sum = man.circuits.reduce((a, c) => a + (c.flowLPerMin ?? 0), 0) * 60;
+    if (!(sum > 0)) continue;
+    const err = Math.abs(sum - man.totalFlowLPerH) / man.totalFlowLPerH * 100;
+    if (err > MANIFOLD_SUM_TOLERANCE_PCT) {
+      findings.push({
+        code: 'danbasic.manifoldFlowMismatch',
+        severity: SEVERITY.NOT_RECOMMENDED,
+        params: {
+          unit: man.unit, circuits: man.circuits.length,
+          sum: Math.round(sum), printed: man.totalFlowLPerH, off: Math.round(err * 10) / 10,
+        },
+      });
+    }
+  }
+
+  /**
+   * What THIS file lacks, rather than what a printout lacks in general.
+   *
+   * The fixed list this replaced was written from one file and was wrong
+   * about the next one: the newer build prints floor areas, the outdoor
+   * design temperature and the whole manifold structure. A gap list compiled
+   * from a single example is a guess about the format, and stating it as
+   * fact is how an importer earns distrust.
+   */
+  const missing = [];
+  if (!rooms.some((r) => r.areaM2 != null)) missing.push('floorArea');
+  if (outdoorDesignTemp == null) missing.push('outdoorDesignTemp');
+  if (!manifolds.length) missing.push('distributors');
+  if (!rooms.length) missing.push('rooms');
+  // Never printed by either build, on any page seen so far.
+  missing.push('airtightness', 'shielding', 'constructionBuildUp', 'roomType', 'pipeRuns');
+  findings.push({ code: 'danbasic.whatItCannotCarry', severity: SEVERITY.INFORMATIONAL, params: { missing } });
+
   findings.push({
     code: 'danbasic.fromPrintout',
     severity: SEVERITY.NOT_RECOMMENDED,
-    params: { rooms: rooms.length, radiators: radiators.length, valves: valves.length },
-  });
-  findings.push({
-    code: 'danbasic.whatItCannotCarry',
-    severity: SEVERITY.INFORMATIONAL,
-    params: {},
+    params: { rooms: rooms.length, radiators: radiators.length, valves: valves.length, dialect: build },
   });
 
   return {
-    rooms, elements, radiators, valves,
+    rooms, elements, radiators, valves, manifolds, outdoorDesignTemp, missing,
+    dialect: build,
+    valveEquationWorstErrorPct: worstValveError,
     findings,
     basis: [{ what: 'DanBasic printout', provenance: PROVENANCE.EXAMPLE }],
   };

@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.44.0
+/* Veonin — js/results-view.js — v0.76.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -98,7 +98,13 @@ function worstBand(findings) {
   return findings.map(bandOf).sort((a, b) => BAND_RANK[a] - BAND_RANK[b])[0];
 }
 
-function findingNode(f, { showWhere = true } = {}) {
+/**
+ * Exported so the import panel can render its findings the same way the
+ * report does. A second renderer would have meant a second visual language
+ * for the same object, and the severity badge is how a user tells a refusal
+ * from a note anywhere in this app.
+ */
+export function findingNode(f, { showWhere = true } = {}) {
   return el('div', { class: 'vr-finding' }, [
     el('p', { class: 'vr-finding-head' }, [
       sevBadge(f.severity),

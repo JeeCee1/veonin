@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.74.0
+/* Veonin — js/app.js — v0.76.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -29,6 +29,7 @@ import { mountGroupsForm } from './groups-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountDataView } from './data-view.js';
+import { mountImportView } from './import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
@@ -120,6 +121,21 @@ function tabs() {
     },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => mountDesignView(project, panel) },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel) },
+    /**
+     * Importing sits next to the reference material rather than among the
+     * working tabs, because it is something you do once at the start and then
+     * never again — and because it REPLACES the open project, which no other
+     * tab does. Putting it beside Project would have made the most
+     * destructive action in the app the neighbour of the most-used one.
+     */
+    {
+      id: 'importeren',
+      label: 'Importeren',
+      render: (panel) => mountImportView(panel, {
+        country: project.country,
+        onAdopt: (next) => { setProject(next); if (shell) shell.select('ruimten'); },
+      }),
+    },
     // Last, because it is reference rather than work: every table and
     // constant the app calculates with, and what it does not have.
     { id: 'gegevens', label: 'Gegevens', render: (panel) => mountDataView(panel) },

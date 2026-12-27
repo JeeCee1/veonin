@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.75.0
+// Veonin — js/text-nl.js — v0.76.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -837,8 +837,65 @@ const T = {
   'danbasic.pageMissing': (p) => `de pagina \u201c${p.kind}\u201d zit niet in deze afdruk`,
   'danbasic.fromPrintout': (p) =>
     `${nf(p.rooms)} ruimten, ${nf(p.radiators)} radiatoren en ${nf(p.valves)} ventielen overgenomen uit een DanBasic-afdruk. Dat is een \u00e1fdruk, geen projectbestand: controleer de waarden voordat je erop ontwerpt`,
-  'danbasic.whatItCannotCarry': () =>
-    'een afdruk draagt geen leidinglengtes, geen verdelerstructuur, geen n50 of afscherming, geen constructieopbouw achter de U-waarden en geen ontwerpbuitentemperatuur. Die velden blijven leeg en moet je zelf aanvullen',
+  // What a printout lacks is decided per file, not from a fixed list: the
+  // newer build prints floor areas, the outdoor temperature and the whole
+  // manifold structure, all of which the first version claimed were absent.
+  'danbasic.whatItCannotCarry': (p) => {
+    const woord = {
+      floorArea: 'vloeroppervlakken',
+      outdoorDesignTemp: 'de ontwerpbuitentemperatuur',
+      distributors: 'de verdelerstructuur',
+      rooms: 'de ruimtelijst',
+      airtightness: 'n50 of luchtdichtheid',
+      shielding: 'de afschermingsklasse',
+      constructionBuildUp: 'de constructieopbouw achter de U-waarden',
+      roomType: 'het ruimtetype (en daarmee de ventilatie-eis)',
+      pipeRuns: 'leidinglengtes',
+    };
+    const lijst = (p.missing ?? []).map((k) => woord[k] ?? k);
+    if (!lijst.length) return 'deze afdruk bleek alle velden te dragen die Veonin nodig heeft';
+    return `deze afdruk draagt niet: ${lijst.join(', ')}. Die velden blijven leeg en moet je zelf aanvullen`;
+  },
+  'danbasic.radiatorGeometryImplausible': (p) =>
+    `${nf(p.count)} van de ${nf(p.of)} radiatorregels geven een bouwdiepte boven ${nf(p.maxDepth)} mm. Dat bestaat niet; vrijwel zeker is een kolom verkeerd gelezen en zijn die regels niet te vertrouwen`,
+  'danbasic.valveTableConsistent': (p) =>
+    `de ventieltabel is op zichzelf sluitend: over ${nf(p.checked)} regels voldoet Q = kv·√dp tot op ${nf(p.worst)} %. Dat is bewijs dat de kolommen goed zijn uitgelezen, want één kolom verschoven geeft afwijkingen van tientallen procenten`,
+  'danbasic.valveTableInconsistent': (p) =>
+    `de ventieltabel is niet sluitend: over ${nf(p.checked)} regels wijkt Q = kv·√dp tot ${nf(p.worst)} % af, ruim boven de ${nf(p.tolerance)} % die afronding verklaart. Waarschijnlijk is de kv-kolom hier de kvs bij volledig open terwijl het debiet bij de voorinstelling hoort. De waarden zijn overgenomen maar niet geverifieerd: controleer ze tegen het ventielblad voordat je ze gebruikt`,
+  'danbasic.manifoldFlowMismatch': (p) =>
+    `bij verdeler ${p.unit} tellen de ${nf(p.circuits)} gelezen kringen op tot ${nf(p.sum)} l/h, terwijl de afdruk ${nf(p.printed)} l/h noemt — ${nf(p.off)} % verschil. Er is vrijwel zeker een kring niet gelezen`,
+  'danbasic.storeysFromUnits': (p) =>
+    `${nf(p.storeys)} verdiepingen afgeleid uit de ruimtenummering (00.001 betekent eenheid 00). Ze krijgen g\u00e9\u00e9n hoogte: die staat niet in de afdruk, en de hoogtecorrectie voor windbelasting hangt er wel van af`,
+  'danbasic.manifoldMixes': (p) =>
+    `verdeler ${p.unit} voert aan op ${nf(p.supply)} \u00b0C${p.flow == null ? '' : ` bij ${nf(p.flow)} l/h`}${p.dp == null ? '' : ` en ${nf(p.dp)} mbar`}. Die temperatuur haalt hij niet uit de ketelaanvoer, dus er wordt gemengd. \u00d3f daar een eigen pomp bij hoort zegt de afdruk niet; dat moet je zelf nakijken`,
+  'danbasic.circuitForUnknownRoom': (p) =>
+    `er staat een vloerverwarmingskring bij ruimte ${p.room}, maar die ruimte staat niet in de ruimtelijst`,
+  'danbasic.roomHeightMissing': (p) =>
+    `${nf(p.rooms)} ruimten hebben nog geen hoogte. Geen enkele DanBasic-afdruk drukt die af, en zonder hoogte is er geen inhoud en dus geen ventilatieverlies`,
+  'danbasic.nothingToConvert': () =>
+    'er is niets om om te zetten: de afdruk leverde geen bruikbare gegevens op',
+  'danbasic.countryNotInPrintout': () =>
+    'een afdruk zegt niet in welk land het huis staat, en de rekenmethode verschilt per land. Kies het land zelf',
+  'danbasic.roomGeometryMissing': (p) =>
+    `${nf(p.rooms)} ruimten kwamen binnen zonder oppervlak en hoogte. Die staan niet in dit soort afdruk en zijn niet uit de warmtevraag af te leiden — dat zou cirkelredenering zijn, want de warmtevraag is juist wat Veonin opnieuw berekent`,
+  'danbasic.roomTypesMissing': (p) =>
+    `${nf(p.rooms)} ruimten hebben nog geen type. Dat staat niet in de afdruk en Veonin raadt het niet uit de naam: het ruimtetype bepaalt de ventilatie-eis, en die lees je niet af van hoe iemand zijn kamer genoemd heeft`,
+  'danbasic.bauteilUnknown': (p) =>
+    `bouwdeel “${p.element}” in ruimte ${p.room} is een naam die Veonin niet kent, dus de aangrenzing is onbekend. Niet ingevuld als “buiten”: dat is de grootste factor, dus een verkeerde gok daar maakt de warmtevraag stélselmatig te hoog terwijl het project klopt lijkt te kloppen`,
+  'danbasic.bauteilGroundNotModelled': (p) =>
+    `bouwdeel “${p.element}” in ruimte ${p.room} grenst aan het aardrijk, en dat rekent Veonin nog niet. EN 12831 gebruikt daarvoor geen temperatuurfactor maar de omtrek en de maat B′; die heeft Veonin geen van beide`,
+  'danbasic.elementsForUnknownRoom': (p) =>
+    `er staan bouwdelen bij ruimte ${p.room}, maar die ruimte staat niet in de ruimtelijst. De afdruk spreekt zichzelf tegen`,
+  'danbasic.radiatorForUnknownRoom': (p) =>
+    `er staat een radiator bij ruimte ${p.room}, maar die ruimte staat niet in de ruimtelijst`,
+  'danbasic.radiatorIncomplete': (p) =>
+    `de radiator op positie ${p.position} in ruimte ${p.room} mist de retourtemperatuur of de afgifte, dus er is geen afgiftegegeven uit te halen`,
+  'danbasic.valveWithoutRadiator': (p) =>
+    `op positie ${p.position} in ruimte ${p.room} staat wel een ventiel maar geen radiator. Vaak is dat vloerverwarming of een streng, geen fout`,
+  'danbasic.radiatorCrossCheck': (p) =>
+    `kruiscontrole op ${nf(p.compared)} radiatoren: de afdruk geeft zowel de afmetingen als de afgifte, dus Veonins eigen W/m-tabel is ertegen te leggen. Gemiddeld ${nf(p.meanAbs)} % verschil, met een vaste offset van ${nf(p.offset)} %. Doorslaggevend is de hélling: op de rekenkundige middeling loopt de fout ${nf(p.arithmeticSlope)} % op met de spreiding, op de logaritmische ${nf(p.logarithmicSlope)} %. Een middelingsfout loopt per definitie met de spreiding mee en een schaalfout niet, dus deze afdruk is op de logaritmische middeling gerekend`,
+  'danbasic.noRadiatorCrossCheck': (p) =>
+    `geen enkele radiator was te kruiscontroleren (${nf(p.skipped)} overgeslagen): daarvoor zijn afmetingen, temperaturen en de ruimtetemperatuur samen nodig`,
 
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',

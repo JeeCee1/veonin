@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.27.0
+/* Veonin — js/report.js — v0.28.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -30,6 +30,7 @@ import { classify, requiredTemperatures, circulationNeeded, routesClosedToHeatin
 import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
 import { crossCheck, crossCheckRooms } from './simplified-load.js';
+import { pumpData, recommendMode } from './pump.js';
 
 /**
  * How long a refresh of the valve library keeps the staleness warning off.
@@ -218,6 +219,31 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
     };
   }
 
+  // The pump is not optional: a balancing solve that produced a head has
+  // everything needed, and the declaration asks for pump data.
+  if (solved.head != null) {
+    const designFlow = solved.groups.reduce((t, g) => t + (g.flow ?? 0), 0);
+    const recommended = recommendMode({ topology: project.design.topology, designFlow, designHead: solved.head });
+    optional.pump = {
+      ...pumpData({
+        designFlow,
+        designHead: solved.head,
+        mode: project.design.pumpMode ?? recommended.mode,
+        setHead: project.design.pumpSetHead ?? null,
+      }),
+      recommended: recommended.mode,
+      modeWasChosen: project.design.pumpMode != null,
+      findings: [
+        ...pumpData({
+          designFlow, designHead: solved.head,
+          mode: project.design.pumpMode ?? recommended.mode,
+          setHead: project.design.pumpSetHead ?? null,
+        }).findings,
+        ...recommended.findings,
+      ],
+    };
+  }
+
   if (project.pressureMaintenance != null) {
     const pm = project.pressureMaintenance;
     optional.pressureMaintenance = pm.existingVesselL != null
@@ -318,7 +344,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       present: {
         heatLoad: load.watts != null,
         flows: solved.groups.some((g) => g.flow != null),
-        pump: solved.head != null,
+        pump: optional.pump?.adequate === true,
         settings: solved.groups.some((g) => g.setting != null),
         executionPlan: false,   // not produced by this app
       },
@@ -343,7 +369,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, cur
       const present = {
         heatLoad: load.watts != null,
         flows: solved.groups.some((g) => g.flow != null),
-        pump: solved.head != null,
+        pump: optional.pump?.adequate === true,
         settings: solved.groups.some((g) => g.setting != null),
         executionPlan: false,
       };

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.26.0
+// Veonin — js/text-nl.js — v0.28.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -96,6 +96,24 @@ const T = {
   'kv.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel, dus er valt niets op te zoeken. ' +
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
+
+  // pump
+  'pump.designPointMissing': () => 'ontwerpdebiet of opvoerhoogte ontbreekt',
+  'pump.designPointInvalid': (p) =>
+    `een ontwerppunt van ${p.designFlow} m\u00b3/h bij ${p.designHead} Pa kan niet`,
+  'pump.loadFractionOutOfRange': (p) => `een deellastfractie van ${p.loadFraction} ligt buiten het bereik`,
+  'pump.modeOrSetHeadMissing': () => 'regelstand of ingestelde opvoerhoogte van de pomp ontbreekt',
+  'pump.setHeadMissing': () => 'de ingestelde opvoerhoogte van de pomp is niet opgegeven',
+  'pump.onePipeWantsConstant': () =>
+    'bij een eenpijpssysteem ligt het debiet vast en is constante druk de passende regelstand; de afweging die bij tweepijps speelt, speelt hier niet',
+  'pump.proportionalPreferred': (p) =>
+    `bij ${p.loadPercent} % belasting laat constante druk ${String(p.constantKPa).replace('.', ',')} kPa op de ventielen staan (${p.constantShare} % van alles wat de pomp levert) en proportionele druk ${String(p.proportionalKPa).replace('.', ',')} kPa (${p.proportionalShare} %). Het leidingnet vraagt bij half debiet maar een kwart van de ontwerpdruk; de rest moeten de regelventielen wegsmoren, en dat is precies waar hun autoriteit instort. Voor een tweepijpssysteem met thermostaatventielen is proportionele druk de juiste stand.`,
+  'pump.setBelowDesign': (p) =>
+    `de pomp staat op ${String(p.setKPa).replace('.', ',')} kPa en het ontwerp vraagt ${String(p.designKPa).replace('.', ',')} kPa. De groepen halen hun debiet dan niet, hoe goed de voorinstellingen ook staan.`,
+  'pump.setWellAboveDesign': (p) =>
+    `de pomp staat ${p.percent} % boven het ontwerp (${String(p.setKPa).replace('.', ',')} tegenover ${String(p.designKPa).replace('.', ',')} kPa). Dat kost stroom en geeft stromingsgeluid; wat erbovenop staat moeten de ventielen wegsmoren.`,
+  'pump.unregulated': () =>
+    'dit is een ongeregelde pomp: de opvoerhoogte zakt niet mee met de belasting, dus bij deellast komt vrijwel de hele druk op de regelventielen te staan',
 
   // the simplified load and the cross-check
   'simp.floorAreaMissing': () => 'het verwarmde vloeroppervlak is niet opgegeven',

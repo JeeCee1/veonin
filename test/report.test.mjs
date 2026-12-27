@@ -175,10 +175,22 @@ console.log('\na complete project produces a complete report');
 console.log('\noptional sections appear only when the project carries them');
 {
   const bare = buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') });
-  check('a project with none of them lists none', bare.sectionsPresent.length === 0);
-  check('...and the keys are absent, not present and empty',
+  // The pump is NOT in this set: a solve that produced a head has everything
+  // the pump needs, and the declaration asks for pump data, so it is always
+  // there rather than waiting to be switched on.
+  check('a project with none of the optional inputs gets the pump and nothing else',
+    bare.sectionsPresent.length === 1 && bare.sectionsPresent[0] === 'pump');
+  check('...and the other keys are absent, not present and empty',
     bare.pressureMaintenance === undefined && bare.cooling === undefined
     && bare.dhw === undefined && bare.inlineComponents === undefined);
+  check('the pump takes the recommended mode when none was chosen',
+    bare.pump.mode === 'proportional-pressure' && bare.pump.modeWasChosen === false);
+  check('...sized to the sum of the group flows',
+    near(bare.pump.designFlow, bare.balancing.groups.reduce((t, g) => t + g.flow, 0), 1e-12));
+  check('...and set at the design head by default',
+    bare.pump.setHead === bare.balancing.head && bare.pump.adequate === true);
+  check('...which satisfies the pump item of the deliverable',
+    bare.deliverable.present.pump === true);
 
   const full = completeProject();
   full.pressureMaintenance = { systemVolumeL: 300, maxTemperature: 70, staticHeightM: 7, safetyValveBar: 2.5 };
@@ -191,7 +203,8 @@ console.log('\noptional sections appear only when the project carries them');
   full.inlineComponents = [{ kind: 'heat-meter', kv: 0.8 }, { kind: 'dirt-separator', kv: 5.0 }];
   const r = buildReport(full, { now: new Date('2026-12-27T12:00:00Z') });
 
-  check('all five sections are listed when present', r.sectionsPresent.length === 5);
+  check('all five optional sections are listed when present, beside the pump',
+    r.sectionsPresent.length === 6 && r.sectionsPresent.includes('pump'));
 
   check('the vessel is sized at 35 litres', r.pressureMaintenance.nominalL === 35);
   check('...with both gauge and absolute pressures',

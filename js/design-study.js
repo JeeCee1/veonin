@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.44.0
+/* Veonin — js/design-study.js — v0.55.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -29,6 +29,7 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { buildingHeatLoad } from './heatload.js';
 import { outputAt, requiredSupply } from './emitter.js';
+import { roomShares, shareOf } from './project.js';
 
 /** The design spread, from the project, or null when it cannot be known. */
 export function designSpread(project) {
@@ -62,6 +63,12 @@ export function supplyStudy(project, { spread = null } = {}) {
     };
   }
   const wattsByRoom = new Map(load.rooms.map((r) => [r.room, r.load.watts]));
+  // A room served by two groups divides its load between them. Without this
+  // each group was handed the whole of it, so two radiators in one 832 W room
+  // asked for 1665 W between them and nothing caught it: each group's own sum
+  // was right, only the house total was not.
+  const { shares, findings: shareFindings } = roomShares(project);
+  findings.push(...shareFindings);
   const roomById = new Map(project.rooms.map((r) => [r.id, r]));
 
   const groups = [];
@@ -75,7 +82,9 @@ export function supplyStudy(project, { spread = null } = {}) {
     // A group serving several rooms must satisfy the warmest of them: one
     // supply temperature feeds them all.
     const roomTemp = Math.max(...rooms.map((r) => r.indoorTemp ?? -Infinity));
-    const groupLoad = rooms.reduce((s, r) => s + (wattsByRoom.get(r.name) ?? 0), 0);
+    const groupLoad = rooms.reduce(
+      (s, r) => s + (wattsByRoom.get(r.name) ?? 0) * shareOf(shares, r.id, g.id), 0,
+    );
 
     if (g.emitter == null) {
       findings.push({ code: 'study.groupHasNoEmitter', severity: SEVERITY.NOT_PERMITTED, params: { group: who } });

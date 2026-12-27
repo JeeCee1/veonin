@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.52.0
+/* Veonin — js/project-form.js — v0.55.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -230,7 +230,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     fieldset('Installatie', [
       selectField(project.design, 'topology', TOPOLOGIES, {
         label: 'Systeem',
-        hint: 'Eenpijps kan de voorinstelmethode niet gebruiken.',
+        hint: project.design?.topology === TOPOLOGY.ONE_PIPE
+          ? 'Eenpijps kan de voorinstelmethode niet gebruiken.'
+          : null,
         onChange: changed,
       }),
       field(project.design, 'supplyDesign', { label: 'Aanvoer ontwerp', unit: '°C' }),

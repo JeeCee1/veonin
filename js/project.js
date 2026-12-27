@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.54.0
+/* Veonin — js/project.js — v0.55.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -401,7 +401,8 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     id: id ?? null,
     name: name ?? null,
     rooms,
-    emitter: null,               // { kind, exponent, nominal… }
+    roomShare: {},               // roomId -> fraction, when two groups share a room
+    emitter: null,               // nominal rating: { watts, exponent, basis, test… }
     floorHeating: null,          // { zone, kh | spacingM + coveringR } — see floor-heating.js
     valve: null,                 // { valveId, setting, xp }
     method: method ?? null,
@@ -529,4 +530,89 @@ export function missingInputs(project) {
 export function canCompute(project) {
   const missing = missingInputs(project);
   return { ready: missing.length === 0, missing };
+}
+
+/**
+ * How a room's heat load divides between the groups that serve it.
+ *
+ * Two radiators in one room is ordinary, and until now it was wrong: each
+ * group was handed the room's WHOLE load, so two groups on an 832 W room
+ * asked for 1665 W of emitter between them. Nothing caught it because each
+ * group's own sum was right; only the house total was not.
+ *
+ * The split is per room, in this order:
+ *
+ *   1. An explicit share the user typed, as a fraction per group.
+ *   2. In proportion to the emitters' nominal output — which is what actually
+ *      happens: two radiators in one room divide its load by capacity.
+ *   3. Equally, and SAID so, when no emitter has a nominal output yet.
+ *
+ * Three exists because of a circularity: you need the share to size the
+ * emitter, and the nominal output to work out the share. Equal is the honest
+ * starting point, not a result, so it carries a finding.
+ */
+export function roomShares(project) {
+  const findings = [];
+  const shares = new Map(); // roomId -> Map(groupId -> fraction)
+  const groups = project.groups ?? [];
+
+  for (const room of project.rooms ?? []) {
+    const serving = groups.filter((g) => (g.rooms ?? []).includes(room.id));
+    if (serving.length <= 1) {
+      if (serving.length === 1) shares.set(room.id, new Map([[serving[0].id, 1]]));
+      continue;
+    }
+
+    const who = room.name ?? room.id;
+    const explicit = serving.filter((g) => g.roomShare?.[room.id] != null);
+    if (explicit.length === serving.length) {
+      const total = serving.reduce((s, g) => s + g.roomShare[room.id], 0);
+      if (Math.abs(total - 1) > 1e-6) {
+        findings.push({
+          code: 'share.doesNotSumToOne',
+          severity: SEVERITY.NOT_PERMITTED,
+          params: { room: who, total: Number(total.toFixed(3)) },
+        });
+        continue;
+      }
+      shares.set(room.id, new Map(serving.map((g) => [g.id, g.roomShare[room.id]])));
+      continue;
+    }
+    if (explicit.length) {
+      findings.push({
+        code: 'share.partlyExplicit',
+        severity: SEVERITY.NOT_PERMITTED,
+        params: { room: who, given: explicit.length, groups: serving.length },
+      });
+      continue;
+    }
+
+    // The emitter IS its nominal rating: watts plus the condition it was
+    // measured at. Not a bare number, and not nested under `nominal`.
+    const nominals = serving.map((g) => g.emitter?.watts ?? null);
+    if (nominals.every((n) => n != null && n > 0)) {
+      const total = nominals.reduce((s, n) => s + n, 0);
+      shares.set(room.id, new Map(serving.map((g, i) => [g.id, nominals[i] / total])));
+      findings.push({
+        code: 'share.byNominal',
+        severity: SEVERITY.INFORMATIONAL,
+        params: { room: who, groups: serving.length },
+      });
+      continue;
+    }
+
+    shares.set(room.id, new Map(serving.map((g) => [g.id, 1 / serving.length])));
+    findings.push({
+      code: 'share.splitEqually',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { room: who, groups: serving.length },
+    });
+  }
+
+  return { shares, findings };
+}
+
+/** A group's share of one room, or 1 when it is the only one serving it. */
+export function shareOf(shares, roomId, groupId) {
+  return shares.get(roomId)?.get(groupId) ?? 1;
 }

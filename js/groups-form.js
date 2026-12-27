@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.48.0
+/* Veonin — js/groups-form.js — v0.55.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,11 +17,20 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
-import { createGroup, BALANCING_METHOD } from './project.js';
+import { createGroup, BALANCING_METHOD, TOPOLOGY } from './project.js';
 import { MEAN_BASIS } from './emitter.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
-import { KVS } from './valves.js';
+import { KVS, SEVERITY } from './valves.js';
+import { requiredNominal, proposals } from './radiator-sizing.js';
+import { canCarryRoom } from './floor-heating.js';
+import { supplyStudy } from './design-study.js';
+
+const FLOOR_ZONES = [
+  { value: 'occupied', label: 'Verblijfszone' },
+  { value: 'perimeter', label: 'Randzone' },
+  { value: 'bathroom', label: 'Badkamer' },
+];
 import { t } from './text-nl.js';
 
 const METHODS = [
@@ -85,6 +94,11 @@ function roomPicker(project, group, redraw) {
 }
 
 function emitterPanel(project, group, redraw) {
+  // Floor heating is an emitter too, and leaving it out of this panel meant a
+  // group could only ever be a radiator. The model carried floorHeating all
+  // along; nothing offered it.
+  if (group.floorHeating != null) return floorHeatingPanel(project, group, redraw);
+
   if (group.emitter == null) {
     return fieldset('Afgifte', [
       el('p', { class: 'vv-empty', text: 'Deze groep heeft nog geen afgifte-element.' }),
@@ -94,6 +108,10 @@ function emitterPanel(project, group, redraw) {
           condition: { supply: 75, ret: 65, room: 20 },
           radiatorType: null, exponentProvenance: null,
         };
+        redraw();
+      }),
+      button('Vloerverwarming toevoegen', () => {
+        group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
         redraw();
       }),
     ]);
@@ -154,6 +172,123 @@ function emitterPanel(project, group, redraw) {
     numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'ret', { label: 'Retour', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', onChange: () => redraw({ keepFocus: true }) }),
+    sizingPanel(project, group),
+    button('Vervang door vloerverwarming', () => {
+      group.emitter = null;
+      group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
+      redraw();
+    }),
+  ]);
+}
+
+/**
+ * What size radiator this group needs, under the one it has.
+ *
+ * Shown whether or not a radiator is entered: the question 'what do I need'
+ * comes before 'does this one do'. Dimensions need a watts-per-metre table,
+ * which is manufacturer data and is not in this repository — without one the
+ * required nominal output is still given, which is the unit radiators are
+ * sold in.
+ */
+function sizingPanel(project, group, table = []) {
+  const study = supplyStudy(project);
+  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  if (mine?.load == null) {
+    return el('p', { class: 'vf-hint', text: 'Benodigde maat verschijnt zodra de warmtevraag van de ruimten rond is.' });
+  }
+
+  const supply = project.design?.supplyDesign ?? null;
+  const ret = project.design?.returnDesign ?? null;
+  const need = requiredNominal({
+    load: mine.load,
+    exponent: group.emitter?.exponent ?? null,
+    basis: group.emitter?.basis ?? MEAN_BASIS.ARITHMETIC,
+    working: { supply, ret, room: mine.roomTemp ?? null },
+    nominalCondition: group.emitter?.condition ?? null,
+  });
+
+  const lines = [el('p', { class: 'vv-sub', text: 'Benodigde maat' })];
+  for (const f of need.findings) {
+    lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+  }
+  if (need.watts != null) {
+    const have = group.emitter?.watts ?? null;
+    if (have != null) {
+      lines.push(el('p', {
+        class: have >= need.watts ? 'vf-hint' : 'vf-hint vf-warn',
+        text: have >= need.watts
+          ? `De opgegeven ${showNumber(have)} W haalt dat.`
+          : `De opgegeven ${showNumber(have)} W is ${showNumber(need.watts - have)} W te weinig.`,
+      }));
+    }
+    const sized = proposals(need.watts, table, { nominalCondition: group.emitter?.condition ?? null });
+    for (const f of sized.findings) lines.push(el('p', { class: 'vf-hint', text: t(f.code, f.params) }));
+    for (const o of (sized.options ?? []).slice(0, 3)) {
+      lines.push(el('p', {
+        class: 'vf-hint',
+        text: `Type ${o.type ?? '?'}, ${showNumber(o.heightMm)} mm hoog: ${o.count}\u00d7 ${showNumber(o.lengthMm)} mm`,
+      }));
+    }
+  }
+  return el('div', {}, lines);
+}
+
+/** Floor heating: what it can carry, against what the room asks. */
+function floorHeatingPanel(project, group, redraw) {
+  const fh = group.floorHeating;
+  const study = supplyStudy(project);
+  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  const roomArea = (group.rooms ?? [])
+    .map((id) => project.rooms?.find((r) => r.id === id)?.area ?? null)
+    .reduce((s, a) => (s == null || a == null ? null : s + a), 0);
+
+  const lines = [];
+  if (mine?.load != null && roomArea != null) {
+    const carry = canCarryRoom({
+      loadW: mine.load, areaM2: roomArea, zone: fh.zone,
+      indoorTemp: mine.roomTemp ?? null,
+      supply: project.design?.supplyDesign ?? null,
+      ret: project.design?.returnDesign ?? null,
+      kh: fh.kh, spacingM: fh.spacingM, coveringR: fh.coveringR,
+    });
+    for (const f of carry.findings ?? []) {
+      lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+    }
+  } else {
+    lines.push(el('p', { class: 'vf-hint', text: 'Vul de ruimten en hun oppervlak in; dan volgt wat de vloer kan dragen.' }));
+  }
+
+  return fieldset('Afgifte — vloerverwarming', [
+    selectField(fh, 'zone', FLOOR_ZONES, {
+      label: 'Zone',
+      hint: 'De maximale vloertemperatuur verschilt per zone; daar zit de bovengrens van wat een vloer kan afgeven.',
+      onChange: () => redraw(),
+    }),
+    numberField(fh, 'spacingM', {
+      label: 'Legafstand', unit: 'm',
+      hint: 'Hart op hart. Samen met de weerstand van de vloerbedekking bepaalt dit de afgifte per m².',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    numberField(fh, 'coveringR', {
+      label: 'Rλ vloerbedekking', unit: 'm²K/W',
+      hint: 'Van de afwerkvloer erboven. Tapijt kost hier het meest.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    numberField(fh, 'kh', {
+      label: 'kh uit tabel', unit: 'W/m²K',
+      hint: 'Als het systeemblad een kh geeft, gaat die voor op legafstand en Rλ.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+    el('div', {}, lines),
+    button('Vervang door radiator', () => {
+      group.floorHeating = null;
+      group.emitter = {
+        watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
+        condition: { supply: 75, ret: 65, room: 20 },
+        radiatorType: null, exponentProvenance: null,
+      };
+      redraw();
+    }),
   ]);
 }
 
@@ -244,7 +379,12 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
           selectField(group, 'method', METHODS, {
             label: 'Inregelmethode',
-            hint: 'Eenpijps kan de voorinstelmethode niet gebruiken; het rapport zegt dat als het zo staat.',
+            // Only worth saying when it bites. On a two-pipe system this is a
+            // fact about a system the user does not have, and a hint that is
+            // always there is read as decoration and then not read at all.
+            hint: project.design?.topology === TOPOLOGY.ONE_PIPE
+              ? 'Eenpijps kan de voorinstelmethode niet gebruiken; het rapport zegt dat als het zo staat.'
+              : null,
             onChange: () => redraw(),
           }),
           numberField(circuitProxy(group), 'kPa', {

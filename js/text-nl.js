@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.54.0
+// Veonin — js/text-nl.js — v0.55.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -678,6 +678,38 @@ const T = {
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
+
+  // radiator sizing
+  'sizing.needLoad': () => 'de warmtevraag van de groep',
+  'sizing.needExponent': () => 'de radiatorexponent; kies een radiatortype of neem hem van het datablad',
+  'sizing.needWorking': () => 'de werkelijke aanvoer, retour en ruimtetemperatuur',
+  'sizing.needNominalCondition': () => 'de testconditie waarop het nominale vermogen is opgegeven',
+  'sizing.needRequired': () => 'het benodigde nominale vermogen',
+  'sizing.waterNotWarmerThanRoom': (p) =>
+    `bij een aanvoer van ${nf(p.supply, 1)} \u00b0C in een ruimte van ${nf(p.room, 1)} \u00b0C geeft een radiator niets af; geen enkele maat lost dat op`,
+  'sizing.nominalIsShoppable': (p) =>
+    `minimaal ${nf(p.watts)} W bij ${nf(p.supply)}/${nf(p.ret)}/${nf(p.room)} \u2014 de conditie waarop radiatoren worden opgegeven, dus hiermee kun je zoeken`,
+  'sizing.farFromNominal': (p) =>
+    `de werkconditie (${nf(p.dtWorking, 1)} K) ligt ver van de testconditie (${nf(p.dtNominal, 1)} K), dus de uitkomst leunt zwaar op exponent ${nf(p.exponent, 3)}. Met een generieke exponent is de maat navenant onzeker`,
+  'sizing.noTable': (p) =>
+    `er is ${nf(p.watts)} W nominaal nodig. Voor millimeters is een tabel met watt per meter per type en hoogte nodig; die is fabrikantdata en zit niet in deze app. Importeer er een, of zoek op het wattage`,
+  'sizing.noUsableEntries': () => 'geen enkele regel in de tabel is bruikbaar',
+  'sizing.entriesOnAnotherCondition': (p) =>
+    `${nf(p.dropped)} regels staan op een andere testconditie en zijn overgeslagen; omrekenen vraagt hun eigen exponent, en die staat er niet bij. ${nf(p.kept)} regels blijven over`,
+  'sizing.oneWillNotDo': (p) =>
+    `${nf(p.watts)} W past niet op \u00e9\u00e9n radiator binnen ${nf(p.maxLengthM, 1)} m, dus het worden er ${nf(p.count)}. Leg elke radiator als eigen groep vast; het aandeel per ruimte volgt dan vanzelf`,
+  'sizing.proposalsAreFromTable': (p) => `voorstellen uit ${nf(p.entries)} tabelregels`,
+  'sizing.needsMoreThanAllowed': (p) =>
+    `${nf(p.watts)} W vraagt meer dan ${nf(p.maxCount)} radiatoren van ${nf(p.maxLengthM, 1)} m; kijk eerst naar de warmtevraag of naar een hogere aanvoer`,
+
+  // a room served by more than one group
+  'share.doesNotSumToOne': (p) => `de opgegeven verdeling voor ${p.room} telt op tot ${nf(p.total, 3)} in plaats van 1`,
+  'share.partlyExplicit': (p) =>
+    `voor ${p.room} is bij ${nf(p.given)} van de ${nf(p.groups)} groepen een aandeel opgegeven; geef ze allemaal of geen enkele, anders is de rest een gok`,
+  'share.byNominal': (p) =>
+    `de warmtevraag van ${p.room} is over ${nf(p.groups)} groepen verdeeld naar rato van hun nominale vermogen`,
+  'share.splitEqually': (p) =>
+    `de warmtevraag van ${p.room} is gelijk over ${nf(p.groups)} groepen verdeeld, omdat nog geen enkele afgifte een nominaal vermogen heeft. Dat is een startpunt, geen uitkomst: geef de afmetingen op of leg het aandeel zelf vast`,
 
   // computed design outdoor temperature
   'climate.seriesTooShort': (p) => `${nf(p.days)} dagen is te weinig om tweedaagse gemiddelden uit te halen`,

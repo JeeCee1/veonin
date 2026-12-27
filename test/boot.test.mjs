@@ -105,7 +105,13 @@ console.log('\nthe page boots without errors');
 
   // Five tabs, one panel each, exactly one of them open.
   const tabs = window.document.querySelectorAll('[role="tab"]');
-  check('five tabs are rendered', tabs.length === 5, `${tabs.length}`);
+  // Project, Ruimten, Groepen, Ontwerp, Rapport, Gegevens.
+  const EXPECTED_TABS = ['Project', 'Ruimten', 'Groepen', 'Ontwerp', 'Rapport', 'Gegevens'];
+  check(`${EXPECTED_TABS.length} tabs are rendered`, tabs.length === EXPECTED_TABS.length, `${tabs.length}`);
+  // NodeList, not an array: spread it before mapping.
+  const labels = [...tabs].map((t) => t.textContent.trim());
+  check('...and they are the expected ones, in order',
+    labels.join(',') === EXPECTED_TABS.join(','), labels.join(','));
   check('every tab points at a panel that exists',
     [...tabs].every((b) => window.document.getElementById(b.getAttribute('aria-controls')) != null));
   const open = [...window.document.querySelectorAll('[role="tabpanel"]')].filter((p) => !p.hasAttribute('hidden'));

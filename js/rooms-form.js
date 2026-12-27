@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.47.0
+/* Veonin — js/rooms-form.js — v0.49.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -254,6 +254,37 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     }
   }
 
+  /** Set while a used room is awaiting confirmation. */
+  let pendingDelete = null;
+
+  function removeRoom(room) {
+    project.rooms.splice(project.rooms.indexOf(room), 1);
+    // A group pointing at a room that no longer exists computes nothing and
+    // says nothing, so the reference goes with it.
+    for (const g of project.groups ?? []) {
+      g.rooms = (g.rooms ?? []).filter((id) => id !== room.id);
+    }
+    pendingDelete = null;
+    selected = project.rooms?.[0]?.id ?? null;
+    redraw();
+  }
+
+  /** Names the groups that would change, because they are on another tab. */
+  function confirmStrip(room) {
+    const users = (project.groups ?? []).filter((g) => (g.rooms ?? []).includes(room.id));
+    const names = users.map((g) => g.name ?? g.id).join(', ');
+    return el('div', { class: 'vf-confirm', role: 'alert' }, [
+      el('p', { class: 'vf-confirm-text', text:
+        `${room.name ?? room.id} wordt bediend door ${users.length === 1 ? 'groep' : 'de groepen'} ${names}. `
+        + `Verwijderen haalt de ruimte daar ook uit; ${users.length === 1 ? 'die groep bedient' : 'die groepen bedienen'} dan `
+        + `${users.some((g) => (g.rooms ?? []).length > 1) ? 'minder ruimten' : 'niets meer'}.` }),
+      el('div', { class: 'vf-confirm-buttons' }, [
+        button('Toch verwijderen', () => removeRoom(room)),
+        button('Annuleren', () => { pendingDelete = null; draw(); }),
+      ]),
+    ]);
+  }
+
   function draw() {
     const room = (project.rooms ?? []).find((r) => r.id === selected) ?? null;
 
@@ -264,7 +295,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       picker.appendChild(option);
     }
     if (picker.addEventListener) {
-      picker.addEventListener('change', () => { selected = picker.value; draw(); });
+      picker.addEventListener('change', () => { selected = picker.value; pendingDelete = null; draw(); });
     }
 
     const header = el('div', { class: 'vf-rowbar' }, [
@@ -277,20 +308,26 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         redraw();
       }),
       room ? button('Verwijderen', () => {
-        project.rooms.splice(project.rooms.indexOf(room), 1);
-        // A group pointing at a room that no longer exists computes nothing
-        // and says nothing, so the reference goes with it.
-        for (const g of project.groups ?? []) {
-          g.rooms = (g.rooms ?? []).filter((id) => id !== room.id);
+        // A room in use is deleted only after the consequence has been
+        // SHOWN. Removing it strips it from every group that serves it, and
+        // that is a change to a tab the user is not looking at — the kind of
+        // side effect that has to be stated before it happens, not after.
+        const users = (project.groups ?? []).filter((g) => (g.rooms ?? []).includes(room.id));
+        if (users.length) {
+          pendingDelete = room.id;
+          draw();
+          return;
         }
-        selected = project.rooms?.[0]?.id ?? null;
-        redraw();
+        removeRoom(room);
       }) : null,
     ]);
+
+    const confirming = room != null && pendingDelete === room.id ? confirmStrip(room) : null;
 
     const body = room == null
       ? [el('p', { class: 'vv-empty', text: 'Nog geen ruimten. Voeg er een toe.' })]
       : [
+        confirming,
         fieldset('Ruimte', [
           textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
           selectField(room, 'type', ROOM_TYPES, {

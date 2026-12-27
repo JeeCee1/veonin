@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.54.0
+/* Veonin — js/form.js — v0.67.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -159,4 +159,17 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
 /** A group of fields under a heading. */
 export function fieldset(legend, kids) {
   return el('fieldset', { class: 'vf-set' }, [el('legend', { text: legend }), ...[].concat(kids)]);
+}
+
+/**
+ * A plain button.
+ *
+ * Lived as a private copy in groups-form.js until a third file needed it.
+ * A helper that three callers want is a shared helper, not three copies that
+ * drift apart.
+ */
+export function button(label, onClick) {
+  const node = el('button', { type: 'button', class: 'vf-button' }, [label]);
+  if (node.addEventListener) node.addEventListener('click', onClick);
+  return node;
 }

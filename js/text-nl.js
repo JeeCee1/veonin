@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.57.0
+// Veonin — js/text-nl.js — v0.58.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -680,6 +680,19 @@ const T = {
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
+  'booster.needAirflow': () => 'het luchtdebiet van \u00e9\u00e9n ventilator, uit de specificatie',
+  'booster.needTemperatures': () => 'de watertemperatuur en de ruimtetemperatuur',
+  'booster.needExchange': () =>
+    'de temperatuurval \u03b7: welk deel van het verschil tussen water en ruimte de luchtstroom oppikt. Die hangt af van de radiator; 50 % is een eerste schatting en is het nameten waard',
+  'booster.exchangeOutOfRange': (p) => `een temperatuurval van ${nf(p.exchange, 2)} ligt buiten 0 tot 1`,
+  'booster.waterNotWarmerThanRoom': (p) =>
+    `bij ${nf(p.waterTemp, 1)} \u00b0C water in een ruimte van ${nf(p.roomTemp, 1)} \u00b0C draagt de luchtstroom geen warmte`,
+  'booster.forcedAirNotAnUplift': (p) =>
+    `${nf(p.watts)} W is wat de gedwongen luchtstroom afvoert, niet wat de radiator er\u00b4bij krijgt. Zonder ventilatoren liep er al natuurlijke convectie, en die wordt grotendeels verv\u00e1ngen, niet aangevuld. Tel dit dus niet op bij het opgegeven radiatorvermogen: dan telt het convectiedeel dubbel. Het netto verschil vergt de verhouding straling/convectie van de radiator, en die heeft deze app niet`,
+  'booster.exchangeIsAssumed': (p) =>
+    `de uitkomst is recht evenredig met de aangenomen temperatuurval van ${nf(p.exchange, 2)}; bij 0,3 tot 0,7 loopt hij van ${nf(p.low)} tot ${nf(p.high)} W. Meet hem na voordat je hierop ontwerpt`,
+  'booster.sizedOnMaximumAirflow': (p) =>
+    `er is gerekend met ${nf(p.percent)} % van het maximale debiet. Het stille, nominale debiet is doorgaans zo'n ${nf(p.typical)} % daarvan; op maximum ontwerpen betekent dat het ook op maximum moet draaien om te halen`,
   'booster.needFans': () => 'het aantal ventilatoren',
   'booster.needFanLength': () => 'de lengte van \u00e9\u00e9n ventilatorunit',
   'booster.needRadiatorLength': () => 'de lengte van de radiator',

@@ -114,5 +114,89 @@ console.log('\nevery code has Dutch text');
   }
 }
 
+// ---------------------------------------------------------------------------
+// The airflow route, added at v0.58.0. The reference figures are the four
+// results of the published SDR Engineering sheet, reproduced exactly before
+// the module was written.
+
+import { airflowOutput, checkAirflowChoice, C_AIR, RHO_AIR, TYPICAL_NOMINAL_FRACTION } from '../js/booster.js';
+
+console.log('\nthe airflow route reproduces the published sheet exactly');
+{
+  const sheet = { fans: 15, roomTemp: 20, exchange: 0.5 };
+  const cases = [
+    { airflowM3PerH: 56, waterTemp: 30, perFan: 93.333, total: 1400 },
+    { airflowM3PerH: 56, waterTemp: 35, perFan: 140, total: 2100 },
+    { airflowM3PerH: 94, waterTemp: 30, perFan: 156.667, total: 2350 },
+    { airflowM3PerH: 94, waterTemp: 35, perFan: 235, total: 3525 },
+  ];
+  for (const c of cases) {
+    const r = airflowOutput({ ...sheet, airflowM3PerH: c.airflowM3PerH, waterTemp: c.waterTemp });
+    check(`${c.airflowM3PerH} m3/h at ${c.waterTemp} C gives ${c.perFan} W per fan`,
+      near(r.perFan, c.perFan, 0.01), `${r.perFan}`);
+    check(`...and ${c.total} W over fifteen fans`, near(r.watts, c.total, 0.01), `${r.watts}`);
+  }
+  check('the air temperature is the stated half-way point',
+    airflowOutput({ ...sheet, airflowM3PerH: 56, waterTemp: 30 }).airTemp === 25);
+  check('the air properties are the sheet\u2019s', C_AIR === 1000 && RHO_AIR === 1.2);
+}
+
+console.log('\nthe assumed exchange is never carried forward as established');
+{
+  const base = { airflowM3PerH: 56, fans: 15, waterTemp: 30, roomTemp: 20 };
+  const r = airflowOutput({ ...base, exchange: 0.5 });
+  check('every answer flags the exchange as assumed', has(r, 'booster.exchangeIsAssumed'));
+  const band = r.findings.find((f) => f.code === 'booster.exchangeIsAssumed').params;
+  check('...and gives the band it spans at 0.3 to 0.7', band.low === 840 && band.high === 1960,
+    `${band.low}-${band.high}`);
+
+  // Linear in eta, which is why the band is so wide.
+  check('output is linear in the exchange',
+    near(airflowOutput({ ...base, exchange: 0.25 }).watts * 2, airflowOutput({ ...base, exchange: 0.5 }).watts, 1e-6));
+  check('an exchange outside 0 to 1 is refused',
+    airflowOutput({ ...base, exchange: 1.4 }).watts === null);
+  check('no exchange at all is refused, never defaulted to a half',
+    airflowOutput({ ...base }).watts === null && has(airflowOutput({ ...base }), 'booster.needExchange'));
+}
+
+console.log('\nforced air is not an uplift, and says so every time');
+{
+  const r = airflowOutput({ airflowM3PerH: 56, fans: 15, waterTemp: 30, roomTemp: 20, exchange: 0.5 });
+  check('the double-count is named in every result', has(r, 'booster.forcedAirNotAnUplift'));
+  check('...at a severity a reader cannot skip past',
+    r.findings.find((f) => f.code === 'booster.forcedAirNotAnUplift').severity === SEVERITY.NOT_RECOMMENDED);
+  check('the airflow is credited to the datasheet, the exchange is not',
+    r.basis.find((b) => b.what === 'airflow').provenance === 'datasheet'
+    && r.basis.find((b) => b.what === 'temperature exchange').provenance === 'example');
+}
+
+console.log('\nrefusals and the quiet-airflow check');
+{
+  const base = { airflowM3PerH: 56, fans: 15, roomTemp: 20, exchange: 0.5 };
+  check('water no warmer than the room carries nothing',
+    airflowOutput({ ...base, waterTemp: 20 }).watts === 0);
+  check('...and is refused rather than returned as a design figure',
+    has(airflowOutput({ ...base, waterTemp: 20 }), 'booster.waterNotWarmerThanRoom'));
+  check('no airflow is refused', has(airflowOutput({ ...base, airflowM3PerH: null, waterTemp: 30 }), 'booster.needAirflow'));
+  check('no temperatures are refused', has(airflowOutput({ ...base, waterTemp: null }), 'booster.needTemperatures'));
+  check('electrical draw is reported when given',
+    airflowOutput({ ...base, waterTemp: 30, wattsPerFan: 2 }).electricalW === 30);
+
+  // The sheet's own figures: 56 of 94 is 59.6 %, matching its note that the
+  // quiet airflow is about 60 % of maximum.
+  check('the sheet\u2019s own pair sits at the typical fraction',
+    near(56 / 94, TYPICAL_NOMINAL_FRACTION, 0.01));
+  check('designing on maximum airflow is flagged',
+    checkAirflowChoice({ usedM3PerH: 94, maxM3PerH: 94 }).findings.some((f) => f.code === 'booster.sizedOnMaximumAirflow'));
+  check('designing on the quiet airflow is not',
+    checkAirflowChoice({ usedM3PerH: 56, maxM3PerH: 94 }).findings.length === 0);
+
+  for (const c of ['booster.needAirflow', 'booster.needTemperatures', 'booster.needExchange',
+    'booster.exchangeOutOfRange', 'booster.waterNotWarmerThanRoom', 'booster.forcedAirNotAnUplift',
+    'booster.exchangeIsAssumed', 'booster.sizedOnMaximumAirflow']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

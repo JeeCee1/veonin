@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.57.0
+ * Veonin — js/booster.js — v0.58.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -209,4 +209,133 @@ export function withoutFans({ loadW, baseWatts, boostedWatts }) {
     });
   }
   return { carriesUnpowered, findings };
+}
+
+// ---------------------------------------------------------------------------
+// The airflow route, added at v0.58.0.
+
+/** Specific heat of air, J/(kg·K). */
+export const C_AIR = 1000;
+/** Density of air, kg/m³. */
+export const RHO_AIR = 1.2;
+
+/**
+ * The fans' convective output, from the air they actually move.
+ *
+ *   T_air  = T_room + (T_water − T_room) · η
+ *   Φ      = ρ · (Q / 3600) · c · (T_air − T_room)
+ *
+ * This is sensible heat in a measured air stream, and it beats a percentage
+ * uplift for one reason: every term is named and checkable. Airflow comes off
+ * the fan's own specification, the two air properties are constants, and the
+ * temperatures are measurable. Nothing here is a marketing figure.
+ *
+ * WHAT IT IS NOT. This is the heat carried away by the forced air stream —
+ * NOT the increase over a radiator with no fans. The radiator was already
+ * shedding heat by natural convection before anything was fitted, and the fan
+ * largely REPLACES that flow rather than adding to it. Adding this figure to
+ * the radiator's rated output double-counts the convective part of that
+ * rating. Establishing the true net gain needs the radiation/convection split
+ * of the radiator, which this app does not have and will not guess, so the
+ * module reports the forced-air figure and says plainly what it may not be
+ * added to.
+ *
+ * η IS THE WEAK POINT, and the source says so itself: the temperature drop
+ * depends on the radiator, 50 % is a first estimate, and it is worth
+ * measuring. Output scales LINEARLY with it — η 0,3 gives 60 % of the
+ * η 0,5 answer and η 0,7 gives 140 % — so a figure carried forward as
+ * established would be a ±40 % band pretending to be a number.
+ *
+ * T_WATER is a single temperature here, but a radiator has a supply and a
+ * return and the surface cools along its length. Which mean this should be is
+ * not stated by the source, so the caller supplies it and the provenance says
+ * it is assumed.
+ *
+ * Method after a published calculation sheet by SDR Engineering / Solardoctor
+ * B.V. (2022-2023), which states it is indicative only. The arithmetic was
+ * reproduced exactly before this was written.
+ */
+export function airflowOutput({
+  airflowM3PerH, fans, waterTemp, roomTemp, exchange = null, wattsPerFan = null,
+}) {
+  const findings = [];
+  if (airflowM3PerH == null || !(airflowM3PerH > 0)) findings.push({ code: 'booster.needAirflow', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (fans == null || !(fans > 0)) findings.push({ code: 'booster.needFans', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (waterTemp == null || roomTemp == null) findings.push({ code: 'booster.needTemperatures', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (exchange == null) findings.push({ code: 'booster.needExchange', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (exchange != null && (exchange <= 0 || exchange > 1)) {
+    findings.push({ code: 'booster.exchangeOutOfRange', severity: SEVERITY.NOT_PERMITTED, params: { exchange } });
+  }
+  if (findings.length) return { watts: null, findings };
+
+  if (waterTemp <= roomTemp) {
+    return {
+      watts: 0,
+      findings: [...findings, {
+        code: 'booster.waterNotWarmerThanRoom',
+        severity: SEVERITY.NOT_PERMITTED,
+        params: { waterTemp, roomTemp },
+      }],
+    };
+  }
+
+  const airTemp = roomTemp + (waterTemp - roomTemp) * exchange;
+  const perFan = RHO_AIR * (airflowM3PerH / 3600) * C_AIR * (airTemp - roomTemp);
+  const watts = perFan * fans;
+
+  findings.push({
+    code: 'booster.forcedAirNotAnUplift',
+    severity: SEVERITY.NOT_RECOMMENDED,
+    params: { watts: Math.round(watts) },
+  });
+  findings.push({
+    code: 'booster.exchangeIsAssumed',
+    severity: SEVERITY.NOT_RECOMMENDED,
+    params: {
+      exchange,
+      low: Math.round(perFan * fans * (0.3 / exchange)),
+      high: Math.round(perFan * fans * (0.7 / exchange)),
+    },
+  });
+
+  return {
+    watts,
+    perFan,
+    airTemp: Number(airTemp.toFixed(2)),
+    electricalW: wattsPerFan == null ? null : wattsPerFan * fans,
+    findings,
+    basis: [
+      { what: 'airflow', provenance: PROVENANCE.DATASHEET },
+      { what: 'air properties', provenance: PROVENANCE.GENERIC },
+      { what: 'temperature exchange', provenance: PROVENANCE.EXAMPLE },
+      { what: 'forced-air output', provenance: PROVENANCE.COMPUTED },
+    ],
+  };
+}
+
+/**
+ * Nominal airflow as a fraction of maximum.
+ *
+ * The source notes that the quiet, nominal airflow is typically about 60 % of
+ * the maximum — its own figures are 56 of 94, which is 59.6 %. A fan
+ * specified only at its maximum is therefore being read optimistically if
+ * that maximum is used for a design that has to be lived with.
+ */
+export const TYPICAL_NOMINAL_FRACTION = 0.6;
+
+/** Flags a design resting on maximum airflow rather than the quiet one. */
+export function checkAirflowChoice({ usedM3PerH, maxM3PerH }) {
+  if (usedM3PerH == null || maxM3PerH == null || !(maxM3PerH > 0)) return { findings: [] };
+  const fraction = usedM3PerH / maxM3PerH;
+  if (fraction > 0.9) {
+    return {
+      fraction,
+      findings: [{
+        code: 'booster.sizedOnMaximumAirflow',
+        severity: SEVERITY.NOT_RECOMMENDED,
+        params: { percent: Math.round(fraction * 100), typical: Math.round(TYPICAL_NOMINAL_FRACTION * 100) },
+      }],
+    };
+  }
+  return { fraction, findings: [] };
 }

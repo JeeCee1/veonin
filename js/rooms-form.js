@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.52.0
+/* Veonin — js/rooms-form.js — v0.53.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -23,6 +23,7 @@
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
 import { createRoom, createConstruction, applyConstructions, N_MIN, normIndoorTemp } from './project.js';
 import { ADJACENCY } from './heatload.js';
+import { PROVENANCE } from './valves.js';
 import { ERA_FABRIC, startingConstructions } from './era-defaults.js';
 import { t } from './text-nl.js';
 
@@ -146,6 +147,23 @@ function constructionRows(project, redraw) {
  * Shown only when it DIFFERS from what is there, since confirming a value
  * that already matches is noise.
  */
+/**
+ * Fill an EMPTY design temperature from the norm, once a room type is known.
+ *
+ * Only when empty. Overwriting an entered figure would make a norm value look
+ * like the user's answer, which is the thing worth avoiding — not pre-filling
+ * itself. The constructions already work this way; refusing to do it here was
+ * an inconsistency, not a principle.
+ */
+function prefillTemp(project, room) {
+  if (room.indoorTemp != null) return;
+  if (room.type == null || project.country == null) return;
+  const { temp } = normIndoorTemp(project.country, room.type);
+  if (temp == null) return;
+  room.indoorTemp = temp;
+  room.indoorTempProvenance = PROVENANCE.GENERIC;
+}
+
 function normTempOffer(project, room, redraw) {
   if (room.type == null || project.country == null) return null;
   const { temp, findings } = normIndoorTemp(project.country, room.type);
@@ -153,7 +171,13 @@ function normTempOffer(project, room, redraw) {
     return el('p', { class: 'vf-hint', text: findings.map((f) => t(f.code, f.params ?? {})).join(' ') });
   }
   if (room.indoorTemp === temp) {
-    return el('p', { class: 'vf-hint', text: `Komt overeen met de norm (${showNumber(temp)} °C).` });
+    const note = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
+    return el('p', {
+      class: 'vf-hint',
+      text: room.indoorTempProvenance === PROVENANCE.GENERIC
+        ? `Ingevuld uit de tabel: ${showNumber(temp)} °C. ${note}`
+        : `Komt overeen met de tabel (${showNumber(temp)} °C).`,
+    });
   }
   const note = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
   return el('div', { class: 'vf-offer' }, [
@@ -415,8 +439,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
           selectField(room, 'type', ROOM_TYPES, {
             label: 'Soort',
-            hint: 'Bepaalt het hygiënisch minimum luchtverversing. Dat minimum en de infiltratie zijn een maximum van de twee, nooit een som.',
-            onChange: () => redraw(),
+            hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in.',
+            onChange: () => { prefillTemp(project, room); redraw(); },
           }),
           numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }),
           numberField(room, 'height', { label: 'Hoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }),
@@ -432,7 +456,11 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
               consequence: 'Werkt door in élk element van de ruimte, want het verschil met buiten is de drijvende kracht. '
                 + 'Twee graden hoger bij een ontwerpbuiten van −10 is bijna 7% meer verlies over de hele ruimte.',
             },
-            onChange: () => redraw({ keepFocus: true }),
+            onChange: () => {
+              // Typing over it makes it the user's figure, not the norm's.
+              room.indoorTempProvenance = PROVENANCE.MANUAL;
+              redraw({ keepFocus: true });
+            },
           }),
           normTempOffer(project, room, redraw),
         ]),

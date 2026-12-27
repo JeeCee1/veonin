@@ -124,6 +124,19 @@ console.log('\nthe page boots without errors');
     [...window.document.querySelectorAll('#vt-panel-project input')]
       .every((i) => i.value === '' || i.value.trim() !== ''));
 
+  // EVERY tab must render, not just the one that opens. A missing import in
+  // a tab module throws, the shell catches it into the panel, and the page
+  // looks fine until you click that tab — which is exactly how a missing
+  // PROVENANCE import reached the browser with a green suite behind it.
+  for (const tab of window.document.querySelectorAll('[role="tab"]')) {
+    tab.click();
+    const panel = window.document.getElementById(tab.getAttribute('aria-controls'));
+    const text = panel?.textContent ?? '';
+    check(`the ${tab.textContent} tab renders without throwing`,
+      !text.startsWith('Kon dit tabblad niet tonen'), text.slice(0, 90));
+    check(`...and puts something in its panel`, (panel?.children.length ?? 0) > 0);
+  }
+
   check('the scaffold is gone from the page',
     window.document.getElementById('valve-view') == null
     && window.document.getElementById('sw-status') == null);

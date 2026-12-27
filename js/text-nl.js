@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.52.0
+// Veonin — js/text-nl.js — v0.53.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -673,6 +673,8 @@ const T = {
     `voor ${p.era} geeft de tabel geen beglazing; die hangt sterker af van latere vervanging dan van het bouwjaar`,
 
   // norm indoor temperatures
+  'temp.borrowedFromGermany': (p) =>
+    `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.52.0
+/* Veonin — js/project.js — v0.53.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -159,7 +159,13 @@ export const ROOM_TEMPERATURE = Object.freeze({
  * that silently overwrote an entered one would be the worst of both.
  */
 export function normIndoorTemp(country, roomType) {
-  const table = ROOM_TEMPERATURE[String(country)];
+  const own = ROOM_TEMPERATURE[String(country)];
+  // A country with no table of its own BORROWS the German one rather than
+  // offering nothing, and says so. Borrowed beats blank — but it is labelled,
+  // because the figures are not this country's and may not be its direction
+  // of error either.
+  const table = own ?? ROOM_TEMPERATURE.DE;
+  const borrowed = own == null;
   if (table == null) {
     return {
       temp: null,
@@ -176,11 +182,21 @@ export function normIndoorTemp(country, roomType) {
   return {
     temp,
     source: table.source,
-    findings: [{
-      code: table.source.noteCode,
-      severity: SEVERITY.INFORMATIONAL,
-      params: { document: table.source.document, supersededBy: table.source.supersededBy },
-    }],
+    borrowed,
+    findings: [
+      ...(borrowed
+        ? [{
+          code: 'temp.borrowedFromGermany',
+          severity: SEVERITY.NOT_RECOMMENDED,
+          params: { country: String(country), temp },
+        }]
+        : []),
+      {
+        code: table.source.noteCode,
+        severity: SEVERITY.INFORMATIONAL,
+        params: { document: table.source.document, supersededBy: table.source.supersededBy },
+      },
+    ],
   };
 }
 

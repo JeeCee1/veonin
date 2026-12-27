@@ -1,4 +1,4 @@
-/* Veonin — js/floor-plan.js — v0.39.0
+/* Veonin — js/floor-plan.js — v0.40.0
  * Rooms as rectangles on a grid, and the walls that follow from them.
  *
  * WHAT THIS REMOVES

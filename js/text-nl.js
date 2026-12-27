@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.39.0
+// Veonin — js/text-nl.js — v0.40.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -10,7 +10,11 @@
 
 import { CONSTRAINT, SEVERITY, VALIDATION_STATE, KVS } from './valves.js';
 
-const nf = (n) => (typeof n === 'number' ? String(n).replace('.', ',') : String(n));
+// The second argument is DECIMALS. It was silently ignored, so every nf(x, 2)
+// in this file was a no-op and 11.523456789 reached the reader unrounded.
+const nf = (n, decimals = null) => (typeof n === 'number'
+  ? (decimals == null ? String(n) : n.toFixed(decimals)).replace('.', ',')
+  : String(n));
 const xpf = (n) => (n === KVS ? 'kvs' : `xp ${Number(n).toFixed(1).replace('.', ',')} K`);
 const list = (a) => (Array.isArray(a) ? a.join('; ') : String(a ?? ''));
 
@@ -619,6 +623,22 @@ const T = {
   'find.xpVaries': () => 'de p-band is niet constant over deze rij, dus een aanname van constante xp gaat hier niet op',
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
+
+  // plan -> rooms seam
+  'element.floor': () => 'Vloer',
+  'element.ceiling': () => 'Plafond',
+  'seam.roomHasNoSpec': (p) => `${p.room} staat op de plattegrond maar heeft geen gegevens`,
+  'seam.roomHasNoTemperature': (p) => `${p.room}: de ontwerptemperatuur ontbreekt`,
+  'seam.unknownConstruction': (p) => `${p.room}: constructie ${p.id} bestaat niet in de lijst`,
+  'seam.constructionHasNoU': (p) => `${p.room}: constructie ${p.id} heeft geen U-waarde`,
+  'seam.needUnheatedTemp': () =>
+    'er grenst iets aan een onverwarmde ruimte, dus de temperatuur daarvan is nodig',
+  'seam.internalTransferIsCounted': (p) =>
+    `${nf(p.walls)} ${p.walls === 1 ? 'binnenmuur scheidt' : 'binnenmuren scheiden'} ruimten met verschillende ontwerptemperatuur; per ruimte is dat verlies reëel, maar in het gebouwtotaal zit zo warmte die het gebouw nooit verlaat \u2014 dat is bewust aan de veilige kant`,
+  'seam.partyWallNotPaired': (p) =>
+    `een gedeelde muur komt ${nf(p.count)} keer voor in plaats van twee keer`,
+  'seam.partyWallAreasDiffer': (p) =>
+    `de gedeelde muur tussen ${p.a} en ${p.b} is ${nf(p.areaA, 2)} m\u00b2 aan de ene kant en ${nf(p.areaB, 2)} m\u00b2 aan de andere; de verdiepingshoogtes verschillen`,
 
   // floor plan
   'element.exteriorWall': (p) => p.side ? `Buitenmuur ${side(p.side)}` : 'Buitenmuur',

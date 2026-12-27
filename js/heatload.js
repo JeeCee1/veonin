@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.39.0
+/* Veonin — js/heatload.js — v0.40.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -37,6 +37,11 @@ export const ADJACENCY = Object.freeze({
   OUTDOOR: 'outdoor',             // f = 1
   SAME_TEMPERATURE: 'same-temp',  // f = 0
   UNHEATED: 'unheated',           // f from the unheated space's temperature
+  // A HEATED neighbour at a different design temperature. The arithmetic is
+  // identical to UNHEATED — f from the adjacent space's temperature — but the
+  // name is not, because a report that called a 20 degree bedroom "unheated"
+  // would be lying about the building.
+  HEATED_NEIGHBOUR: 'heated-neighbour',
   CUSTOM: 'custom',               // f supplied by the user
 });
 
@@ -61,8 +66,9 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
     case ADJACENCY.OUTDOOR: return 1;
     case ADJACENCY.SAME_TEMPERATURE: return 0;
     case ADJACENCY.CUSTOM: return element.f ?? null;
+    case ADJACENCY.HEATED_NEIGHBOUR:
     case ADJACENCY.UNHEATED: {
-      const tu = element.unheatedTemp ?? unheatedTemp;
+      const tu = element.neighbourTemp ?? element.unheatedTemp ?? unheatedTemp;
       if (tu == null || indoorTemp == null || outdoorDesignTemp == null) return null;
       if (indoorTemp <= outdoorDesignTemp) return null;
       return (indoorTemp - tu) / (indoorTemp - outdoorDesignTemp);

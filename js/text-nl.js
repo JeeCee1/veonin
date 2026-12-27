@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.53.0
+// Veonin — js/text-nl.js — v0.54.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -678,6 +678,25 @@ const T = {
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
+
+  // computed design outdoor temperature
+  'climate.seriesTooShort': (p) => `${nf(p.days)} dagen is te weinig om tweedaagse gemiddelden uit te halen`,
+  'climate.needSeriesLength': () =>
+    'geef op hoeveel jaar de reeks beslaat; dat wordt niet uit de data afgeleid, want een reeks met gaten beslaat minder dan zijn spanne suggereert',
+  'climate.noUsablePairs': () => 'geen enkel aaneengesloten dagpaar in de reeks',
+  'climate.seriesTooShortForRate': (p) => `${nf(p.years)} jaar is te kort voor \u00e9\u00e9n voorval per twee jaar`,
+  'climate.fewerOccurrencesThanAsked': (p) =>
+    `slechts ${nf(p.found)} losse koudeperioden gevonden waar er ${nf(p.wanted)} verwacht werden; de uitkomst leunt dus op minder dan de regel vraagt`,
+  'climate.shorterThanTwentyYears': (p) =>
+    `de reeks beslaat ${nf(p.years)} jaar in plaats van twintig; het aantal voorvallen is evenredig meegeschaald, maar een kortere reeks vangt minder uitschieters`,
+  'climate.notTheNormFigure': (p) =>
+    `dit is berekend uit meetdata volgens de gepubliceerde definitie (telwijze: ${p.counting}), niet de Norm-Au\u00dfentemperatuur zelf. De norm hanteert eigen referentieperioden, stations en interpolatie. Voor een eigen ontwerp bruikbaar; voor een formulier dat de normwaarde vraagt niet`,
+  'climate.paddedWithMildWeather': (p) =>
+    `de koudste gevonden periode is ${nf(p.coldest, 1)} \u00b0C maar de uitkomst is ${nf(p.answer, 1)} \u00b0C: het vereiste aantal voorvallen wordt aangevuld met weer dat niet koud is. De uitkomst zegt dan vooral hoe z\u00e9ldzaam kou hier is, en dat is niet wat iemand bij 'ontwerpbuitentemperatuur' verwacht`,
+  'climate.countingMatters': (p) =>
+    `de twee telwijzen schelen ${nf(p.spread, 1)} K. De reeks wordt dus gedomineerd door enkele lange vorstperioden, en de keuze doet meer dan de data`,
+  'climate.countingBarelyMatters': (p) =>
+    `de twee telwijzen schelen ${nf(p.spread, 1)} K, dus de keuze maakt hier weinig uit`,
 
   // design study
   'study.needSpread': () => 'de spreiding tussen aanvoer en retour is nodig',

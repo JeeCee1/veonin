@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.40.0
+/* Veonin — js/heatload.js — v0.54.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -166,7 +166,10 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
   if (room.type == null) findings.push({ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
   if (airtightness == null) findings.push({ code: 'vent.n50Unknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
   if (shielding == null) findings.push({ code: 'need.shielding', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  if (heightCorrection == null) findings.push({ code: 'need.heightCorrection', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  // A room may carry its own epsilon, set from its storey: wind exposure
+  // rises with height, so one figure for a whole house is wrong by design.
+  const epsilon = room.heightCorrection ?? heightCorrection;
+  if (epsilon == null) findings.push({ code: 'need.heightCorrection', severity: SEVERITY.NOT_PERMITTED, params: {} });
   if (findings.length) return { flow: null, findings, basis: [] };
 
   const nMin = room.ventilation.airChangeOverride ?? N_MIN.byRoomType[room.type];
@@ -178,7 +181,7 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
     };
   }
 
-  const infiltration = INFILTRATION_FACTOR * volume * airtightness.n50 * shielding * heightCorrection;
+  const infiltration = INFILTRATION_FACTOR * volume * airtightness.n50 * shielding * epsilon;
   const hygienic = nMin * volume;
   const flow = Math.max(infiltration, hygienic);
 

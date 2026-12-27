@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.51.0
+/* Veonin — js/form.js — v0.54.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -82,15 +82,21 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  * sensible supply temperature is a finding, not a form error, and belongs in
  * the calculation where it can be explained.
  */
-export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, onChange = null } = {}) {
+export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, onChange = null } = {}) {
   const id = nextId(key);
+  // A value nobody typed is shown in grey. The report already says where a
+  // figure came from, but that is read afterwards; the colour says it while
+  // you are looking at the field, which is when it decides whether you check
+  // it. Typing in the box makes it yours, and the grey goes at once.
   const input = el('input', {
-    id, type: 'text', inputmode: 'decimal', class: 'vf-input',
+    id, type: 'text', inputmode: 'decimal',
+    class: `vf-input${derived ? ' is-derived' : ''}`,
     value: showNumber(target?.[key]), step, min, max,
   });
   if (input.addEventListener) {
     input.addEventListener('input', () => {
       target[key] = parseNumber(input.value);
+      input.classList.remove('is-derived');
       if (onChange) onChange(target[key]);
     });
   }

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.53.0
+/* Veonin — js/rooms-form.js — v0.54.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -21,7 +21,10 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber } from './form.js';
-import { createRoom, createConstruction, applyConstructions, N_MIN, normIndoorTemp } from './project.js';
+import {
+  createRoom, createConstruction, createStorey, applyConstructions,
+  N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
+} from './project.js';
 import { ADJACENCY } from './heatload.js';
 import { PROVENANCE } from './valves.js';
 import { ERA_FABRIC, startingConstructions } from './era-defaults.js';
@@ -82,7 +85,12 @@ function constructionRows(project, redraw) {
   return (project.constructions ?? []).map((c) => {
     const idInput = el('input', { type: 'text', class: 'vf-input vf-narrow', value: c.id ?? '' });
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: c.name ?? '' });
-    const uInput = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(c.u) });
+    // Same rule for a U that came from a build period rather than a datasheet.
+    const uInput = el('input', {
+      type: 'text', inputmode: 'decimal',
+      class: `vf-input vf-narrow${c.provenance === PROVENANCE.GENERIC ? ' is-derived' : ''}`,
+      value: showNumber(c.u),
+    });
     const kindSelect = el('select', { class: 'vf-input vf-narrow' });
     for (const k of [{ value: '', label: '—' }, ...KINDS]) {
       const option = el('option', { value: k.value, text: k.label });
@@ -106,7 +114,12 @@ function constructionRows(project, redraw) {
         redraw();
       });
       nameInput.addEventListener('input', () => { c.name = nameInput.value.trim() || null; });
-      uInput.addEventListener('input', () => { c.u = parseNumber(uInput.value); redraw({ keepFocus: true }); });
+      uInput.addEventListener('input', () => {
+        c.u = parseNumber(uInput.value);
+        c.provenance = PROVENANCE.MANUAL;
+        uInput.classList.remove('is-derived');
+        redraw({ keepFocus: true });
+      });
       kindSelect.addEventListener('change', () => { c.kind = kindSelect.value || null; });
     }
 
@@ -155,6 +168,24 @@ function constructionRows(project, redraw) {
  * itself. The constructions already work this way; refusing to do it here was
  * an inconsistency, not a principle.
  */
+/** Which storey a room sits on, and the epsilon that follows from it. */
+function storeyField(project, room, redraw) {
+  const options = (project.storeys ?? []).map((s) => ({ value: s.id, label: s.name ?? s.id }));
+  const eps = heightCorrectionFor(project, room);
+  const where = { room: 'deze ruimte', storey: 'de verdieping', project: 'het project' }[eps.from];
+  return el('div', {}, [
+    selectField(room, 'storeyId', options, {
+      label: 'Verdieping',
+      hint: options.length
+        ? (eps.value == null
+          ? 'Nog geen ε bekend: niet op de verdieping en niet op het project.'
+          : `ε ${showNumber(eps.value)} komt van ${where}.`)
+        : 'Voeg eerst een verdieping toe.',
+      onChange: () => redraw(),
+    }),
+  ]);
+}
+
 function prefillTemp(project, room) {
   if (room.indoorTemp != null) return;
   if (room.type == null || project.country == null) return;
@@ -228,6 +259,70 @@ function periodStarter(project, redraw) {
   });
   report.textContent = lastReport;
   return el('span', { class: 'vf-starter' }, [select, apply, report]);
+}
+
+/**
+ * Storeys: the height of each, and the wind exposure that comes with it.
+ *
+ * The height above ground is DERIVED and shown read-only, because it is the
+ * sum of what is above it in this very table. Offering it as a field would
+ * invite a second figure that disagrees with the first.
+ */
+function storeysPanel(project, redraw) {
+  const rows = (project.storeys ?? []).map((s, index) => {
+    const nameInput = el('input', { type: 'text', class: 'vf-input', value: s.name ?? '' });
+    const heightInput = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(s.height) });
+    const epsInput = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(s.heightCorrection), placeholder: 'project' });
+    if (nameInput.addEventListener) {
+      nameInput.addEventListener('input', () => { s.name = nameInput.value.trim() || null; });
+      heightInput.addEventListener('input', () => { s.height = parseNumber(heightInput.value); redraw({ keepFocus: true }); });
+      epsInput.addEventListener('input', () => { s.heightCorrection = parseNumber(epsInput.value); redraw({ keepFocus: true }); });
+    }
+    const base = storeyBase(project, s.id);
+    const used = (project.rooms ?? []).filter((r) => r.storeyId === s.id).length;
+    return el('tr', {}, [
+      el('td', {}, [nameInput]),
+      el('td', {}, [heightInput]),
+      el('td', { class: 'vf-used', text: base == null ? '—' : `${showNumber(Number(base.toFixed(2)))} m` }),
+      el('td', {}, [epsInput]),
+      el('td', { class: 'vf-used', text: used === 0 ? 'leeg' : `${used} ruimten` }),
+      el('td', {}, [
+        index > 0 ? button('↑', () => {
+          const [moved] = project.storeys.splice(index, 1);
+          project.storeys.splice(index - 1, 0, moved);
+          redraw();
+        }) : null,
+        used === 0 ? button('×', () => {
+          project.storeys.splice(index, 1);
+          redraw();
+        }) : null,
+      ].filter(Boolean)),
+    ]);
+  });
+
+  return fieldset('Verdiepingen', [
+    el('p', { class: 'vf-hint', text: 'Van onder naar boven. De hoogte boven maaiveld volgt uit de hoogten eronder en wordt niet ingevoerd. ε hoort bij de verdieping, want windbelasting neemt toe met de hoogte; leeg betekent dat de projectwaarde geldt.' }),
+    el('table', { class: 'vv-table vf-table' }, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { class: 'vv-rowhead', text: 'Verdieping' }),
+        el('th', { text: 'Hoogte m' }),
+        el('th', { text: 'Vloer op' }),
+        el('th', { text: 'ε' }),
+        el('th', { text: 'Gebruikt' }),
+        el('th', { text: '' }),
+      ])]),
+      el('tbody', {}, rows.length ? rows : [
+        el('tr', {}, [el('td', { colspan: '6', class: 'vv-empty', text: 'Nog geen verdiepingen.' })]),
+      ]),
+    ]),
+    button('Verdieping toevoegen', () => {
+      project.storeys.push(createStorey({
+        id: nextId(project.storeys, 's'),
+        name: `Verdieping ${(project.storeys?.length ?? 0) + 1}`,
+      }));
+      redraw();
+    }),
+  ]);
 }
 
 function constructionsPanel(project, redraw) {
@@ -442,11 +537,13 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
             hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in.',
             onChange: () => { prefillTemp(project, room); redraw(); },
           }),
+          storeyField(project, room, redraw),
           numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }),
           numberField(room, 'height', { label: 'Hoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }),
           numberField(room, 'indoorTemp', {
             label: 'Ontwerptemperatuur', unit: '°C',
-            hint: 'Leeg laten betekent dat het rapport erom vraagt.',
+            hint: 'Grijs betekent uit de tabel ingevuld; typ eroverheen en het is jouw waarde.',
+            derived: room.indoorTempProvenance === PROVENANCE.GENERIC,
             tip: {
               title: 'Ontwerptemperatuur van de ruimte',
               body: 'De temperatuur die deze ruimte moet halen bij de ontwerpbuitentemperatuur. Niet de temperatuur die '
@@ -471,7 +568,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       ];
 
     root.replaceChildren(
-      el('p', { class: 'vn-lead', text: 'Eerst de constructies, dan per ruimte welke elementen eraan grenzen.' }),
+      el('p', { class: 'vn-lead', text: 'Eerst de verdiepingen en constructies, dan per ruimte welke elementen eraan grenzen.' }),
+      storeysPanel(project, redraw),
       constructionsPanel(project, redraw),
       header,
       ...body,

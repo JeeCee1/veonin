@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.53.0
+/* Veonin — js/project.js — v0.54.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -229,6 +229,19 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * instead of leaving a hundred stale copies behind.
      */
     constructions: [],
+    /**
+     * Storeys, ordered from the bottom up.
+     *
+     * They carry what varies BY STOREY rather than by project: the height
+     * correction epsilon, which rises with height because wind exposure does.
+     * Putting it on the project made every floor of a house equally exposed,
+     * which is not how wind works.
+     *
+     * A room's height above ground is DERIVED from these, never typed — it is
+     * the sum of the heights below it, and asking for it again would create a
+     * second figure that can disagree with the first.
+     */
+    storeys: [],
     rooms: [],
     groups: [],
 
@@ -308,9 +321,71 @@ export function applyConstructions(project) {
   return { applied, findings };
 }
 
-export function createRoom({ id, name, type, area, height, indoorTemp } = {}) {
+export function createStorey({ id, name, height, heightCorrection } = {}) {
   return {
     id: id ?? null,
+    name: name ?? null,
+    height: height ?? null,              // m, floor to floor
+    heightCorrection: heightCorrection ?? null,  // epsilon, for this storey
+  };
+}
+
+/**
+ * How high above ground the FLOOR of a storey sits.
+ *
+ * The sum of the heights of the storeys below it. A storey below ground gives
+ * a negative height, which is correct: a cellar is less wind-exposed than
+ * anything above it, not more.
+ *
+ * Returns null when any storey below has no height, rather than treating a
+ * missing one as zero — a wrong height is worse than no height, because only
+ * the second is visible.
+ */
+export function storeyBase(project, storeyId) {
+  const storeys = project.storeys ?? [];
+  const at = storeys.findIndex((s) => s.id === storeyId);
+  if (at < 0) return null;
+  let base = 0;
+  for (let i = 0; i < at; i++) {
+    if (storeys[i].height == null) return null;
+    base += storeys[i].height;
+  }
+  return base;
+}
+
+/** The storey a room sits on, or null. */
+export function storeyOf(project, room) {
+  if (room?.storeyId == null) return null;
+  return (project.storeys ?? []).find((s) => s.id === room.storeyId) ?? null;
+}
+
+/**
+ * The height correction that applies to a room.
+ *
+ * The room's own value wins, then its storey's, then the project's. Same
+ * precedence as the unheated temperature on an element: the most specific
+ * figure someone bothered to state is the one that counts.
+ */
+export function heightCorrectionFor(project, room) {
+  if (room?.heightCorrection != null) {
+    return { value: room.heightCorrection, from: 'room' };
+  }
+  const storey = storeyOf(project, room);
+  if (storey?.heightCorrection != null) {
+    return { value: storey.heightCorrection, from: 'storey' };
+  }
+  if (project?.design?.heightCorrection != null) {
+    return { value: project.design.heightCorrection, from: 'project' };
+  }
+  return { value: null, from: null };
+}
+
+export function createRoom({ id, name, type, area, height, indoorTemp, storeyId } = {}) {
+  return {
+    id: id ?? null,
+    storeyId: storeyId ?? null,
+    /** Overrides the storey's epsilon when a single room needs its own. */
+    heightCorrection: null,
     name: name ?? null,
     type: type ?? null,
     area: area ?? null,          // m²

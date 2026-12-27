@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.43.0
+// Veonin — js/text-nl.js — v0.43.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -71,6 +71,11 @@ const dim = (n) => DIM[n] ?? String(n);
 /** Compass sides, likewise: the modules name them in English. */
 const SIDE_NL = { north: 'noord', east: 'oost', south: 'zuid', west: 'west' };
 const side = (s) => SIDE_NL[s] ?? String(s);
+/** Provenance values are enum words, not Dutch. */
+const PROV_NL = {
+  datasheet: 'datablad', manual: 'handmatig ingevoerd', computed: 'berekend',
+  generic: 'algemene waarde', example: 'voorbeeldwaarde',
+};
 
 const T = {
   // validator details
@@ -628,6 +633,9 @@ const T = {
     `de oppervlakken in dit rapport komen uit de plattegrond${p.storeys > 1 ? ` van ${nf(p.storeys)} verdiepingen` : ''}, niet uit ingetypte maten`,
   'report.exponentNotFromDatasheet': (p) =>
     `${p.group}: de exponent voor type ${p.type} is een algemene middenwaarde; bij deze ontwerptemperatuur doet die exponent het meeste werk, dus neem hem over uit het datablad`,
+
+  // provenance, in words
+  'provenance.weakest': (p) => `Zwakste herkomst in deze som: ${PROV_NL[p.provenance] ?? p.provenance}`,
 
   // underlay calibration
   'underlay.needTwoPoints': () => 'er zijn twee punten op de tekening nodig',

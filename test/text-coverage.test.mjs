@@ -25,15 +25,30 @@ const check = (name, ok, detail = '') => {
 // Excluded are the modules that cannot emit a finding: the text table itself
 // (its keys would match themselves and the check would pass vacuously), and
 // the view and infrastructure modules.
-const NON_EMITTING = new Set([
-  'text-nl.js', 'app.js', 'storage.js', 'tooltip.js', 'version.js',
-  'valve-view.js', 'results-view.js', 'status-strip.js', 'examples.js',
-  'demo-project.js',
-]);
+// Only text-nl.js is excluded, because its own keys would match and the
+// check would pass vacuously. EVERYTHING else is scanned.
+//
+// An earlier version excluded the views as "non-emitting", which confused two
+// different things: a view emits no findings, but it does CONSUME codes to
+// render them. provenance.weakest is used only by results-view.js and was
+// therefore reported as orphaned Dutch text the moment it was added.
+const DEFINES_CODES = 'text-nl.js';
 const MODULES = readdirSync(new URL('../js/', import.meta.url))
-  .filter((f) => f.endsWith('.js') && !NON_EMITTING.has(f))
+  .filter((f) => f.endsWith('.js') && f !== DEFINES_CODES)
   .sort();
-const src = MODULES.map((m) => readFileSync(new URL('../js/' + m, import.meta.url), 'utf8')).join('\n');
+const read = (m) => readFileSync(new URL('../js/' + m, import.meta.url), 'utf8');
+const src = MODULES.map(read).join('\n');
+
+// The PROSE check needs a narrower set than the orphan check above. Two
+// different questions: "is every Dutch string reachable" covers consumers too,
+// while "does a calculation module contain display prose" must not look at
+// modules whose Dutch IS their content — the worked example's room names, and
+// the views, which render text by design.
+const CARRIES_DUTCH_BY_DESIGN = new Set([
+  'demo-project.js', 'examples.js', 'results-view.js', 'status-strip.js',
+  'valve-view.js', 'tooltip.js', 'app.js',
+]);
+const calcSrc = MODULES.filter((m) => !CARRIES_DUTCH_BY_DESIGN.has(m)).map(read).join('\n');
 // Codes reach the caller three ways: a direct `code:` field, a ternary
 // choosing between two, and a `file(c, 'code', params)` call. Matching only
 // the first missed two thirds of them, so match every code-shaped literal:
@@ -69,7 +84,7 @@ console.log('\nno English left where the user can see it');
 // same false positive the credential matcher had: a guard that fires on
 // correct code gets switched off.
 const IS_MACHINE_READABLE = /^[a-z0-9]+([.-][A-Za-z0-9]+)*$/;
-const prose = [...src.matchAll(/(?:reason|note|finding|detail|name):\s*'([^']{12,})'/g)]
+const prose = [...calcSrc.matchAll(/(?:reason|note|finding|detail|name):\s*'([^']{12,})'/g)]
   .map((m) => m[1])
   .filter((s) => !IS_MACHINE_READABLE.test(s));
 check('the calculation modules carry no display prose', prose.length === 0, prose.slice(0, 3).join(' | '));

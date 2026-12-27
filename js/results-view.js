@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.36.0
+/* Veonin — js/results-view.js — v0.43.1
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -128,7 +128,7 @@ function heatLoadSection(report) {
     }));
   }
   if (hl.worstProvenance) {
-    kids.push(el('p', { class: 'vn-hint', text: `Zwakste herkomst in deze som: ${hl.worstProvenance}` }));
+    kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));
   }
   return section('Warmteverlies', kids);
 }
@@ -162,8 +162,11 @@ function curveSection(report) {
   const kids = [];
   if (c.ltv) {
     kids.push(el('p', {
-      class: `vv-verdict is-${c.ltv.isLowTemperature ? 'ok' : 'blocked'}`,
-      text: c.ltv.isLowTemperature ? 'Laagtemperatuur over het hele ontwerpbereik' : 'Niet overal laagtemperatuur',
+      // The report calls this field withinLtv. An earlier draft read a name
+      // the report does not carry, got undefined, and confidently printed
+      // the OPPOSITE verdict for every low-temperature design.
+      class: `vv-verdict is-${c.ltv.withinLtv ? 'ok' : 'blocked'}`,
+      text: c.ltv.withinLtv ? 'Laagtemperatuur over het hele ontwerpbereik' : 'Niet overal laagtemperatuur',
     }));
   }
   if (c.design) {

@@ -18,6 +18,7 @@ import { demoProject } from '../js/demo-project.js';
 import { buildReport } from '../js/report.js';
 import { EXAMPLE_VALVES } from '../js/examples.js';
 import { SEVERITY } from '../js/valves.js';
+import { readFileSync } from 'node:fs';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -113,6 +114,66 @@ console.log('\nthe strip agrees with the report it was given');
   check('the strip renders five stats', root.children.length === 5, `${root.children.length}`);
   check('the total appears with a Dutch thousands separator',
     root.textContent.includes('3.538') || root.textContent.includes('3538'), root.textContent.slice(0, 80));
+}
+
+console.log('\nevery field the view reads exists on the report');
+{
+  // This caught a real one. The view read heatingCurve.ltv.isLowTemperature;
+  // the report carries withinLtv. The access returned undefined, which is
+  // falsy, so a 45/35 design — the definition of low temperature — was shown
+  // as "Niet overal laagtemperatuur" on every render. Nothing threw, no test
+  // failed, and the screen stated the opposite of the calculation.
+  //
+  // A missing property is silent in JavaScript, so the only way to catch this
+  // class is to resolve the paths the view uses against a real report.
+  const src = readFileSync(new URL('../js/results-view.js', import.meta.url), 'utf8');
+  const paths = new Set();
+  for (const m of src.matchAll(/\breport\.([A-Za-z_][\w.]*)/g)) paths.add(m[1]);
+  // The section helpers rename the report's parts; follow those too.
+  const aliases = { 'c.': 'heatingCurve.', 'hl.': 'heatLoad.', 'b.': 'balancing.', 'd.': 'dataCurrency.' };
+  for (const [prefix, full] of Object.entries(aliases)) {
+    for (const m of src.matchAll(new RegExp('\\b' + prefix.replace('.', '\\.') + '([A-Za-z_][\\w.]*)', 'g'))) {
+      paths.add(full + m[1]);
+    }
+  }
+  check('the view reads a meaningful number of report fields', paths.size > 20, `${paths.size}`);
+
+  const missing = [];
+  for (const path of [...paths].sort()) {
+    let cur = complete, ok = true;
+    for (const part of path.split('.')) {
+      if (cur == null || !(part in cur)) { ok = false; break; }
+      cur = cur[part];
+    }
+    if (!ok) missing.push(path);
+  }
+  check('every one of them exists on a real report', missing.length === 0, missing.join(', '));
+}
+
+console.log('\nthe low-temperature verdict matches the calculation');
+{
+  // Both directions, so neither a stuck true nor a stuck false passes.
+  const within = complete.heatingCurve.ltv.withinLtv;
+  check('the demo at 45/35 IS low temperature', within === true);
+  check('...and the view says so, not the opposite',
+    textOf(complete).includes('Laagtemperatuur over het hele ontwerpbereik'));
+
+  const forced = buildReport(demoProject(), opts);
+  forced.heatingCurve.ltv = { ...forced.heatingCurve.ltv, withinLtv: false };
+  check('a design that is NOT low temperature reads the other way',
+    textOf(forced).includes('Niet overal laagtemperatuur'));
+  check('...and not both at once',
+    !textOf(forced).includes('Laagtemperatuur over het hele ontwerpbereik'));
+}
+
+console.log('\nenum values reach the screen in Dutch');
+{
+  const text = textOf(complete);
+  for (const word of ['generic', 'datasheet', 'computed', 'not-permitted', 'outdoor']) {
+    check(`the raw enum "${word}" does not appear`, !text.includes(word),
+      text.slice(Math.max(0, text.indexOf(word) - 30), text.indexOf(word) + 30));
+  }
+  check('the weakest provenance is named in Dutch', text.includes('Zwakste herkomst'));
 }
 
 console.log('\nthe view refuses to run on nothing');

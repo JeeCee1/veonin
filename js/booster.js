@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.62.0
+ * Veonin — js/booster.js — v0.63.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -928,4 +928,73 @@ export function checkAnchorStretch({ airflowM3PerH, anchor = ANCHOR }) {
     };
   }
   return { stretch, findings: [] };
+}
+
+// ---------------------------------------------------------------------------
+// A consistency check on the exchange model itself. Added at v0.63.0.
+
+/**
+ * Catches an exchange model that disagrees with the radiator it describes.
+ *
+ * THE TEST. A fan cannot make a radiator deliver LESS convection than it
+ * delivers on its own — if it did, it would be a brake. So for any airflow
+ * at or above the natural one, the model's forced output must come out at or
+ * above the published natural convection. When it does not, the anchor is
+ * wrong for this radiator and the answer must not be used.
+ *
+ * This fires on the figure this module shipped with. The published anchor,
+ * eta 0,5 at 56 m³/h, gives 187 W for a type 22 at 45/35 — against 390 W the
+ * same radiator sheds by natural convection alone. Either the anchor belongs
+ * to a different radiator, or 56 m³/h is below that radiator's natural
+ * airflow and the fan is obstructing rather than helping. Both are possible
+ * and the source does not say which.
+ *
+ * WHY THIS IS NOT FIXED BY RE-ANCHORING. Anchoring instead on the radiator's
+ * own natural performance swings the answer the other way, to gains of 150 %
+ * and more, because UA ∝ Q^n grows without bound while the real thing cannot:
+ * the resistances sit in series, and as the air-side coefficient rises the
+ * fins run cooler toward their tips, so fin efficiency falls and the
+ * effective conductance saturates. Modelling that needs fin geometry and
+ * conductivity which this app does not have.
+ *
+ * So the magnitude is not computable from published data. The DIRECTION is
+ * safe — fans help, and more at low water temperature, for reasons that are
+ * pure physics. One measurement settles the rest: run a fan, measure the air
+ * temperature leaving the fins, and η falls straight out. That is exactly
+ * what the source sheet recommends, and now there is a reason why.
+ */
+export function checkExchangeConsistency({
+  forcedW, naturalConvectedW, fanAirflowM3PerH = null, naturalAirflowM3PerH = null,
+}) {
+  const findings = [];
+  if (forcedW == null || naturalConvectedW == null) return { consistent: null, findings };
+
+  const aboveNatural = naturalAirflowM3PerH == null || fanAirflowM3PerH == null
+    || fanAirflowM3PerH >= naturalAirflowM3PerH;
+
+  if (aboveNatural && forcedW < naturalConvectedW) {
+    findings.push({
+      code: 'booster.modelBelowNatural',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: {
+        forced: Math.round(forcedW),
+        natural: Math.round(naturalConvectedW),
+      },
+    });
+    return { consistent: false, findings };
+  }
+
+  // Even when it passes, a gain far beyond what any vendor claims is a sign
+  // the conductance has been extrapolated past where it can grow.
+  const gain = (forcedW - naturalConvectedW) / naturalConvectedW;
+  if (gain > 1.0) {
+    findings.push({
+      code: 'booster.gainBeyondBelief',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { percent: Math.round(gain * 100) },
+    });
+    return { consistent: false, findings };
+  }
+
+  return { consistent: true, gain, findings };
 }

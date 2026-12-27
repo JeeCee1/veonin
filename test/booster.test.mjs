@@ -490,5 +490,48 @@ console.log('\nthe exchange model refuses to be stretched past its one anchor');
   }
 }
 
+// ---------------------------------------------------------------------------
+// The model checking itself. Added at v0.63.0.
+
+import { checkExchangeConsistency } from '../js/booster.js';
+
+console.log('\nthe exchange model is checked against the radiator it describes');
+{
+  // The figure this module shipped with: the published anchor gives 187 W
+  // forced for a type 22 at 45/35, against 390 W the same radiator sheds on
+  // its own. A fan is not a brake, so the anchor is wrong for this radiator.
+  const tooLow = checkExchangeConsistency({ forcedW: 187, naturalConvectedW: 390 });
+  check('a forced figure below the natural one is caught', tooLow.consistent === false);
+  check('...and refused outright, not merely flagged',
+    tooLow.findings[0].severity === SEVERITY.NOT_PERMITTED);
+  check('...with the code that names the contradiction', has(tooLow, 'booster.modelBelowNatural'));
+
+  // Re-anchoring on the radiator's own natural performance swings it the
+  // other way, past any claim anyone makes. Also caught.
+  const tooHigh = checkExchangeConsistency({ forcedW: 1200, naturalConvectedW: 390 });
+  check('a gain past doubling is caught too', tooHigh.consistent === false);
+  check('...as extrapolation past where conductance can grow',
+    has(tooHigh, 'booster.gainBeyondBelief'));
+
+  const ok = checkExchangeConsistency({ forcedW: 475, naturalConvectedW: 390 });
+  check('a plausible gain passes', ok.consistent === true);
+  check('...and reports the gain it allowed', near(ok.gain, (475 - 390) / 390, 1e-9));
+
+  // Below the natural airflow a fan genuinely CAN deliver less, by
+  // obstructing. That is not a model error, so it is not refused as one.
+  const obstructing = checkExchangeConsistency({
+    forcedW: 187, naturalConvectedW: 390, fanAirflowM3PerH: 30, naturalAirflowM3PerH: 70,
+  });
+  check('below the natural airflow a lower figure is physical, not a model fault',
+    obstructing.consistent === true);
+
+  check('missing inputs give no verdict rather than a false pass',
+    checkExchangeConsistency({ forcedW: 100 }).consistent === null);
+
+  for (const c of ['booster.modelBelowNatural', 'booster.gainBeyondBelief']) {
+    check(`${c} has text`, KNOWN_CODES.includes(c));
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

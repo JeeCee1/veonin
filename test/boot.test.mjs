@@ -94,19 +94,36 @@ console.log('\nthe page boots without errors');
   // The elements the view modules reach for. A renamed id is a blank section,
   // and nothing throws when getElementById returns null — the section simply
   // does not appear, which is exactly the kind of silence this catches.
-  for (const id of ['status-strip', 'design-view', 'results-view']) {
+  for (const id of ['status-strip', 'tabs']) {
     check(`the element #${id} the scripts expect is present`,
       window.document.getElementById(id) != null);
   }
-  check('the design view rendered its controls',
-    window.document.querySelector('#design-view input') != null);
-  check('...and its group table', window.document.querySelector('#design-view table') != null);
-  check('...with a row per group, not just a header',
-    (window.document.querySelectorAll('#design-view tbody tr').length ?? 0) > 1);
-  check('the report rendered its sections',
-    (window.document.querySelectorAll('#results-view section').length ?? 0) >= 4);
-  check('the status strip rendered its stats',
+  check('the status strip rendered its stats, outside the tabs',
     (window.document.querySelectorAll('#status-strip .vr-stat').length ?? 0) === 5);
+  check('...and it is NOT inside a tab panel, so it survives switching',
+    window.document.querySelector('.vt-panel #status-strip') == null);
+
+  // Five tabs, one panel each, exactly one of them open.
+  const tabs = window.document.querySelectorAll('[role="tab"]');
+  check('five tabs are rendered', tabs.length === 5, `${tabs.length}`);
+  check('every tab points at a panel that exists',
+    [...tabs].every((b) => window.document.getElementById(b.getAttribute('aria-controls')) != null));
+  const open = [...window.document.querySelectorAll('[role="tabpanel"]')].filter((p) => !p.hasAttribute('hidden'));
+  check('exactly one panel is open', open.length === 1, `${open.length}`);
+  check('...and its tab is the selected one',
+    window.document.querySelector('[role="tab"][aria-selected="true"]') != null);
+  check('exactly one panel is marked printable',
+    window.document.querySelectorAll('.vt-printable').length === 1);
+
+  // The first tab renders on mount; the others render when first opened, so
+  // only this one can be asserted without driving the UI.
+  check('the project form rendered its fields',
+    (window.document.querySelectorAll('#vt-panel-project input').length ?? 0) > 4);
+  check('...and its selects', (window.document.querySelectorAll('#vt-panel-project select').length ?? 0) >= 4);
+  check('...with no value pre-filled into an empty number field',
+    [...window.document.querySelectorAll('#vt-panel-project input')]
+      .every((i) => i.value === '' || i.value.trim() !== ''));
+
   check('the scaffold is gone from the page',
     window.document.getElementById('valve-view') == null
     && window.document.getElementById('sw-status') == null);

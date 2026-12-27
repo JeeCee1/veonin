@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.5.0
+/* Veonin — js/project.js — v0.24.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -114,6 +114,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       supplyDesign: null,        // °C
       returnDesign: null,        // °C
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
+      unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
     },
     rooms: [],
     groups: [],

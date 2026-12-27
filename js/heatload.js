@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.5.0
+/* Veonin — js/heatload.js — v0.24.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -36,15 +36,37 @@ export const INFILTRATION_FACTOR = 2;
 export const ADJACENCY = Object.freeze({
   OUTDOOR: 'outdoor',             // f = 1
   SAME_TEMPERATURE: 'same-temp',  // f = 0
+  UNHEATED: 'unheated',           // f from the unheated space's temperature
   CUSTOM: 'custom',               // f supplied by the user
 });
 
-/** f for an element, or null when it is the user's to supply. */
-export function adjacencyFactor(element) {
+/**
+ * f for an element, or null when it cannot be determined.
+ *
+ * UNHEATED takes the TEMPERATURE of the unheated space, not an f, and computes
+ *
+ *   f = (theta_i − theta_u) / (theta_i − theta_e)
+ *
+ * per room. This is how a professional tool was found to do it when its output
+ * was taken apart: across eleven rooms its internal elements all resolved to one
+ * unheated-space temperature of 6,83 °C with a standard deviation of 0,04, and
+ * the f values that follow differ by room — 0,44 for a room at 20 °C and 0,51
+ * for a bathroom at 24. Asking the user for f per element invites exactly that
+ * error, since the same cellar under two rooms at different temperatures does
+ * NOT have the same f. CUSTOM stays for the cases where a norm tabulates f
+ * directly.
+ */
+export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null } = {}) {
   switch (element.adjacency) {
     case ADJACENCY.OUTDOOR: return 1;
     case ADJACENCY.SAME_TEMPERATURE: return 0;
     case ADJACENCY.CUSTOM: return element.f ?? null;
+    case ADJACENCY.UNHEATED: {
+      const tu = element.unheatedTemp ?? unheatedTemp;
+      if (tu == null || indoorTemp == null || outdoorDesignTemp == null) return null;
+      if (indoorTemp <= outdoorDesignTemp) return null;
+      return (indoorTemp - tu) / (indoorTemp - outdoorDesignTemp);
+    }
     default: return null;
   }
 }
@@ -74,7 +96,7 @@ function basisOf(entries) {
  * separate lump, which is the simplified route; a project that has its bridges
  * calculated individually passes ΔU_WB = 0 and puts them in the elements.
  */
-export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge }) {
+export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null }) {
   const findings = [];
   if (room.indoorTemp == null) findings.push({ code: 'need.roomIndoorTemp', params: { room: room.name ?? room.id } });
   if (outdoorDesignTemp == null) findings.push({ code: 'need.outdoorDesignTemp', params: {} });
@@ -88,10 +110,16 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
   let watts = 0;
 
   for (const el of room.envelope) {
-    const f = adjacencyFactor(el);
+    const f = adjacencyFactor(el, {
+      indoorTemp: room.indoorTemp,
+      outdoorDesignTemp,
+      unheatedTemp,
+    });
     if (el.area == null || el.u == null || f == null) {
       findings.push({
-        code: 'element.incomplete',
+        code: el.adjacency === ADJACENCY.UNHEATED && unheatedTemp == null && el.unheatedTemp == null
+          ? 'need.unheatedTemp'
+          : 'element.incomplete',
         params: { element: el.name ?? '?', room: room.name ?? room.id },
       });
       continue;

@@ -53,6 +53,46 @@ check('a room at the same temperature gives f = 0', adjacencyFactor({ adjacency:
 check('a custom adjacency with no f supplied is null, not 1',
   adjacencyFactor({ adjacency: ADJACENCY.CUSTOM }) === null);
 
+console.log('\nan unheated space is given by TEMPERATURE, so f follows per room');
+{
+  // Taking a professional tool's output apart showed its internal elements
+  // across eleven rooms all resolving to one unheated-space temperature of
+  // 6,83 °C (sd 0,04). The f values that follow differ by room, which is the
+  // point: the same cellar under rooms at different temperatures does not have
+  // the same f, and asking for f per element invites exactly that error.
+  const cellar = { name: 'Kelderplafond', area: 10, u: 0.60, adjacency: ADJACENCY.UNHEATED, provenance: PROVENANCE.MANUAL };
+  const design = { outdoorDesignTemp: -10, unheatedTemp: 6.8 };
+
+  // Room at 20: f = (20 − 6,8) / (20 + 10) = 13,2 / 30 = 0,44
+  check('a room at 20 °C over a 6,8 °C cellar gets f = 0,44',
+    near(adjacencyFactor(cellar, { indoorTemp: 20, ...design }), 0.44, 1e-12));
+  // Bathroom at 24: f = (24 − 6,8) / (24 + 10) = 17,2 / 34 = 0,5059
+  check('a bathroom at 24 °C over the SAME cellar gets f = 0,506',
+    near(adjacencyFactor(cellar, { indoorTemp: 24, ...design }), 17.2 / 34, 1e-12));
+  check('...which is a sixth higher, from the same construction',
+    adjacencyFactor(cellar, { indoorTemp: 24, ...design })
+      > adjacencyFactor(cellar, { indoorTemp: 20, ...design }) * 1.1);
+
+  check('an element may carry its own unheated temperature, overriding the project',
+    near(adjacencyFactor({ ...cellar, unheatedTemp: 10 }, { indoorTemp: 20, ...design }), 10 / 30, 1e-12));
+  check('with no unheated temperature anywhere there is no f',
+    adjacencyFactor(cellar, { indoorTemp: 20, outdoorDesignTemp: -10 }) === null);
+
+  const r = createRoom({ id: 'r9', name: 'Kelderkamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
+  r.ventilation.hasExteriorVent = false;
+  r.envelope = [cellar];
+  // 10 × 0,60 × 0,44 × 30 = 79,2 W
+  const t = transmissionLoss(r, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, unheatedTemp: 6.8 });
+  check('the transmission is 79,2 W', near(t.watts, 79.2, 1e-9), String(t.watts));
+  check('...and the f used is reported with the element', near(t.perElement[0].f, 0.44, 1e-12));
+
+  const noTu = transmissionLoss(r, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0 });
+  check('without the unheated temperature the room is refused',
+    noTu.watts === null);
+  check('...naming that specific gap rather than a generic incomplete element',
+    codes(noTu.findings).includes('need.unheatedTemp'));
+}
+
 console.log('\ntransmission, against the hand figures');
 {
   const t = transmissionLoss(referenceRoom(), design);

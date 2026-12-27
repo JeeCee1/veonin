@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.23.0
+// Veonin — js/text-nl.js — v0.24.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -461,6 +461,8 @@ const T = {
   'need.outdoorDesignTemp': () => 'buitentemperatuur voor het ontwerp (\u03b8e)',
   'need.ventilationConcept': () => 'ventilatieconcept',
   'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
+  'need.unheatedTemp': () =>
+    'de temperatuur van de onverwarmde ruimte is niet opgegeven. Die bepaalt de temperatuurcorrectiefactor per ruimte: dezelfde kelder onder een kamer van 20 \u00b0C en een badkamer van 24 \u00b0C heeft niet dezelfde factor.',
   'need.thermalBridge': () => 'toeslag voor koudebruggen (\u0394U_WB)',
   'need.rooms': () => 'ten minste \u00e9\u00e9n ruimte',
   'need.roomIndoorTemp': (p) => `binnentemperatuur van ${p.room}`,

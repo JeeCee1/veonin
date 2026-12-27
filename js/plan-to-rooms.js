@@ -1,4 +1,4 @@
-/* Veonin — js/plan-to-rooms.js — v0.40.0
+/* Veonin — js/plan-to-rooms.js — v0.42.0
  * The seam: a floor plan becomes project rooms with envelopes.
  *
  * floor-plan.js knows geometry and nothing about temperatures. project.js
@@ -34,6 +34,7 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 import { ADJACENCY } from './heatload.js';
 import { createRoom } from './project.js';
 import { wallSegments, envelopeFromPlan, TOLERANCE } from './floor-plan.js';
+import { storeyInterface, interfaceElements } from './storeys.js';
 
 /**
  * Build project rooms from a plan.
@@ -219,4 +220,124 @@ export function partyWallPairs(rooms) {
     pairs.push({ key, a, b, matched });
   }
   return { pairs, findings };
+}
+
+/**
+ * A whole house: several storeys, drawn one over another.
+ *
+ * `storeys` is ordered from the bottom up. Each is { id, name, rooms }, where
+ * rooms are plan rectangles in a shared coordinate frame — the storeys are
+ * drawn over one another, which is what makes the interfaces meaningful.
+ *
+ * Floors and ceilings are NOT taken from the per-room spec here. Between two
+ * storeys they come from the interface, so the ceiling of one and the floor of
+ * the next are derived from the same intersection and cannot disagree. Only
+ * the two faces with nothing beyond them are given: `bottomFloor` for the
+ * lowest storey and `topCeiling` for the highest.
+ *
+ * Calling roomsFromPlan with every storey's rooms at once does NOT work and
+ * should not: in a shared frame the storeys sit on top of each other, so the
+ * overlap check correctly refuses them. The storeys are separate plans.
+ */
+export function roomsFromStoreys(storeys, {
+  spec = {}, constructions = {}, unheatedTemp = null, bottomFloor = null, topCeiling = null,
+} = {}) {
+  const findings = [];
+  if (!Array.isArray(storeys) || storeys.length === 0) {
+    return { rooms: null, findings: [{ code: 'seam.noStoreys', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+
+  // Walls first, one storey at a time. Floors and ceilings come after.
+  const built = storeys.map((s) => roomsFromPlan(s.rooms ?? [], { spec, constructions, unheatedTemp }));
+  const blocked = built.filter((b) => b.rooms == null);
+  if (blocked.length) {
+    return { rooms: null, findings: [...findings, ...blocked.flatMap((b) => b.findings)] };
+  }
+  findings.push(...built.flatMap((b) => b.findings));
+
+  const temps = Object.fromEntries(
+    built.flatMap((b) => b.rooms.map((r) => [r.id, r.indoorTemp])),
+  );
+
+  const uOf = (id) => (id == null ? null : constructions[id]?.u ?? null);
+
+  const interfaces = [];
+  for (let i = 0; i < storeys.length - 1; i++) {
+    const face = storeyInterface(storeys[i].rooms ?? [], storeys[i + 1].rooms ?? [], { temps });
+    interfaces.push({ between: [storeys[i].id, storeys[i + 1].id], ...face });
+    findings.push(...face.findings);
+    if (face.findings.some((f) => f.severity === SEVERITY.NOT_PERMITTED)) continue;
+
+    // The lower storey's ceilings.
+    for (const entry of face.ceilings) {
+      const room = built[i].rooms.find((r) => r.id === entry.room);
+      const s = spec[entry.room] ?? {};
+      const made = interfaceElements(entry, 'ceiling', {
+        temps,
+        roomTemp: room.indoorTemp,
+        interiorConstruction: s.interiorCeiling ?? null,
+        exposedConstruction: s.exposedCeiling ?? topCeiling?.construction ?? null,
+      });
+      findings.push(...made.findings.map((f) => ({ ...f, where: room.name })));
+      if (made.elements) room.envelope.push(...made.elements.map((e) => ({ ...e, u: uOf(e.construction) })));
+    }
+
+    // The upper storey's floors, from the same intersection.
+    for (const entry of face.floors) {
+      const room = built[i + 1].rooms.find((r) => r.id === entry.room);
+      const s = spec[entry.room] ?? {};
+      const made = interfaceElements(entry, 'floor', {
+        temps,
+        roomTemp: room.indoorTemp,
+        interiorConstruction: s.interiorFloor ?? null,
+        exposedConstruction: s.exposedFloor ?? null,
+      });
+      findings.push(...made.findings.map((f) => ({ ...f, where: room.name })));
+      if (made.elements) room.envelope.push(...made.elements.map((e) => ({ ...e, u: uOf(e.construction) })));
+    }
+  }
+
+  // The two faces with nothing beyond them.
+  if (bottomFloor != null) {
+    for (const room of built[0].rooms) {
+      room.envelope.push({
+        nameCode: 'element.floor',
+        area: room.area,
+        u: uOf(bottomFloor.construction),
+        adjacency: bottomFloor.adjacency ?? ADJACENCY.UNHEATED,
+        ...(bottomFloor.unheatedTemp != null ? { unheatedTemp: bottomFloor.unheatedTemp } : {}),
+        provenance: PROVENANCE.COMPUTED,
+      });
+    }
+  } else {
+    findings.push({ code: 'seam.needBottomFloor', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+
+  if (topCeiling != null) {
+    const top = built[built.length - 1];
+    const covered = new Set();
+    // Only the part with nothing above it, which for the top storey is all of
+    // it: anything already given a ceiling by an interface is not repeated.
+    for (const room of top.rooms) {
+      if (room.envelope.some((e) => e.nameCode === 'element.ceiling')) { covered.add(room.id); continue; }
+      room.envelope.push({
+        nameCode: 'element.ceiling',
+        area: room.area,
+        u: uOf(topCeiling.construction),
+        adjacency: topCeiling.adjacency ?? ADJACENCY.OUTDOOR,
+        provenance: PROVENANCE.COMPUTED,
+      });
+    }
+  } else {
+    findings.push({ code: 'seam.needTopCeiling', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  }
+
+  const blocking = findings.filter((f) => f.severity === SEVERITY.NOT_PERMITTED);
+  return {
+    rooms: blocking.length ? null : built.flatMap((b) => b.rooms),
+    byStorey: built.map((b, i) => ({ storey: storeys[i].id, name: storeys[i].name, rooms: b.rooms })),
+    interfaces,
+    findings,
+    basis: [{ provenance: PROVENANCE.COMPUTED, inputs: ['plattegronden per verdieping'] }],
+  };
 }

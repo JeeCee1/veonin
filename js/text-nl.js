@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.41.0
+// Veonin — js/text-nl.js — v0.42.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -624,6 +624,11 @@ const T = {
   'find.diagramOnly': () => 'dit blad publiceert krommen in plaats van een kv-tabel, dus geen stand is eraan te toetsen',
   'find.generic': () => 'er geldt een beperking van de fabrikant; zie de geciteerde tekst',
 
+  'report.areasFromPlan': (p) =>
+    `de oppervlakken in dit rapport komen uit de plattegrond${p.storeys > 1 ? ` van ${nf(p.storeys)} verdiepingen` : ''}, niet uit ingetypte maten`,
+  'report.exponentNotFromDatasheet': (p) =>
+    `${p.group}: de exponent voor type ${p.type} is een algemene middenwaarde; bij deze ontwerptemperatuur doet die exponent het meeste werk, dus neem hem over uit het datablad`,
+
   // storeys
   'storey.coverExceedsRoom': (p) =>
     `${p.room}: er ligt ${nf(p.covered, 2)} m\u00b2 boven een ruimte van ${nf(p.area, 2)} m\u00b2, dus de verdieping erboven overlapt zichzelf`,
@@ -643,6 +648,9 @@ const T = {
   // plan -> rooms seam
   'element.floor': () => 'Vloer',
   'element.ceiling': () => 'Plafond',
+  'seam.noStoreys': () => 'er is geen enkele verdieping opgegeven',
+  'seam.needBottomFloor': () => 'de onderste vloer grenst nergens aan, dus de opbouw daarvan is nodig',
+  'seam.needTopCeiling': () => 'het bovenste plafond grenst nergens aan, dus de opbouw daarvan is nodig',
   'seam.roomHasNoSpec': (p) => `${p.room} staat op de plattegrond maar heeft geen gegevens`,
   'seam.roomHasNoTemperature': (p) => `${p.room}: de ontwerptemperatuur ontbreekt`,
   'seam.unknownConstruction': (p) => `${p.room}: constructie ${p.id} bestaat niet in de lijst`,

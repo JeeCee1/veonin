@@ -13,7 +13,9 @@ import { ADJACENCY } from '../js/heatload.js';
 import { MEAN_BASIS } from '../js/emitter.js';
 import { fromKPa } from '../js/hydraulics.js';
 import { SEVERITY, PROVENANCE, KVS, fingerprint } from '../js/valves.js';
-import { presetTrv, detentedBalancing } from '../js/examples.js';
+import { presetTrv, detentedBalancing, EXAMPLE_VALVES } from '../js/examples.js';
+import { roomsFromStoreys } from '../js/plan-to-rooms.js';
+import { demoProject } from '../js/demo-project.js';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -464,6 +466,89 @@ console.log('\na project with no emitters cannot have a curve, and says so');
     codes(r.heatingCurve.findings).includes('report.noExponentForCurve'));
   check('...and the report still exists', r.generatedAt != null);
 }
+
+console.log('\na project built from a drawing reports that it was');
+{
+  const ground = [
+    { id: 'wk', name: 'Woonkamer', x: 0, y: 0, width: 6, height: 5 },
+    { id: 'kk', name: 'Keuken', x: 6, y: 0, width: 4, height: 5 },
+  ];
+  const first = [
+    { id: 's1', name: 'Slaapkamer 1', x: 0, y: -1, width: 5, height: 6 },
+    { id: 's2', name: 'Slaapkamer 2', x: 5, y: -1, width: 5, height: 6 },
+  ];
+  const cons = {
+    AW1: { u: 0.28 }, AF1: { u: 1.20 }, IW1: { u: 1.40 },
+    VL_bg: { u: 0.45 }, VL_tussen: { u: 1.20 }, VL_overstek: { u: 0.22 }, DA1: { u: 0.22 },
+  };
+  const base = {
+    storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1', hasExteriorVent: true,
+    interiorCeiling: 'VL_tussen', interiorFloor: 'VL_tussen', exposedFloor: 'VL_overstek', exposedCeiling: 'DA1',
+  };
+  const spec = Object.fromEntries(['wk', 'kk', 's1', 's2'].map((id) => [id, {
+    ...base, type: id === 'kk' ? 'kitchenSmall' : (id === 'wk' ? 'living' : 'bedroom'), indoorTemp: 20,
+    windows: [{ side: 'north', width: 1.6, height: 1.3, construction: 'AF1' }],
+  }]));
+  const storeys = [{ id: 'bg', name: 'Begane grond', rooms: ground }, { id: 'v1', name: 'Eerste', rooms: first }];
+  const built = roomsFromStoreys(storeys, {
+    spec, constructions: cons, unheatedTemp: 8,
+    bottomFloor: { construction: 'VL_bg', adjacency: ADJACENCY.UNHEATED, unheatedTemp: 8 },
+    topCeiling: { construction: 'DA1', adjacency: ADJACENCY.OUTDOOR },
+  });
+
+  const p = createProject({ name: 'Plattegrondwoning', country: COUNTRY.NL });
+  Object.assign(p.design, {
+    outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
+    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+    ventilationConcept: VENTILATION_CONCEPT.EXHAUST, topology: TOPOLOGY.TWO_PIPE,
+    supplyDesign: 45, returnDesign: 35, unheatedTemp: 8, maxSupply: 55,
+  });
+  p.rooms = built.rooms;
+  p.plan = { storeys };
+  built.rooms.forEach((r, i) => {
+    const g = createGroup({ id: `g${i}`, name: r.name, rooms: [r.id], method: BALANCING_METHOD.PRESET });
+    g.emitter = {
+      watts: 4200, exponent: 1.31, basis: MEAN_BASIS.ARITHMETIC,
+      condition: { supply: 75, ret: 65, room: 20 }, provenance: PROVENANCE.MANUAL,
+      radiatorType: '22', exponentProvenance: PROVENANCE.GENERIC,
+    };
+    g.circuitLoss = fromKPa(1.2 + i * 0.8);
+    g.valve = { definition: presetTrv, openSetting: 'N', xp: KVS };
+    p.groups.push(g);
+  });
+
+  const r = buildReport(p, { library: EXAMPLE_VALVES, refreshedAt: new Date('2026-12-01').toISOString() });
+
+  check('the plan section is present', r.sectionsPresent.includes('plan'));
+  check('it counts both storeys', r.plan.storeys === 2);
+  check('...and the one interface between them', r.plan.interfaces.length === 1);
+  check('the interface is symmetric', r.plan.interfaces[0].symmetric === true);
+  check('...covering 50 m²', Math.abs(r.plan.interfaces[0].covered - 50) < 1e-6);
+  check('the report states the areas came from the drawing',
+    Object.values(r.findings).flat().some((f) => f.code === 'report.areasFromPlan'));
+  check('party walls are counted', r.plan.partyWalls > 0, `${r.plan.partyWalls}`);
+  check('the overhang reaches the report rather than staying in the geometry',
+    Object.values(r.findings).flat().some((f) => f.code === 'storey.floorOverhangs'));
+
+  check('a generic emitter exponent is reported', r.sectionsPresent.includes('emitterExponents'));
+  check('...for every group that carries one', r.emitterExponents.groups.length === 4);
+  check('...with the band it came from',
+    Object.values(r.emitterExponents.bands)[0].min === 1.28);
+  check('...as advice, not a refusal',
+    Object.values(r.findings).flat()
+      .filter((f) => f.code === 'report.exponentNotFromDatasheet')
+      .every((f) => f.severity === SEVERITY.NOT_RECOMMENDED));
+
+  // A project with no plan says nothing about plans.
+  const typed = buildReport(demoProject(), { library: EXAMPLE_VALVES, refreshedAt: new Date('2026-12-01').toISOString() });
+  check('a typed project has no plan section', !typed.sectionsPresent.includes('plan'));
+  check('...and claims nothing about drawings',
+    !Object.values(typed.findings).flat().some((f) => f.code === 'report.areasFromPlan'));
+  check('...nor about exponents it was not told the type of',
+    !typed.sectionsPresent.includes('emitterExponents'));
+}
+
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

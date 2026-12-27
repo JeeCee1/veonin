@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.36.0
+/* Veonin — js/report.js — v0.42.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -29,6 +29,9 @@ import { sizeVessel, checkExistingVessel } from './pressure-maintenance.js';
 import { classify, requiredTemperatures, circulationNeeded, routesClosedToHeating } from './dhw.js';
 import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
+import { partyWallPairs } from './plan-to-rooms.js';
+import { storeyInterface } from './storeys.js';
+import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms } from './simplified-load.js';
 import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
@@ -414,6 +417,64 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     optional.inlineComponents = indexGroup?.flow != null
       ? { ...chainLoss(project.inlineComponents, indexGroup.flow), atFlow: indexGroup.flow, group: indexGroup.group }
       : { dp: null, findings: [{ code: 'report.componentsNeedAFlow', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+
+  /**
+   * A project whose rooms came from a drawing. The section CHECKS rather than
+   * re-derives: the rooms already carry their areas and adjacencies, and
+   * computing them a second time here would create a figure that can disagree
+   * with the one the load was calculated from.
+   */
+  if (project.plan != null) {
+    const pairs = partyWallPairs(project.rooms);
+    const interfaces = [];
+    const storeys = project.plan.storeys ?? [];
+    for (let i = 0; i < storeys.length - 1; i++) {
+      const lower = storeys[i];
+      const upper = storeys[i + 1];
+      const temps = Object.fromEntries(project.rooms.map((r) => [r.id, r.indoorTemp]));
+      interfaces.push({
+        between: [lower.name ?? lower.id, upper.name ?? upper.id],
+        ...storeyInterface(lower.rooms ?? [], upper.rooms ?? [], { temps }),
+      });
+    }
+    optional.plan = {
+      storeys: storeys.length,
+      partyWalls: pairs.pairs.length,
+      interfaces,
+      /** Areas came from geometry, so nobody typed them. Worth stating. */
+      areasAreDerived: true,
+      findings: [
+        ...pairs.findings,
+        ...interfaces.flatMap((x) => x.findings),
+        { code: 'report.areasFromPlan', severity: SEVERITY.INFORMATIONAL, params: { storeys: storeys.length } },
+      ],
+    };
+  }
+
+  /**
+   * An emitter exponent that nobody read off a datasheet.
+   *
+   * This matters more the lower the design temperature: at nominal dt the
+   * exponent cannot change the answer at all, and at 45/35 it does most of the
+   * work. So the check is not "is it generic" but "is it generic HERE".
+   */
+  {
+    const generic = project.groups
+      .filter((g) => g.emitter?.radiatorType != null && g.emitter?.exponentProvenance === PROVENANCE.GENERIC)
+      .map((g) => ({ group: g.name ?? g.id, type: g.emitter.radiatorType }));
+    if (generic.length) {
+      const known = generic.filter((x) => RADIATOR_TYPES[String(x.type)] != null);
+      optional.emitterExponents = {
+        groups: generic,
+        bands: Object.fromEntries(known.map((x) => [x.group, genericExponent(x.type).band])),
+        findings: known.map((x) => ({
+          code: 'report.exponentNotFromDatasheet',
+          severity: SEVERITY.NOT_RECOMMENDED,
+          params: { group: x.group, type: String(x.type) },
+        })),
+      };
+    }
   }
 
   const optionalFindings = Object.entries(optional).flatMap(([where, section]) => [

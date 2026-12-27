@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.84.0
+// Veonin — js/text-nl.js — v0.86.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -961,6 +961,15 @@ const T = {
 
   'source.secondHandISSO': () =>
     'de Nederlandse ontwerpbinnentemperaturen komen hier uit tweede hand: niet van ISSO 51 zelf, maar uit het gepubliceerde Vabi-tabellenboek, naast een beschrijving van de uitgave 2023. Beide noemen 22 \u00b0C voor verblijfsruimten, waar dat v\u00f3\u00f3r 2023 20 \u00b0C was. Controleer ze tegen ISSO 51 als je die hebt \u2014 het verschil van 20 naar 22 \u00b0C is op een ontwerpdag van \u221210 \u00b0C ongeveer een tiende van de warmtevraag',
+
+  // room type: the rule, applied instead of asked
+  'roomtype.kitchenNeedsArea': (p) =>
+    `een keuken valt onder of boven ${nf(p.limit)} m\u00b2 en dat bepaalt het ventilatieminimum. Vul het vloeroppervlak in, dan volgt het daaruit`,
+  'roomtype.kitchenResolved': (p) =>
+    `${nf(p.area)} m\u00b2 is ${p.large ? 'vanaf' : 'onder'} ${nf(p.limit)} m\u00b2.`,
+  'roomtype.bathNeedsWindow': () =>
+    'een badkamer met en zonder buitenluchtopening valt onder een andere eis. Geef hieronder op of de ruimte er een heeft',
+  'roomtype.bathResolved': (p) => `${p.hasVent ? 'Met' : 'Zonder'} buitenluchtopening.`,
 
   // ventilation, which is a national rule and not the same quantity twice
   'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,

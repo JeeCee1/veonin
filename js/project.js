@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.84.0
+/* Veonin — js/project.js — v0.86.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -664,6 +664,74 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     method: method ?? null,
     pipeRun: null,
   };
+}
+
+/**
+ * The room types a USER picks from, and the normative keys they resolve to.
+ *
+ * Jeroen: "geen splitsing in dropdown n.a.v. grootte, dat kan uit vloer
+ * oppervlak. Haal dus voorschriften uit de dropdown." Right — the split
+ * between a kitchen under and over 20 m² is a RULE, not a choice, and asking
+ * someone to apply it themselves puts the regulation in the dropdown and the
+ * mistake in their hands. The area is already entered two fields up.
+ *
+ * The normative keys stay exactly as they are: they are what the national
+ * tables are keyed on, and renaming them would mean rewriting every table to
+ * win a nicer dropdown. What changes is that nobody has to type one.
+ *
+ * `kitchen` splits on floor area, `bath` on whether the room has an exterior
+ * opening — which the room already records. Neither is guessed: a room with
+ * no area resolves to nothing and says why, rather than quietly becoming the
+ * small variant.
+ */
+export const USER_ROOM_TYPE = Object.freeze({
+  living: 'living',
+  bedroom: 'bedroom',
+  office: 'office',
+  kitchen: 'kitchen',
+  bath: 'bath',
+  wc: 'wc',
+  hall: 'hall',
+  storage: 'storage',
+});
+
+/** Where the split sits, and which rule decides it. */
+export const KITCHEN_LARGE_FROM_M2 = 20;
+
+export function resolveRoomType(userType, room = {}) {
+  if (userType == null) {
+    return { type: null, findings: [{ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id ?? '?' } }] };
+  }
+  if (userType === USER_ROOM_TYPE.kitchen) {
+    if (room.area == null) {
+      return { type: null, findings: [{ code: 'roomtype.kitchenNeedsArea', severity: SEVERITY.NOT_PERMITTED, params: { limit: KITCHEN_LARGE_FROM_M2 } }] };
+    }
+    const large = room.area >= KITCHEN_LARGE_FROM_M2;
+    return {
+      type: large ? 'kitchenLarge' : 'kitchenSmall',
+      findings: [{ code: 'roomtype.kitchenResolved', severity: SEVERITY.INFORMATIONAL, params: { area: room.area, limit: KITCHEN_LARGE_FROM_M2, large } }],
+    };
+  }
+  if (userType === USER_ROOM_TYPE.bath) {
+    const hasVent = room.ventilation?.hasExteriorVent ?? null;
+    if (hasVent == null) {
+      return { type: null, findings: [{ code: 'roomtype.bathNeedsWindow', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+    }
+    return {
+      type: hasVent ? 'bathWithWindow' : 'bathNoWindow',
+      findings: [{ code: 'roomtype.bathResolved', severity: SEVERITY.INFORMATIONAL, params: { hasVent } }],
+    };
+  }
+  // The rest map one to one; the user key IS the normative key.
+  return { type: userType, findings: [] };
+}
+
+/** Which user type a stored normative key came from, for redrawing the form. */
+export function userTypeOf(normType) {
+  if (normType == null) return null;
+  if (normType === 'kitchenSmall' || normType === 'kitchenLarge') return USER_ROOM_TYPE.kitchen;
+  if (normType === 'bathWithWindow' || normType === 'bathNoWindow') return USER_ROOM_TYPE.bath;
+  return normType;
 }
 
 /** Room volume, or null when either factor is missing. No assumed height. */

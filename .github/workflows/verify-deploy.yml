@@ -51,35 +51,40 @@ jobs:
           EXPECTED: ${{ steps.expected.outputs.version }}
         run: |
           set -uo pipefail
-          # Pages takes a minute or two. Poll rather than sleep-and-hope, and
-          # bust every cache in the path so a stale edge copy cannot pass.
-          url="https://jeecee1.github.io/veonin/js/version.js"
+          # ONE LOOP FOR BOTH FILES. The first version polled version.js thirty
+          # times and then checked sw.js once, which fails the moment Pages
+          # returns a transient 503 right after a deploy — which is exactly
+          # what happened: curl (22), 503, and the run went red while the
+          # deploy itself had succeeded. A check that cries wolf on a blip is
+          # worse than no check, because the next real failure looks the same.
+          #
+          # A non-200 is NOT a wrong version. The two are reported separately
+          # so the error says which actually happened.
+          base="https://jeecee1.github.io/veonin"
+          version_seen=""
+          cache_seen=""
+          http_trouble=""
           for attempt in $(seq 1 30); do
-            served="$(curl -fsS -H 'Cache-Control: no-cache' "$url?run=${GITHUB_RUN_ID}&a=$attempt" \
-              | sed -n "s/.*APP_VERSION = '\([^']*\)'.*/\1/p" || true)"
-            if [ "$served" = "$EXPECTED" ]; then
-              echo "live: v$served after ${attempt} attempt(s)"
+            q="run=${GITHUB_RUN_ID}&a=${attempt}"
+            http_trouble=""
+
+            body="$(curl -fsS -H 'Cache-Control: no-cache' "${base}/js/version.js?${q}" 2>&1)"               || { http_trouble="version.js: ${body}"; body=""; }
+            version_seen="$(printf '%s' "$body" | sed -n "s/.*APP_VERSION = '\([^']*\)'.*/\1/p")"
+
+            body="$(curl -fsS -H 'Cache-Control: no-cache' "${base}/sw.js?${q}" 2>&1)"               || { http_trouble="${http_trouble}${http_trouble:+; }sw.js: ${body}"; body=""; }
+            cache_seen="$(printf '%s' "$body" | sed -n "s/.*const CACHE = 'veonin-v\([^']*\)'.*/\1/p")"
+
+            if [ "$version_seen" = "$EXPECTED" ] && [ "$cache_seen" = "$EXPECTED" ]; then
+              echo "live after ${attempt} attempt(s): version.js v${version_seen}, cache veonin-v${cache_seen}"
               exit 0
             fi
-            echo "attempt ${attempt}: live is '${served:-unreachable}', want '$EXPECTED'"
+            echo "attempt ${attempt}: version.js '${version_seen:-?}', cache '${cache_seen:-?}', want '${EXPECTED}'${http_trouble:+ (${http_trouble})}"
             sleep 20
           done
-          echo "::error::Pages is serving '${served:-unreachable}' but main holds '$EXPECTED'. The push landed; the deploy did not."
-          exit 1
 
-      - name: Check the service worker cache name moved too
-        env:
-          EXPECTED: ${{ steps.expected.outputs.version }}
-        run: |
-          set -uo pipefail
-          # A cache name that did not change means returning visitors keep the
-          # old files even though the files on the server are new: the worker
-          # has nothing to tell it to replace them.
-          served="$(curl -fsS -H 'Cache-Control: no-cache' \
-            "https://jeecee1.github.io/veonin/sw.js?run=${GITHUB_RUN_ID}" \
-            | sed -n "s/.*const CACHE = 'veonin-v\([^']*\)'.*/\1/p" || true)"
-          if [ "$served" != "$EXPECTED" ]; then
-            echo "::error::sw.js on the live site caches as 'veonin-v${served:-?}' but this release is v$EXPECTED."
-            exit 1
+          if [ -n "$http_trouble" ]; then
+            echo "::error::Pages could not be read after 10 minutes — ${http_trouble}. The deploy may be fine; the site was unreachable."
+          else
+            echo "::error::Pages is serving version.js '${version_seen:-?}' and cache '${cache_seen:-?}' but main holds '$EXPECTED'. The push landed; the deploy did not."
           fi
-          echo "cache name: veonin-v$served"
+          exit 1

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.81.0
+/* Veonin — js/rooms-form.js — v0.86.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -24,6 +24,7 @@ import { el, numberField, textField, selectField, fieldset, parseNumber, showNum
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
+  resolveRoomType, userTypeOf,
 } from './project.js';
 import { ADJACENCY } from './heatload.js';
 import { PROVENANCE } from './valves.js';
@@ -43,6 +44,57 @@ const ROOM_TYPE_NL = {
   bathWithWindow: 'Badkamer met raam', bathNoWindow: 'Badkamer zonder raam',
   wc: 'Toilet', hall: 'Hal of overloop', storage: 'Berging of zolder',
 };
+
+/**
+ * What the dropdown offers now: the room, not the rule.
+ *
+ * The split between a kitchen under and over 20 m², and between a bathroom
+ * with and without an exterior opening, is a REGULATION. Putting it in the
+ * list made the user apply it, from an area they had already typed two fields
+ * down. The list holds rooms; resolveRoomType applies the rule and the result
+ * is shown underneath.
+ */
+const USER_ROOM_TYPES = [
+  { value: 'living', label: 'Woonkamer' },
+  { value: 'bedroom', label: 'Slaapkamer' },
+  { value: 'office', label: 'Werkkamer' },
+  { value: 'kitchen', label: 'Keuken' },
+  { value: 'bath', label: 'Badkamer' },
+  { value: 'wc', label: 'Toilet' },
+  { value: 'hall', label: 'Hal of overloop' },
+  { value: 'storage', label: 'Berging of zolder' },
+];
+
+/**
+ * A view over room.type that reads and writes the USER key while the room
+ * keeps the normative one. The stored value stays exactly what every national
+ * table is keyed on; only the control changes.
+ */
+function roomTypeProxy(room) {
+  return {
+    get userType() { return userTypeOf(room.type); },
+    set userType(value) {
+      const got = resolveRoomType(value, room);
+      // Null is kept rather than refused: the rule may need an area or a
+      // window that has not been entered yet, and the hint says which.
+      room.type = got.type;
+      room.userType = value;
+    },
+  };
+}
+
+/** What the rule made of the choice, under the choice. */
+function roomTypeNote(room) {
+  const chosen = room.userType ?? userTypeOf(room.type);
+  if (chosen == null) return null;
+  const got = resolveRoomType(chosen, room);
+  const lines = got.findings.map((f) => t(f.code, f.params ?? {}));
+  if (got.type != null) {
+    lines.push(`Telt als: ${ROOM_TYPE_NL[got.type] ?? got.type} — n_min ${String(N_MIN.byRoomType[got.type]).replace('.', ',')} 1/h.`);
+  }
+  if (!lines.length) return null;
+  return el('p', { class: 'vf-hint', text: lines.join(' ') });
+}
 
 const ROOM_TYPES = Object.keys(N_MIN.byRoomType).map((value) => ({
   value,
@@ -563,11 +615,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         confirming,
         fieldset('Ruimte', [
           textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
-          selectField(room, 'type', ROOM_TYPES, {
+          selectField(roomTypeProxy(room), 'userType', USER_ROOM_TYPES, {
             label: 'Soort',
-            hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in.',
+            hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in. '
+              + 'De onderverdeling naar grootte of raam is een voorschrift, geen keuze: die leidt Veonin af '
+              + 'uit het vloeroppervlak en de buitenluchtopening hieronder.',
             onChange: () => { prefillTemp(project, room); redraw(); },
           }),
+          roomTypeNote(room),
           storeyField(project, room, redraw),
           numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }),
           numberField(room, 'height', { label: 'Hoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }),

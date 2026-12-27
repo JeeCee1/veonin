@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.44.0
+/* Veonin — js/design-view.js — v0.86.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -20,6 +20,7 @@
  */
 
 import { t } from './text-nl.js';
+import { button } from './form.js';
 import { supplyStudy, withChanges, designSpread } from './design-study.js';
 
 function num(v, decimals = 0) {
@@ -86,9 +87,21 @@ function groupTable(study) {
   if (study.groups == null) return null;
   return el('table', { class: 'vv-table vd-groups' }, [
     el('thead', {}, [el('tr', {}, [
+      /**
+       * "Nu" was wrong, not merely terse. The column holds the emitter's
+       * NOMINAL rating — its nameplate figure at the condition it was tested
+       * on, usually 75/65/20 — and beside a column headed "Bij ontwerp" it
+       * read as "what it gives now, which will drop". A radiator showing
+       * 1500 W next to 729 W is not losing anything; 1500 is the catalogue
+       * number and 729 is what that same radiator does at 45/35.
+       *
+       * Renaming it is half the fix. The other half is the legend below the
+       * table: the columns are not all in the same unit, which a reader has
+       * no way of knowing from the headings alone.
+       */
       el('th', { class: 'vv-rowhead', text: 'Groep' }),
       el('th', { text: 'Vraag' }),
-      el('th', { text: 'Nu' }),
+      el('th', { text: 'Nominaal' }),
       el('th', { text: 'Nodig' }),
       el('th', { text: 'Bij ontwerp' }),
       el('th', { text: 'Voorstel' }),
@@ -115,6 +128,32 @@ function groupTable(study) {
 }
 
 /**
+ * What the columns mean, under the table where they are read.
+ *
+ * Written out because three of the six are easy to misread and two are in a
+ * different unit from the rest. A legend that merely repeats the headings
+ * would be decoration; this one says what each figure is measured at, which
+ * is the part that decides whether a reader believes the row.
+ */
+function tableLegend(study) {
+  const rows = [
+    ['Vraag', 'Het warmteverlies van de ruimten die deze groep bedient, in W.'],
+    ['Nominaal', 'De plaatjewaarde van het afgifte-element, bij de conditie waarop het beproefd is \u2014 meestal 75/65/20. Niet wat het nu levert.'],
+    ['Nodig', 'De aanvoertemperatuur die deze groep nodig heeft om de vraag te halen, in \u00b0C. Dit is de kolom die de laagst haalbare aanvoer bepaalt: de hoogste waarde erin is maatgevend.'],
+    ['Bij ontwerp', `Wat hetzelfde element levert bij de aanvoer en spreiding die hierboven staan ingesteld${study?.spread == null ? '' : ` (spreiding ${study.spread} K)`}, in W. Lager dan nominaal, want de aanvoer is lager dan de testconditie.`],
+    ['Voorstel', 'De nominale maat die w\u00e9l zou volstaan, met de factor erbij. Alleen ingevuld waar de groep tekortkomt.'],
+    ['maatgevend', 'De groep die de laagst haalbare aanvoer van het hele huis bepaalt. Die \u00e9\u00e9n groep aanpakken verlaagt de aanvoer; de rest aanpakken niet.'],
+  ];
+  return el('details', { class: 'vd-legend' }, [
+    el('summary', { text: 'Wat betekenen de kolommen?' }),
+    el('dl', {}, rows.flatMap(([term, body]) => [
+      el('dt', { text: term }),
+      el('dd', { text: body }),
+    ])),
+  ]);
+}
+
+/**
  * Mount the working view.
  *
  * `project` is never mutated: every change produces a copy through
@@ -137,7 +176,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
       design: { supplyDesign: state.supply, returnDesign: state.supply - state.spread },
     });
     const study = supplyStudy(trial, { spread: state.spread });
-    output.replaceChildren(...[headline(study), groupTable(study)].filter(Boolean));
+    output.replaceChildren(...[headline(study), groupTable(study), tableLegend(study)].filter(Boolean));
     if (onChange) onChange(study, trial);
     return study;
   }
@@ -145,10 +184,36 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   const supplyField = field('vd-supply', 'Aanvoer', state.supply ?? 45, { step: '1', min: '20', max: '90', unit: '°C' });
   const spreadField = field('vd-spread', 'Spreiding', state.spread ?? 10, { step: '1', min: '2', max: '30', unit: 'K' });
 
+  /**
+   * Says what these two controls are, because they look exactly like the two
+   * on the Project tab and are not the same thing.
+   *
+   * Jeroen read them as a duplicate and asked which one should go. Neither:
+   * the Project tab holds the DECISION, which is saved and which the report
+   * is written from, and these are a scratchpad that is thrown away. The
+   * resemblance was the whole problem, so the difference is now written down
+   * and the way back is a button instead of retyping the number in the other
+   * tab and hoping it matches.
+   */
+  const adopt = button('Neem over in het project', () => {
+    project.design.supplyDesign = state.supply;
+    project.design.returnDesign = state.supply - state.spread;
+    adoptNote.textContent = `Overgenomen: ${state.supply} / ${state.supply - state.spread} °C staat nu op het tabblad Project.`;
+    if (onChange) onChange(null, project);
+  });
+  const adoptNote = el('span', { class: 'vd-adopt-note', role: 'status', 'aria-live': 'polite' });
+
+  const projectSupply = project.design?.supplyDesign ?? null;
+  const projectReturn = project.design?.returnDesign ?? null;
+
   const controls = el('div', { class: 'vd-controls' }, [supplyField, spreadField]);
   root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Verander het ontwerp en zie wat het kost. Dit is geen rapport: hier wordt nog besloten.' }),
+    el('p', { class: 'vn-hint', text: projectSupply == null
+      ? 'Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Op het tabblad Project staat nog geen ontwerpaanvoer.'
+      : `Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Het project staat op ${num(projectSupply, 1)} / ${num(projectReturn, 1)} °C \u2014 dat is wat het rapport gebruikt. Pas als je hieronder overneemt, verandert dat.` }),
     controls,
+    el('div', { class: 'vd-adopt' }, [adopt, adoptNote]),
     output,
   );
 

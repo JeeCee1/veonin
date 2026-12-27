@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.73.0
+// Veonin — js/text-nl.js — v0.75.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -824,6 +824,21 @@ const T = {
     `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m; ${nf(p.needed)} zou volstaan. Meer kringen is geen bezwaar, alleen meer buis en meer aansluitingen`,
   'circuit.adequate': (p) =>
     `${nf(p.circuits)} kringen van ongeveer ${nf(p.perCircuit)} m, binnen de grens van ${nf(p.maxLength)} m`,
+
+  // reading a PDF, and a DanBasic printout in particular
+  'pdf.libraryUnavailable': () => 'de PDF-lezer kon niet geladen worden; controleer de internetverbinding',
+  'pdf.unreadable': () => 'dit bestand is niet als PDF te openen',
+  'pdf.tooManyPages': (p) => `alleen de eerste ${nf(p.read)} van ${nf(p.total)} pagina's zijn gelezen`,
+  'pdf.noTextLayer': (p) =>
+    `deze PDF van ${nf(p.pages)} pagina's bevat geen tekstlaag, alleen beeld. Waarschijnlijk een scan; daar valt niets uit te lezen zonder OCR`,
+  'pdf.noVectorContent': (p) => `op pagina ${nf(p.page)} staan geen getekende lijnen`,
+  'danbasic.notADanBasicPrintout': () =>
+    'dit lijkt geen DanBasic-afdruk: geen van de bekende paginakoppen is gevonden',
+  'danbasic.pageMissing': (p) => `de pagina \u201c${p.kind}\u201d zit niet in deze afdruk`,
+  'danbasic.fromPrintout': (p) =>
+    `${nf(p.rooms)} ruimten, ${nf(p.radiators)} radiatoren en ${nf(p.valves)} ventielen overgenomen uit een DanBasic-afdruk. Dat is een \u00e1fdruk, geen projectbestand: controleer de waarden voordat je erop ontwerpt`,
+  'danbasic.whatItCannotCarry': () =>
+    'een afdruk draagt geen leidinglengtes, geen verdelerstructuur, geen n50 of afscherming, geen constructieopbouw achter de U-waarden en geen ontwerpbuitentemperatuur. Die velden blijven leeg en moet je zelf aanvullen',
 
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',

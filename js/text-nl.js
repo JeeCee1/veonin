@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.88.0
+// Veonin — js/text-nl.js — v0.89.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -990,6 +990,12 @@ const T = {
     `dit project bewaart nog n\u2085\u2080 = ${nf(p.n50)} 1/h. EN 12831-1:2017 rekent niet meer met een luchtwisseling op het volume maar met de doorlatendheid van de schil q_env,50 in m\u00b3/(m\u00b2\u00b7h). Die twee zijn op een ander oppervlak genormeerd, dus omrekenen zou een factor nodig hebben die alleen voor dit huis geldt \u2014 vul q_env,50 opnieuw in`,
   'vent.factorsNotFromB8': () =>
     'de structuur van de infiltratie volgt EN 12831-1:2017, maar de beschuttings- en hoogtefactor niet: die horen in deze editie uit tabel B.8 te komen en die heb ik niet. De ingevulde waarden komen vermoedelijk uit de oude tabellen D.8 en D.9, die bij de vervangen formule horen \u2014 reken dit dus niet als normconform',
+  'source.secondHandISSOInfiltration': (p) => `infiltratie uit ${p.document}; tweedehands en een editie ouder dan de 51:2023 waar deze app verder naar verwijst`,
+  'vent.nlSystemUnknown': (p) => `het ventilatieconcept "${p.concept}" is niet in een Nederlands systeem A t/m E te plaatsen, dus de ISSO-infiltratietabel is niet te lezen`,
+  'vent.qv10Unknown': () => 'qv;10;kar is niet bekend, en dat is de ingang van de Nederlandse infiltratietabel',
+  'vent.envelopeAreaUnknown': () => 'het schiloppervlak is niet bekend, en de Nederlandse infiltratie wordt daarop gegeven',
+  'vent.nlOutsideTable': (p) => `systeem ${p.system} heeft bij qv;10 = ${nf(p.qv10)} geen tabelwaarde. Dat is een weigering in de bron, geen gat om doorheen te interpoleren \u2014 gebalanceerde ventilatie op een lekke schil valt buiten waar de tabel antwoord op geeft`,
+  'vent.nlInfiltrationZero': (p) => `systeem ${p.system}: een gewone verwarmde ruimte krijgt volgens ISSO 51 geen infiltratie. Dat is geen klein getal maar nul \u2014 die lucht is de ventilatielucht en die staat al in de aparte ventilatiepost`,
   'vent.permeabilityTooHigh': (p) => `q_env,50 = ${nf(p.qEnv50)} m\u00b3/(m\u00b2\u00b7h) ligt boven de grens van ${nf(p.limit)} die Veonin aanhoudt; bij zo'n lekke schil zegt een ontwerplast weinig meer`,
   'vent.envelopeAreaMissing': (p) => `ruimte ${p.room}: van ${p.elements} is het oppervlak niet bekend, dus het schiloppervlak klopt niet`,
   'need.atdFlow': (p) => `ruimte ${p.room}: het debiet door ventilatieroosters in de gevel is niet ingevuld. Vul 0 in als er geen roosters zijn \u2014 een leeg veld wordt niet als nul gelezen`,

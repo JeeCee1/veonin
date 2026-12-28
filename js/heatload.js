@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.88.0
+/* Veonin — js/heatload.js — v0.89.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
-import { N_MIN, roomVolume, hygienicFlow } from './project.js';
+import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY } from './project.js';
 
 /** ρ·c of air, Wh/(m³·K). The one constant in the ventilation term. */
 export const AIR_HEAT_CAPACITY = 0.34;
@@ -205,7 +205,7 @@ export function envelopeArea(room) {
  *   V̇_min = n_min · V
  *   V̇     = max(V̇_inf, V̇_min)
  */
-export function ventilationFlow(room, { airtightness, shielding, heightCorrection, country = null, facadeVents = null }) {
+export function ventilationFlow(room, { airtightness, shielding, heightCorrection, country = null, facadeVents = null, ventilationConcept = null }) {
   const findings = [];
   const who = room.name ?? room.id;
   const volume = roomVolume(room);
@@ -274,6 +274,51 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
     // rule is a flow and dividing by volume would invent a rate.
     nMin = got.rate ?? null;
     notes = got.findings;
+  }
+
+  /**
+   * INFILTRATION IS A NATIONAL RULE TOO, and this was the last place where
+   * one country's method was applied to both.
+   *
+   * ISSO 51 does not derive infiltration from the envelope's permeability;
+   * it reads a design flow from a table, and for systems A, B and C an
+   * ordinary heated room gets zero. So the Dutch branch does not run the
+   * European formula with Dutch numbers — it does not run that formula at
+   * all. See NL_INFILTRATION.
+   */
+  if (country === COUNTRY.NL) {
+    const nl = nlInfiltrationFlow({
+      qv10: airtightness.qv10 ?? NL_AIRTIGHTNESS.balancedVentilation,
+      concept: ventilationConcept,
+      envelopeArea: envelope.area,
+    });
+    if (nl.flowM3H == null) return { flow: null, findings: [...findings, ...nl.findings], basis: [] };
+    /**
+     * No contest to resolve on this path, unlike the European one. ISSO
+     * assigns the infiltration to the load and the ventilation air to a post
+     * of its own, so hygienic is 0 here by construction and the max is a
+     * guard rather than a choice. The term in the load is the infiltration,
+     * and that is what the result says governed it — reporting "hygienic"
+     * because two zeroes compare equal would be noise dressed as a finding.
+     */
+    const flowNL = Math.max(nl.flowM3H, hygienic);
+    return {
+      flow: flowNL,
+      infiltration: nl.flowM3H,
+      hygienic,
+      nMin,
+      governedBy: 'infiltration',
+      findings: [],
+      basis: basisOf([
+        ['qv;10', airtightness.provenance ?? PROVENANCE.MANUAL],
+        ['A_env', PROVENANCE.COMPUTED],
+        ['n_min', usedOverride ? PROVENANCE.MANUAL : PROVENANCE.GENERIC],
+      ]),
+      // Same contract as the European branch: the caveats about where the
+      // numbers came from ride in notes, not findings, so the report can
+      // show them beside the room instead of as blockers.
+      notes: [...notes, ...nl.findings],
+    };
   }
 
   /**

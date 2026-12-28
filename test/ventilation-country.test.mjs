@@ -20,7 +20,7 @@
 
 import {
   N_MIN, NL_VENTILATION_CAPACITY, DM3S_TO_M3H, COUNTRY,
-  hygienicFlow, createRoom, createProject,
+  hygienicFlow, createRoom, createProject, VENTILATION_CONCEPT, nlInfiltrationFlow,
 } from '../js/project.js';
 import { ventilationFlow, buildingHeatLoad } from '../js/heatload.js';
 import { KNOWN_CODES } from '../js/text-nl.js';
@@ -108,9 +108,43 @@ console.log('\nno country, no rule — it is never guessed');
     has(hygienicFlow(createRoom({ id: 'y', name: 'Y', type: 'living', height: 2.5 }), { country: COUNTRY.NL }), 'need.roomArea'));
 }
 
+console.log('\nDutch infiltration is a lookup, and for systems A/B/C it is zero');
+{
+  const area = 100;
+  const c = nlInfiltrationFlow({ qv10: 0.625, concept: VENTILATION_CONCEPT.EXHAUST, envelopeArea: area });
+  check('system C gives no infiltration to a heated room', c.flowM3H === 0, String(c.flowM3H));
+  check('...and says so rather than passing a silent zero',
+    c.findings.some((f) => f.code === 'vent.nlInfiltrationZero'));
+  check('...carrying that it is second-hand and an edition behind',
+    c.findings.some((f) => f.code === 'source.secondHandISSOInfiltration'));
+
+  const a = nlInfiltrationFlow({ qv10: 2.0, concept: VENTILATION_CONCEPT.NATURAL, envelopeArea: area });
+  check('system A is zero at every column, not just the tight ones', a.flowM3H === 0);
+
+  // D interpolates between 10 at qv;10 0,3 and 12 at 0,5, so 0,4 gives 11.
+  // 11e-5 m³/(s·m²) × 100 m² × 3600 s = 39,6 m³/h.
+  const d = nlInfiltrationFlow({ qv10: 0.4, concept: VENTILATION_CONCEPT.BALANCED, envelopeArea: area });
+  check('balanced ventilation does get infiltration, interpolated',
+    Math.abs(d.flowM3H - 39.6) < 1e-9, String(d.flowM3H));
+
+  // The source stops answering for D past 0,5. That is a refusal, and
+  // carrying the last value forward would invent an answer it declined to
+  // give — the same mistake as reading a blank field as nought.
+  const far = nlInfiltrationFlow({ qv10: 1.5, concept: VENTILATION_CONCEPT.BALANCED, envelopeArea: area });
+  check('past the last column D answers for, it refuses instead of holding',
+    far.flowM3H === null && far.findings.some((f) => f.code === 'vent.nlOutsideTable'));
+
+  const noSystem = nlInfiltrationFlow({ qv10: 0.5, concept: null, envelopeArea: area });
+  check('without a ventilation system the table cannot be read at all',
+    noSystem.flowM3H === null && noSystem.findings.some((f) => f.code === 'vent.nlSystemUnknown'));
+}
+
 console.log('\nthe heat load uses the country, and an override still wins');
 {
-  const design = { airtightness: { qEnv50: 2.5 }, shielding: 0.03, heightCorrection: 1, facadeVents: false };
+  // The Dutch infiltration is a table keyed on the ventilation system, so a
+  // project without one is refused rather than guessed at. System C.
+  const design = { airtightness: { qEnv50: 2.5 }, shielding: 0.03, heightCorrection: 1, facadeVents: false,
+    ventilationConcept: VENTILATION_CONCEPT.EXHAUST };
   const deFlow = ventilationFlow(bath, { ...design, country: COUNTRY.DE });
   const nlFlow = ventilationFlow(bath, { ...design, country: COUNTRY.NL });
   check('the same room gives different flows per country', deFlow.flow !== nlFlow.flow);
@@ -125,7 +159,13 @@ console.log('\nthe heat load uses the country, and an override still wins');
   overridden.ventilation.airChangeOverride = 2.0;
   const own = ventilationFlow(overridden, { ...design, country: COUNTRY.NL });
   check('an override replaces the national rule', near(own.hygienic, 2.0 * 7.5 * 2.5));
-  check('and carries no national caveat', own.notes.length === 0);
+  // The override replaces the national HYGIENIC rule, so that caveat goes.
+  // The infiltration caveat stays, because infiltration is still read from
+  // the ISSO table — an entered air change rate says nothing about leakage.
+  check('the national hygienic caveat goes with it',
+    !own.notes.some((n) => n.code === 'vent.nlCapacityNotInLoad'));
+  check('...but the infiltration source caveat stays, since that is still national',
+    own.notes.some((n) => n.code === 'source.secondHandISSOInfiltration'));
 
   // The country must actually reach heatload from the project.
   const project = createProject({ name: 'T', country: COUNTRY.NL });

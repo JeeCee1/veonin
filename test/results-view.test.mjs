@@ -114,11 +114,12 @@ console.log('\nthe strip agrees with the report it was given');
   check('the strip renders five stats', root.children.length === 5, `${root.children.length}`);
   // The example house is Dutch and was ventilated by German minima until
   // v0.82.0; 3.538 was that reading, 5.128 is the Dutch one. 2.162 held
-  // until v0.88.0 moved infiltration onto the envelope area: the eight
-  // groups now sum to 448+178+143+116+229+191+163+487 = 1.955 W, which the
-  // strip rounds to 1.956. The separator is what this line is really about.
+  // until v0.88.0 moved infiltration onto the envelope area (1.956), and
+  // v0.89.0 took it to zero for this Dutch system-C house, leaving 1.760 —
+  // transmission and reheat only. The separator is what this line is really
+  // about, so it accepts either spelling of whatever the figure is.
   check('the total appears with a Dutch thousands separator',
-    root.textContent.includes('1.956') || root.textContent.includes('1956'), root.textContent.slice(0, 80));
+    root.textContent.includes('1.760') || root.textContent.includes('1760'), root.textContent.slice(0, 80));
 }
 
 console.log('\nevery field the view reads exists on the report');

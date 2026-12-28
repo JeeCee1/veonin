@@ -127,18 +127,28 @@ console.log('\nreplacing the wrong radiator changes nothing');
     right.binding.group === binding && near(right.binding.requiredSupply, 45, 1e-3),
     `${right.binding.group} at ${right.binding.requiredSupply.toFixed(2)}`);
   /**
-   * 1.8, not 1.3. Under the Dutch load this living room dominates so heavily
-   * that a 30 % oversize still leaves it the tightest group — it merely gains
-   * margin, dropping the house figure from 45 to 41.3 while staying binding.
-   * The constraint moves to the attic at 1.8. Which is itself the lesson: how
-   * far past the number you have to go before someone else becomes the
-   * problem depends on the house, not on a round figure.
+   * The constraint does move to another group if you oversize far enough —
+   * but HOW far is a property of the house, not a number worth writing down.
+   *
+   * This line has now been recalibrated twice: 1.3 was too small once the
+   * Dutch load changed, then 1.8 was too small once v0.89.0 took the Dutch
+   * infiltration to zero. Both times the study was right and the constant
+   * was stale, which is the signature of a test pinned to a fixture. So it
+   * searches for the handoff instead of asserting where it is, and the
+   * claim becomes the one actually worth making: a handoff exists, and it
+   * costs real oversizing to reach.
    */
-  const generous = supplyStudy(withChanges(p, {
-    emitters: { [idOf(binding)]: { watts: before.binding.requiredNominal * 1.8 } },
-  }));
-  check('...while sizing past it hands the constraint to someone else',
-    generous.binding.group !== binding, generous.binding.group);
+  let handoff = null;
+  for (let factor = 1.1; factor <= 6.0 && handoff == null; factor += 0.1) {
+    const tried = supplyStudy(withChanges(p, {
+      emitters: { [idOf(binding)]: { watts: before.binding.requiredNominal * factor } },
+    }));
+    if (tried.binding.group !== binding) handoff = { factor, group: tried.binding.group };
+  }
+  check('...while sizing far enough past it hands the constraint to someone else',
+    handoff != null, handoff ? `${handoff.group} at ${handoff.factor.toFixed(1)}x` : 'never within 6x');
+  check('...and it takes real oversizing, not a rounding error',
+    handoff != null && handoff.factor > 1.2, handoff ? handoff.factor.toFixed(1) : '-');
 }
 
 console.log('\nwithChanges does not mutate the project it was given');

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.88.0
+/* Veonin — js/project.js — v0.89.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -193,6 +193,117 @@ export const Q_ENV_50_LIMIT = 9.0;
  * `threshold` is the value ISSO's own method branches on: below or at 2.0 the
  * infiltration is determined one way, above it another.
  */
+/**
+ * Dutch infiltration: a LOOKUP, not the European formula.
+ *
+ * THE FIFTH TIME THE SAME TRAP HAS BEEN SET HERE
+ *
+ * EN 12831-1 derives infiltration from the envelope's permeability. ISSO 51
+ * does not derive it at all — it reads a design flow out of a table, keyed
+ * on the ventilation system and the air-tightness qv;10;kar, per m² of
+ * external surface. Another quantity reached another way, like the thermal
+ * bridges, the hygienic flow, the two era tables and the 2003 formula.
+ *
+ * And the entry that matters most is a zero. For systems A, B and C an
+ * ordinary heated room gets NO infiltration. Not a small number: none. The
+ * air coming through those cracks is the ventilation air, and ISSO has
+ * already counted it in the separate ventilation post, so counting it here
+ * as well would be the double-count this project keeps finding.
+ *
+ * System D has no entry above qv;10 = 0,5. That is a refusal in the source,
+ * not a gap to interpolate across: balanced ventilation on a leaky envelope
+ * is outside what the table will answer for.
+ *
+ * SECOND-HAND, AND AN EDITION BEHIND
+ *
+ * Taken from Vabi Elements' published help, table 4.4, which cites ISSO 51
+ * (2017) §4.7.1. The 2023 edition this app otherwise refers to is not held
+ * and may differ. Both facts travel with every result.
+ */
+export const NL_INFILTRATION = Object.freeze({
+  country: COUNTRY.NL,
+  source: {
+    provenance: PROVENANCE.GENERIC,
+    document: 'ISSO 51:2017 §4.7.1, tabel 4.4 — niet in bezit; overgenomen uit de online help van Vabi Elements',
+    supersededBy: 'ISSO 51:2023',
+    noteCode: 'source.secondHandISSOInfiltration',
+  },
+  unit: 'm3/(s.m2 schil)',
+  scale: 1e-5,
+  /** The qv;10;kar columns, in dm³/(s·m² Ag). */
+  qv10: Object.freeze([0.3, 0.5, 1.0, 1.5, 2.0]),
+  /** null means the source declines to answer, never "interpolate on". */
+  heatedRoom: Object.freeze({
+    A: Object.freeze([0, 0, 0, 0, 0]),
+    B: Object.freeze([0, 0, 0, 0, 0]),
+    C: Object.freeze([0, 0, 0, 0, 0]),
+    D: Object.freeze([10, 12, null, null, null]),
+  }),
+  unheatedNoFacadeVent: Object.freeze([8, 10, 17, 26, 39]),
+});
+
+/** Veonin's ventilation concepts in the Dutch system letters. */
+export const NL_SYSTEM_FOR_CONCEPT = Object.freeze({
+  [VENTILATION_CONCEPT.NATURAL]: 'A',
+  [VENTILATION_CONCEPT.EXHAUST]: 'C',
+  [VENTILATION_CONCEPT.BALANCED]: 'D',
+  [VENTILATION_CONCEPT.BALANCED_HR]: 'D',
+});
+
+/**
+ * The Dutch design infiltration for one room, in m³/h, or nothing.
+ *
+ * Interpolates linearly between columns, which the source permits, but
+ * never past the last column it answers for and never across a null.
+ */
+export function nlInfiltrationFlow({ qv10, concept, envelopeArea }) {
+  const findings = [{
+    code: NL_INFILTRATION.source.noteCode,
+    severity: SEVERITY.INFORMATIONAL,
+    params: { document: NL_INFILTRATION.source.document },
+  }];
+  const system = NL_SYSTEM_FOR_CONCEPT[concept] ?? null;
+  if (system == null) {
+    findings.push({ code: 'vent.nlSystemUnknown', severity: SEVERITY.NOT_PERMITTED, params: { concept } });
+    return { flowM3H: null, findings };
+  }
+  if (qv10 == null) {
+    findings.push({ code: 'vent.qv10Unknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
+    return { flowM3H: null, findings };
+  }
+  if (envelopeArea == null) {
+    findings.push({ code: 'vent.envelopeAreaUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
+    return { flowM3H: null, findings };
+  }
+  const xs = NL_INFILTRATION.qv10;
+  const ys = NL_INFILTRATION.heatedRoom[system];
+  const x = Math.min(Math.max(qv10, xs[0]), xs[xs.length - 1]);
+  let value = null;
+  for (let i = 0; i < xs.length - 1; i += 1) {
+    if (x < xs[i] || x > xs[i + 1]) continue;
+    const a = ys[i];
+    const b = ys[i + 1];
+    if (a == null || b == null) break;      // a null is a refusal, not a gap
+    const t = xs[i + 1] === xs[i] ? 0 : (x - xs[i]) / (xs[i + 1] - xs[i]);
+    value = a + t * (b - a);
+    break;
+  }
+  if (value == null && x <= xs[0] && ys[0] != null) value = ys[0];
+  if (value == null) {
+    findings.push({
+      code: 'vent.nlOutsideTable',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { system, qv10 },
+    });
+    return { flowM3H: null, findings };
+  }
+  const flowM3H = value * NL_INFILTRATION.scale * envelopeArea * 3600;
+  if (value === 0) {
+    findings.push({ code: 'vent.nlInfiltrationZero', severity: SEVERITY.INFORMATIONAL, params: { system } });
+  }
+  return { flowM3H, value, findings };
+}
+
 export const NL_AIRTIGHTNESS = Object.freeze({
   country: COUNTRY.NL,
   source: {

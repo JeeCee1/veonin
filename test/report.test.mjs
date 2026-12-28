@@ -216,9 +216,19 @@ console.log('\na complete project produces a complete report');
    * normalised on different things, so there is no factor between them that
    * holds for another house.
    */
-  const infiltrationM3H = (2.0 * 10 + 0) * 0.03 * 1.0;
+  /**
+   * And a fourth: this project is DUTCH, and v0.89.0 stopped running the
+   * European infiltration formula on Dutch rooms. ISSO 51 reads infiltration
+   * from a table instead, and for ventilation systems A, B and C an ordinary
+   * heated room gets zero — the air through those cracks is the ventilation
+   * air, already counted in the separate post.
+   *
+   * The project's concept is NATURAL, which is system A. So the room load is
+   * its transmission and nothing else: 10 m² × (0,40 + 0,10) × 30 = 150 W.
+   */
+  const infiltrationM3H = 0;
   const roomW = 150 + 0.34 * infiltrationM3H * 30;
-  check('the building load is 312,24 W over two Dutch rooms',
+  check('the building load is 300 W over two Dutch rooms, transmission alone',
     near(r.heatLoad.watts, 2 * roomW, 1e-9), String(r.heatLoad.watts));
   check('...with the ventilation air as a separate post, not summed in',
     r.heatLoad.rooms[0].ventilationAirHeating > 0);

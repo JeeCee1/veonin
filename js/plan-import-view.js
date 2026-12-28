@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.137.0
+/* Veonin — js/plan-import-view.js — v0.139.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -168,6 +168,50 @@ export function matchRooms(project, storeyId, rooms, names = {}) {
   return out;
 }
 
+/** Which recognised rooms go to which target together: Map(target -> rooms). */
+function bundlesOf(rooms, targets) {
+  const target = (r, seen = []) => {
+    const to = targets[r.id] ?? 'new';
+    if (!to.startsWith('with:')) return to === 'new' ? `new:${r.id}` : to;
+    const other = rooms.find((x) => String(x.id) === to.slice(5));
+    // Two that point at each other are simply one new room.
+    return !other || seen.includes(other.id) ? `new:${r.id}` : target(other, [...seen, r.id]);
+  };
+  const bundles = new Map();
+  for (const r of rooms) {
+    const to = target(r);
+    if (to !== 'skip') bundles.set(to, [...(bundles.get(to) ?? []), r]);
+  }
+  return bundles;
+}
+
+/** Place and size of a room made of these recognised ones, as a room has it. */
+function placeOf(parts, right, back) {
+  const at = (v, by) => Number((v + (by ?? 0)).toFixed(2));
+  const [first, ...more] = parts.flatMap((r) => r.rects).sort((a, b) => b.width * b.length - a.width * a.length);
+  return {
+    planX: at(first.x, right), planY: at(first.y, back), planWidth: first.width, planLength: first.length,
+    planParts: more.map((q) => ({ x: at(q.x, right), y: at(q.y, back), width: q.width, length: q.length })),
+  };
+}
+/** The same of a room as it is now; null while it is not drawn. */
+export const drawnAs = (room) => (planRoomOf(room) == null ? null
+  : { planX: room.planX, planY: room.planY, planWidth: room.planWidth, planLength: room.planLength, planParts: (room.planParts ?? []).map(({ x, y, width, length }) => ({ x, y, width, length })) });
+const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Rooms whose place or size would be lost by taking this plan over: drawn, not
+ * as this plan left them (`left`, per room id), and not the same as they get.
+ */
+export function overwrites(project, rooms, { targets = {}, left = {}, right = 0, back = 0 } = {}) {
+  return [...bundlesOf(rooms, targets)].flatMap(([to, parts]) => {
+    const room = to.startsWith('room:') ? allRooms(project).find((r) => r.id === to.slice(5)) : null;
+    const now = room ? drawnAs(room) : null;
+    const next = placeOf(parts, right, back);
+    return !now || alike(now, left?.[room.id]) || alike(now, next) ? [] : [{ room, now, next }];
+  });
+}
+
 /**
  * Put the recognised rooms in the project. Returns the storey they are on and
  * which room each recognised one became.
@@ -187,21 +231,9 @@ export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}
     storey = createStorey({ id: `s${n}`, name: `Verdieping ${project.storeys.length + 1}` });
     project.storeys.push(storey);
   }
-  const target = (r, seen = []) => {
-    const to = targets[r.id] ?? 'new';
-    if (!to.startsWith('with:')) return to === 'new' ? `new:${r.id}` : to;
-    const other = rooms.find((x) => String(x.id) === to.slice(5));
-    // Two that point at each other are simply one new room.
-    return !other || seen.includes(other.id) ? `new:${r.id}` : target(other, [...seen, r.id]);
-  };
-  const bundles = new Map();
-  for (const r of rooms) {
-    const to = target(r);
-    if (to !== 'skip') bundles.set(to, [...(bundles.get(to) ?? []), r]);
-  }
+  const bundles = bundlesOf(rooms, targets);
   const taken = new Set(allRooms(project).map((r) => r.id));
   let n = 1;
-  const at = (v, by) => Number((v + (by ?? 0)).toFixed(2));
   const became = new Map();
   for (const [to, parts] of bundles) {
     let room = to.startsWith('room:') ? allRooms(project).find((r) => r.id === to.slice(5)) : null;
@@ -214,9 +246,7 @@ export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}
     }
     room.storeyId = storey.id;
     for (const r of parts) became.set(r.id, room.id);
-    const [first, ...more] = parts.flatMap((r) => r.rects).sort((a, b) => b.width * b.length - a.width * a.length);
-    Object.assign(room, { planX: at(first.x, right), planY: at(first.y, back), planWidth: first.width, planLength: first.length });
-    room.planParts = more.map((q) => ({ x: at(q.x, right), y: at(q.y, back), width: q.width, length: q.length }));
+    Object.assign(room, placeOf(parts, right, back));
     // The height on the drawing, unless one was entered or the storey says it.
     const high = heights[(parts.find((r) => heights[r.id] > 0) ?? parts[0]).id];
     if (high > 0 && room.height == null && high !== storey.height) room.height = high;
@@ -475,11 +505,13 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         // instead of adding them a second time.
         metres.forEach((r, i) => { if (became.has(r.id)) picked[i].to = `room:${became.get(r.id)}`; });
         state.storey = storey.id;
+        work.left = Object.fromEntries([...new Set(became.values())].map((id) => [id, drawnAs(allRooms(project).find((r) => r.id === id))]));
         work.done = takenAs(work);
         drawShelf();
         draw();
         if (onAdded) onAdded(storey);
       });
+      const loses = el('div', { role: 'alert' });
       const tally = el('p', { class: 'vf-hint' });
       const differs = el('p', { class: 'vf-hint' });
       /** Everything that follows from the size typed, without a rebuild. */
@@ -501,6 +533,15 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         const off = said && state.value > 0 ? Math.abs(state.value / said - 1) : 0;
         differs.textContent = off > 0.03 ? `De maten op de tekening geven hier ${showNumber(said)} ${state.what === 'area' ? 'm²' : 'm'}. Jouw maat telt.` : '';
         add.disabled = metres == null;
+        const lost = metres == null ? [] : overwrites(project, metres, { targets: Object.fromEntries(metres.map((r, i) => [r.id, to[i].to])), left: work.left, right: state.right, back: state.back });
+        const measure = (g) => `${showNumber(g.planWidth)} × ${showNumber(g.planLength)} m${g.planParts.length ? `, ${g.planParts.length + 1} delen` : ''}`;
+        const said_ = ({ room, now: a, next: b }) => `${room.name ?? room.id}: ${measure(a) === measure(b) ? `blijft ${measure(a)}, maar komt op een andere plaats` : `${measure(a)} wordt ${measure(b)}`}`;
+        loses.replaceChildren(...(lost.length ? [
+          el('p', { class: 'vf-hint vf-warn', text: `Let op: ${lost.length === 1 ? 'deze ruimte heeft' : 'deze ruimten hebben'} bij Ruimten andere maten dan deze plattegrond. Overnemen overschrijft ${lost.length === 1 ? 'die' : 'ze'}.` }),
+          el('ul', { class: 'vf-hint vf-warn' }, lost.map((x) => el('li', { text: said_(x) }))),
+          el('p', { class: 'vf-hint', text: 'Wil je een ruimte houden zoals hij is, kies dan hierboven Niet overnemen bij dat nummer.' }),
+        ] : []));
+        add.textContent = lost.length ? 'Toch overnemen' : 'Overnemen in het project';
         save();
       };
       refresh();
@@ -516,7 +557,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         el('div', { class: 'vf-rowbar' }, [button('Reset', () => { resetPlan(work, fresh()); again(); }), button('Sluiten', close)]),
         el('p', { class: 'vf-hint', text: 'Alles wat je aanpast wordt bewaard. Reset maakt je aanpassingen ongedaan en houdt de plattegrond.' }),
         work.noPicture ? el('p', { class: 'vf-hint vf-warn', text: 'Het plaatje zelf is niet bewaard op dit apparaat. De ruimten en lijnen zijn er nog wel.' }) : null,
-        work.done ? el('p', { class: 'vf-hint', text: 'Deze plattegrond is overgenomen. Pas je hier iets aan, neem hem dan opnieuw over: de ruimten krijgen de nieuwe plaats en maat, en er komt niets dubbel bij. Wat je bij Ruimten zelf aan die maten veranderde, wordt dan overschreven.' }) : null,
+        work.done ? el('p', { class: 'vf-hint', text: 'Deze plattegrond is overgenomen. Pas je hier iets aan, neem hem dan opnieuw over: de ruimten krijgen de nieuwe plaats en maat, en er komt niets dubbel bij. Heb je bij Ruimten zelf maten veranderd, dan staat dat onderaan, voordat je overneemt.' }) : null,
         el('p', { class: 'vf-hint', text: `${plan.rooms.length} ruimten, ${windows} ramen (blauw) en ${doors} buitendeuren (oranje) herkend.` }),
         dragLines(overlay(canvas, plan, now.map((x) => x.to)), { x: 0, y: 0, width: canvas.width, height: canvas.height }, work.base.rooms, lines, {
           text: (line, at) => { const m = metresOf(line, at); return m == null ? '' : `${showNumber(m)} m`; },
@@ -550,8 +591,9 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         windows ? numberField(state, 'windowHeight', { label: 'Hoogte van de ramen', unit: 'm', onChange: save, hint: 'Leeg: ramen niet overnemen. Een ruimte die al ramen heeft houdt die.' }) : null,
         doors ? numberField(state, 'doorHeight', { label: 'Hoogte van de buitendeuren', unit: 'm', onChange: save, hint: 'Leeg: deuren niet overnemen.' }) : null,
         others.length ? el('p', { class: 'vf-hint', text: 'Ligt de hoek linksvoor van deze tekening niet recht boven of onder die van de andere verdiepingen? Geef dan op hoeveel hij verschoven is.' }) : null,
-        others.length ? numberField(state, 'right', { label: 'Verschoven naar rechts', unit: 'm', onChange: save, placeholder: '0' }) : null,
-        others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: save, placeholder: '0' }) : null,
+        others.length ? numberField(state, 'right', { label: 'Verschoven naar rechts', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
+        others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
+        loses,
         add,
       ].filter(Boolean));
     };

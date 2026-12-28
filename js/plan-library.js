@@ -1,4 +1,4 @@
-/* Veonin — js/plan-library.js — v0.137.0
+/* Veonin — js/plan-library.js — v0.139.0
  * The floor plans that were read in, kept with the project.
  *
  * TWO PLACES, ON PURPOSE. What was recognised and everything changed since is
@@ -63,6 +63,8 @@ export function createPlan(project, { name, size, base, written = [], cuts = [],
     id, picture: id, name, size, base, written, read,
     // As found, to go back to.
     found: cuts.map((c) => ({ ...c })), cuts, order: [], picked: {}, state, done: null,
+    // How it last left each room, to see whether someone changed one since.
+    left: {},
   };
   plans.push(plan);
   return plan;

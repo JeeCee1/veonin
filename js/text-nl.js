@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.91.0
+// Veonin — js/text-nl.js — v0.92.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -983,6 +983,15 @@ const T = {
     `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
   'vent.nlCapacityNotDesignFlow': () =>
     'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
+
+  // design outdoor temperature looked up for a postcode
+  'climate.dataNotLoaded': () => 'de klimaatgegevens zijn nog niet geladen',
+  'climate.noStationForCountry': (p) => `er is geen weerstation voor land ${p.country}`,
+  'climate.postcodeUnknown': (p) => `postcode ${p.postcode} is in ${p.country} niet te plaatsen. Sommige postcodes staan in de brongegevens met vermeldingen die over het hele land verspreid liggen; die worden overgeslagen in plaats van tot een gemiddelde gemaakt dat nergens op slaat`,
+  'climate.notTheNormTable': (p) =>
+    `dit is NIET de tabelwaarde van de norm. Het is dezelfde regel toegepast op openbare metingen van 2006 t/m 2025 \u2014 ${p.country === 'DE' ? 'DIN/TS 12831-1:2020' : 'ISSO 51'} gebruikt een eigen referentieperiode, eigen stations en eigen interpolatie. Voor een indiening die om de normwaarde vraagt, is alleen die goed`,
+  'climate.fromStation': (p) => `station ${p.station}, ${nf(p.km)} km, over ${p.window}`,
+  'climate.stationFar': (p) => `het dichtstbijzijnde station is ${p.station} op ${nf(p.km)} km, meer dan ${nf(p.limit)} km. Op die afstand beschrijft het getal ergens anders`,
 
   // design outdoor temperature computed from a measured series
   'climate.seriesTooShort': (p) => `${nf(p.days)} dagen is te weinig om tweedaagse gemiddelden uit te halen`,

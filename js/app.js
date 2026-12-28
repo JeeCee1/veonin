@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.79.0
+/* Veonin — js/app.js — v0.92.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -23,6 +23,7 @@
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
 import { EXAMPLE_VALVES } from './examples.js';
 import { mountTabs } from './tabs.js';
+import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
 import { mountRoomsForm } from './rooms-form.js';
 import { mountGroupsForm } from './groups-form.js';
@@ -261,6 +262,17 @@ function start() {
 
   refreshStrip();
   openMostRecent();
+
+  /**
+   * The climate tables load after the shell, not before it.
+   *
+   * They are 400 kB and only the Ontwerpcondities panel needs them, so
+   * blocking the first paint on them would make every other tab wait for a
+   * feature it does not use. When they land the panel is redrawn; until
+   * then the postcode simply offers nothing, which is what it did for the
+   * app's whole life before this.
+   */
+  loadClimateData().then(() => { if (shell) refreshStrip(); }).catch(() => {});
 }
 
 /**

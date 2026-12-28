@@ -49,7 +49,7 @@ const CARRIES_DUTCH_BY_DESIGN = new Set([
   'demo-project.js', 'examples.js', 'app.js',
   // Views and forms: rendering Dutch IS what they do.
   'results-view.js', 'status-strip.js', 'design-view.js', 'valve-view.js',
-  'tooltip.js', 'tabs.js', 'form.js', 'project-form.js', 'rooms-form.js',
+  'tooltip.js', 'tabs.js', 'usage-view.js', 'form.js', 'project-form.js', 'rooms-form.js',
   'groups-form.js', 'project-bar.js', 'data-view.js',
 ]);
 const calcSrc = MODULES.filter((m) => !CARRIES_DUTCH_BY_DESIGN.has(m)).map(read).join('\n');

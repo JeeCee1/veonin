@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.133.0
+// Veonin — js/text-nl.js — v0.134.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -737,6 +737,21 @@ const T = {
     `het opgegeven debiet van ${nf(p.free)} m\u00b3/h geldt bij n\u00fal tegendruk. Door lamellen heen blijft daar ongeveer ${nf(p.working)} m\u00b3/h van over, ${nf(p.percent)} %. Rekenen met het opgegeven debiet is de makkelijkste manier om een booster te overschatten`,
   'booster.beyondAnchorRange': (p) =>
     `${nf(p.airflow)} m\u00b3/h is ${nf(p.stretch, 1)}x het ankerpunt van ${nf(p.anchor)} m\u00b3/h. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
+  'usage.needAmount': () => 'Vul het verbruik in, dan volgt de vergelijking',
+  'usage.needHotWater': () => 'Vul in hoeveel daarvan voor warm water en koken is, of 0',
+  'usage.hotWaterTooMuch': () => 'Voor warm water en koken staat evenveel of meer dan het hele verbruik',
+  'usage.needScop': () => 'Vul het gemiddelde rendement van de warmtepomp in',
+  'usage.needWeather': () => 'De buitentemperaturen van deze periode ontbreken nog',
+  'usage.weatherGaps': (p) => `Van ${nf(p.missing)} dagen ontbreekt de buitentemperatuur. Kies een periode die iets eerder eindigt`,
+  'usage.tooMild': () => 'Deze periode is te kort of te zacht om er iets uit af te leiden. Neem liefst een heel jaar, of in elk geval een paar wintermaanden',
+  'usage.needTemperatures': () => 'De ruimten hebben nog geen temperatuur en oppervlak, of de ontwerpbuitentemperatuur ontbreekt',
+  'usage.noCalculation': () => 'De berekening is nog niet compleet, dus er is nog niets om mee te vergelijken',
+  'usage.agrees': (p) =>
+    `Dat past bij elkaar: berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. De berekening valt normaal hoger uit, want die houdt alle ruimten dag en nacht op temperatuur`,
+  'usage.calculatedHigh': (p) =>
+    `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Dat is meer dan gewoon. Kijk of de isolatie beter is dan je invulde en of de luchtdichtheid klopt. Stook je een deel van het huis niet of \u2019s nachts lager, dan verklaart dat ook een deel`,
+  'usage.calculatedLow': (p) =>
+    `Berekend is maar ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Waarschijnlijk mist er verlies: een ruimte, een vlak, een te lage U-waarde of te weinig lucht. Een installatie op deze berekening kan te klein uitvallen`,
   'foil.needSize': () => 'Vul de hoogte en lengte van de radiator in, dan volgt wat folie scheelt',
   'foil.needWall': () => 'Kies de muur achter de radiator, dan volgt wat folie scheelt',
   'foil.needWallU': () => 'De muur achter de radiator heeft nog geen U-waarde. Geef hem een constructie, dan volgt wat folie scheelt',

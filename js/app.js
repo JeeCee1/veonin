@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.130.0
+/* Veonin — js/app.js — v0.134.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -29,6 +29,7 @@ import { mountRoomsForm } from './rooms-form.js';
 import { mountGroupsForm } from './groups-form.js';
 import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
+import { mountUsageView } from './usage-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
@@ -219,7 +220,12 @@ function tabs() {
       render: (panel) => mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }),
     },
     { id: 'schema', label: 'Schema', render: (panel) => mountSchemaForm(project, panel, { onChange: changed }) },
-    { id: 'ontwerp', label: 'Ontwerp', render: (panel) => mountDesignView(project, panel) },
+    { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
+      const [design, usage] = [document.createElement('div'), document.createElement('div')];
+      panel.replaceChildren(design, usage);
+      mountDesignView(project, design);
+      mountUsageView(project, usage, { onChange: changed });
+    } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel) },
     /**
      * Importing sits next to the reference material rather than among the

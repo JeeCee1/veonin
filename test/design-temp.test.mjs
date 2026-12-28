@@ -145,5 +145,35 @@ console.log('\ndistance arithmetic');
     Math.abs(distanceKm({ lat: 52, lon: 5 }, { lat: 53, lon: 5 }) - 111.19) < 0.1);
 }
 
+console.log('\na postcode is checked against the country before anything is cut off it');
+{
+  /**
+   * The Dutch branch sliced the first four characters and looked those up,
+   * so a German 12524 became the Dutch PC4 1252 — a real postcode in the
+   * wrong country, answering 5,6 K warmer with no warning at all. The
+   * German direction only looked safe: four digits matched nothing because
+   * German codes have five, so it failed by luck rather than by checking.
+   */
+  const wrong = designTempForPostcode('12524', 'NL', undefined);
+  check('a German postcode is refused under NL instead of being truncated',
+    wrong.temp === null && wrong.findings[0].code === 'climate.postcodeWrongShape',
+    `${wrong.temp} / ${wrong.findings[0]?.code}`);
+  check('and the refusal names the country it does look like',
+    wrong.findings[0].params.otherCountry === 'DE', JSON.stringify(wrong.findings[0].params));
+
+  const right = designTempForPostcode('12524', 'DE', undefined);
+  check('the same code under DE still resolves', right.temp != null, String(right.temp));
+  check('and the two are far enough apart that the old silence mattered',
+    right.temp != null && Math.abs(right.temp - (-7.5)) > 3, String(right.temp));
+
+  check('a Dutch PC4 still works', designTempForPostcode('6852', 'NL', undefined).temp != null);
+  check('a full Dutch postcode with letters still works',
+    designTempForPostcode('6852 AB', 'NL', undefined).temp != null);
+  check('letters alone are refused', designTempForPostcode('abc', 'NL', undefined).temp === null);
+  check('a four-digit code under DE is refused by shape, not by luck',
+    designTempForPostcode('6852', 'DE', undefined).findings[0].code === 'climate.postcodeWrongShape',
+    designTempForPostcode('6852', 'DE', undefined).findings[0].code);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

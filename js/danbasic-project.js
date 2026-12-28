@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.112.0
+ * Veonin — js/danbasic-project.js — v0.113.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -871,4 +871,70 @@ function round(v, places) {
   if (v == null) return null;
   const f = 10 ** places;
   return Math.round(v * f) / f;
+}
+
+/**
+ * WHICH IMPORT NOTES CLOSE THEMSELVES WHEN THE GAP IS FILLED
+ *
+ * An import note is written once, at import, and then never reconsidered:
+ * the panel counted "13 van 13 open" whether or not the user had since
+ * answered every one of them, and only pressing Gelezen moved the number.
+ * Jeroen asked whether it updates. It did not, and a note that states a
+ * gap which no longer exists is worse than no note.
+ *
+ * The notes are two different things wearing one coat:
+ *
+ *  - a gap in the PROJECT, which the user can close by typing something.
+ *    Those are listed here, each against the live code that missingInputs
+ *    stops emitting once the gap is gone, and they disappear by themselves.
+ *
+ *  - a fact about the IMPORT itself -- what a printout cannot carry, what
+ *    was grouped, what the other tool's own numbers disagreed about. There
+ *    is nothing to fill in, so nothing to detect; those stay until read.
+ *
+ * Only clean correspondences are listed. A loose match would close a note
+ * on evidence that does not actually mean the gap is gone, which is the
+ * failure this is meant to fix rather than repeat. Everything absent from
+ * this table is left to Gelezen on purpose.
+ */
+export const IMPORT_NOTE_CLOSED_BY = Object.freeze({
+  'danbasic.roomTypesMissing': 'need.roomType',
+  'danbasic.countryNotInPrintout': 'need.country',
+  'danbasic.roomHeightMissing': 'need.roomVolume',
+});
+
+/**
+ * Notes that close on a condition no single live code expresses.
+ * Kept separate from the code map so that each stays easy to read.
+ */
+export const IMPORT_NOTE_CLOSED_WHEN = Object.freeze({
+  // Every space the printout named now has a temperature, whether it was
+  // computed from the space's own balance or simply typed in.
+  'danbasic.unheatedSpacesFound': (project, { unheatedTemps = null } = {}) => {
+    const spaces = project.unheatedSpaces ?? [];
+    if (!spaces.length) return true;
+    return spaces.every((s) => s.temp != null || (unheatedTemps?.get(s.id)?.temp ?? null) != null);
+  },
+});
+
+/**
+ * Which of a project's import notes are still open.
+ *
+ * liveCodes is what missingInputs currently reports, passed in rather than
+ * recomputed so the panel can do it once for the whole list.
+ */
+export function openImportNotes(project, liveCodes, context = {}) {
+  return (project.importNotes ?? []).filter((n) => {
+    if (n.dismissed) return false;
+    const code = IMPORT_NOTE_CLOSED_BY[n.code];
+    if (code != null) return liveCodes.has(code);
+    const test = IMPORT_NOTE_CLOSED_WHEN[n.code];
+    if (test != null) return !test(project, context);
+    return true;
+  });
+}
+
+/** Whether a note closes on its own, for telling the user which do. */
+export function noteClosesItself(code) {
+  return IMPORT_NOTE_CLOSED_BY[code] != null || IMPORT_NOTE_CLOSED_WHEN[code] != null;
 }

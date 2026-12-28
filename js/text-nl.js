@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.112.0
+// Veonin — js/text-nl.js — v0.113.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1033,6 +1033,8 @@ const T = {
   // design outdoor temperature looked up for a postcode
   'climate.dataNotLoaded': () => 'de klimaatgegevens zijn nog niet geladen',
   'climate.noStationForCountry': (p) => `er is geen weerstation voor land ${p.country}`,
+  'climate.postcodeWrongShape': (p) =>
+    `\u201e${p.postcode}\u201d past niet bij een ${p.country === 'NL' ? 'Nederlandse' : 'Duitse'} postcode: ${p.country === 'NL' ? 'die heeft vier cijfers, eventueel met twee letters erachter' : 'die heeft vijf cijfers'}.${p.otherCountry ? ` Dit is de vorm van een ${p.otherCountry === 'DE' ? 'Duitse' : 'Nederlandse'} postcode \u2014 staat het land hierboven goed? Zonder die controle zou ${p.country === 'NL' ? 'alleen het eerste deel worden opgezocht, en dat is in Nederland óók een bestaande postcode: je kreeg dan een temperatuur van de verkeerde plek zonder dat iets dat meldde' : 'er niets gevonden worden'}.` : ''}`,
   'climate.postcodeUnknown': (p) => `postcode ${p.postcode} is in ${p.country} niet te plaatsen. Sommige postcodes staan in de brongegevens met vermeldingen die over het hele land verspreid liggen; die worden overgeslagen in plaats van tot een gemiddelde gemaakt dat nergens op slaat`,
   'climate.notTheNormTable': (p) =>
     `dit is NIET de tabelwaarde van de norm. Het is dezelfde regel toegepast op openbare metingen van 2006 t/m 2025 \u2014 ${p.country === 'DE' ? 'DIN/TS 12831-1:2020' : 'ISSO 51'} gebruikt een eigen referentieperiode, eigen stations en eigen interpolatie. Voor een indiening die om de normwaarde vraagt, is alleen die goed`,

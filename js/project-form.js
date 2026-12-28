@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.112.0
+/* Veonin — js/project-form.js — v0.113.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -16,6 +16,7 @@
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus } from './form.js';
 import { SEVERITY } from './valves.js';
 import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS } from './project.js';
+import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { missingInputs, neededFields } from './project.js';
@@ -112,22 +113,41 @@ function airtightnessProxy(project) {
 function importNotesPanel(project, redraw) {
   const notes = project.importNotes ?? [];
   if (!notes.length) return [];
-  const open = notes.filter((n) => !n.dismissed);
+  /**
+   * A note that states a gap disappears once the gap is filled, instead of
+   * waiting to be ticked off. The rest are facts about the import itself,
+   * with nothing to fill in, so they stay until read. Computed once for the
+   * whole list rather than per note.
+   */
+  const liveCodes = new Set(missingInputs(project).map((f) => f.code));
+  const open = openImportNotes(project, liveCodes);
   const done = notes.length - open.length;
+  const selfClosing = notes.filter((n) => noteClosesItself(n.code)).length;
 
   const rows = open.map((n) => el('div', { class: 'vn-note' }, [
     el('p', {
       class: `vf-hint${n.severity === SEVERITY.NOT_PERMITTED || n.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
       text: t(n.code, n.params ?? {}),
     }),
-    button('Gelezen', () => { n.dismissed = true; redraw(); }),
-  ]));
+    // A self-closing note needs no button: pressing Gelezen on something
+    // that is about to answer itself invites ticking off a real gap.
+    noteClosesItself(n.code) ? null : button('Gelezen', () => { n.dismissed = true; redraw(); }),
+  ].filter((x) => x != null)));
 
   if (!open.length) {
-    rows.push(el('p', { class: 'vf-hint', text: 'Alle importnotities zijn afgevinkt.' }));
+    rows.push(el('p', { class: 'vf-hint', text: 'Geen openstaande importnotities meer.' }));
   }
-  if (done) {
-    rows.push(button(`Toon de ${done} afgevinkte weer`, () => {
+  if (selfClosing) {
+    rows.push(el('p', {
+      class: 'vf-hint',
+      text: `${selfClosing} van deze notities verdwijnen vanzelf zodra je het ontbrekende invult; de rest gaat over de import zelf en blijft staan tot je ze wegklikt.`,
+    }));
+  }
+  // Only notes actually ticked off can be brought back; one that closed
+  // itself would reappear and vanish again on the next redraw.
+  const dismissed = notes.filter((n) => n.dismissed).length;
+  if (dismissed) {
+    rows.push(button(`Toon de ${dismissed} weggeklikte weer`, () => {
       for (const n of notes) n.dismissed = false;
       redraw();
     }));

@@ -1,4 +1,4 @@
-/* Veonin — js/design-temp.js — v0.112.0
+/* Veonin — js/design-temp.js — v0.113.0
  * A design outdoor temperature for a postcode, from open measurements.
  *
  * WHY THIS EXISTS
@@ -123,9 +123,39 @@ export function designTempForPostcode(postcode, country, data = cache, { window 
   if (data?.codes == null) {
     return { temp: null, findings: [{ code: 'climate.dataNotLoaded', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
-  const key = country === 'NL'
-    ? String(postcode ?? '').replace(/\s+/g, '').slice(0, 4)
-    : String(postcode ?? '').replace(/\s+/g, '');
+  /**
+   * THE SHAPE IS CHECKED BEFORE ANYTHING IS CUT OFF IT
+   *
+   * The Dutch branch used to slice the first four characters and look those
+   * up, which quietly turned a German 12524 into the Dutch PC4 1252 -- a
+   * real postcode, in another country, answering -7,5 C where Berlin is
+   * -13,1 C. No refusal, no warning, 5,6 K out.
+   *
+   * The German direction only looked safe: nothing matched a four-digit
+   * code because German postcodes have five digits, so it failed by luck
+   * rather than by checking. Both are checked now.
+   *
+   * A Dutch postcode is four digits with an optional two letters; a German
+   * one is exactly five digits. Anything else is refused, and where the
+   * entry is plainly the other country's shape the refusal says so, since
+   * picking the wrong country is the mistake this actually catches.
+   */
+  const raw = String(postcode ?? '').replace(/\s+/g, '').toUpperCase();
+  const looksNL = /^[0-9]{4}([A-Z]{2})?$/.test(raw);
+  const looksDE = /^[0-9]{5}$/.test(raw);
+  const wanted = country === 'NL' ? looksNL : looksDE;
+  if (!wanted) {
+    const otherCountry = country === 'NL' ? (looksDE ? 'DE' : null) : (looksNL ? 'NL' : null);
+    return {
+      temp: null,
+      findings: [{
+        code: 'climate.postcodeWrongShape',
+        severity: SEVERITY.NOT_PERMITTED,
+        params: { postcode: raw, country, otherCountry },
+      }],
+    };
+  }
+  const key = country === 'NL' ? raw.slice(0, 4) : raw;
   const point = data.codes[country]?.[key];
   if (!point) {
     return { temp: null, findings: [{ code: 'climate.postcodeUnknown', severity: SEVERITY.NOT_PERMITTED, params: { postcode: key, country } }] };

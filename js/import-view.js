@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.112.0
+ * Veonin — js/import-view.js — v0.113.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.92.0
+/* Veonin — js/groups-form.js — v0.93.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms

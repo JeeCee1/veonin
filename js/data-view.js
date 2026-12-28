@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.92.0
+ * Veonin — js/data-view.js — v0.93.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -84,11 +84,15 @@ export function dataSections() {
       ['q_env,50 per luchtdichtheidsklasse', 'EN 12831-1:2017, tabel B.6 — ca. € 210',
         'Eén waarde bekend: 2,0 voor "hoog", uit DIN/TS tabel 11. Geen klassenlijst'],
       ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage',
-        'Niets — het postcodeveld doet nog niets'],
+        'Stelt een eigen waarde voor uit DWD-metingen; niet de tabelwaarde'],
       ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
-        'Niets; ISSO gaat uit van −10 °C met correcties'],
+        'Stelt een eigen waarde voor uit KNMI-metingen; ISSO gaat uit van −10 °C met correcties'],
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
-        'Binnentemperaturen, qv;10 en de infiltratietabel komen tweedehands uit editie 2017'],
+        'Binnentemperaturen en qv;10 komen tweedehands uit editie 2017'],
+      ['qi;spec per m² gebruiksoppervlak', 'ISSO 51:2023 tabel 2.8 — betaald',
+        'Infiltratie loopt via de 2017-route, die op m² gevel normeert in plaats van vloer'],
+      ['Fractie z voor infiltratie', 'ISSO 51:2023 tabel 3.1 en 4.1 — door het erratum geschrapt',
+        'Niet te kopen: het erratum verwijdert beide tabellen en blijft er in §3.2.1 en formule 4.1 naar verwijzen'],
       ['Opwarmtoeslag', 'Nationale bijlage bij EN 12831', 'Vraagt hem'],
       ['ψ per aansluitdetail (NL)', 'NTA 8800, bijlage I', 'Vraagt hem, of weigert'],
       ['q_env,50 of n50 per bouwperiode', 'Geen citeerbare tabel gevonden',

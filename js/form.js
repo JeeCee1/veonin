@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.92.0
+/* Veonin — js/form.js — v0.93.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE

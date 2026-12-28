@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.92.0
+/* Veonin — js/project.js — v0.93.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -214,11 +214,35 @@ export const Q_ENV_50_LIMIT = 9.0;
  * not a gap to interpolate across: balanced ventilation on a leaky envelope
  * is outside what the table will answer for.
  *
- * SECOND-HAND, AND AN EDITION BEHIND
+ * SECOND-HAND, AND AN EDITION BEHIND — AND THAT IS THE BEST AVAILABLE
  *
  * Taken from Vabi Elements' published help, table 4.4, which cites ISSO 51
- * (2017) §4.7.1. The 2023 edition this app otherwise refers to is not held
- * and may differ. Both facts travel with every result.
+ * (2017) §4.7.1 and normalises on m² of external surface, which is why the
+ * lookup below multiplies by the envelope area.
+ *
+ * WHY NOT THE 2023 EDITION, WHICH THIS APP OTHERWISE FOLLOWS
+ *
+ * Because it cannot be computed from anything public, and not merely for
+ * want of a purchase. ISSO's own free erratum of 1 September 2023 gives the
+ * structure first-hand:
+ *
+ *   Φi = zi · Hi · (θi − θe)        and   Hi = 1,2 · qi;spec · z · ΣAg
+ *
+ * with qi;spec in dm³/s per m² GEBRUIKSOPPERVLAK from table 2.8 and ΣAg the
+ * summed floor area. Note the different normalisation from 2017: floor
+ * area, not envelope. The two tables' numbers are therefore not
+ * interchangeable, whatever edition a reader has to hand.
+ *
+ * Two things block it:
+ *   - table 2.8 (qi;spec) is in the paid document;
+ *   - tables 3.1 and 4.1, which supply z, are DELETED by that same erratum
+ *     ("Verwijder tabel 3.1:", "Verwijder tabel 4.1:") with no replacement,
+ *     while §3.2.1 and formula 4.1 go on referring to them.
+ *
+ * So the corrected 2023 text references two tables that the correction
+ * itself removes. That is a defect in the source, not a gap in this app,
+ * and no amount of buying fixes the second half of it. The 2017 route below
+ * is internally consistent and has numbers, so it is what runs.
  */
 export const NL_INFILTRATION = Object.freeze({
   country: COUNTRY.NL,

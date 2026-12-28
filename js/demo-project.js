@@ -1,4 +1,4 @@
-/* Veonin — js/demo-project.js — v0.92.0
+/* Veonin — js/demo-project.js — v0.93.0
  * A worked example project, so the results view has something real to render
  * before any input screen exists.
  *

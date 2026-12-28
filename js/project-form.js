@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.95.0
+/* Veonin — js/project-form.js — v0.100.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -403,6 +403,20 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     ]),
 
     fieldset('Installatie', [
+      selectField({
+        get method() { return project.design.balancingMethod ?? null; },
+        set method(v) { project.design.balancingMethod = v; },
+      }, 'method', [
+        { value: 'preset', label: 'Voorinstelling op de klep' },
+        { value: 'temperature', label: 'Op gemeten retourtemperatuur' },
+        { value: 'flow-limiter', label: 'Automatische debietbegrenzer' },
+        { value: 'none', label: 'Geen — constant debiet' },
+      ], {
+        label: 'Inregelmethode',
+        hint: 'Geldt voor alle groepen. Een groep die afwijkt kiest zijn eigen methode op het tabblad Groepen. '
+          + 'Een import kan tientallen groepen opleveren en die worden in de praktijk op één manier ingeregeld.',
+        onChange: redraw,
+      }),
       selectField(project.design, 'topology', TOPOLOGIES, {
         label: 'Systeem',
         hint: project.design?.topology === TOPOLOGY.ONE_PIPE

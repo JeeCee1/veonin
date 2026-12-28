@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.99.0
+/* Veonin — js/rooms-form.js — v0.100.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -26,6 +26,18 @@ import {
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
   resolveRoomType, userTypeOf, storeyOf,
 } from './project.js';
+import { COVERING_R } from './floor-heating.js';
+
+/** The same list the group form offers, minus its own-build-up option. */
+const STOREY_COVERING_OPTIONS = [
+  { value: 'tile', label: 'Tegel of steen' },
+  { value: 'thinVinyl', label: 'Dunne vinyl' },
+  { value: 'laminate', label: 'Laminaat' },
+  { value: 'engineeredWood', label: 'Meerlaags hout' },
+  { value: 'thickWood', label: 'Massief hout' },
+  { value: 'carpet', label: 'Tapijt' },
+  { value: 'thickCarpet', label: 'Dik tapijt' },
+];
 import { ADJACENCY } from './heatload.js';
 import { PROVENANCE } from './valves.js';
 import { startingConstructions } from './era-defaults.js';
@@ -359,8 +371,21 @@ function storeysPanel(project, redraw) {
     return el('tr', {}, [
       el('td', {}, [nameInput]),
       el('td', {}, [heightInput]),
-      el('td', { class: 'vf-used', text: base == null ? '—' : `${showNumber(Number(base.toFixed(2)))} m` }),
+      /**
+       * Shown as its sum, because with two storeys the total happens to
+       * equal the one height below it and reads as though the number had
+       * jumped rows. "0 + 2,6" cannot be misread that way.
+       */
+      el('td', { class: 'vf-used', text: base == null ? '—' : floorLevelText(project, s, base) }),
       el('td', {}, [epsInput]),
+      // One covering for the storey; a circuit that differs overrides it.
+      el('td', {}, [selectField({
+        get covering() {
+          const hit = Object.entries(COVERING_R).find(([, r]) => r === s.coveringR);
+          return hit ? hit[0] : null;
+        },
+        set covering(v) { s.coveringR = v == null ? null : COVERING_R[v]; },
+      }, 'covering', STOREY_COVERING_OPTIONS, { label: '', onChange: redraw })]),
       el('td', { class: 'vf-used', text: used === 0 ? 'leeg' : `${used} ruimten` }),
       el('td', {}, [
         index > 0 ? button('↑', () => {
@@ -382,8 +407,9 @@ function storeysPanel(project, redraw) {
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Verdieping' }),
         el('th', { text: 'Hoogte m' }),
-        el('th', { text: 'Vloer op' }),
+        el('th', { text: 'Vloerpeil (volgt)' }),
         el('th', { text: 'ε' }),
+        el('th', { text: 'Vloerbedekking' }),
         el('th', { text: 'Gebruikt' }),
         el('th', { text: '' }),
       ])]),
@@ -542,6 +568,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
    * or a dropdown is not typed into, so those still rebuild at once. The
    * argument is kept so the existing call sites compile, and ignored.
    */
+  /** The floor level with the heights it was added up from. */
+  function floorLevelText(proj, storey, base) {
+    const below = (proj.storeys ?? []).slice(0, (proj.storeys ?? []).findIndex((x) => x.id === storey.id));
+    const m = `${showNumber(Number(base.toFixed(2)))} m`;
+    if (!below.length) return `${m} — maaiveld`;
+    return `${m} = ${below.map((b) => showNumber(b.height)).join(' + ')}`;
+  }
+
   function redraw() {
     rebuildKeepingFocus(root, () => {
       applyConstructions(project);

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.99.0
+/* Veonin — js/project.js — v0.100.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -551,6 +551,13 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       // makes every room's ATD flow zero as a stated answer. null is "not
       // asked yet" and refuses. See ventilationFlow.
       facadeVents: null,
+      /**
+       * One balancing method for the whole installation, which a group
+       * overrides when it differs. An import gave twenty-eight groups and
+       * therefore twenty-eight identical questions; in practice a system
+       * is balanced one way.
+       */
+      balancingMethod: null,
       ventilationConcept: null,
       topology: null,
       supplyDesign: null,        // °C
@@ -730,12 +737,16 @@ export function applyConstructions(project) {
   return { applied, findings };
 }
 
-export function createStorey({ id, name, height, heightCorrection } = {}) {
+export function createStorey({ id, name, height, heightCorrection, coveringR } = {}) {
   return {
     id: id ?? null,
     name: name ?? null,
     height: height ?? null,              // m, floor to floor
     heightCorrection: heightCorrection ?? null,  // epsilon, for this storey
+    // One floor covering per storey, which a circuit overrides when it
+    // differs. Tiles downstairs and something soft up is how a house is
+    // actually finished; answering it per circuit is twenty-three times.
+    coveringR: coveringR ?? null,
   };
 }
 
@@ -910,6 +921,32 @@ export function roomVolume(room) {
  * resolved where it is used and shown as derived, so the field stays
  * visibly empty and the storey stays the single place to change it.
  */
+export function effectiveMethod(project, group) {
+  return group?.method ?? project?.design?.balancingMethod ?? null;
+}
+
+/**
+ * The covering resistance for a floor circuit, from its storey when the
+ * circuit has none.
+ *
+ * Per storey rather than per project, because that is how a house is
+ * actually finished: tiles downstairs, something soft up. A circuit keeps
+ * its own value when it has one — a bathroom in a wooden-floored storey is
+ * the ordinary exception, not a reason to answer twenty-three times.
+ *
+ * A group serving rooms on more than one storey has no single answer, so
+ * it gets none and is asked.
+ */
+export function effectiveCoveringR(project, group) {
+  if (group?.floorHeating?.coveringR != null) return group.floorHeating.coveringR;
+  const ids = new Set((group?.rooms ?? [])
+    .map((id) => (project.rooms ?? []).find((r) => r.id === id)?.storeyId)
+    .filter((x) => x != null));
+  if (ids.size !== 1) return null;
+  const storey = (project.storeys ?? []).find((st) => st.id === [...ids][0]);
+  return storey?.coveringR ?? null;
+}
+
 export function effectiveHeight(project, room) {
   if (room?.height != null) return room.height;
   return storeyOf(project, room)?.height ?? null;
@@ -1012,7 +1049,7 @@ export function methodAllowedForGroup(project, group) {
       blockers: [{ code: 'group.presetOnOnePipe', severity: SEVERITY.NOT_PERMITTED, params: {} }],
     };
   }
-  if (group.method == null) {
+  if (effectiveMethod(project, group) == null) {
     return { allowed: false, blockers: [{ code: 'group.methodUnset', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
   return { allowed: true, blockers: [] };
@@ -1043,7 +1080,7 @@ export function missingInputs(project) {
   }
   for (const g of project.groups) {
     const who = g.name ?? g.id ?? '?';
-    need(g.method == null, 'need.groupMethod', { group: who });
+    need(effectiveMethod(project, g) == null, 'need.groupMethod', { group: who });
     /**
      * A FLOOR CIRCUIT'S EMITTER IS THE FLOOR, and asking for a radiator
      * instead was most of what made an imported project look unfinished.
@@ -1061,7 +1098,7 @@ export function missingInputs(project) {
       // kh replaces the pair, where a system sheet gives one.
       const byTable = g.floorHeating.kh != null;
       need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who });
-      need(!byTable && g.floorHeating.coveringR == null, 'need.floorCovering', { group: who });
+      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who });
     }
     need(g.rooms.length === 0, 'need.groupRooms', { group: who });
   }

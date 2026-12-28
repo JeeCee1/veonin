@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.95.0
+/* Veonin — js/form.js — v0.106.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -82,7 +82,7 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  * sensible supply temperature is a finding, not a form error, and belongs in
  * the calculation where it can be explained.
  */
-export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, onChange = null } = {}) {
+export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   // A value nobody typed is shown in grey. The report already says where a
   // figure came from, but that is read afterwards; the colour says it while
@@ -103,7 +103,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: 'vf-field' }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -236,7 +236,7 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
  * and a checkbox that starts unticked would silently mean "no". So this is a
  * select with an empty option, drawn as a field like the others.
  */
-export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', onChange = null } = {}) {
+export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const select = el('select', { id, class: 'vf-input' });
   const current = target?.[key];
@@ -251,7 +251,7 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: 'vf-field' }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -328,7 +328,7 @@ export function layerList(layers, { onChange = null, materials = null, materialN
 }
 
 /** A labelled text field, same contract: empty is null. */
-export function textField(target, key, { label, hint = null, placeholder = null, tip = null, onChange = null } = {}) {
+export function textField(target, key, { label, hint = null, placeholder = null, tip = null, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const input = el('input', {
     id, type: 'text', class: 'vf-input', value: target?.[key] ?? '', placeholder,
@@ -341,7 +341,7 @@ export function textField(target, key, { label, hint = null, placeholder = null,
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: 'vf-field' }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [input]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -355,7 +355,7 @@ export function textField(target, key, { label, hint = null, placeholder = null,
  * decided" is a real state that the project model represents as null. A
  * select that cannot express it would force a choice the user has not made.
  */
-export function selectField(target, key, options, { label, hint = null, tip = null, emptyLabel = '— nog niet gekozen —', onChange = null } = {}) {
+export function selectField(target, key, options, { label, hint = null, tip = null, emptyLabel = '— nog niet gekozen —', onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const select = el('select', { id, class: 'vf-input' });
   const all = [{ value: '', label: emptyLabel }, ...options];
@@ -370,7 +370,7 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: 'vf-field' }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,

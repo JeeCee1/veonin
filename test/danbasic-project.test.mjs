@@ -106,7 +106,12 @@ console.log('\nwhat it does not state is left empty and said out loud');
   check('an area is never derived from the heat load', noArea.project.rooms[0].area === null);
   check('and the missing area is reported', has(noArea, 'danbasic.roomGeometryMissing'));
   check('an unknown Bauteil blocks rather than defaults', has(r, 'danbasic.bauteilUnknown'));
-  check('ground contact says Veonin has no model for it', has(r, 'danbasic.bauteilGroundNotModelled'));
+  // One finding for all of them, not one per element. Veonin models the
+  // ground now; what the printout cannot give is the floor's build-up, and
+  // saying so seven times said nothing the first copy had not.
+  check('ground contact is reported once for the whole import', has(r, 'danbasic.groundElements'));
+  check('...and no longer claims there is no model for it',
+    !has(r, 'danbasic.bauteilGroundNotModelled'));
   check('a country is asked for when not given', has(toProject(IMPORTED, {}), 'danbasic.countryNotInPrintout'));
   check('DanBasic\u2019s own load is kept beside the project, not in it',
     r.project.rooms[0].imported?.loadW === 689 && r.project.rooms[0].area !== 689);

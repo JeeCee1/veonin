@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.102.0
+ * Veonin — js/danbasic-project.js — v0.106.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -334,6 +334,7 @@ export function toProject(imported, { country = null, name = null } = {}) {
   // a room needs is absent from a printout and stays absent.
   let noGeometry = 0;
   const byCode = new Map();
+  const groundElements = [];
   for (const r of rooms) {
     const room = createRoom({
       id: r.number,
@@ -356,11 +357,9 @@ export function toProject(imported, { country = null, name = null } = {}) {
     room.envelope = (elements.get(r.number) ?? []).map((el) => {
       const { adjacency, reason } = adjacencyForBauteil(el.kind);
       if (reason === 'ground') {
-        findings.push({
-          code: 'danbasic.bauteilGroundNotModelled',
-          severity: SEVERITY.NOT_PERMITTED,
-          params: { element: el.kind, room: r.number },
-        });
+        // Collected, not emitted one by one: the same sentence per element
+        // filled the list and said nothing the first copy had not.
+        groundElements.push(`${el.kind} (${r.number})`);
       } else if (reason != null) {
         findings.push({
           code: 'danbasic.bauteilUnknown',
@@ -409,6 +408,13 @@ export function toProject(imported, { country = null, name = null } = {}) {
   }
   // Inserted after the rooms, so an element that named an unknown Bauteil
   // and was refused above never leaves a construction behind for it.
+  if (groundElements.length) {
+    findings.push({
+      code: 'danbasic.groundElements',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { count: groundElements.length, elements: [...new Set(groundElements)].join(', ') },
+    });
+  }
   project.constructions = [...byCode.values()];
   if (byCode.size) {
     findings.push({

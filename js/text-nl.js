@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.105.0
+// Veonin — js/text-nl.js — v0.106.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -899,10 +899,9 @@ const T = {
     `${nf(p.rooms)} ruimten kwamen binnen zonder oppervlak en hoogte. Die staan niet in dit soort afdruk en zijn niet uit de warmtevraag af te leiden — dat zou cirkelredenering zijn, want de warmtevraag is juist wat Veonin opnieuw berekent`,
   'danbasic.roomTypesMissing': (p) =>
     `${nf(p.rooms)} ruimten hebben nog geen type. Dat staat niet in de afdruk en Veonin raadt het niet uit de naam: het ruimtetype bepaalt de ventilatie-eis, en die lees je niet af van hoe iemand zijn kamer genoemd heeft`,
+  'danbasic.groundElements': (p) => `${nf(p.count)} bouwdelen grenzen aan het aardrijk (${p.elements}). Veonin rekent die volgens EN ISO 13370, en leidt het vloeroppervlak en de blootgestelde omtrek nu zelf af uit de ruimten en de buitenmuren. Wat je nog invult is de vloeropbouw \u2014 R van de vloer en de wanddikte \u2014 \u00e9\u00e9n keer per constructie op het tabblad Ruimten; daar staat dan het voorstel voor de U`,
   'danbasic.bauteilUnknown': (p) =>
     `bouwdeel “${p.element}” in ruimte ${p.room} is een naam die Veonin niet kent, dus de aangrenzing is onbekend. Niet ingevuld als “buiten”: dat is de grootste factor, dus een verkeerde gok daar maakt de warmtevraag stélselmatig te hoog terwijl het project klopt lijkt te kloppen`,
-  'danbasic.bauteilGroundNotModelled': (p) =>
-    `bouwdeel “${p.element}” in ruimte ${p.room} grenst aan het aardrijk. Veonin rékent dat nu wel — volgens EN ISO 13370, een Europese norm die net zo goed voor Duitsland geldt als voor Nederland; de oude melding noemde EN 12831 en dat is de verkeerde norm, die gaat niet over de grond. Maar ervoor zijn het vloeroppervlak en de blootgestelde omtrek nodig, en die staan niet in een DanBasic-afdruk: vul ze bij de constructie in, dan volgt de U eruit`,
   'danbasic.elementsForUnknownRoom': (p) =>
     `er staan bouwdelen bij ruimte ${p.room}, maar die ruimte staat niet in de ruimtelijst. De afdruk spreekt zichzelf tegen`,
   'danbasic.radiatorForUnknownRoom': (p) =>

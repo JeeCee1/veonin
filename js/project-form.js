@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.102.0
+/* Veonin — js/project-form.js — v0.106.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -18,7 +18,7 @@ import { SEVERITY } from './valves.js';
 import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS } from './project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
-import { missingInputs } from './project.js';
+import { missingInputs, neededFields } from './project.js';
 import { t } from './text-nl.js';
 import { designTempForPostcode, climateWindows } from './design-temp.js';
 
@@ -204,13 +204,16 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
 
   const field = (target, key, opts) => numberField(target, key, { ...opts, onChange: changed });
 
-  const render = () => root.replaceChildren(
+  const render = () => {
+    const needs = neededFields(project);
+    return root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Wat de hele woning deelt. Leeg laten mag: het rapport zegt dan wat er ontbreekt.' }),
     status,
 
     fieldset('Woning', [
       textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Huissen', onChange: changed }),
       selectField(project, 'country', COUNTRIES, {
+        needed: needs.has('project:country'),
         label: 'Land',
         hint: 'Bepaalt welke nationale bijlage het rapport noemt. Veonin bezit die normen niet en claimt geen conformiteit.',
         // Changing this changes what several hints below say, so the tab is
@@ -322,6 +325,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         },
       }),
       field(project.design, 'thermalBridgeSurcharge', {
+        needed: needs.has('project:thermalBridgeSurcharge'),
         label: 'Koudebruggentoeslag ΔU', unit: 'W/m²K',
         hint: 'Opgeteld bij de U van elk element.',
         tip: {
@@ -339,6 +343,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
 
     fieldset('Ventilatie', [
       selectField(project.design, 'ventilationConcept', CONCEPTS, {
+        needed: needs.has('project:ventilationConcept'),
         label: 'Concept',
         hint: 'Bepaalt of de vereenvoudigde ventilatieregel überhaupt mag. Met WTW mag die niet.',
         onChange: changed,
@@ -444,6 +449,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         onChange: redraw,
       }),
       selectField(project.design, 'topology', TOPOLOGIES, {
+        needed: needs.has('project:topology'),
         label: 'Systeem',
         hint: project.design?.topology === TOPOLOGY.ONE_PIPE
           ? 'Eenpijps kan de voorinstelmethode niet gebruiken.'
@@ -470,7 +476,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: 'Wat de opwekker kan leveren. Een warmtepomp haalt vaak niet meer dan 55 °C.',
       }),
     ]),
-  );
+    );
+  };
 
   render();
 

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.102.0
+/* Veonin — js/project.js — v0.106.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -1067,27 +1067,62 @@ export function methodAllowedForGroup(project, group) {
 // ---------------------------------------------------------------------------
 
 /** Design inputs that have no defensible default, with the room they belong to. */
+/**
+ * A key naming one empty field, so a form can mark it.
+ *
+ * A finding carries a room's NAME, which is what a reader needs and a
+ * useless key — two rooms may share one and renaming moves it. The target
+ * carries the id and the field alongside, so "which box do I fill in" has
+ * a mechanical answer instead of a reading exercise.
+ */
+export function fieldKey(target) {
+  if (target == null) return null;
+  const { scope, id = null, field } = target;
+  return id == null ? `${scope}:${field}` : `${scope}:${id}:${field}`;
+}
+
+/** Every field missingInputs is waiting for, as keys. */
+export function neededFields(project) {
+  const out = new Set();
+  for (const f of missingInputs(project)) {
+    for (const t of [].concat(f.target ?? [])) {
+      const k = fieldKey(t);
+      if (k) out.add(k);
+    }
+  }
+  return out;
+}
+
 export function missingInputs(project) {
   const out = [];
-  const need = (cond, code, params = {}) => { if (cond) out.push({ code, params }); };
+  const need = (cond, code, params = {}, target = null) => { if (cond) out.push({ code, params, target }); };
 
-  need(project.country == null, 'need.country');
-  need(project.design.outdoorDesignTemp == null, 'need.outdoorDesignTemp');
-  need(project.design.ventilationConcept == null, 'need.ventilationConcept');
-  need(project.design.topology == null, 'need.topology');
-  need(project.design.thermalBridgeSurcharge == null, 'need.thermalBridge');
+  need(project.country == null, 'need.country', {}, { scope: 'project', field: 'country' });
+  need(project.design.outdoorDesignTemp == null, 'need.outdoorDesignTemp', {}, { scope: 'project', field: 'outdoorDesignTemp' });
+  need(project.design.ventilationConcept == null, 'need.ventilationConcept', {}, { scope: 'project', field: 'ventilationConcept' });
+  need(project.design.topology == null, 'need.topology', {}, { scope: 'project', field: 'topology' });
+  need(project.design.thermalBridgeSurcharge == null, 'need.thermalBridge', {}, { scope: 'project', field: 'thermalBridgeSurcharge' });
   need(project.rooms.length === 0, 'need.rooms');
 
   for (const r of project.rooms) {
     const who = r.name ?? r.id ?? '?';
-    need(r.indoorTemp == null, 'need.roomIndoorTemp', { room: who });
-    need(r.type == null, 'need.roomType', { room: who });
-    need(r.area == null || effectiveHeight(project, r) == null, 'need.roomVolume', { room: who, missing: missingGeometry(r, project) });
-    need(r.envelope.length === 0, 'need.roomEnvelope', { room: who });
+    need(r.indoorTemp == null, 'need.roomIndoorTemp', { room: who }, { scope: 'room', id: r.id, field: 'indoorTemp' });
+    need(r.type == null, 'need.roomType', { room: who }, { scope: 'room', id: r.id, field: 'type' });
+    need(r.area == null || effectiveHeight(project, r) == null, 'need.roomVolume',
+      { room: who, missing: missingGeometry(r, project) },
+      // Both halves, so whichever box is empty lights up — and a missing
+      // height marks the storey too, since one entry there clears every
+      // room on that floor.
+      [r.area == null ? { scope: 'room', id: r.id, field: 'area' } : null,
+        effectiveHeight(project, r) == null ? { scope: 'room', id: r.id, field: 'height' } : null,
+        effectiveHeight(project, r) == null && r.storeyId != null ? { scope: 'storey', id: r.storeyId, field: 'height' } : null,
+      ].filter(Boolean));
+    need(r.envelope.length === 0, 'need.roomEnvelope', { room: who }, { scope: 'room', id: r.id, field: 'envelope' });
   }
   for (const g of project.groups) {
     const who = g.name ?? g.id ?? '?';
-    need(effectiveMethod(project, g) == null, 'need.groupMethod', { group: who });
+    need(effectiveMethod(project, g) == null, 'need.groupMethod', { group: who },
+      [{ scope: 'group', id: g.id, field: 'method' }, { scope: 'project', field: 'balancingMethod' }]);
     /**
      * A FLOOR CIRCUIT'S EMITTER IS THE FLOOR, and asking for a radiator
      * instead was most of what made an imported project look unfinished.
@@ -1100,12 +1135,12 @@ export function missingInputs(project) {
      * worse than asking for neither.
      */
     if (g.floorHeating == null) {
-      need(g.emitter == null, 'need.groupEmitter', { group: who });
+      need(g.emitter == null, 'need.groupEmitter', { group: who }, { scope: 'group', id: g.id, field: 'emitter' });
     } else {
       // kh replaces the pair, where a system sheet gives one.
       const byTable = g.floorHeating.kh != null;
-      need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who });
-      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who });
+      need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who }, { scope: 'group', id: g.id, field: 'spacingM' });
+      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who }, [{ scope: 'group', id: g.id, field: 'coveringR' }, ...(project.storeys ?? []).map((st) => ({ scope: 'storey', id: st.id, field: 'coveringR' }))]);
     }
     need(g.rooms.length === 0, 'need.groupRooms', { group: who });
   }

@@ -81,5 +81,50 @@ for (const [name, mount] of [
     hit ? `found "${hit[0]}" near: ${root.textContent.slice(Math.max(0, hit.index - 30), hit.index + 30)}` : undefined);
 }
 
+console.log('\nan empty field the calculation waits for is marked where you fill it in');
+{
+  /**
+   * The report lists what is missing, but it is read somewhere else. The
+   * mark says it at the box. Findings carry a room NAME, which is what a
+   * reader needs and a useless key — two rooms can share one — so each
+   * one now carries the id and field alongside.
+   */
+  const { neededFields } = await import('../js/project.js');
+  const p = project();
+  p.rooms[0].type = null;
+  p.rooms[0].height = null;
+  p.storeys[0].height = null;
+  p.country = null;
+
+  const keys = neededFields(p);
+  check('a missing room type names the room by id, not by name',
+    keys.has(`room:${p.rooms[0].id}:type`), [...keys].join(' '));
+  check('a missing height marks the storey too, since one entry clears every room on it',
+    keys.has('storey:00:height'));
+
+  const seen = {};
+  for (const [name, mount] of [
+    ['Ruimten', (root) => mountRoomsForm(p, root, {})],
+    ['Groepen', (root) => mountGroupsForm(p, root, { library: [] })],
+    ['Project', (root) => mountProjectForm(p, root, {})],
+  ]) {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    mount(root);
+    seen[name] = root.querySelectorAll('.is-needed, .is-needed-cell').length;
+  }
+  check('every tab marks something', Object.values(seen).every((n) => n > 0), JSON.stringify(seen));
+
+  // And nothing is marked once the fields are filled, or the mark means
+  // nothing at all.
+  const done = project();
+  const root = document.createElement('div');
+  document.body.appendChild(root);
+  mountRoomsForm(done, root, {});
+  check('a room with everything filled in is not marked',
+    root.querySelectorAll('.is-needed').length === 0,
+    String(root.querySelectorAll('.is-needed').length));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

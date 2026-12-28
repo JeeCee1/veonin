@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.95.0
+/* Veonin — js/groups-form.js — v0.106.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,7 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus } from './form.js';
-import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor } from './project.js';
+import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor, neededFields } from './project.js';
 import { MEAN_BASIS } from './emitter.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
@@ -618,6 +618,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
   }
 
   function draw() {
+    const needs = neededFields(project);
     const group = (project.groups ?? []).find((g) => g.id === selected) ?? null;
 
     const picker = el('select', { class: 'vf-input', id: 'vf-group-picker' });
@@ -656,6 +657,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         fieldset('Groep', [
           textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
           selectField(group, 'method', METHODS, {
+            needed: needs.has(`group:${group.id}:method`),
             label: 'Inregelmethode',
             // Only worth saying when it bites. On a two-pipe system this is a
             // fact about a system the user does not have, and a hint that is

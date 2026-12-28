@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.105.0
+/* Veonin — js/rooms-form.js — v0.106.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -24,7 +24,7 @@ import { el, numberField, textField, selectField, fieldset, parseNumber, showNum
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
-  resolveRoomType, userTypeOf, storeyOf,
+  resolveRoomType, userTypeOf, storeyOf, neededFields,
 } from './project.js';
 import { COVERING_R } from './floor-heating.js';
 import { groundSlabForStorey, SOIL } from './ground.js';
@@ -424,6 +424,7 @@ function floorLevelText(proj, storey, base) {
 }
 
 function storeysPanel(project, redraw) {
+  const needs = neededFields(project);
   const rows = (project.storeys ?? []).map((s, index) => {
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: s.name ?? '' });
     const heightInput = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(s.height) });
@@ -437,7 +438,7 @@ function storeysPanel(project, redraw) {
     const used = (project.rooms ?? []).filter((r) => r.storeyId === s.id).length;
     return el('tr', {}, [
       el('td', {}, [nameInput]),
-      el('td', {}, [heightInput]),
+      el('td', { class: needs.has(`storey:${s.id}:height`) ? 'is-needed-cell' : null }, [heightInput]),
       /**
        * Shown as its sum, because with two storeys the total happens to
        * equal the one height below it and reads as though the number had
@@ -676,6 +677,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
   }
 
   function draw() {
+    const needs = neededFields(project);
     const room = (project.rooms ?? []).find((r) => r.id === selected) ?? null;
 
     const picker = el('select', { class: 'vf-input', id: 'vf-room-picker' });
@@ -721,6 +723,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         fieldset('Ruimte', [
           textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
           selectField(roomTypeProxy(room), 'userType', USER_ROOM_TYPES, {
+            needed: needs.has(`room:${room.id}:type`),
             label: 'Soort',
             hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in. '
               + 'De onderverdeling naar grootte of raam is een voorschrift, geen keuze: die leidt Veonin af '
@@ -729,13 +732,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           }),
           roomTypeNote(room),
           storeyField(project, room, redraw),
-          numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }),
+          numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', needed: needs.has(`room:${room.id}:area`), onChange: () => redraw({ keepFocus: true }) }),
           /**
            * Shown with the storey's height standing in, marked derived, so
            * the field stays visibly empty and the storey remains the one
            * place to change it. Typing here overrides for this room only.
            */
           numberField(room, 'height', {
+            needed: needs.has(`room:${room.id}:height`),
             label: 'Hoogte', unit: 'm',
             derived: room.height == null && storeyOf(project, room)?.height != null,
             placeholder: room.height == null

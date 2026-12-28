@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.125.0
+/* Veonin — js/project.js — v0.126.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -16,6 +16,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { levelFor } from './distributors.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
 import { maximumOutput } from './floor-heating.js';
 import { missingVentilationInputs } from './ventilation.js';
@@ -264,6 +265,10 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * as 0: no cellar.
        */
       groundLevel: null,
+      /** What separates the source from the circuits, see SEPARATION in separation.js. */
+      separationKind: null,
+      /** Flow on the source's side of that separation, l/h. */
+      sourceFlowLph: null,
       bathAirChange: null,       // DE: 1/h, 1,0 or 0,5; null reads as 1,0
       heatRecovery: null,        // true or false, asked for a balanced system
       recoveryEfficiency: null,  // %, of the heat recovery unit
@@ -570,6 +575,12 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     roofMeasuredArea: roof?.measuredArea ?? null,
     /** The build-up of the roof over this storey; null takes the only one there is. */
     roofConstruction: null,
+    /** Build-ups the plan's own walls and floors get; null takes the only one there is. */
+    outerWall: null,
+    innerWall: null,
+    floorConstruction: null,
+    /** What a floor with no room under it rests on: 'ground', 'unheated' or 'outdoor'. */
+    floorOn: null,
     // One floor covering per storey, which a circuit overrides when it
     // differs. Tiles downstairs and something soft up is how a house is
     // actually finished; answering it per circuit is twenty-three times.
@@ -726,7 +737,8 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     floorHeating: null,          // { zone, kh | spacingM + coveringR } — see floor-heating.js
     valve: null,                 // { valveId, setting, xp }
     method: method ?? null,
-    pipeRun: null,
+    pipeRun: null,               // the pipe feeding it, see createPipeRun in pipe-network.js
+    deviceLoss: null,            // Pa in the emitter itself, beside the pipes
   };
 }
 
@@ -980,6 +992,11 @@ export function missingInputs(project) {
       ].filter(Boolean));
     need(r.envelope.some((e) => e.derived === 'roof' && e.construction == null), 'need.roofConstruction', { room: who },
       { scope: 'storey', id: r.storeyId, field: 'roofConstruction' });
+    for (const e of r.envelope.filter((x) => x.derived === 'plan')) {
+      need(e.construction == null, 'need.planConstruction', { room: who, element: e.name }, { scope: 'storey', id: e.askStorey, field: e.field });
+      need(e.adjacency == null, 'need.floorOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'floorOn' });
+      need(e.area == null, 'need.kneeWall', { room: who }, { scope: 'storey', id: r.storeyId, field: 'roofKneeWallHeight' });
+    }
     need(r.envelope.length === 0, 'need.roomEnvelope', { room: who }, { scope: 'room', id: r.id, field: 'envelope' });
   }
   for (const g of project.groups) {
@@ -1163,6 +1180,9 @@ export function shareOf(shares, roomId, groupId) {
 export function supplyFor(project, group) {
   const own = group?.supplyDesign != null || group?.returnDesign != null;
   if (!own) {
+    // Behind a manifold that mixes down, that is the water this group gets.
+    const mixed = project?.distributors?.length && group ? levelFor(project, group) : null;
+    if (mixed?.from != null) return { supply: mixed.supply, ret: mixed.ret, inherited: false, from: mixed.from };
     return {
       supply: project?.design?.supplyDesign ?? null,
       ret: project?.design?.returnDesign ?? null,

@@ -1,4 +1,4 @@
-// Veonin — test/rooms-layout.test.mjs — v0.125.0
+// Veonin — test/rooms-layout.test.mjs — v0.126.0
 //
 // The Ruimten tab narrows: constructions, one storey, one room, one group of
 // settings. Narrowing hides things, so what is checked here is mostly that
@@ -76,6 +76,7 @@ console.log('\nwhat a dropdown hides is marked on the dropdown');
   const p = house();
   p.rooms[2].indoorTemp = null;
   p.rooms[3].envelope = [];
+  p.rooms[3].planX = null;             // undrawn, or the plan would fill it
   mountRoomsForm(p, root);
   check('the storey says so', options('vf-storey-picker').join('|') === 'Begane grond|Boven • nodig', options('vf-storey-picker').join('|'));
   pick('vf-storey-picker', 'v1');

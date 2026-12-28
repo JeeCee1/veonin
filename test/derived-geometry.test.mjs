@@ -1,4 +1,4 @@
-// Veonin — test/derived-geometry.test.mjs — v0.125.0
+// Veonin — test/derived-geometry.test.mjs — v0.126.0
 //
 // What the drawing, the roof and the ground level settle is applied without
 // anyone pressing a button. Checked here: that it lands once, that a typed
@@ -45,6 +45,8 @@ function attic() {
   return p;
 }
 const settle = (p) => { deriveGeometry(p); applyConstructions(p); return p; };
+/** What is there besides the walls and floors of the plan. */
+const rest = (room) => room.envelope.filter((e) => e.derived !== 'plan');
 const roofsOf = (room) => room.envelope.filter((e) => e.derived === 'roof');
 
 console.log('\nthe roof is in the envelope without being asked');
@@ -55,7 +57,7 @@ console.log('\nthe roof is in the envelope without being asked');
   check('each room has its share', p.rooms.every((r) => roofsOf(r).length === 1 && near(roofsOf(r)[0].area, 33.94)));
   check('with the only roof construction there is, and its U', roofsOf(a)[0].construction === 'D1' && roofsOf(a)[0].u === 0.2);
   settle(p); settle(p);
-  check('deriving again adds nothing', roofsOf(a).length === 1 && a.envelope.length === 1);
+  check('deriving again adds nothing', roofsOf(a).length === 1 && rest(a).length === 1);
 
   a.envelope.push({ name: 'Dakraam', construction: 'R1', area: 1.14, adjacency: 'outdoor', inRoof: true });
   settle(p);
@@ -68,7 +70,7 @@ console.log('\nthe roof is in the envelope without being asked');
   check('half a roof is a missing area, not no roof', roofsOf(a).length === 1 && roofsOf(a)[0].area === null);
   p.storeys[0].roofShape = null;
   settle(p);
-  check('and it goes when the roof goes', a.envelope.length === 1 && a.envelope[0].name === 'Dakraam');
+  check('and it goes when the roof goes', rest(a).length === 1 && rest(a)[0].name === 'Dakraam');
 }
 {
   const p = attic();
@@ -94,15 +96,15 @@ console.log('\na roof someone typed is neither doubled nor lost');
   a.envelope.push({ name: 'Schuin dak', construction: 'D2', area: 30, adjacency: 'outdoor' });
   b.envelope.push({ name: 'Links', construction: 'D2', area: 15, adjacency: 'outdoor' }, { name: 'Rechts', construction: 'D2', area: 15, adjacency: 'outdoor' });
   settle(p);
-  check('one typed roof becomes the derived one', a.envelope.length === 1 && near(a.envelope[0].area, 33.94) && a.envelope[0].construction === 'D2');
-  check('two typed ones are left alone', b.envelope.length === 2 && b.envelope.every((e) => e.area === 15));
+  check('one typed roof becomes the derived one', rest(a).length === 1 && near(rest(a)[0].area, 33.94) && rest(a)[0].construction === 'D2');
+  check('two typed ones are left alone', rest(b).length === 2 && rest(b).every((e) => e.area === 15));
   mountRoomsForm(p, root).show({ room: 'b', group: 'envelope' });
   check('...and that is said', /met de hand zijn ingevoerd, samen 30 m²/.test(section('Schil').textContent), section('Schil').textContent.slice(-400));
   mountRoomsForm(p, root).show({ room: 'a', group: 'envelope' });
   check('the replaced figure is named', /Hier stond 30 m²/.test(section('Schil').textContent));
   p.storeys[0].roofShape = null;
   settle(p);
-  check('it comes back when the roof goes', a.envelope.length === 1 && a.envelope[0].area === 30 && a.envelope[0].derived === undefined);
+  check('it comes back when the roof goes', rest(a).length === 1 && rest(a)[0].area === 30 && rest(a)[0].derived === undefined);
 }
 
 console.log('\nwhich build-up the roof has');
@@ -137,6 +139,7 @@ console.log('\nbelow ground, by hand');
   p.storeys = [createStorey({ id: 's', name: 'Kelder', height: 2.4 }), createStorey({ id: 't', name: 'Begane grond', height: 2.6 })];
   const [a] = p.rooms;
   p.rooms = [a];
+  a.planX = null;                      // undrawn: only what is typed here
   a.envelope = [{ name: 'Wand', construction: 'M1', area: 24, adjacency: 'outdoor' }];
   settle(p);
   check('without a ground level nothing is split', groundedEnvelope(p, a).length === 1 && storeyDepth(p, 's') === 0);
@@ -185,18 +188,27 @@ console.log('\nheated or not is one switch');
   check('there is no emitter to look at', ![...root.querySelector('#vf-group-picker').options].some((o) => /Afgifte/.test(o.textContent)));
   check('its roof stays', roofsOf(b).length === 1 && near(roofsOf(b)[0].area, 33.94));
 
-  // 15 m² of wall at 0,4 to A (20 °C) = 6 W/K. Out: 33,94 × 0,2 = 6,788 W/K and
-  // 0,5 per hour of 24 × 2,4 = 57,6 m³ × 0,34 = 9,792 W/K.
-  // (6 × 20 − 16,58 × 10) / 22,58 = −2,03 °C
+  // The wall between them came by itself, on the heated side. Knee wall 1 m and
+  // ridge 4 m over 6 m: 6 × (1 + 4) / 2 = 15 m² × 0,4 = 6 W/K to A (20 °C).
+  // Out: roof 33,94 × 0,2 = 6,788; walls 15 + 4 + 4 = 23 m² × 0,4 = 9,2; floor
+  // 24 × 0,5 = 12; air 0,5 × 24 × 2,4 × 0,34 = 9,792; together 37,78 W/K.
+  // (6 × 20 − 37,78 × 10) / 43,78 = −5,89 °C
+  p.constructions.push(createConstruction({ id: 'V1', kind: 'floor', u: 0.5 }));
+  Object.assign(p.storeys[0], { roofKneeWallHeight: 1, innerWall: 'M1', floorOn: 'outdoor' });
+  b.airChangePerHour = 0.5;
   form.show({ room: 'a', group: 'envelope' });
-  a.envelope.push({ name: 'Tussenmuur', construction: 'M1', area: 15, adjacency: null });
+  form.redraw();
+  const between = a.envelope.find((e) => e.unheatedSpace === 'b');
+  check('the wall between them is there, 15 m² under the slope', between?.derived === 'plan' && near(between.area, 15));
+  const temp = () => resolveUnheatedSpaces(p, -10).get('b').temp;
+  check('its temperature follows: −5,9 °C', near(temp(), -5.89, 0.01), temp());
+  form.redraw();
+  a.envelope.push({ name: 'Losse muur', construction: 'M1', area: 1, adjacency: null });
   form.redraw();
   const select = [...section('Schil').querySelectorAll('tbody tr')].at(-1).children[3].firstChild;
-  check('the room beside it is offered by name', [...select.options].some((o) => o.textContent === 'B (onverwarmd)'));
+  check('and it is offered by name', [...select.options].some((o) => o.textContent === 'B (onverwarmd)'));
+  a.envelope.at(-1).area = 5;
   choose(select, 'space:b');
-  b.airChangePerHour = 0.5;
-  const temp = () => resolveUnheatedSpaces(p, -10).get('b').temp;
-  check('its temperature follows: −2,0 °C', near(temp(), -2.03, 0.02), temp());
   form.show({ room: 'b', group: 'air' });
   check('the volume is derived, in grey', field('Ventilatie', 'Volume').querySelector('input').placeholder === '57,6');
 

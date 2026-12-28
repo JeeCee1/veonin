@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.125.0
+/* Veonin — js/results-view.js — v0.126.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -33,6 +33,7 @@
 
 import { t, SEVERITY_LABEL } from './text-nl.js';
 import { attachTooltip } from './tooltip.js';
+import { schemaSvg } from './schema-svg.js';
 import { SEVERITY } from './valves.js';
 
 const BAND_ORDER = [SEVERITY.NOT_PERMITTED, 'unclassified', SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORMATIONAL];
@@ -378,6 +379,19 @@ function balancingSection(report) {
   ], 'vr-inregelen');
 }
 
+/** The pipes, drawn and listed. Absent when nobody described any. */
+function networkSection(report) {
+  const net = report.network;
+  if (!net) return null;
+  const pumps = net.domains.filter((pump) => pump.headKPa != null);
+  return section('Strangschema', [
+    schemaSvg(net.rows, { index: pumps.map((pump) => pump.indexCircuit) }),
+    ...pumps.map((pump) => el('p', { class: 'vv-kv', text: `${pump.name ? `Pomp ${pump.name}` : 'Hoofdpomp'}: ${num(pump.headKPa, 1)} kPa`
+      + `${pump.flow == null ? '' : ` bij ${num(pump.flow * 1000)} l/h`}, maatgevend ${pump.indexCircuit}` })),
+    ...net.findings.map((f) => findingNode({ ...f, where: 'network' }, { showWhere: false })),
+  ], 'vr-strangschema');
+}
+
 function curveSection(report) {
   const c = report.heatingCurve;
   if (!c || !c.points?.length) return null;
@@ -460,6 +474,7 @@ export function mountResultsView(report, root) {
     ['verdict', verdictSection(report)],
     ['heatLoad', heatLoadSection(report)],
     ['balancing', balancingSection(report)],
+    ['network', networkSection(report)],
     ['curve', curveSection(report)],
     ['data', dataSection(report)],
     ['findings', findingsSection(report)],

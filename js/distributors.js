@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.72.0
+ * Veonin — js/distributors.js — v0.126.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -38,9 +38,10 @@ export function createDistributor({
   id = null, name = null, parentId = null,
   mixing = null,   // { supplyDesign, returnDesign } when it mixes down
   pump = null,     // { headKPa, flowLph } when it has its own
-  branch = null,   // the pipe feeding it: { size, material, lengthM, fittings }
+  branch = null,   // the pipe feeding it, see createPipeRun in pipe-network.js
+  kind = 'manifold', // or 'tee': a point where the riser splits
 } = {}) {
-  return { id, name, parentId, mixing, pump, branch };
+  return { id, name, parentId, mixing, pump, branch, kind };
 }
 
 /**

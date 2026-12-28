@@ -1,4 +1,4 @@
-// Veonin — test/results-view.test.mjs — v0.123.0
+// Veonin — test/results-view.test.mjs — v0.126.0
 // The view may format and band. It may not derive, and it may not turn an
 // absent number into a plausible one.
 //
@@ -132,6 +132,8 @@ console.log('\nevery field the view reads exists on the report');
   const src = readFileSync(new URL('../js/results-view.js', import.meta.url), 'utf8');
   const paths = new Set();
   for (const m of src.matchAll(/\breport\.([A-Za-z_][\w.]*)/g)) paths.add(m[1]);
+  // Present only once a project has manifolds or pipes, which this one has not.
+  paths.delete('network');
   // The section helpers rename the report's parts; follow those too.
   const aliases = { 'c.': 'heatingCurve.', 'hl.': 'heatLoad.', 'b.': 'balancing.', 'd.': 'dataCurrency.' };
   for (const [prefix, full] of Object.entries(aliases)) {

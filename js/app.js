@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.125.0
+/* Veonin — js/app.js — v0.126.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -27,6 +27,7 @@ import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
 import { mountRoomsForm } from './rooms-form.js';
 import { mountGroupsForm } from './groups-form.js';
+import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountDataView } from './data-view.js';
@@ -189,7 +190,7 @@ function changed() {
   refreshStrip();
   autosaver.schedule(project);
   if (!shell) return;
-  for (const id of ['ontwerp', 'rapport']) {
+  for (const id of ['schema', 'ontwerp', 'rapport']) {
     if (shell.current !== id) shell.refresh(id);
   }
 }
@@ -214,6 +215,7 @@ function tabs() {
       label: 'Groepen',
       render: (panel) => mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }),
     },
+    { id: 'schema', label: 'Schema', render: (panel) => mountSchemaForm(project, panel, { onChange: changed }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => mountDesignView(project, panel) },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel) },
     /**

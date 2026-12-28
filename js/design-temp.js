@@ -1,4 +1,4 @@
-/* Veonin — js/design-temp.js — v0.117.0
+/* Veonin — js/design-temp.js — v0.126.0
  * A design outdoor temperature for a postcode, from open measurements.
  *
  * WHY THIS EXISTS
@@ -109,6 +109,35 @@ export function nearestStation({ lat, lon, country, window = null }, data = cach
   }
   if (!best) return { station: null, findings: [{ code: 'climate.noStationForCountry', severity: SEVERITY.NOT_PERMITTED, params: { country } }] };
   return { station: best, distanceKm: bestKm, findings: [] };
+}
+
+/** Full years without the newest measurements before a window is called old. */
+export const WINDOW_OLD_YEARS = 5;
+
+/**
+ * How far behind a measuring window has fallen.
+ *
+ * The window that belongs to a norm does not age: it is that norm's basis and
+ * stays so. The recent one does, because being recent is the only reason to
+ * pick it. Five years is Veonin's own choice, not a rule from anywhere.
+ */
+export function windowAge(window, now = new Date()) {
+  if (window == null) return [];
+  const last = Number(String(window.label).split('-').at(-1));
+  if (!Number.isFinite(last)) return [];
+  const behind = now.getFullYear() - 1 - last;     // this year is not measured in full yet
+  if (window.key === 'norm') return behind > 0 ? [{ code: 'climate.normWindowFixed', severity: SEVERITY.INFORMATIONAL, params: { window: window.label, last } }] : [];
+  if (behind <= 0) return [];
+  return [behind >= WINDOW_OLD_YEARS
+    ? { code: 'climate.windowOld', severity: SEVERITY.NOT_RECOMMENDED, params: { window: window.label, years: behind } }
+    : { code: 'climate.windowBehind', severity: SEVERITY.INFORMATIONAL, params: { window: window.label, years: behind } }];
+}
+
+/** The same, for the window a project uses. Empty while no postcode is used. */
+export function projectWindowAge(project, now = new Date(), data = cache) {
+  if (!project?.location || data?.temps == null) return [];
+  const key = project.design?.climateWindow ?? data.temps.defaultWindow;
+  return windowAge(data.temps.windows.find((w) => w.key === key), now);
 }
 
 /**
@@ -224,6 +253,7 @@ export function designTempForPostcode(postcode, country, data = cache, { window 
     annualMean: pick.m ?? null,
     window: chosen.key,
     windowLabel: chosen.label,
+    windowInfo: chosen,
     other: station[windowKey === 'norm' ? 'current' : 'norm'] ?? null,
     station,
     distanceKm: km,

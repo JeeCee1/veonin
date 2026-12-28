@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.125.0
+// Veonin — js/text-nl.js — v0.126.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -205,6 +205,9 @@ const T = {
     `deze zone zou de aanvoer van ${p.highest} \u00b0C delen terwijl hij op ${p.supply} \u00b0C hoort: ${p.apart} K uit elkaar, en ${p.tolerance} K is het meeste wat samen kan. ${p.groups.join(', ')} heeft een eigen gemengde kring nodig.`,
   'zone.mixedEmitterKinds': (p) =>
     `op \u00e9\u00e9n aanvoertemperatuur van ${p.supply} \u00b0C hangen zowel radiatoren als vloerverwarming (${p.groups.join(', ')}). Welke temperatuur er ook wordt gekozen, \u00e9\u00e9n van de twee klopt niet: op radiatortemperatuur wordt de vloer te warm, op vloertemperatuur zijn de radiatoren te klein. Twee kringen is hier het antwoord, niet een compromis in de temperatuur.`,
+  'climate.windowBehind': (p) => `de meetperiode ${p.window} mist ${p.years === 1 ? 'het laatste volle jaar' : `de laatste ${nf(p.years)} volle jaren`}`,
+  'climate.windowOld': (p) => `de meetperiode ${p.window} is verouderd: er zijn sindsdien ${nf(p.years)} volle jaren gemeten die er niet in zitten. De grens van vijf jaar is een keuze van Veonin`,
+  'climate.normWindowFixed': (p) => `de meetperiode ${p.window} hoort bij de norm en veroudert daarom niet, al is ${p.last} het laatste jaar erin`,
   'zone.needsHydraulicSeparation': (p) =>
     `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.join(', ')} \u00b0C). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een hydraulische scheiding voor. Leg vast hoe dat is opgelost.`,
   'zone.generatorServesHottest': (p) =>
@@ -804,6 +807,18 @@ const T = {
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
 
+  // the pipe network
+  'net.velocityHigh': (p) => `in de leiding naar ${p.name} stroomt het water ${nf(p.v)} m/s; boven ${nf(p.limit)} m/s neemt de kans op geluid toe en loopt het drukverlies snel op. Kies een maat groter`,
+  'net.mixingReturnMissing': (p) => `${p.name} mengt terug, maar de retourtemperatuur van dat deel ontbreekt; zonder die is het debiet niet te bepalen`,
+  'net.branchIncomplete': (p) => `het verlies van ${p.group} is niet rond: de leiding naar ${p.name} is nog niet ingevuld op het tabblad Schema`,
+  'net.pumpBranchUnknown': (p) => `de leiding naar ${p.name} is niet ingevuld en telt niet mee in de opvoerhoogte van de pomp ervoor`,
+
+  // hydraulic separation
+  'sep.twoPumps': () => 'met een hydraulische scheiding heeft elke kant een eigen pomp. De berekende opvoerhoogte is die van de pomp ná de scheiding; de pomp van de opwekker heeft alleen zijn eigen kring',
+  'sep.sourceFlowUnknown': () => 'het debiet van de opwekker is niet ingevuld, dus of de aanvoer in de scheiding wordt bijgemengd is niet na te gaan',
+  'sep.supplyDiluted': (p) => `de groepen vragen ${nf(p.circuits)} l/h en de opwekker levert ${nf(p.source)} l/h. Het verschil komt uit de retour: na de scheiding is de aanvoer geen ${nf(p.supply)} maar ${nf(p.mixed)} °C, en daar zijn de radiatoren niet op gekozen`,
+  'sep.returnRaised': (p) => `de opwekker levert ${nf(p.source)} l/h en de groepen vragen ${nf(p.circuits)} l/h. Het overschot gaat ongebruikt terug: de retour naar de opwekker is ${nf(p.back)} °C in plaats van ${nf(p.ret)} °C`,
+
   // distributors and the tree
   'dist.parentMissing': (p) => `${p.name} hangt aan verdeler ${p.parentId}, die niet bestaat`,
   'dist.cycle': (p) => `${p.name} zit in een kring van verdelers die naar zichzelf terugwijst`,
@@ -1016,6 +1031,9 @@ const T = {
 
 
   // ventilation: what is still needed
+  'need.planConstruction': (p) => `constructie van „${p.element}” in ${p.room}; kies die bij de verdieping`,
+  'need.floorOn': (p) => `waar de vloer van ${p.room} op ligt; kies dat bij de verdieping`,
+  'need.kneeWall': (p) => `kniewandhoogte van het dak boven ${p.room}; zonder die maat is de hoogte van de muren onbekend`,
   'need.roofConstruction': (p) => `constructie van het dak boven ${p.room}; kies die bij de verdieping`,
   'need.constructionYear': () => 'bouwjaar (bepaalt het ventilatiedebiet en de luchtdichtheid)',
   'need.dwellingType': () => 'woningtype (voor de luchtdichtheid; niet nodig als die gemeten is)',

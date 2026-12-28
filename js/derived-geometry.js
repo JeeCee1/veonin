@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.125.0
+/* Veonin — js/derived-geometry.js — v0.126.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -21,7 +21,8 @@
 
 import { PROVENANCE } from './valves.js';
 import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from './project.js';
-import { resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
+import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
+import { derivePlanEnvelope } from './plan-envelope.js';
 import { DERIVABLE_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
 import { storeyInterface } from './storeys.js';
 import { footprintOfSpace } from './unheated.js';
@@ -116,7 +117,25 @@ export function roofAreas(project) {
       footprintM2: footprint, shape: space.roofShape, pitchDeg: space.roofPitchDeg ?? null,
     }).area ?? null);
   }
+  // By hand, where no drawing reaches: the sum of the surfaces entered.
+  for (const room of allRooms(project)) {
+    if (!out.has(room.id) && (room.roofSurfaces ?? []).length) out.set(room.id, handRoof(project, room).area);
+  }
   return out;
+}
+
+/** The roof surfaces entered for one room. The pitch of its storey stands in. */
+export function handRoof(project, room) {
+  const got = manualRoofPieces(room.roofSurfaces, {
+    pitchDeg: storeyOf(project, room)?.roofPitchDeg ?? null, floorArea: room.area ?? null, name: room.name ?? room.id,
+  });
+  return { ...got, area: got.pieces == null ? null : got.pieces.reduce((s, p) => s + p.area, 0) };
+}
+
+/** Whether a room's roof is the one entered by hand. */
+export function usesHandRoof(project, room) {
+  return (room.roofSurfaces ?? []).length > 0 && !roofAreas({ ...project,
+    rooms: (project.rooms ?? []).map((r) => ({ ...r, roofSurfaces: [] })), unheatedSpaces: (project.unheatedSpaces ?? []).map((r) => ({ ...r, roofSurfaces: [] })) }).has(room.id);
 }
 
 const constructionOf = (project, e) => (project.constructions ?? []).find((c) => c.id === e.construction) ?? null;
@@ -189,6 +208,7 @@ export function deriveGeometry(project, { replaced = null } = {}) {
   }
   const areas = roofAreas(project);
   for (const room of allRooms(project)) syncRoof(project, room, areas);
+  derivePlanEnvelope(project);
 }
 
 /**
@@ -285,6 +305,7 @@ export function setHeated(project, room, heated) {
     project.rooms.push(room);
     // What faced an unheated space now faces a room with a temperature.
     for (const other of project.rooms) {
+      for (const c of Object.values(other.planChoices ?? {})) if (c.unheatedSpace === room.id) { c.unheatedSpace = null; c.adjacency = null; }
       for (const e of other.envelope ?? []) {
         if (e.unheatedSpace !== room.id) continue;
         e.unheatedSpace = null;
@@ -311,6 +332,7 @@ export function forgetRoom(project, room) {
   }
   for (const g of project.groups ?? []) g.rooms = (g.rooms ?? []).filter((id) => id !== room.id);
   for (const other of allRooms(project)) {
+    for (const c of Object.values(other.planChoices ?? {})) if (c.unheatedSpace === room.id) { c.unheatedSpace = null; c.adjacency = null; }
     for (const e of other.envelope ?? []) if (e.unheatedSpace === room.id) e.unheatedSpace = null;
   }
 }

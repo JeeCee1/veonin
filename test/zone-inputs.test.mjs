@@ -109,8 +109,8 @@ console.log('\nthe form offers exactly the values the module knows');
   // And the separation field must actually exist somewhere a user can reach.
   const projectForm = readFileSync(new URL('../js/project-form.js', import.meta.url), 'utf8');
   check('hydraulicSeparation is in a form', /hydraulicSeparation/.test(projectForm));
-  check('as a three-state field, so "not decided" stays possible',
-    /booleanField\(project\.design, 'hydraulicSeparation'/.test(projectForm));
+  check('through the kind of separation, which may stay unchosen',
+    /hydraulicSeparation = separates\(v\)/.test(projectForm));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

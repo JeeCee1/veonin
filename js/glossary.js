@@ -1,4 +1,4 @@
-/* Veonin — js/glossary.js — v0.125.0
+/* Veonin — js/glossary.js — v0.126.0
  * The words this app uses, one sentence each.
  *
  * What a word means HERE, not what a dictionary says: which way a figure runs
@@ -55,6 +55,12 @@ export const GLOSSARY = Object.freeze([
     ['Kv', 'De waterstroom in m³/h door een klep bij 1 bar drukverschil. Kvs is die van de klep helemaal open.'],
     ['Drukverlies', 'De druk die het water kwijtraakt in leidingen, kleppen en kringen. De pomp moet die leveren.'],
     ['Restopvoerhoogte', 'De druk die de pomp van het toestel overhoudt voor de rest van de installatie.'],
-    ['Hydraulische scheiding', 'Een open verdeler of buffer, zodat twee pompen elkaar niet tegenwerken.'],
+    ['Hydraulische scheiding', 'Een open verdeler of parallel buffervat, zodat twee pompen elkaar niet tegenwerken en elk hun eigen debiet hebben.'],
+    ['Open verdeler', 'Een wijd stuk buis dat de kring van de opwekker en die van de groepen verbindt, bijna zonder weerstand.'],
+    ['Overstortventiel', 'Een klep die opengaat als de groepen dichtlopen, zodat de opwekker genoeg water houdt. Scheidt niets.'],
+    ['Strang', 'Een leiding met aanvoer en retour waar meerdere groepen aan hangen.'],
+    ['Aftakking', 'Een punt waar een strang splitst.'],
+    ['Maatgevend circuit', 'De groep met het hoogste drukverlies. Die bepaalt wat de pomp moet leveren; haar klep staat helemaal open.'],
+    ['Zeta (ζ)', 'De weerstand van een bocht, T-stuk of koppeling, als getal zonder eenheid.'],
   ]],
 ]);

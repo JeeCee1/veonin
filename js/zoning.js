@@ -1,4 +1,4 @@
-/* Veonin — js/zoning.js — v0.34.0
+/* Veonin — js/zoning.js — v0.126.0
  * Zones at different supply temperatures, and what that requires.
  *
  * A house with radiators and a heated floor has two temperature regimes, and
@@ -23,6 +23,8 @@
  */
 
 import { SEVERITY, PROVENANCE } from './valves.js';
+import { supplyFor } from './project.js';
+import { separates } from './separation.js';
 import { outputAt } from './emitter.js';
 import { maximumOutput } from './floor-heating.js';
 
@@ -46,7 +48,7 @@ export const SHARE_TOLERANCE_K = 3;
 export function zonesOf(project) {
   const byTemp = new Map();
   for (const g of project.groups) {
-    const supply = g.supplyDesign ?? project.design.supplyDesign ?? null;
+    const supply = supplyFor(project, g).supply;
     if (supply == null) continue;
     if (!byTemp.has(supply)) byTemp.set(supply, []);
     byTemp.get(supply).push(g);
@@ -63,7 +65,7 @@ export function zonesOf(project) {
   return {
     zones,
     highest: zones[0]?.supplyDesign ?? null,
-    findings: project.groups.some((g) => (g.supplyDesign ?? project.design.supplyDesign) == null)
+    findings: project.groups.some((g) => supplyFor(project, g).supply == null)
       ? [{ code: 'zone.groupWithoutSupply', severity: SEVERITY.NOT_PERMITTED, params: {} }]
       : [],
   };
@@ -179,7 +181,9 @@ export function zoneConfigurationCheck(project) {
 
   // More than one zone means the generator sees several return temperatures,
   // and they must not be able to drive flow through each other.
-  if (zones.length > 1 && project.design.hydraulicSeparation !== true) {
+  // The kind says it now; an older save only has the yes or no.
+  const separated = separates(project.design.separationKind) ?? project.design.hydraulicSeparation === true;
+  if (zones.length > 1 && !separated) {
     findings.push({
       code: 'zone.needsHydraulicSeparation',
       severity: SEVERITY.NOT_RECOMMENDED,

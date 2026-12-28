@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.123.0
+/* Veonin — js/balancing.js — v0.126.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -24,6 +24,8 @@ import { SEVERITY, PROVENANCE, KVS, settingOrder, kvAt, isDiagramOnly, settingFl
 import { volumeFlow, outputAt } from './emitter.js';
 import { dpAt, solveKvRelation, authority, noiseRisk, MIN_AUTHORITY, toKPa } from './hydraulics.js';
 import { buildingHeatLoad } from './heatload.js';
+import { supplyFor } from './project.js';
+import { GENERATOR, groupPipeComplete, solveNetwork } from './pipe-network.js';
 
 /**
  * The setting whose kv is at least `required`, taking the smallest such.
@@ -216,15 +218,15 @@ export function groupFlow(project, group, house = buildingHeatLoad(project)) {
   if (blocked.length) return { flow: null, findings: blocked.flatMap((l) => l.findings) };
 
   const load = loads.reduce((s, l) => s + l.watts, 0);
-  const spread = group.spread ?? (project.design.supplyDesign != null && project.design.returnDesign != null
-    ? project.design.supplyDesign - project.design.returnDesign
-    : null);
+  // The water this group gets, which is not the project's when it has its own.
+  const level = supplyFor(project, group);
+  const spread = group.spread ?? (level.supply != null && level.ret != null ? level.supply - level.ret : null);
   if (spread == null) {
     return { flow: null, findings: [{ code: 'bal.spreadUnknown', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
   const v = volumeFlow({
     load, spread,
-    supply: project.design.supplyDesign,
+    supply: level.supply,
     room: Math.max(...rooms.map((r) => r.indoorTemp)),
   });
   if (v.m3PerHour == null) return { flow: null, findings: v.findings, load, spread };
@@ -241,11 +243,8 @@ export function emitterAdequate(project, group, load) {
   if (room == null || !Number.isFinite(room)) {
     return { adequate: null, findings: [{ code: 'need.roomIndoorTemp', severity: SEVERITY.NOT_PERMITTED, params: { room: group.name ?? group.id } }] };
   }
-  const out = outputAt(group.emitter, {
-    supply: project.design.supplyDesign,
-    ret: project.design.returnDesign,
-    room,
-  });
+  const level = supplyFor(project, group);
+  const out = outputAt(group.emitter, { supply: level.supply, ret: level.ret, room });
   if (out.watts == null) return { adequate: null, findings: out.findings };
   return {
     adequate: out.watts >= load,
@@ -270,29 +269,37 @@ export function emitterAdequate(project, group, load) {
  */
 export function solveProject(project, { allowInterpolation = false } = {}) {
   const house = buildingHeatLoad(project);
-  const prepared = project.groups.map((group) => {
-    const f = groupFlow(project, group, house);
+  const flowed = project.groups.map((group) => groupFlow(project, group, house));
+  // The pipes come before the valves: they decide what each valve must burn.
+  const network = solveNetwork(project, new Map(project.groups.map((g, i) => [g.id, flowed[i].flow])));
+  const prepared = project.groups.map((group, i) => {
+    const f = flowed[i];
     const findings = [...f.findings];
     let emitter = null;
-    if (f.flow != null) {
+    // A floor is judged on its surface temperature, in the report.
+    if (f.flow != null && !(group.emitter == null && group.floorHeating != null)) {
       emitter = emitterAdequate(project, group, f.load);
       findings.push(...emitter.findings);
     }
-    if (group.circuitLoss == null) {
+    const loss = network.lossOf(group);
+    findings.push(...(loss.findings ?? []));
+    if (loss.dp == null && !(loss.findings ?? []).length) {
       findings.push({ code: 'bal.circuitLossUnknown', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } });
     }
     if (group.valve == null) {
       findings.push({ code: 'bal.valveUnset', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } });
     }
-    return { group, flow: f.flow, load: f.load, spread: f.spread, emitter, findings };
+    return { group, flow: f.flow, load: f.load, spread: f.spread, emitter, findings, loss: loss.dp, lossSource: loss.source, domain: network.domainOf(group) };
   });
 
-  const solvable = prepared.filter((p) => p.flow != null && p.group.circuitLoss != null && p.group.valve != null);
+  const solvable = prepared.filter((p) => p.flow != null && p.loss != null && p.group.valve != null);
+  const unsolved = () => prepared.map((p) => ({ id: p.group.id, group: p.group.name ?? p.group.id, flow: p.flow, circuitLoss: p.loss, setting: null, findings: p.findings }));
   if (!solvable.length) {
     return {
       head: null,
       indexCircuit: null,
-      groups: prepared.map((p) => ({ group: p.group.name ?? p.group.id, setting: null, findings: p.findings })),
+      groups: unsolved(),
+      network, networkFindings: network.findings, domains: [],
       findings: [{ code: 'bal.nothingSolvable', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
@@ -303,30 +310,50 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     const open = kvAt(p.group.valve.definition, p.group.valve.openSetting ?? 'N', KVS, { allowInterpolation });
     p.openKv = open.ok ? open.kv : null;
     p.valveMinDp = p.openKv != null ? dpAt(p.openKv, p.flow) : null;
-    p.floor = p.valveMinDp != null ? p.group.circuitLoss + p.valveMinDp : null;
+    p.floor = p.valveMinDp != null ? p.loss + p.valveMinDp : null;
   }
   const withFloor = solvable.filter((p) => p.floor != null);
   if (!withFloor.length) {
     return {
       head: null, indexCircuit: null,
-      groups: prepared.map((p) => ({ group: p.group.name ?? p.group.id, setting: null, findings: p.findings })),
+      groups: unsolved(),
+      network, networkFindings: network.findings, domains: [],
       findings: [{ code: 'bal.noOpenKv', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
   }
-  const index = withFloor.reduce((a, b) => (b.floor > a.floor ? b : a));
-  const head = index.floor;
+  /**
+   * One head per pump. A manifold with its own pump is a circuit of its own;
+   * the pump above it only has to bring the water there, and that pipe
+   * competes with the other circuits for being the worst.
+   */
+  const networkFindings = [...network.findings];
+  const domains = [];
+  for (const id of new Set([GENERATOR, ...withFloor.map((p) => p.domain), ...(network.pumped ?? []).map((x) => x.id)])) {
+    const own = withFloor.filter((p) => p.domain === id);
+    const index = own.length ? own.reduce((a, b) => (b.floor > a.floor ? b : a)) : null;
+    let head = index?.floor ?? null;
+    let indexCircuit = index ? index.group.name ?? index.group.id : null;
+    for (const x of (network.pumped ?? []).filter((y) => y.domain === id)) {
+      if (x.dp == null) networkFindings.push({ code: 'net.pumpBranchUnknown', severity: SEVERITY.NOT_RECOMMENDED, params: { name: x.name } });
+      else if (x.dp > (head ?? 0)) { head = x.dp; indexCircuit = x.name; }
+    }
+    const flow = id === GENERATOR ? network.flow ?? null : network.pumped.find((x) => x.id === id)?.flow ?? null;
+    domains.push({ id, name: id === GENERATOR ? null : network.pumped.find((x) => x.id === id)?.name ?? id, index, head, indexCircuit, flow });
+  }
+  const main = domains.find((d) => d.id === GENERATOR && d.head != null) ?? domains.find((d) => d.head != null);
 
   // Step 5: burn the surplus in each valve.
   const snapshotRows = [];
   const groups = prepared.map((p) => {
-    const base = { group: p.group.name ?? p.group.id, flow: p.flow, load: p.load, findings: [...p.findings] };
+    const base = { id: p.group.id, group: p.group.name ?? p.group.id, circuitLoss: p.loss, lossSource: p.lossSource, flow: p.flow, load: p.load, findings: [...p.findings] };
     if (!withFloor.includes(p)) return { ...base, setting: null };
 
-    const isIndex = p === index;
+    const { index, head } = domains.find((d) => d.id === p.domain);
+    const isIndex = p === index && p.floor === head;
     // For the index circuit this is exactly its own open-valve drop; using the
     // stored figure avoids reconstructing it by subtraction and losing a bit.
-    const dpValve = isIndex ? p.valveMinDp : head - p.group.circuitLoss;
+    const dpValve = isIndex ? p.valveMinDp : head - p.loss;
     if (dpValve <= 0) {
       // Cannot arise from the arithmetic above, since the head is the highest
       // floor and every floor already contains its own circuit's loss. Kept
@@ -383,7 +410,6 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       overshoot: preset.overshoot,
       dpValve,
       dpValveKPa: toKPa(dpValve),
-      circuitLoss: p.group.circuitLoss,
       authority: auth.beta,
       noise: noise.level,
       emitterOutput: p.emitter?.output ?? null,
@@ -391,9 +417,14 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
   });
 
   return {
-    head,
-    headKPa: toKPa(head),
-    indexCircuit: index.group.name ?? index.group.id,
+    head: main.head,
+    headKPa: toKPa(main.head),
+    indexCircuit: main.indexCircuit,
+    /** What the pump at the source moves; the sum of the groups when nothing mixes. */
+    mainFlow: main.flow,
+    domains: domains.map(({ index: _, ...d }) => ({ ...d, headKPa: d.head == null ? null : toKPa(d.head) })),
+    network,
+    networkFindings,
     groups,
     findings: [],
     /**

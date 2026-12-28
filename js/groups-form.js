@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.117.0
+/* Veonin — js/groups-form.js — v0.126.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -19,6 +19,8 @@
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus } from './form.js';
 import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor, neededFields } from './project.js';
 import { MEAN_BASIS } from './emitter.js';
+import { groupPipeComplete } from './pipe-network.js';
+import { solveProject } from './balancing.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
@@ -693,6 +695,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
             class: 'vf-hint',
             text: (() => {
               const s = supplyFor(project, group);
+              if (s.from) return `Gemengd door ${s.from}: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`;
               return s.inherited
                 ? `Volgt het project: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`
                 : `Eigen circuit: ${showNumber(s.supply)}/${showNumber(s.ret)} °C. Deze groep bepaalt niet mee wat de opwekker moet leveren.`;
@@ -714,11 +717,17 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
               + 'als de twee minder dan 3 K uit elkaar liggen.',
             onChange: () => redraw({ keepFocus: true }),
           }),
-          numberField(circuitProxy(group), 'kPa', {
-            label: 'Circuitverlies', unit: 'kPa',
-            hint: 'Het drukverlies van leiding en appendages naar deze groep, zonder het ventiel.',
-            onChange: () => redraw({ keepFocus: true }),
-          }),
+          groupPipeComplete(group)
+            ? el('p', { class: 'vf-hint', text: (() => {
+              const loss = solveProject(project).groups.find((g) => g.id === group.id)?.circuitLoss ?? null;
+              return loss == null ? 'Circuitverlies: volgt uit het tabblad Schema, zodra daar alles tot de pomp is ingevuld.'
+                : `Circuitverlies: ${showNumber(Number(toKPa(loss).toFixed(1)))} kPa, uit de leidingen op het tabblad Schema.`;
+            })() })
+            : numberField(circuitProxy(group), 'kPa', {
+              label: 'Circuitverlies', unit: 'kPa',
+              hint: 'Het drukverlies van leiding en appendages tot de pomp, zonder het ventiel. Vul je de leidingen in op het tabblad Schema, dan volgt het vanzelf.',
+              onChange: () => redraw({ keepFocus: true }),
+            }),
           el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
           roomPicker(project, group, redraw),
         ]),

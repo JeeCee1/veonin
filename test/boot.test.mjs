@@ -1,4 +1,4 @@
-// Veonin — test/boot.test.mjs — v0.30.0
+// Veonin — test/boot.test.mjs — v0.126.0
 // Does the page still load and render?
 //
 // Twenty-nine versions went by without anyone checking this. Every module has
@@ -173,7 +173,7 @@ console.log('\nthe page boots without errors');
   // Five tabs, one panel each, exactly one of them open.
   const tabs = window.document.querySelectorAll('[role="tab"]');
   // Project, Ruimten, Groepen, Ontwerp, Rapport, Gegevens.
-  const EXPECTED_TABS = ['Project', 'Ruimten', 'Groepen', 'Ontwerp', 'Rapport', 'Importeren', 'Gegevens'];
+  const EXPECTED_TABS = ['Project', 'Ruimten', 'Groepen', 'Schema', 'Ontwerp', 'Rapport', 'Importeren', 'Gegevens'];
   check(`${EXPECTED_TABS.length} tabs are rendered`, tabs.length === EXPECTED_TABS.length, `${tabs.length}`);
   // NodeList, not an array: spread it before mapping.
   const labels = [...tabs].map((t) => t.textContent.trim());

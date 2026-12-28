@@ -1,4 +1,4 @@
-/* Veonin — js/plan-recognise.js — v0.129.0
+/* Veonin — js/plan-recognise.js — v0.131.0
  * Rooms, windows and outside doors out of the picture of a floor plan.
  *
  * NO TRACING AND NO NETWORK. What a plan makes plain is its walls: the thick
@@ -48,9 +48,8 @@ function smooth({ data, width, height }) {
 }
 
 /** Wall-coloured: dark, and not a coloured line. */
-function darkMask(image) {
+function darkMask(image, data = smooth(image)) {
   const { width, height } = image;
-  const data = smooth(image);
   const out = new Uint8Array(width * height);
   for (let i = 0; i < out.length; i++) {
     const [r, g, b, a] = [data[4 * i], data[4 * i + 1], data[4 * i + 2], data[4 * i + 3] / 255];
@@ -241,7 +240,34 @@ function kindOfGap(dark, width, g) {
   return lines >= 2 ? 'window' : 'door';
 }
 
-function attempt(image, dark, strokes, thin) {
+/**
+ * Thresholds: a hairline from a wall's end to the wall across. A door in a
+ * corner often has nothing else to show that a room ends there.
+ */
+function thresholds(lines, walls, width, height, longest) {
+  const out = [];
+  for (const down of [true, false]) {
+    const [outer, inner, step, next] = down ? [width, height, width, 1] : [height, width, 1, width];
+    for (let o = 6; o < outer - 6; o++) {
+      let start = 0;
+      for (let i = 0; i <= inner; i++) {
+        const at = o * next + i * step;
+        if (i < inner && lines[at] && !walls[at]) continue;
+        const [a, b] = [start, i];
+        start = i + 1;
+        if (b - a < 8 || b - a > longest || a < 1 || b >= inner) continue;
+        const wall = (off, k) => walls[(o + off) * next + k * step] === 1;
+        if (!wall(0, a - 1) || !wall(0, b)) continue;
+        // The wall stops here on one side at least, at one of both ends.
+        const ends = [a - 2, b + 1].some((k) => k >= 0 && k < inner && wall(-5, k) !== wall(5, k));
+        if (ends) out.push(down ? { x0: o, x1: o + 1, y0: a, y1: b, along: 'y', sure: false } : { x0: a, x1: b, y0: o, y1: o + 1, along: 'x', sure: false });
+      }
+    }
+  }
+  return out;
+}
+
+function attempt(image, dark, strokes, thin, lines) {
   const { width, height } = image;
   const extent = Math.max(width, height);
   const slack = Math.max(2, Math.round(extent / 200));
@@ -255,7 +281,7 @@ function attempt(image, dark, strokes, thin) {
   // it, and with some play, or a door frame splits the doorway in two.
   const gaps = [];
   for (const frame of [2, Math.max(2, Math.round(thick * 0.4))]) {
-    for (const g of [true, false].flatMap((rows) => gapsAlong(walls, dark, width, height, rows, { ...limits, frame }))) {
+    for (const g of [true, false].flatMap((rows) => gapsAlong(walls, lines, width, height, rows, { ...limits, frame }))) {
       const same = gaps.filter((o) => o.along === g.along && Math.min(o.x1, g.x1) > Math.max(o.x0, g.x0) && Math.min(o.y1, g.y1) > Math.max(o.y0, g.y0));
       const all = [g, ...same];
       for (const o of same) gaps.splice(gaps.indexOf(o), 1);
@@ -279,8 +305,8 @@ function attempt(image, dark, strokes, thin) {
       : [[g.x0 - 3, g.y0 - 2, g.x1 + 2, g.y0 - 2], [g.x0 - 3, g.y1 + 1, g.x1 + 2, g.y1 + 1]];
     return flanks.every(([a, b, c, d]) => !at(a, b) || !at(c, d));
   };
-  const doubtful = gaps.filter((x) => !x.sure && corners(x))
-    .sort((a, b) => Math.max(a.x1 - a.x0, a.y1 - a.y0) - Math.max(b.x1 - b.x0, b.y1 - b.y0)).slice(0, 60);
+  const bySize = (list) => list.sort((a, b) => Math.max(a.x1 - a.x0, a.y1 - a.y0) - Math.max(b.x1 - b.x0, b.y1 - b.y0)).slice(0, 60);
+  const doubtful = [...bySize(gaps.filter((x) => !x.sure && corners(x))), ...bySize(thresholds(lines, closed, width, height, limits.doorway))];
   for (const g of doubtful) {
     const trial = closed.slice();
     fill(trial, width, g);
@@ -324,7 +350,7 @@ function attempt(image, dark, strokes, thin) {
     const length = g.along === 'x' ? g.x1 - g.x0 : g.y1 - g.y0;
     if (!known.has(room) || length < slack * 3) continue;
     const side = g.along === 'x' ? (isOut(one) ? SIDE.NORTH : SIDE.SOUTH) : (isOut(one) ? SIDE.WEST : SIDE.EAST);
-    openings.push({ room, side, kind: kindOfGap(dark, width, g), length, box: g });
+    openings.push({ room, side, kind: kindOfGap(lines, width, g), length, box: g });
   }
   const all = rooms.flatMap((r) => r.rects);
   const outer = {
@@ -353,11 +379,14 @@ function fillHollow(dark, width, height) {
 export function recognisePlan(image) {
   const { width, height } = image;
   const dark = darkMask(image);
+  // Hairlines do not survive the smoothing that a photo needs.
+  const sharp = darkMask(image, image.data);
+  const lines = dark.map((d, i) => d | sharp[i]);
   const thin = Math.max(3, Math.round(Math.max(width, height) / 250));
-  const solid = attempt(image, dark, dark, thin);
+  const solid = attempt(image, dark, dark, thin, lines);
   // Lines only: try again with the walls filled in, and keep the better.
   const hollow = solid && solid.rooms.length > 1 ? null
-    : attempt(image, dark, fillHollow(dark, width, height), thin);
+    : attempt(image, dark, fillHollow(dark, width, height), thin, lines);
   const best = [solid, hollow].filter(Boolean).sort((a, b) => b.rooms.length - a.rooms.length)[0] ?? null;
   if (!best) return { rooms: null, openings: [], findings: [{ code: 'recog.noRooms', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   return { ...best, findings: [] };

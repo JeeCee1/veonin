@@ -1,14 +1,15 @@
-/* Veonin — js/plan-import-view.js — v0.130.0
+/* Veonin — js/plan-import-view.js — v0.131.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
  * added, because the only one who can see that a wall was missed is the one
- * who knows the house. Two things are asked, since no drawing says them: one
- * measured size, and how high the windows and doors are.
+ * who knows the house. The size, the names and the heights are read off the
+ * drawing where they are on it (plan-dimensions.js); if not, one measured size
+ * is asked. How high the windows and doors are no floor plan says.
  *
  * A HOUSE THAT IS ALREADY IN THE PROJECT IS NOT ADDED AGAIN. Every recognised
  * room says which room it is: one that exists, a new one, or a part of another
- * recognised one. Rooms not drawn yet are matched on their floor area, which is
+ * recognised one. Rooms not drawn yet are matched on name or area, which is
  * a proposal and stands there as one.
  *
  * WHAT WAS CHOSEN STAYS UNTIL RESET: over a visit to another tab, and over the
@@ -21,42 +22,39 @@
 import { button, el, numberField, selectField, showNumber } from './form.js';
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
-import { planInMetres, recognisePlan, scaleFrom, WORK_SIZE } from './plan-recognise.js';
-import { loadPdfJs } from './pdf-import.js';
+import { planInMetres, recognisePlan, scaleFrom } from './plan-recognise.js';
+import { divideOpen, labelsOf, scaleFromNumbers } from './plan-dimensions.js';
+import { openDrawing } from './plan-read.js';
 import { t } from './text-nl.js';
 
 const COLOURS = ['#b2452f', '#2d6a9f', '#2f7d4a', '#a8741a', '#7a4a94', '#1f8a8a', '#8a8a1f', '#b0457d'];
 
-/** Draw a file on a canvas no larger than the recogniser works with. */
-async function toCanvas(file) {
-  const canvas = document.createElement('canvas');
-  const at = (w, h) => {
-    const k = Math.min(1, WORK_SIZE / Math.max(w, h));
-    canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
-    return canvas.getContext('2d', { willReadFrequently: true });
-  };
-  if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-    const lib = await loadPdfJs();
-    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-    const page = await doc.getPage(1);
-    const size = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: WORK_SIZE / Math.max(size.width, size.height) });
-    const ctx = at(viewport.width, viewport.height);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport }).promise;
-    return canvas;
+/**
+ * Draw and recognise; a house that is small on its sheet a second time from
+ * closer by, because a toilet of a few pixels is no room. Returns the canvas,
+ * the plan and `place`, which puts the drawing's own units on that canvas.
+ */
+async function lookAt(source) {
+  const see = (canvas) => recognisePlan(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+  let region = { x: 0, y: 0, width: source.width, height: source.height };
+  let canvas = await source.draw(region);
+  let plan = see(canvas);
+  if (plan.rooms && source.closer) {
+    const k = source.width / canvas.width;
+    const { x0, x1, y0, y1 } = plan.outer;
+    const edge = 0.06 * Math.max(x1 - x0, y1 - y0);
+    const near = { x: Math.max(0, x0 - edge) * k, y: Math.max(0, y0 - edge) * k };
+    near.width = Math.min(source.width, (x1 + edge) * k) - near.x;
+    near.height = Math.min(source.height, (y1 + edge) * k) - near.y;
+    if (Math.max(near.width, near.height) < 0.85 * Math.max(source.width, source.height)) {
+      const closer = await source.draw(near);
+      const again = see(closer);
+      if (again.rooms && again.rooms.length >= plan.rooms.length) { canvas = closer; plan = again; region = near; }
+    }
   }
-  // Through an <img>, because that is what turns a phone's photo upright.
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('unreadable')); img.src = url; });
-    at(img.naturalWidth, img.naturalHeight).drawImage(img, 0, 0, canvas.width, canvas.height);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  return canvas;
+  const k = canvas.width / region.width;
+  const place = (w) => ({ ...w, x0: (w.x0 - region.x) * k, x1: (w.x1 - region.x) * k, y0: (w.y0 - region.y) * k, y1: (w.y1 - region.y) * k });
+  return { canvas, plan, place };
 }
 
 function overlay(canvas, plan, chosen) {
@@ -102,7 +100,7 @@ function keep(project, work) {
     if (!work) sessionStorage.removeItem(KEEP_KEY);
     else {
       work.picture = work.picture ?? work.canvas.toDataURL('image/png');
-      sessionStorage.setItem(KEEP_KEY, JSON.stringify({ project: project.name ?? null, file: work.file, picture: work.picture, state: work.state, picked: work.picked }));
+      sessionStorage.setItem(KEEP_KEY, JSON.stringify({ project: project.name ?? null, file: work.file, picture: work.picture, plan: work.plan, read: work.read, labels: work.labels, state: work.state, picked: work.picked, done: work.done }));
     }
   } catch { /* full or not allowed: then it only lasts as long as the page */ }
 }
@@ -117,17 +115,28 @@ function kept(project) {
 const SAME_ROOM = 0.12;
 
 /**
- * Which existing room each recognised one looks like, by floor area.
+ * Which existing room each recognised one looks like, by name, then by area.
  * Only rooms of that storey without a plan of their own, each used once, the
  * closest pair first. Map(recognised id -> room id).
  */
-export function matchRooms(project, storeyId, rooms) {
+export function matchRooms(project, storeyId, rooms, names = {}) {
   const storey = (project.storeys ?? []).find((s) => s.id === storeyId);
-  const free = storey ? roomsOn(project, storey).filter((r) => planRoomOf(r) == null && r.area > 0) : [];
-  const pairs = rooms.flatMap((r) => free.map((e) => ({ r: r.id, e: e.id, off: Math.abs(Math.log(r.area / e.area)) })))
-    .filter((x) => x.off <= SAME_ROOM).sort((a, b) => a.off - b.off);
+  const free = storey ? roomsOn(project, storey).filter((r) => planRoomOf(r) == null) : [];
   const out = new Map();
   const used = new Set();
+  // The name on the drawing first; it says more than a size.
+  const plain = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9à-ÿ]/g, '');
+  const alike = [(a, b) => a === b, (a, b) => Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a))];
+  for (const same of alike) {
+    for (const r of rooms) {
+      const name = plain(names[r.id]);
+      if (!name || out.has(r.id)) continue;
+      const hits = free.filter((e) => !used.has(e.id) && plain(e.name) && same(name, plain(e.name)));
+      if (hits.length === 1) { out.set(r.id, hits[0].id); used.add(hits[0].id); }
+    }
+  }
+  const pairs = rooms.flatMap((r) => free.filter((e) => e.area > 0).map((e) => ({ r: r.id, e: e.id, off: Math.abs(Math.log(r.area / e.area)) })))
+    .filter((x) => x.off <= SAME_ROOM).sort((a, b) => a.off - b.off);
   for (const x of pairs) if (!out.has(x.r) && !used.has(x.e)) { out.set(x.r, x.e); used.add(x.e); }
   return out;
 }
@@ -142,7 +151,7 @@ export function matchRooms(project, storeyId, rooms) {
  * recognised one. Several may go to one room; it then has several parts.
  * An existing room keeps everything but its place, its size and its storey.
  */
-export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}, targets = {}, windowHeight = null, doorHeight = null, right = 0, back = 0 } = {}) {
+export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}, targets = {}, heights = {}, windowHeight = null, doorHeight = null, right = 0, back = 0 } = {}) {
   let storey = (project.storeys ?? []).find((s) => s.id === storeyId);
   if (!storey) {
     const ids = new Set(project.storeys.map((s) => s.id));
@@ -181,6 +190,9 @@ export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}
     const [first, ...more] = parts.flatMap((r) => r.rects).sort((a, b) => b.width * b.length - a.width * a.length);
     Object.assign(room, { planX: at(first.x, right), planY: at(first.y, back), planWidth: first.width, planLength: first.length });
     room.planParts = more.map((q) => ({ x: at(q.x, right), y: at(q.y, back), width: q.width, length: q.length }));
+    // The height on the drawing, unless one was entered or the storey says it.
+    const high = heights[(parts.find((r) => heights[r.id] > 0) ?? parts[0]).id];
+    if (high > 0 && room.height == null && high !== storey.height) room.height = high;
     for (const [kind, height, label] of [['window', windowHeight, 'Raam'], ['door', doorHeight, 'Deur']]) {
       // Windows someone entered are the same windows.
       const has = (room.envelope ?? []).some((e) => kindOf(project, e) === kind && e.adjacency === 'outdoor');
@@ -213,19 +225,38 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
     redraw();
   };
 
-  const recognise = (canvas) => recognisePlan(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+  const say = (text) => result.replaceChildren(el('p', { class: 'vf-hint', text }));
+
+  /** What the text on the drawing adds: the scale, the names, the heights. */
+  function understand(work, words) {
+    const found = scaleFromNumbers(work.plan, words);
+    let labels = labelsOf(work.plan, words);
+    // Dividing renumbers the rooms, so not once someone has chosen for them.
+    if (found && !work.picked) ({ plan: work.plan, labels } = divideOpen(work.plan, labels, words, found.scale));
+    work.read = found ?? { scale: null };
+    work.labels = labels;
+  }
+  const nameOf = (work, id) => [...new Set((work.labels ?? []).filter((l) => l.room === id && l.name).map((l) => l.name))].join(' en ') || null;
+  const heightOf = (work, id) => (work.labels ?? []).find((l) => l.room === id && l.height > 0)?.height ?? null;
 
   file.addEventListener('change', async () => {
     const chosen = file.files?.[0];
     if (!chosen) return;
-    result.replaceChildren(el('p', { class: 'vf-hint', text: 'Bezig met herkennen…' }));
+    say('Bezig met herkennen…');
     // Let that line reach the screen before the work starts.
     await new Promise((ok) => { setTimeout(ok, 30); });
     try {
-      const canvas = await toCanvas(chosen);
-      const plan = recognise(canvas);
+      const source = await openDrawing(chosen);
+      const { canvas, plan, place } = await lookAt(source);
       if (!plan.rooms) { refuse(plan.findings[0].code); return; }
-      WORK.set(project, { canvas, plan, file: chosen.name, ...fresh(plan) });
+      const work = { canvas, plan, file: chosen.name, read: null, labels: [] };
+      let words = await source.words().catch(() => null);
+      if (!words) {
+        say('Ruimten herkend. Bezig met de maten op de tekening lezen, dat duurt even…');
+        try { words = await source.read(); } catch { work.read = { scale: null, offline: true }; }
+      }
+      if (words) understand(work, words.map(place));
+      WORK.set(project, Object.assign(work, fresh(work)));
       redraw();
     } catch {
       refuse('recog.unreadable');
@@ -233,11 +264,11 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
   });
 
   /** What a plan starts with, before anything is chosen. */
-  function fresh(plan) {
+  function fresh(work) {
     const storeys = project.storeys ?? [];
     const undrawn = (s) => roomsOn(project, s).some((r) => planRoomOf(r) == null);
     return {
-      picked: plan.rooms.map((r, i) => ({ to: null, name: `Ruimte ${i + 1}` })),
+      picked: work.plan.rooms.map((r, i) => ({ to: null, name: nameOf(work, r.id) ?? `Ruimte ${i + 1}` })),
       state: {
         // A storey with rooms still to be drawn, else an empty one, else a new one.
         storey: (storeys.find(undrawn) ?? storeys.find((s) => !roomsOn(project, s).length))?.id ?? 'new',
@@ -251,10 +282,9 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
     const got = kept(project);
     if (!got || WORK.has(project)) return;
     try {
-      const canvas = await toCanvas(await (await fetch(got.picture)).blob());
-      const plan = recognise(canvas);
-      if (!plan.rooms || plan.rooms.length !== got.picked.length || WORK.has(project)) return;
-      WORK.set(project, { canvas, plan, file: got.file, picture: got.picture, state: got.state, picked: got.picked });
+      const canvas = await (await openDrawing(await (await fetch(got.picture)).blob())).draw();
+      if (!got.plan?.rooms || got.plan.rooms.length !== got.picked.length || WORK.has(project)) return;
+      WORK.set(project, { ...got, canvas });
       redraw();
     } catch { /* then it starts empty */ }
   }
@@ -268,12 +298,20 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
     if (state.storey !== 'new' && !storeys.some((s) => s.id === state.storey)) state.storey = 'new';
     const save = () => keep(project, work);
     const measured = () => {
-      const scale = scaleFrom(plan, { what: state.what, room: Number(state.room), value: state.value });
+      const scale = scaleFrom(plan, { what: state.what, room: Number(state.room), value: state.value }) ?? work.read?.scale ?? null;
       return scale == null ? null : planInMetres(plan, scale);
     };
+    /** The asked size as the drawing has it, for the box to show in grey. */
+    const asRead = () => {
+      if (!work.read?.scale) return null;
+      const one = scaleFrom(plan, { what: state.what, room: Number(state.room), value: 1 });
+      const value = work.read.scale / one;
+      return Number((state.what === 'area' ? value * value : value).toFixed(2));
+    };
+    const names = Object.fromEntries(plan.rooms.map((r) => [r.id, nameOf(work, r.id)]));
     /** Where each one goes: chosen, else proposed, else new. */
     const targets = (metres) => {
-      const like = metres ? matchRooms(project, state.storey, metres) : new Map();
+      const like = metres ? matchRooms(project, state.storey, metres, names) : new Map();
       // A room someone chose is not proposed a second time.
       const claimed = new Set(picked.map((p) => p.to).filter(Boolean));
       return plan.rooms.map((r, i) => {
@@ -295,6 +333,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
       const far = allRooms(project).filter((r) => !near.includes(r));
       const now = targets(measured());
       const rows = plan.rooms.map((r, i) => {
+        const written = names[r.id];
         const select = el('select', { class: 'vf-input', 'aria-label': `Ruimte ${i + 1} wordt` });
         const option = (value, text) => select.appendChild(el('option', { value, text }));
         option('new', 'Nieuwe ruimte');
@@ -306,7 +345,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         const name = el('input', { type: 'text', class: 'vf-input', value: picked[i].name, 'aria-label': `Naam van ruimte ${i + 1}` });
         name.addEventListener('input', () => { picked[i].name = name.value.trim(); save(); });
         return el('tr', {}, [
-          el('td', { class: 'vf-used', text: String(i + 1) }), el('td', { class: 'vp-to' }, [select, name]), el('td', { class: 'vf-used vf-wrap' }),
+          el('td', { class: 'vf-used', text: String(i + 1) }), el('td', { class: 'vp-to' }, [select, name, written ? el('p', { class: 'vf-hint', text: `Op de tekening: ${written}` }) : null].filter(Boolean)), el('td', { class: 'vf-used vf-wrap' }),
         ]);
       });
       const add = button('Overnemen in het project', () => {
@@ -316,6 +355,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         const { storey, became } = addRecognisedRooms(project, metres, {
           storeyId: state.storey, targets: Object.fromEntries(metres.map((r, i) => [r.id, to[i].to])),
           names: Object.fromEntries(metres.map((r, i) => [r.id, picked[i].name])),
+          heights: Object.fromEntries(metres.map((r) => [r.id, heightOf(work, r.id)])),
           windowHeight: state.windowHeight, doorHeight: state.doorHeight, right: state.right, back: state.back,
         });
         // From here on these are existing rooms: pressing again corrects them
@@ -327,6 +367,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         if (onAdded) onAdded(storey);
       });
       const tally = el('p', { class: 'vf-hint' });
+      const differs = el('p', { class: 'vf-hint' });
       /** Everything that follows from the size typed, without a rebuild. */
       const refresh = () => {
         const metres = measured();
@@ -336,11 +377,15 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
           select.value = to[i].to;
           select.classList.toggle('is-derived', !to[i].own && to[i].to !== 'new');
           if (to[i].to === 'new') name.removeAttribute('hidden'); else name.setAttribute('hidden', '');
-          tr.lastChild.textContent = size(metres?.[i]);
+          const high = heightOf(work, plan.rooms[i].id);
+          tr.lastChild.textContent = `${size(metres?.[i])}${high ? `, hoog ${showNumber(high)} m` : ''}`;
         });
         const existing = new Set(to.map((x) => x.to).filter((x) => x.startsWith('room:')));
         const fresh = to.filter((x) => x.to === 'new').length;
         tally.textContent = `${existing.size} bestaande ${existing.size === 1 ? 'ruimte krijgt' : 'ruimten krijgen'} hun plaats en maat, ${fresh} ${fresh === 1 ? 'komt' : 'komen'} er nieuw bij.`;
+        const said = asRead();
+        const off = said && state.value > 0 ? Math.abs(state.value / said - 1) : 0;
+        differs.textContent = off > 0.03 ? `De maten op de tekening geven hier ${showNumber(said)} ${state.what === 'area' ? 'm²' : 'm'}. Jouw maat telt.` : '';
         add.disabled = metres == null;
         save();
       };
@@ -354,8 +399,10 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         work.done ? el('p', { class: 'vf-hint', text: `Overgenomen op ${work.done}. Je kunt hier nog iets aanpassen en opnieuw overnemen; er komt dan niets dubbel bij. Met Reset begin je opnieuw.` }) : null,
         el('p', { class: 'vf-hint', text: `${plan.rooms.length} ruimten, ${windows} ramen (blauw) en ${doors} buitendeuren (oranje) herkend.` }),
         overlay(canvas, plan, now.map((x) => x.to)),
-        el('p', { class: 'vv-sub', text: 'Eén maat die je kent' }),
-        el('p', { class: 'vf-hint', text: 'Een tekening zegt niet betrouwbaar hoe groot hij is. Kies iets groots, dan is de fout het kleinst.' }),
+        el('p', { class: 'vv-sub', text: work.read?.scale ? 'Hoe groot is het' : 'Eén maat die je kent' }),
+        el('p', { class: 'vf-hint', text: work.read?.scale
+          ? `Gelezen van de tekening: ${work.read.agree} getallen kloppen met de muren en met elkaar. Het huis is dan ${showNumber(Number((work.read.scale * (plan.outer.x1 - plan.outer.x0)).toFixed(2)))} m breed, buitenwerks. Weet je een maat beter, vul die dan hieronder in.`
+          : `${work.read?.offline ? 'De maten lezen lukt alleen met internet.' : 'De getallen op de tekening zijn niet goed genoeg te lezen; een PDF of een groter plaatje helpt.'} Vul er één in. Kies iets groots, dan is de fout het kleinst.` }),
         selectField(state, 'what', [
           { value: 'width', label: 'Breedte van een ruimte, binnenwerks' },
           { value: 'length', label: 'Diepte van een ruimte, binnenwerks' },
@@ -363,10 +410,11 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
           { value: 'outer', label: 'Breedte van het hele huis, buitenwerks' },
         ], { label: 'Wat weet je', onChange: draw }),
         state.what === 'outer' ? null : selectField(state, 'room', plan.rooms.map((r, i) => ({ value: String(i), label: `Nummer ${i + 1}` })), { label: 'Van welke ruimte', onChange: draw }),
-        numberField(state, 'value', { label: 'Maat', unit: state.what === 'area' ? 'm²' : 'm', needed: state.value == null, onChange: refresh }),
+        numberField(state, 'value', { label: 'Maat', unit: state.what === 'area' ? 'm²' : 'm', needed: state.value == null && !work.read?.scale, placeholder: showNumber(asRead()), onChange: refresh }),
+        differs,
         selectField(state, 'storey', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: 'new', label: 'Nieuwe verdieping' }], { label: 'Op welke verdieping', onChange: draw }),
         el('p', { class: 'vv-sub', text: 'Welke ruimte is het' }),
-        el('p', { class: 'vf-hint', text: 'Kies per nummer de ruimte uit je project. Grijs is een voorstel, op vloeroppervlak. Een bestaande ruimte houdt haar naam, temperatuur en alles wat je hebt ingevuld; alleen plaats, maat en vloeroppervlak volgen de tekening. Kies bij twee nummers dezelfde ruimte als ze samen één ruimte zijn, zoals een hal met trap.' }),
+        el('p', { class: 'vf-hint', text: 'Kies per nummer de ruimte uit je project. Grijs is een voorstel, op naam of vloeroppervlak. Een bestaande ruimte houdt haar naam, temperatuur en alles wat je hebt ingevuld; alleen plaats, maat en vloeroppervlak volgen de tekening. Kies bij twee nummers dezelfde ruimte als ze samen één ruimte zijn, zoals een hal met trap.' }),
         el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Nr', 'Wordt', 'Maat'].map((text) => el('th', { text })))]),
           el('tbody', {}, rows),
@@ -387,7 +435,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
   root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
     el('h2', { text: 'Plattegrond inlezen' }),
     el('p', { class: 'vf-hint', text: 'Kies een foto, plaatje of PDF van één verdieping. Veonin herkent de ruimten, ramen en buitendeuren zelf, laat ze zien, en je koppelt ze aan de ruimten in je project. Het beste werkt een tekening met dikke, donkere muren, recht van boven.' }),
-    el('label', { class: 'vf-field' }, [el('span', { text: 'Plattegrond (foto, plaatje of PDF)' }), file]),
+    el('label', { class: 'vf-field' }, [el('span', { text: 'Plattegrond (PDF, SVG, plaatje of foto)' }), file]),
     result,
   ]));
   redraw();

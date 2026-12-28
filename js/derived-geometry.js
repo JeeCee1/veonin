@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.126.0
+/* Veonin — js/derived-geometry.js — v0.127.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -242,15 +242,28 @@ export function groundedEnvelope(project, room, cache = new Map()) {
     if (e.adjacency === 'outdoor' && kindOf(project, e) === 'wall' && depth > 0.01) {
       const share = depth / height;
       const wallR = Math.max(0, 1 / e.u - RSI_WALL - RSE);
-      const { dt } = equivalentThickness({ wallThicknessM, floorR: 0, soilLambda });
       const below = {
         ...e, part: 'below', adjacency: 'ground', area: e.area * share, enteredU: e.u,
-        u: basementWallU({ depthM: depth, wallR, floorDt: dt, soilLambda }),
+        u: basementWallU({ depthM: depth, wallR, floorDt: cellarFloorDt(project, storey, wallThicknessM, soilLambda), soilLambda }),
       };
       return share > 0.999 ? [below] : [{ ...e, part: 'above', area: e.area * (1 - share) }, below];
     }
     return [e];
   });
+}
+
+/**
+ * The cellar floor as a thickness of soil, which the wall beside it needs: a
+ * well insulated floor pushes heat out through the wall. Null where no floor
+ * says its own resistance; the formula then takes the wall for both, which is
+ * the most it can make of it. Taking no insulation instead would flatter the
+ * wall, by a sixth on an insulated cellar.
+ */
+function cellarFloorDt(project, storey, wallThicknessM, soilLambda) {
+  const rs = roomsOn(project, storey).flatMap((r) => r.envelope ?? [])
+    .filter((e) => e.adjacency === 'ground' && kindOf(project, e) === 'floor' && e.u > 0 && !soilIncluded(constructionOf(project, e)))
+    .map((e) => constructionOf(project, e)?.floorR ?? Math.max(0, 1 / e.u - RSI_FLOOR));
+  return rs.length ? equivalentThickness({ wallThicknessM, floorR: Math.max(...rs), soilLambda }).dt : null;
 }
 
 /** Whether the U of a floor construction already counts the soil under it. */

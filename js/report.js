@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.126.0
+/* Veonin — js/report.js — v0.127.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -423,7 +423,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     // asks for most.
     const coldest = curveSection.points?.find?.((pt) => pt.outdoorTemp === project.design.outdoorDesignTemp);
     optional.generator = {
-      capacity: capacityCheck({ ...g, buildingLoadW: load.watts }),
+      capacity: capacityCheck({ ...g, buildingLoadW: load.generatorWatts }),
       minimumFlow: g.minFlowM3PerHour != null
         ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: solved.groups })
         : null,
@@ -454,7 +454,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         return {
           group: g.name ?? g.id,
           ...canCarryRoom({
-            loadW: roomLoad?.load?.watts ?? null,
+            loadW: roomLoad?.load?.emitterWatts ?? roomLoad?.load?.watts ?? null,
             areaM2: room?.area ?? null,
             indoorTemp: room?.indoorTemp ?? null,
             supply: project.design.supplyDesign,
@@ -597,9 +597,16 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     dataCurrency: currency,
     heatLoad: {
       watts: load.watts,
+      /** With what heated floors lose downwards: the figure for the source. */
+      generatorWatts: load.generatorWatts ?? null,
+      floorExtra: load.floorExtra ?? 0,
       rooms: load.rooms.map((r) => ({
         room: r.room,
         watts: r.load.watts,
+        /** What radiators and floor give the room, and what a floor sends down. */
+        emitterWatts: r.load.emitterWatts ?? null,
+        floorDown: r.load.floorDown ?? 0,
+        floorFraction: r.load.floorFraction ?? null,
         transmission: r.load.transmission?.watts ?? null,
         ventilation: r.load.ventilation?.watts ?? null,
         reheat: r.load.reheat?.watts ?? null,

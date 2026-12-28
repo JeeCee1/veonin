@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.126.0
+/* Veonin — js/project.js — v0.127.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -1112,7 +1112,10 @@ export function roomShares(project, roomLoadW = null) {
         const covered = Math.min(capacity, loadW);
         const floorShare = covered / loadW;
         const entries = new Map();
-        for (const g of floors) entries.set(g.id, floorShare / floors.length);
+        // Loops of a stated size each take the part they lie under.
+        const sizes = floors.map((g) => (g.rooms.length === 1 ? g.floorHeating.areaM2 : null));
+        const laid = sizes.every((a) => a > 0) ? sizes.reduce((s, a) => s + a, 0) : null;
+        floors.forEach((g, i) => entries.set(g.id, floorShare * (laid ? sizes[i] / laid : 1 / floors.length)));
         const rest = 1 - floorShare;
         if (rads.length) {
           const ns = rads.map((g) => g.emitter?.watts ?? null);

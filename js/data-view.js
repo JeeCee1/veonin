@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.125.0
+ * Veonin — js/data-view.js — v0.127.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -27,7 +27,7 @@ import { roomTypeNl } from './text-nl.js';
 import { el } from './form.js';
 import { GENERIC_CONDITION, GENERIC_SPREAD, genericTable } from './radiator-table.js';
 import { BRIDGE_VALUES, BRIDGE_CASE } from './thermal-bridges.js';
-import { SURFACE_MAX_C, COVERING_R } from './floor-heating.js';
+import { SURFACE_MAX_C, COVERING_R, NL_FLOOR_LOSS } from './floor-heating.js';
 import { ROUGHNESS_MM, PIPE_SYSTEMS } from './pipes.js';
 import { MAX_LENGTH_BY_SIZE_M, MAX_CIRCUIT_LENGTH_M, DEFAULT_LEAD_M } from './floor-circuits.js';
 import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from './booster.js';
@@ -286,6 +286,18 @@ export function dataSections() {
       ['DE: idem, geen afscherming', DE_AIR.windFactor.none.map(n).join(' / ')],
     ],
     limit: 'In Nederland wordt het huistotaal naar buitenoppervlak verdeeld in plaats van naar vloeroppervlak, zoals ISSO 51 doet. De resultaten tonen beide.',
+  }));
+
+  out.push(section({
+    title: 'Vloerverwarming: verlies naar beneden (Nederland)',
+    standing: STANDING.PUBLISHED,
+    source: 'ISSO 51:2023, tabel 2.17 — uit tweede hand; het erratum geeft dezelfde reeks voor wandverwarming',
+    columns: ['Rc van de vloer (m²K/W)', 'Deel van het vermogen van de ruimte'],
+    rows: NL_FLOOR_LOSS.map((step, i) => [
+      Number.isFinite(step.upTo) ? `tot en met ${String(step.upTo).replace('.', ',')}` : `boven ${NL_FLOOR_LOSS[i - 1].upTo}`,
+      `${Math.round(step.fraction * 100)} %`,
+    ]),
+    limit: 'Alleen voor een vloer op grond, boven kruipruimte of buitenlucht. Duitsland rekent met EN 1264-3 in plaats van met deze tabel.',
   }));
 
   return out;

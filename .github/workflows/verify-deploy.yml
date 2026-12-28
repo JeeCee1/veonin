@@ -1,4 +1,4 @@
-# Veonin — .github/workflows/verify-deploy.yml — v0.78.0
+# Veonin — .github/workflows/verify-deploy.yml — v0.127.0
 #
 # Does the live site actually serve what was just pushed?
 #
@@ -76,6 +76,15 @@ jobs:
 
             if [ "$version_seen" = "$EXPECTED" ] && [ "$cache_seen" = "$EXPECTED" ]; then
               echo "live after ${attempt} attempt(s): version.js v${version_seen}, cache veonin-v${cache_seen}"
+              exit 0
+            fi
+            # A LATER PUSH TAKES THIS ONE'S PLACE. Pages cancels a build once a
+            # newer commit lands, so this version will never be served and
+            # waiting for it ends in a red cross about nothing. The run for
+            # the newer commit does the checking.
+            head="$(git ls-remote origin refs/heads/main | cut -f1)"
+            if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+              echo "::notice::main has moved on to ${head:0:7}; v${EXPECTED} was overtaken and is checked no further."
               exit 0
             fi
             echo "attempt ${attempt}: version.js '${version_seen:-?}', cache '${cache_seen:-?}', want '${EXPECTED}'${http_trouble:+ (${http_trouble})}"

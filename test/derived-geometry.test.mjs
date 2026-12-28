@@ -1,4 +1,4 @@
-// Veonin — test/derived-geometry.test.mjs — v0.126.0
+// Veonin — test/derived-geometry.test.mjs — v0.127.0
 //
 // What the drawing, the roof and the ground level settle is applied without
 // anyone pressing a button. Checked here: that it lands once, that a typed
@@ -133,7 +133,12 @@ console.log('\nbelow ground, by hand');
     near(slabOnGroundU({ areaM2: 131.2, exposedPerimeterM: 66.572, wallThicknessM: 0.25, floorR: 5.02, depthM: 2.5 }).u, 0.145, 5e-4));
   // z 1,4; dw = 2 × (0,13 + 2,33 + 0,04) = 5; dt = 0,3 + 2 × 0,21 = 0,72
   // 4/(1,4π) × (1 + 0,36/2,12) × ln(1,28) = 0,9095 × 1,1698 × 0,2469 = 0,2626
-  check('a wall 1,4 m down with U 0,4 gives 0,263', near(basementWallU({ depthM: 1.4, wallR: 2.33, floorDt: 0.72, soilLambda: 2 }), 0.2626, 1e-4));
+  // Published sheet for a basement wall: 0,006 + 0,028 + 2 + 0,028 + 0,007 +
+  // 0,292 m²K/W, 321,5 mm, 2,5 m deep, soil 1,7, floor of 200 mm at 0,08.
+  // dw = 1,7 × 2,531 = 4,303; dt = 0,3215 + 1,7 × 2,71 = 4,929, so dt gives way.
+  const sheet = (floorDt) => basementWallU({ depthM: 2.5, wallR: 2.361, floorDt, soilLambda: 1.7 });
+  check('a basement wall as published: 0,261', near(sheet(4.9285), 0.261, 5e-4), sheet(4.9285));
+  check('a wall 1,4 m down with U 0,4 over a bare floor gives 0,263', near(basementWallU({ depthM: 1.4, wallR: 2.33, floorDt: 0.72, soilLambda: 2 }), 0.2626, 1e-4));
 
   const p = attic();
   p.storeys = [createStorey({ id: 's', name: 'Kelder', height: 2.4 }), createStorey({ id: 't', name: 'Begane grond', height: 2.6 })];
@@ -146,8 +151,14 @@ console.log('\nbelow ground, by hand');
   p.design.groundLevel = 1.4;
   const parts = groundedEnvelope(p, a);
   check('24 m² with 1,4 of 2,4 m in the ground is 10 above and 14 below', parts.length === 2 && near(parts[0].area, 10) && near(parts[1].area, 14));
-  check('above is outside air at the entered U, below is soil at 0,263', parts[0].adjacency === 'outdoor' && parts[0].u === 0.4
-    && parts[1].adjacency === 'ground' && near(parts[1].u, 0.2626, 1e-4));
+  // No floor entered: dt = dw = 5, so 0,9095 × (1 + 2,5/6,4) × 0,2469 = 0,3122.
+  check('above is outside air at the entered U, below is soil at 0,312', parts[0].adjacency === 'outdoor' && parts[0].u === 0.4
+    && parts[1].adjacency === 'ground' && near(parts[1].u, 0.3122, 1e-4), parts[1].u);
+  p.constructions.push(createConstruction({ id: 'VK', kind: 'floor', u: 1 / 0.17 }));
+  a.envelope.push({ name: 'Vloer', construction: 'VK', area: 24, adjacency: 'ground' });
+  applyConstructions(p);
+  check('a bare cellar floor brings that to 0,263', near(groundedEnvelope(p, a)[1].u, 0.2626, 1e-4), groundedEnvelope(p, a)[1].u);
+  a.envelope.pop();
   check('the entered element is untouched', a.envelope.length === 1 && a.envelope[0].area === 24 && a.envelope[0].u === 0.4);
   check('the storey above is not in the ground', storeyDepth(p, 't') === 0);
   check('the building is 5,0 − 1,4 = 3,6 m high', near(buildingHeight(p), 3.6, 1e-9));
@@ -247,7 +258,7 @@ console.log('\nthe load reads all of it');
   const w = (name, part = null) => lines.find((e) => e.element === name && e.part === part)?.watts;
   check('the roof: 33,94 × 0,2 × 30 = 203,6 W', near(w('Dak'), 203.6, 0.1), w('Dak'));
   check('the wall above ground: 10 × 0,4 × 30 = 120 W', near(w('Wand', 'above'), 120, 1e-6), w('Wand', 'above'));
-  check('the wall below: 14 × 0,2626 × (20 − 10) = 36,8 W', near(w('Wand', 'below'), 36.77, 0.05), w('Wand', 'below'));
+  check('the wall below: 14 × 0,3122 × (20 − 10) = 43,7 W', near(w('Wand', 'below'), 43.71, 0.05), w('Wand', 'below'));
 }
 
 console.log('\nthe glossary');

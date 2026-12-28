@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.125.0
+/* Veonin — js/heatload.js — v0.127.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,8 +19,10 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
-import { missingGeometry, effectiveHeight } from './project.js';
-import { groundedEnvelope } from './derived-geometry.js';
+import { missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf } from './project.js';
+import { groundedEnvelope, kindOf } from './derived-geometry.js';
+import { downwardHeat, nlFloorLossFraction } from './floor-heating.js';
+import { RSE, RSI_FLOOR } from './ground.js';
 import { AIR_HEAT_CAPACITY, envelopeArea, resolveVentilation } from './ventilation.js';
 
 export { AIR_HEAT_CAPACITY, envelopeArea };
@@ -189,10 +191,12 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
       continue;
     }
     const uEffective = el.u + thermalBridgeSurcharge;
-    const w = el.area * uEffective * f * dTheta;
+    // A floor that is warmer than the room takes nothing from it: in the
+    // Netherlands that part is a loss of the heating, not of the room.
+    const w = el.area * uEffective * f * dTheta * (1 - (el.heatedOut ?? 0));
     // The label may be a CODE (from the floor plan) or a typed name. Passed
     // through either way: rendering it is the text layer's job, not this one's.
-    perElement.push({ adjacency: el.adjacency ?? null, part: el.part ?? null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
+    perElement.push({ adjacency: el.adjacency ?? null, part: el.part ?? null, heated: el.heatedShare > 0 ? el.heatedShare : null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
     inputs.push([`U ${el.nameCode ?? el.name ?? '?'}`, el.provenance ?? PROVENANCE.MANUAL]);
     watts += w;
   }
@@ -314,6 +318,77 @@ export function roomHeatLoad(room, design, air = null) {
 }
 
 /** The building total, and the rooms that could not be computed. */
+/** Floors that face something colder; only those lose heat downwards. */
+const FACES_DOWN = ['ground', 'outdoor', 'unheated'];
+
+/**
+ * Mark the floors that floor heating lies in, and how much of each.
+ *
+ * Without a stated area the loops cover the whole room. Between two heated
+ * rooms nothing is marked: what goes down there warms the room below.
+ */
+function heatedFloors(project, country, room) {
+  const loops = (project.groups ?? []).filter((g) => g.floorHeating != null && (g.rooms ?? []).includes(room.id));
+  if (!loops.length) return room;
+  const areas = loops.map((g) => g.floorHeating.areaM2);
+  const share = areas.every((a) => a > 0) && room.area > 0 && loops.every((g) => g.rooms.length === 1)
+    ? Math.min(1, areas.reduce((s, a) => s + a, 0) / room.area) : 1;
+  return {
+    ...room,
+    envelope: room.envelope.map((e) => (kindOf(project, e) === 'floor' && FACES_DOWN.includes(e.adjacency)
+      ? { ...e, heatedShare: share, heatedOut: country === 'NL' ? share : 0 } : e)),
+  };
+}
+
+/**
+ * What each room's heated floor sends down, and what its emitters must give.
+ *
+ *   NL  ISSO 51: the floor's transmission is out of the room already. The
+ *       loss is a share of the room's power, and only the source sees it.
+ *   DE  EN 12831 counts the floor in the room whatever heats it. The floor
+ *       itself need not make good its own loss, so that comes off what the
+ *       emitters give; EN 1264-3 says what the water carries down.
+ */
+function floorLosses(project, country, resolved, rooms) {
+  const findings = [];
+  let extra = 0;
+  const loads = new Map(rooms.map((r, i) => {
+    const own = r.load.transmission.perElement.filter((e) => e.heated).reduce((s, e) => s + e.watts * e.heated, 0);
+    return [resolved[i].id, country === 'NL' ? r.load.watts : Math.max(0, r.load.watts - own)];
+  }));
+  const { shares } = roomShares(project, loads);
+  rooms.forEach((r, i) => {
+    const room = resolved[i];
+    r.load.emitterWatts = loads.get(room.id);
+    r.load.floorDown = 0;
+    const heated = room.envelope.filter((e) => e.heatedShare > 0 && e.area > 0 && e.u > 0);
+    if (!heated.length) return;
+    const area = heated.reduce((s, e) => s + e.area, 0);
+    if (country === 'NL') {
+      // The Rc is the floor's own, so without soil and without surfaces.
+      const rc = heated.reduce((s, e) => {
+        const beyond = e.adjacency === 'outdoor' ? RSE : e.adjacency === 'unheated' ? RSI_FLOOR : 0;
+        return s + e.area * Math.max(0, 1 / (e.enteredU ?? e.u) - RSI_FLOOR - beyond);
+      }, 0) / area;
+      if (heated.some((e) => e.adjacency === 'ground' && e.enteredU == null)) {
+        findings.push({ code: 'heat.floorRcWithSoil', severity: SEVERITY.NOT_RECOMMENDED, params: { room: r.room } });
+      }
+      r.load.floorDown = nlFloorLossFraction(rc) * r.load.watts;
+      r.load.floorFraction = nlFloorLossFraction(rc);
+      extra += r.load.floorDown;
+      return;
+    }
+    const loops = (project.groups ?? []).filter((g) => g.floorHeating != null && g.rooms.includes(room.id));
+    const upW = loops.reduce((s, g) => s + shareOf(shares, room.id, g.id), 0) * r.load.emitterWatts;
+    const ownW = r.load.transmission.perElement.filter((e) => e.heated).reduce((s, e) => s + e.watts * e.heated, 0);
+    const u = heated.reduce((s, e) => s + e.area * e.u, 0) / area;
+    r.load.floorDown = downwardHeat({ upW, ownW, u, coveringR: effectiveCoveringR(project, loops[0]) });
+    extra += r.load.floorDown - ownW;
+  });
+  if (extra > 0) findings.push({ code: country === 'NL' ? 'heat.floorLossNl' : 'heat.floorLossDe', severity: SEVERITY.INFORMATIONAL, params: { watts: Math.round(extra) } });
+  return { extra, findings };
+}
+
 export function buildingHeatLoad(project) {
   /** The country travels with the design; project.design does not hold it. */
   // The project's country wins, but a design that states one is not wiped:
@@ -359,7 +434,7 @@ export function buildingHeatLoad(project) {
 
   const resolved = project.rooms.map((room) => {
     const h = effectiveHeight(project, room);
-    return withSpaceTemps(h === room.height ? room : { ...room, height: h });
+    return heatedFloors(project, design.country, withSpaceTemps(h === room.height ? room : { ...room, height: h }));
   });
   // The air is resolved for the house as a whole, so before any room as well.
   const air = resolveVentilation({ ...project, country: design.country, design, rooms: resolved });
@@ -379,6 +454,7 @@ export function buildingHeatLoad(project) {
     };
   }
   const sum = (of) => rooms.reduce((s, r) => s + of(r.load), 0);
+  const floors = floorLosses(project, design.country, resolved, rooms);
   /**
    * The Dutch house is not the sum of its rooms either. Air that leaks into
    * the hall is part of the supply the living room asks for, so ventilation
@@ -392,8 +468,12 @@ export function buildingHeatLoad(project) {
     ventilation: sum((l) => beyondInfiltration(l.ventilation)),
     reheat: sum((l) => l.reheat.watts),
   }) : null;
+  const watts = nl ? nl.watts : sum((l) => l.buildingWatts);
   return {
-    watts: nl ? nl.watts : sum((l) => l.buildingWatts),
+    watts,
+    /** What heated floors lose downwards on top of that; the source pays it. */
+    floorExtra: floors.extra,
+    generatorWatts: watts + floors.extra,
     simultaneity: nl,
     roomsWatts: rooms.reduce((s, r) => s + r.load.watts, 0),
     /** The building total by post; the air one is not the sum of the rooms. */
@@ -405,7 +485,7 @@ export function buildingHeatLoad(project) {
     rooms,
     blocked: [],
     ventilation: air.house,
-    findings: [...spaceFindings, ...air.findings, ...(nl && nl.neighbour !== 0
+    findings: [...spaceFindings, ...air.findings, ...floors.findings, ...(nl && nl.neighbour !== 0
       ? [{ code: 'heat.neighbourFactorAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: NL_NEIGHBOUR_DWELLING_TEMP } }] : [])],
     unheatedSpaces: spaceTemps,
   };

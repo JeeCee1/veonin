@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.126.0
+// Veonin — js/text-nl.js — v0.127.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -715,6 +715,9 @@ const T = {
     `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
+  'heat.floorLossNl': (p) => `vloerverwarming verliest ${nf(p.watts)} W naar grond, kruipruimte of buiten. Volgens ISSO 51 telt dat niet voor de ruimte maar wel voor de opwekker; de vloer zelf staat daarom op nul in het warmteverlies van de ruimte. De percentages (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
+  'heat.floorLossDe': (p) => `vloerverwarming verliest ${nf(p.watts)} W extra naar beneden, omdat de vloer warmer is dan de ruimte. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis; dat komt bovenop de Norm-Heizlast en telt voor de opwekker en het debiet`,
+  'heat.floorRcWithSoil': (p) => `${p.room}: de U van de vloer bevat de grond al, dus de eigen isolatie van de vloer is niet te zien en het verlies van de vloerverwarming komt eerder te laag uit. Vul de U van de vloer zelf in, zonder de grond`,
   'heat.neighbourFactorAssumed': (p) => `verlies naar de buurwoning (${nf(p.temp)} \u00b0C) telt volledig mee. ISSO 51 heeft een factor naar het aantal buren die het lager kan maken; die tabel is niet in bezit`,
   'temp.assumedNotNorm': (p) => `${nf(p.temp)} \u00b0C is aangenomen en komt niet uit een norm`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,

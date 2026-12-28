@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.126.0
+/* Veonin — js/balancing.js — v0.127.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -24,7 +24,7 @@ import { SEVERITY, PROVENANCE, KVS, settingOrder, kvAt, isDiagramOnly, settingFl
 import { volumeFlow, outputAt } from './emitter.js';
 import { dpAt, solveKvRelation, authority, noiseRisk, MIN_AUTHORITY, toKPa } from './hydraulics.js';
 import { buildingHeatLoad } from './heatload.js';
-import { supplyFor } from './project.js';
+import { roomShares, shareOf, supplyFor } from './project.js';
 import { GENERATOR, groupPipeComplete, solveNetwork } from './pipe-network.js';
 
 /**
@@ -208,7 +208,7 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
  * share of the infiltration depends on every other room. `house` lets a caller
  * that walks all groups compute the house once.
  */
-export function groupFlow(project, group, house = buildingHeatLoad(project)) {
+export function groupFlow(project, group, house = buildingHeatLoad(project), split = splitRooms(project, house)) {
   const rooms = project.rooms.filter((r) => group.rooms.includes(r.id));
   if (!rooms.length) {
     return { flow: null, findings: [{ code: 'need.groupRooms', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
@@ -217,7 +217,15 @@ export function groupFlow(project, group, house = buildingHeatLoad(project)) {
   const blocked = loads.filter((l) => l.watts == null);
   if (blocked.length) return { flow: null, findings: blocked.flatMap((l) => l.findings) };
 
-  const load = loads.reduce((s, l) => s + l.watts, 0);
+  // Two emitters in one room share its load; a floor also carries what it
+  // loses downwards, and only the floor does.
+  const part = (r) => shareOf(split.shares, r.id, group.id);
+  const load = rooms.reduce((s, r, i) => s + part(r) * (loads[i].emitterWatts ?? loads[i].watts), 0);
+  const down = group.floorHeating == null ? 0 : rooms.reduce((s, r, i) => {
+    const floors = project.groups.filter((g) => g.floorHeating != null && g.rooms.includes(r.id));
+    const all = floors.reduce((t, g) => t + shareOf(split.shares, r.id, g.id), 0);
+    return s + (all > 0 ? part(r) / all : 0) * (loads[i].floorDown ?? 0);
+  }, 0);
   // The water this group gets, which is not the project's when it has its own.
   const level = supplyFor(project, group);
   const spread = group.spread ?? (level.supply != null && level.ret != null ? level.supply - level.ret : null);
@@ -225,12 +233,17 @@ export function groupFlow(project, group, house = buildingHeatLoad(project)) {
     return { flow: null, findings: [{ code: 'bal.spreadUnknown', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
   const v = volumeFlow({
-    load, spread,
+    load: load + down, spread,
     supply: level.supply,
     room: Math.max(...rooms.map((r) => r.indoorTemp)),
   });
-  if (v.m3PerHour == null) return { flow: null, findings: v.findings, load, spread };
-  return { flow: v.m3PerHour, load, spread, rooms: rooms.map((r) => r.name ?? r.id), findings: [] };
+  if (v.m3PerHour == null) return { flow: null, findings: v.findings, load, down, spread };
+  return { flow: v.m3PerHour, load, down, spread, rooms: rooms.map((r) => r.name ?? r.id), findings: [] };
+}
+
+/** How rooms with more than one emitter are divided, on what those must give. */
+function splitRooms(project, house) {
+  return roomShares(project, new Map(house.rooms.map((r, i) => [project.rooms[i].id, r.load.emitterWatts ?? r.load.watts])));
 }
 
 /** Whether the group's emitter can actually carry its load at the design temperatures. */
@@ -269,7 +282,9 @@ export function emitterAdequate(project, group, load) {
  */
 export function solveProject(project, { allowInterpolation = false } = {}) {
   const house = buildingHeatLoad(project);
-  const flowed = project.groups.map((group) => groupFlow(project, group, house));
+  const split = splitRooms(project, house);
+  const shareFindings = split.findings.filter((f) => f.severity !== SEVERITY.INFORMATIONAL);
+  const flowed = project.groups.map((group) => groupFlow(project, group, house, split));
   // The pipes come before the valves: they decide what each valve must burn.
   const network = solveNetwork(project, new Map(project.groups.map((g, i) => [g.id, flowed[i].flow])));
   const prepared = project.groups.map((group, i) => {
@@ -300,7 +315,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       indexCircuit: null,
       groups: unsolved(),
       network, networkFindings: network.findings, domains: [],
-      findings: [{ code: 'bal.nothingSolvable', severity: SEVERITY.NOT_PERMITTED, params: {} }],
+      findings: [...shareFindings, { code: 'bal.nothingSolvable', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
   }
@@ -318,7 +333,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       head: null, indexCircuit: null,
       groups: unsolved(),
       network, networkFindings: network.findings, domains: [],
-      findings: [{ code: 'bal.noOpenKv', severity: SEVERITY.NOT_PERMITTED, params: {} }],
+      findings: [...shareFindings, { code: 'bal.noOpenKv', severity: SEVERITY.NOT_PERMITTED, params: {} }],
       snapshot: null,
     };
   }
@@ -426,7 +441,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     network,
     networkFindings,
     groups,
-    findings: [],
+    findings: shareFindings,
     /**
      * The valve rows actually used, stamped. The report prints this rather
      * than re-reading the library, so a later library update cannot silently

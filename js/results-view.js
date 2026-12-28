@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.126.0
+/* Veonin — js/results-view.js — v0.127.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -74,7 +74,8 @@ function elementLabel(e) {
   const label = e.element;
   if (label == null) return '—';
   const text = /^[a-z][A-Za-z0-9]*\.[A-Za-z0-9]+$/.test(label) ? t(label, { side: e.side }) : String(label);
-  return e.part ? `${text}, ${e.part === 'below' ? 'onder' : 'boven'} maaiveld` : text;
+  const where = e.part ? `${text}, ${e.part === 'below' ? 'onder' : 'boven'} maaiveld` : text;
+  return e.heated ? `${where} (vloerverwarming)` : where;
 }
 
 function bandOf(f) {
@@ -253,6 +254,10 @@ function roomDetail(report, room, columns) {
 
   const together = simultaneityLine(room.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
+  if (room.floorDown > 0) {
+    kids.push(el('p', { class: 'vn-hint', text: `Vloerverwarming: ${num(room.emitterWatts)} W naar de ruimte en ${num(room.floorDown)} W naar beneden`
+      + `${room.floorFraction == null ? '' : `, ${num(room.floorFraction * 100)} % volgens de isolatie van de vloer`}. Het water moet beide leveren.` }));
+  }
   for (const f of findingsFor(report, room.room)) kids.push(findingNode(f, { showWhere: false }));
   if (!kids.length) kids.push(el('p', { class: 'vv-empty', text: 'Geen verdere gegevens voor deze ruimte.' }));
 
@@ -346,6 +351,9 @@ function heatLoadSection(report) {
   const together = simultaneityLine(hl.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: `Gebouw. ${together}` }));
   for (const line of houseAirLines(hl)) kids.push(el('p', { class: 'vn-hint', text: line }));
+  if (hl.floorExtra >= 0.5) {
+    kids.push(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${num(hl.generatorWatts)} W, met ${num(hl.floorExtra)} W dat de vloerverwarming naar beneden verliest.` }));
+  }
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));
   return section('Warmteverlies', kids, 'vr-warmteverlies');

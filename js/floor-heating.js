@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.95.0
+/* Veonin — js/floor-heating.js — v0.127.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -308,4 +308,37 @@ export function coveringChange({ supply, ret, indoorTemp, spacingM, fromR, toR }
       },
     }],
   };
+}
+
+// ---------------------------------------------------------------------------
+// What a heated floor sends down
+// ---------------------------------------------------------------------------
+
+/**
+ * ISSO 51:2023 table 2.17: the share of a room's design power that a heated
+ * floor loses to soil, crawl space or outside air, by the floor's own Rc.
+ * Read second-hand, from a published implementation; the erratum prints the
+ * same five steps for wall heating.
+ */
+export const NL_FLOOR_LOSS = Object.freeze([
+  { upTo: 0.35, fraction: 0.85 }, { upTo: 1, fraction: 0.40 }, { upTo: 2, fraction: 0.25 },
+  { upTo: 3, fraction: 0.15 }, { upTo: Infinity, fraction: 0.10 },
+]);
+export const nlFloorLossFraction = (rc) => NL_FLOOR_LOSS.find((s) => rc <= s.upTo).fraction;
+
+/** From the pipe to the room without covering: surface, and 45 mm of screed at 1,2 W/mK. */
+export const ABOVE_PIPE_R = 1 / 10.8 + 0.045 / 1.2;
+
+/**
+ * Watts a heated floor sends down, EN 1264-3.
+ *
+ *   carried by the water = (up + own) · (1 + Ro/Ru)
+ *
+ * `own` is the loss the floor has at room temperature, which the heat load
+ * already counts. Ru is what is left of the whole floor below the pipe.
+ */
+export function downwardHeat({ upW, ownW, u, coveringR = null }) {
+  const ro = ABOVE_PIPE_R + (coveringR ?? COVERING_R_MAX);
+  const ru = Math.max(0.05, 1 / u - ro);
+  return (upW + ownW) * (1 + ro / ru) - upW;
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.66.0
+/* Veonin — js/design-study.js — v0.127.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -62,7 +62,7 @@ export function supplyStudy(project, { spread = null } = {}) {
       findings: [{ code: 'study.loadIncomplete', severity: SEVERITY.NOT_PERMITTED, params: { rooms: load.blocked.join(', ') } }],
     };
   }
-  const wattsByRoom = new Map(load.rooms.map((r) => [r.room, r.load.watts]));
+  const wattsByRoom = new Map(load.rooms.map((r) => [r.room, r.load.emitterWatts ?? r.load.watts]));
   // A room served by two groups divides its load between them. Without this
   // each group was handed the whole of it, so two radiators in one 832 W room
   // asked for 1665 W between them and nothing caught it: each group's own sum

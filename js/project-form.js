@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.114.0
+/* Veonin — js/project-form.js — v0.115.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -192,6 +192,21 @@ function postcodeSuggestion(project, redraw) {
       redraw();
     }));
   }
+  /**
+   * The annual mean comes from the same station, window and days, so it is
+   * offered here rather than left to be looked up somewhere else. Offered
+   * separately rather than taken along with the design temperature: these
+   * are two inputs and a reader should see which one they accepted.
+   */
+  if (r.annualMean != null) {
+    lines.push(el('p', { class: 'vf-hint', text: `Jaargemiddelde op dezelfde plek en in hetzelfde venster: ${showNumber(r.annualMean)} °C. Dat is waar een vloer op grond aan rekent.` }));
+    if (project.design.annualMeanTemp !== r.annualMean) {
+      lines.push(button(`Neem ${showNumber(r.annualMean)} °C jaargemiddelde over`, () => {
+        project.design.annualMeanTemp = r.annualMean;
+        redraw();
+      }));
+    }
+  }
   return lines;
 }
 
@@ -319,6 +334,28 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
+      numberField(project.design, 'annualMeanTemp', {
+        label: 'Jaargemiddelde buitentemperatuur', unit: '\u00b0C',
+        needed: needs.has('project:annualMeanTemp'),
+        tip: {
+          why: 'Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
+          source: 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur hierboven, dus de twee komen uit \u00e9\u00e9n monster.',
+          consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
+        },
+        onChange: () => redraw({ keepFocus: true }),
+      }),
+      numberField(project.design, 'groundFactor', {
+        label: 'Factor jaarschommeling grond', unit: '',
+        needed: needs.has('project:groundFactor'),
+        hint: 'Geen standaardwaarde: zie waarom bij de (i).',
+        tip: {
+          why: 'De grondtemperatuur schommelt over het jaar; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
+          source: 'NIET ingevuld door Veonin. De 1,45 die rondgaat komt uit vakweergaven van DIN/TS 12831-1, niet uit de norm zelf \u2014 die is hier niet in huis.',
+          consequence: 'Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45 (6,6 % tegen 8,2 %). '
+            + 'Dat bewijst niet welke goed is, het laat zien dat het getal niet vaststaat. Vandaar een leeg veld in plaats van een gok met een decimaal.',
+        },
+        onChange: () => redraw({ keepFocus: true }),
+      }),
       field(project.design, 'outdoorDesignTemp', {
         label: 'Buitentemperatuur', unit: '°C',
         // Said per country, because the two work differently and an

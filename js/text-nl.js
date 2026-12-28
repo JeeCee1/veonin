@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.114.0
+// Veonin — js/text-nl.js — v0.115.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -620,6 +620,10 @@ const T = {
   'need.outdoorDesignTemp': () => 'buitentemperatuur voor het ontwerp (\u03b8e)',
   'need.ventilationConcept': () => 'ventilatieconcept',
   'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
+  'need.annualMeanTemp': () =>
+    'de jaargemiddelde buitentemperatuur ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
+  'need.groundFactor': () =>
+    'de factor voor de jaarschommeling van de grond ontbreekt. Veonin vult hier niets in: de waarde 1,45 die rondgaat komt uit vakweergaven van DIN/TS 12831-1 en niet uit de norm zelf, en getoetst tegen een afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45. E\u00e9n onnavolgbaar getal dat de enige beschikbare toets niet doorstaat is geen standaardwaarde',
   'need.unheatedTemp': () =>
     'de temperatuur van de onverwarmde ruimte is niet opgegeven. Die bepaalt de temperatuurcorrectiefactor per ruimte: dezelfde kelder onder een kamer van 20 \u00b0C en een badkamer van 24 \u00b0C heeft niet dezelfde factor.',
   'need.thermalBridge': () => 'toeslag voor koudebruggen (\u0394U_WB)',

@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.114.0
+/* Veonin — js/heatload.js — v0.115.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -49,6 +49,32 @@ export const ADJACENCY = Object.freeze({
   // name is not, because a report that called a 20 degree bedroom "unheated"
   // would be lying about the building.
   HEATED_NEIGHBOUR: 'heated-neighbour',
+  /**
+   * Soil. Not outdoor air, and the difference is not small.
+   *
+   * A floor on soil never sees the design outdoor temperature. EN ISO 13370
+   * computes a steady-state part that IS the annual average rate of heat
+   * flow, plus a part from the annual periodic variation; the standard's own
+   * introduction adds that the steady flow is often a good approximation to
+   * the average over the heating season. So the reference is the ANNUAL
+   * MEAN, and the design form carries a factor for the annual swing:
+   *
+   *   Phi = A * U_equiv * f_g1 * (theta_int - theta_m,e)
+   *
+   * which this expresses as a temperature correction factor so that every
+   * element goes through one route:
+   *
+   *   f = f_g1 * (theta_int - theta_m,e) / (theta_int - theta_e)
+   *
+   * Neither f_g1 nor theta_m,e is defaulted. The annual mean is measured
+   * per station and offered from the postcode. The factor is not held: the
+   * 1,45 that circulates comes from trade renderings of DIN/TS 12831-1,
+   * not from the standard, and measured against a reference printout it
+   * made agreement WORSE than 1,0 (8,2 % against 6,6 %). A number that
+   * cannot be sourced and does not survive the one check available is not
+   * a number to put in as a default.
+   */
+  GROUND: 'ground',
   CUSTOM: 'custom',               // f supplied by the user
 });
 
@@ -68,11 +94,17 @@ export const ADJACENCY = Object.freeze({
  * NOT have the same f. CUSTOM stays for the cases where a norm tabulates f
  * directly.
  */
-export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null } = {}) {
+export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null } = {}) {
   switch (element.adjacency) {
     case ADJACENCY.OUTDOOR: return 1;
     case ADJACENCY.SAME_TEMPERATURE: return 0;
     case ADJACENCY.CUSTOM: return element.f ?? null;
+    case ADJACENCY.GROUND: {
+      if (annualMeanTemp == null || groundFactor == null) return null;
+      if (indoorTemp == null || outdoorDesignTemp == null) return null;
+      if (indoorTemp <= outdoorDesignTemp) return null;
+      return groundFactor * (indoorTemp - annualMeanTemp) / (indoorTemp - outdoorDesignTemp);
+    }
     case ADJACENCY.HEATED_NEIGHBOUR:
     case ADJACENCY.UNHEATED: {
       const tu = element.neighbourTemp ?? element.unheatedTemp ?? unheatedTemp;
@@ -109,7 +141,7 @@ function basisOf(entries) {
  * separate lump, which is the simplified route; a project that has its bridges
  * calculated individually passes ΔU_WB = 0 and puts them in the elements.
  */
-export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null }) {
+export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null, annualMeanTemp = null, groundFactor = null }) {
   const findings = [];
   if (room.indoorTemp == null) findings.push({ code: 'need.roomIndoorTemp', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } });
   if (outdoorDesignTemp == null) findings.push({ code: 'need.outdoorDesignTemp', severity: SEVERITY.NOT_PERMITTED, params: {} });
@@ -127,12 +159,23 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
       indoorTemp: room.indoorTemp,
       outdoorDesignTemp,
       unheatedTemp,
+      annualMeanTemp,
+      groundFactor,
     });
     if (el.area == null || el.u == null || f == null) {
+      /**
+       * Which of the two ground inputs is missing is named, rather than
+       * one message for both: they come from different places. The annual
+       * mean is offered from the postcode and the factor has to be typed.
+       */
+      const groundNeeds = el.adjacency === ADJACENCY.GROUND
+        ? (annualMeanTemp == null ? 'need.annualMeanTemp' : groundFactor == null ? 'need.groundFactor' : null)
+        : null;
       findings.push({
-        code: el.adjacency === ADJACENCY.UNHEATED && unheatedTemp == null && el.unheatedTemp == null
-          ? 'need.unheatedTemp'
-          : 'element.incomplete',
+        code: groundNeeds
+          ?? (el.adjacency === ADJACENCY.UNHEATED && unheatedTemp == null && el.unheatedTemp == null
+            ? 'need.unheatedTemp'
+            : 'element.incomplete'),
         params: { element: el.name ?? '?', room: room.name ?? room.id },
       });
       continue;

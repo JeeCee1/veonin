@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.114.0
+ * Veonin — js/danbasic-project.js — v0.115.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -388,7 +388,18 @@ export function adjacencyForBauteil(name) {
   // Ground is checked first: "Kellerwand" also contains no outdoor key, but
   // "Fußboden an Erdreich" must not fall through to a substring match later.
   for (const key of BAUTEIL_GROUND) {
-    if (lower.includes(key)) return { adjacency: null, reason: 'ground' };
+    /**
+     * Soil now HAS an adjacency, where it used to be left null and fall
+     * through to "cannot be determined". It is not outdoor air: a floor on
+     * soil is referenced to the annual mean, which the heat load reaches
+     * through ADJACENCY.GROUND.
+     *
+     * The printed U is kept as it stands. Whether it is already an
+     * equivalent U or a plain build-up U is not stated in a printout, and
+     * guessing would be the same mistake as the slice that turned a German
+     * postcode into a Dutch one.
+     */
+    if (lower.includes(key)) return { adjacency: 'ground', unheatedSpace: null, reason: 'ground' };
   }
   for (const key of BAUTEIL_KEYS) {
     if (lower.includes(key)) {

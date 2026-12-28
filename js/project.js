@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.114.0
+/* Veonin — js/project.js — v0.115.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -111,6 +111,8 @@ export const N_MIN = Object.freeze({
     living: 0.5,
     bedroom: 0.5,
     office: 0.5,
+    // Same hygiene band as a Flur: the split is about temperature, not air.
+    stairwellShared: 0.5,
     kitchenSmall: 1.0,   // < 20 m²
     kitchenLarge: 0.5,
     bathWithWindow: 1.5,
@@ -498,8 +500,13 @@ export const ROOM_TEMPERATURE = Object.freeze({
       bathWithWindow: 24,
       bathNoWindow: 24,
       wc: 20,
-      hall: 15,          // beheizte Nebenräume
-      storage: 10,       // unbeheizte Nebenräume
+      /**
+       * 20, not 15: a Flur or Treppe within the dwelling. The 15 that used
+       * to sit here is the multi-family figure and now has its own key.
+       */
+      hall: 20,              // Flure und Treppen innerhalb der Wohnung
+      stairwellShared: 15,   // beheizte Flure und Treppenhäuser außerhalb der Wohnung
+      storage: 10,           // unbeheizte Nebenräume
     }),
   }),
 });
@@ -600,6 +607,24 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * answers until a space has been described, and what a user who
        * knows the figure can simply state.
        */
+      /**
+       * The two the ground term needs, neither defaulted.
+       *
+       * annualMeanTemp is theta_m,e: a floor on soil is referenced to the
+       * annual mean, not to the design outdoor temperature. It is measured
+       * per station over the same window and the same days as the design
+       * temperature, and offered from the postcode, so the two figures a
+       * project uses always come from one sample.
+       *
+       * groundFactor is f_g1, for the annual swing. NOT defaulted, and
+       * deliberately so: the 1,45 that circulates comes from trade
+       * renderings of DIN/TS 12831-1 rather than the standard, and checked
+       * against a reference printout it made agreement worse than 1,0
+       * would. One unsourced number that fails the only available check is
+       * not a default, it is a guess with a decimal point.
+       */
+      annualMeanTemp: null,      // θm,e, °C — from the postcode, measured
+      groundFactor: null,        // f_g1 — annual variation, stated by the user
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head
@@ -954,6 +979,19 @@ export const USER_ROOM_TYPE = Object.freeze({
    */
   technical: 'technical',
   atticOpen: 'atticOpen',
+  /**
+   * GERMANY ONLY. DIN/TS 12831-1 table 32 separates a hall or stair INSIDE
+   * the dwelling, at 20, from a heated hall or stairwell OUTSIDE it in a
+   * multi-family building, at 15. Veonin carried one `hall` at 15, which is
+   * the multi-family figure applied to every hallway -- five degrees cold
+   * on every hall in a single-family house.
+   *
+   * Same shape of error as the Dutch attic that used to sit under
+   * "berging": one key doing duty for two rows of a table that prices them
+   * differently. The Netherlands needs no counterpart, since ISSO gives one
+   * verkeersruimte figure.
+   */
+  stairwellShared: 'stairwellShared',
 });
 
 /**
@@ -967,7 +1005,7 @@ export const USER_ROOM_TYPE = Object.freeze({
  */
 export const ROOM_TYPES_BY_COUNTRY = Object.freeze({
   NL: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'technical', 'storage', 'atticOpen']),
-  DE: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'storage']),
+  DE: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'stairwellShared', 'storage']),
 });
 
 /** Where the split sits, and which rule decides it. */
@@ -1203,6 +1241,11 @@ export function missingInputs(project) {
   need(project.design.ventilationConcept == null, 'need.ventilationConcept', {}, { scope: 'project', field: 'ventilationConcept' });
   need(project.design.topology == null, 'need.topology', {}, { scope: 'project', field: 'topology' });
   need(project.design.thermalBridgeSurcharge == null, 'need.thermalBridge', {}, { scope: 'project', field: 'thermalBridgeSurcharge' });
+  // Only when something actually touches soil: a flat with no ground floor
+  // should not be asked for a ground factor it will never use.
+  const touchesGround = (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === 'ground'));
+  need(touchesGround && project.design.annualMeanTemp == null, 'need.annualMeanTemp', {}, { scope: 'project', field: 'annualMeanTemp' });
+  need(touchesGround && project.design.groundFactor == null, 'need.groundFactor', {}, { scope: 'project', field: 'groundFactor' });
   need(project.rooms.length === 0, 'need.rooms');
 
   for (const r of project.rooms) {

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.114.0
+/* Veonin — js/rooms-form.js — v0.115.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -27,6 +27,7 @@ import {
   resolveRoomType, userTypeOf, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { COVERING_R } from './floor-heating.js';
 import { groundSlabForStorey, SOIL } from './ground.js';
+import { resolveUnheatedSpaces } from './unheated.js';
 
 /** The same list the group form offers, minus its own-build-up option. */
 const STOREY_COVERING_OPTIONS = [
@@ -54,7 +55,9 @@ const ROOM_TYPE_NL = {
   living: 'Woonkamer', bedroom: 'Slaapkamer', office: 'Werkkamer',
   kitchenSmall: 'Keuken, kleiner dan 20 m²', kitchenLarge: 'Keuken, 20 m² of groter',
   bathWithWindow: 'Badkamer met raam', bathNoWindow: 'Badkamer zonder raam',
-  wc: 'Toilet', hall: 'Hal of overloop', storage: 'Berging of zolder',
+  wc: 'Toilet', hall: 'Verkeersruimte', storage: 'Bergruimte',
+  technical: 'Technische ruimte', atticOpen: 'Zolder in open verbinding met de trap',
+  stairwellShared: 'Gemeenschappelijk trappenhuis',
 };
 
 /**
@@ -83,6 +86,7 @@ export const ROOM_TYPE_LABELS = {
   bath: 'Badkamer',
   wc: 'Toilet',
   hall: 'Verkeersruimte — hal, overloop, gang of trap',
+  stairwellShared: 'Gemeenschappelijk trappenhuis — buiten de woning',
   technical: 'Technische ruimte — geen stookruimte',
   storage: 'Bergruimte',
   atticOpen: 'Zolder in open verbinding met de trap',
@@ -156,6 +160,7 @@ const ADJACENCIES = [
   { value: ADJACENCY.SAME_TEMPERATURE, label: 'Even warme ruimte — telt niet mee' },
   { value: ADJACENCY.UNHEATED, label: 'Onverwarmde ruimte' },
   { value: ADJACENCY.HEATED_NEIGHBOUR, label: 'Ruimte met andere temperatuur' },
+  { value: ADJACENCY.GROUND, label: 'Grond — volgt het jaargemiddelde' },
   { value: ADJACENCY.CUSTOM, label: 'Eigen temperatuurcorrectiefactor' },
 ];
 
@@ -522,6 +527,124 @@ function storeysPanel(project, redraw) {
   ]);
 }
 
+/**
+ * THE UNHEATED SPACES, ON THIS TAB AND NOT ON PROJECT
+ *
+ * An unheated space is a space with an envelope, and an envelope is made of
+ * constructions, which live on this tab. Putting the panel on Project would
+ * mean crossing tabs for a single attic: make the construction here, point
+ * at it there. It sits under the rooms rather than among them, because an
+ * unheated space is not a heated room -- it never appears in the room list
+ * or in the results, it only supplies a temperature to the rooms beside it.
+ *
+ * What is asked for is a DESCRIPTION, not a temperature. Which is the whole
+ * point: "what temperature is the attic" cannot be answered, and a textbook
+ * answer to it measured 13 % wrong on a real file. "What is above it, how
+ * large, which construction" can be answered by looking.
+ */
+function unheatedSpacesPanel(project, redraw) {
+  const spaces = project.unheatedSpaces ?? [];
+  const temps = resolveUnheatedSpaces(project, project.design?.outdoorDesignTemp ?? null);
+
+  const options = (project.constructions ?? []).map((c) => ({
+    value: c.id,
+    label: c.name ? `${c.id} — ${c.name}` : c.id,
+  }));
+
+  const rows = spaces.map((space) => {
+    const resolved = temps.get(space.id);
+    const kids = [];
+
+    kids.push(el('h4', { class: 'vn-space-name', text: space.name ?? space.id }));
+
+    // What the balance made of it, or why it could not.
+    if (resolved?.temp != null) {
+      kids.push(el('p', {
+        class: 'vf-hint',
+        text: `${showNumber(Number(resolved.temp.toFixed(1)))} °C — ${space.temp != null ? 'door jou ingevuld' : 'uit de warmtebalans'}.`,
+      }));
+    }
+    for (const f of resolved?.findings ?? []) {
+      kids.push(el('p', {
+        class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED || f.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
+        text: t(f.code, f.params ?? {}),
+      }));
+    }
+
+    // The envelope this space loses heat through. A printout never has it.
+    kids.push(el('p', { class: 'vf-hint', text: 'Wat deze ruimte naar buiten verliest — bij een zolder het dak erboven.' }));
+    for (const [i, e] of (space.envelope ?? []).entries()) {
+      const area = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(e.area) });
+      if (area.addEventListener) {
+        area.addEventListener('input', () => { e.area = parseNumber(area.value); redraw({ keepFocus: true }); });
+      }
+      const con = el('select', { class: 'vf-input' });
+      for (const o of [{ value: '', label: '— kies —' }, ...options]) {
+        con.appendChild(el('option', { value: o.value, text: o.label }));
+      }
+      con.value = e.construction ?? '';
+      if (con.addEventListener) {
+        con.addEventListener('change', () => {
+          e.construction = con.value || null;
+          const picked = (project.constructions ?? []).find((c) => c.id === e.construction);
+          // The U follows the construction, exactly as it does for a room.
+          e.u = picked?.u ?? null;
+          redraw();
+        });
+      }
+      kids.push(el('div', { class: 'vf-field' }, [
+        el('div', { class: 'vf-control' }, [
+          con, area, el('span', { class: 'vf-unit', text: 'm²' }),
+          button('×', () => { space.envelope.splice(i, 1); redraw(); }),
+        ]),
+      ]));
+    }
+    kids.push(button('Vlak toevoegen', () => {
+      space.envelope = space.envelope ?? [];
+      space.envelope.push({ name: null, construction: null, area: null, u: null });
+      redraw();
+    }));
+
+    kids.push(numberField(space, 'volumeM3', {
+      label: 'Volume', unit: 'm³',
+      onChange: () => redraw({ keepFocus: true }),
+    }));
+    kids.push(numberField(space, 'airChangePerHour', {
+      label: 'Luchtwisseling', unit: '1/h',
+      tip: {
+        why: 'De ventilatie van de onverwarmde ruimte zelf trekt haar naar buitentemperatuur toe.',
+        source: 'Niet uit een tabel: Veonin heeft geen gepubliceerde waarden hiervoor in huis.',
+        consequence: 'Leeg laten levert geen temperatuur op, en dat is opzet. Op nul zetten zou elke '
+          + 'onverwarmde ruimte te warm maken en de ruimten ernaast te licht — de richting die radiatoren te klein maakt. '
+          + 'Nul invullen mag wél: dat is de uitspraak dat de ruimte dicht is.',
+      },
+      onChange: () => redraw({ keepFocus: true }),
+    }));
+    kids.push(numberField(space, 'temp', {
+      label: 'Of vul de temperatuur zelf in', unit: '°C',
+      hint: 'Gaat vóór de berekening. Wie de ruimte gemeten heeft, weet het beter dan welke balans ook.',
+      onChange: () => redraw({ keepFocus: true }),
+    }));
+
+    return el('div', { class: 'vn-space' }, kids);
+  });
+
+  if (!spaces.length) {
+    rows.push(el('p', { class: 'vf-hint', text: 'Nog geen onverwarmde ruimten. Een import maakt ze aan zodra de afdruk er een noemt; hier kun je er zelf een toevoegen.' }));
+  }
+  rows.push(button('Onverwarmde ruimte toevoegen', () => {
+    project.unheatedSpaces = project.unheatedSpaces ?? [];
+    const n = project.unheatedSpaces.length + 1;
+    project.unheatedSpaces.push({
+      id: `U${n}`, name: `Onverwarmde ruimte ${n}`,
+      envelope: [], volumeM3: null, airChangePerHour: null, temp: null,
+    });
+    redraw();
+  }));
+
+  return fieldset('Onverwarmde ruimten', rows);
+}
+
 function constructionsPanel(project, redraw) {
   const table = el('table', { class: 'vv-table vf-table' }, [
     el('thead', {}, [el('tr', {}, [
@@ -819,6 +942,9 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       constructionsPanel(project, redraw),
       header,
       ...body,
+      // After the rooms: an unheated space is not one, and only supplies a
+      // temperature to the rooms above it.
+      unheatedSpacesPanel(project, redraw),
     );
   }
 

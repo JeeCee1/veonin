@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-import.js — v0.76.0
+ * Veonin — js/danbasic-import.js — v0.101.0
  *
  * Reads a DanBasic project back out of its own PDF printout.
  *
@@ -37,6 +37,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { BAUTEIL_NAMES } from './danbasic-project.js';
 
 /** The page headings that say what a page holds. */
 export const PAGE_KIND = Object.freeze({
@@ -165,9 +166,18 @@ const num = (s) => {
 /** A line that starts a room: a three-digit number then a name. */
 const ROOM_START = /^(\d{3})\s+(\S.*?)\s{1,}/;
 
-/** An element row that names its room, in either numbering. */
+/**
+ * An element row that names its room, in either numbering.
+ *
+ * The Bauteil is matched against the known vocabulary rather than as "some
+ * words before the numbers". A room called "Dining Room" otherwise gave up
+ * its last word to the Bauteil, because both groups were lazy and the
+ * split had nothing to anchor on.
+ */
+const BAUTEIL_ALT = BAUTEIL_NAMES.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const WITH_ROOM = new RegExp(
-  String.raw`^${ROOM_NO}\s+(.+?)\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\s.-]*?)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$`,
+  String.raw`^${ROOM_NO}\s+(.+?)\s+(${BAUTEIL_ALT})\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$`,
+  'i',
 );
 
 /**

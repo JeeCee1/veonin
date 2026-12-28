@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.100.0
+/* Veonin — js/rooms-form.js — v0.101.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -402,12 +402,12 @@ function storeysPanel(project, redraw) {
   });
 
   return fieldset('Verdiepingen', [
-    el('p', { class: 'vf-hint', text: 'Van onder naar boven. De hoogte boven maaiveld volgt uit de hoogten eronder en wordt niet ingevoerd. ε hoort bij de verdieping, want windbelasting neemt toe met de hoogte; leeg betekent dat de projectwaarde geldt.' }),
+    el('p', { class: 'vf-hint', text: 'Van onder naar boven. Het vloerpeil is de hoogte waarop die bouwlaag begint: de som van de verdiepingshoogten eronder, dus die wordt niet ingevoerd. ε hoort bij de verdieping, want windbelasting neemt toe met de hoogte; leeg betekent dat de projectwaarde geldt. De vloerbedekking geldt voor alle vloerkringen op deze bouwlaag, tenzij een kring zelf iets anders heeft.' }),
     el('table', { class: 'vv-table vf-table' }, [
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Verdieping' }),
-        el('th', { text: 'Hoogte m' }),
-        el('th', { text: 'Vloerpeil (volgt)' }),
+        el('th', { text: 'Verdiepingshoogte m' }),
+        el('th', { text: 'Vloerpeil m' }),
         el('th', { text: 'ε' }),
         el('th', { text: 'Vloerbedekking' }),
         el('th', { text: 'Gebruikt' }),

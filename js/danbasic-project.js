@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.100.0
+ * Veonin — js/danbasic-project.js — v0.101.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -57,7 +57,7 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { ADJACENCY } from './heatload.js';
-import { createProject, createRoom, createGroup, createStorey } from './project.js';
+import { createProject, createRoom, createGroup, createStorey, createConstruction } from './project.js';
 import { createDistributor } from './distributors.js';
 import { nominalFromDimensions } from './radiator-table.js';
 import { outputAt, MEAN_BASIS, EXPONENT } from './emitter.js';
@@ -124,6 +124,26 @@ export const BAUTEIL_GROUND = Object.freeze([
 
 /** Keys longest-first, so a specific name wins over a general one. */
 const BAUTEIL_KEYS = Object.keys(BAUTEIL_ADJACENCY).sort((a, b) => b.length - a.length);
+
+/**
+ * Every Bauteil name this importer knows, longest first.
+ *
+ * Exported because the line parser needs it. A row reads
+ * `00.002 <room name> <Bauteil> <U> <area>` and nothing but the vocabulary
+ * says where the name stops and the Bauteil starts: with a lazy match the
+ * split landed inside multi-word room names and produced Bauteile called
+ * "Room Außenfenster" and "Child Bedroom Außenfenster". They computed
+ * correctly — the U and the area were right — but they were three extra
+ * constructions that no house has.
+ */
+/** A stable code for a Bauteil at a given U, e.g. "Außenwand-0.7". */
+export function constructionCode(kind, u) {
+  return `${String(kind).trim()}-${u}`;
+}
+
+export const BAUTEIL_NAMES = Object.freeze(
+  [...Object.keys(BAUTEIL_ADJACENCY), ...BAUTEIL_GROUND].sort((a, b) => b.length - a.length),
+);
 
 /**
  * The adjacency a Bauteil name means, or null when the name is not known.
@@ -272,6 +292,7 @@ export function toProject(imported, { country = null, name = null } = {}) {
   // Temperature is stated per room, so it is taken verbatim. Everything else
   // a room needs is absent from a printout and stays absent.
   let noGeometry = 0;
+  const byCode = new Map();
   for (const r of rooms) {
     const room = createRoom({
       id: r.number,
@@ -306,8 +327,32 @@ export function toProject(imported, { country = null, name = null } = {}) {
           params: { element: el.kind, room: r.number },
         });
       }
+      /**
+       * ELEMENTS SHARE A CONSTRUCTION, GROUPED ON BAUTEIL AND U.
+       *
+       * Every element used to carry its own U, so the Constructies table
+       * came out empty and changing one wall meant editing it in every
+       * room it appears in. On one real file that was 56 elements for 15
+       * distinct build-ups.
+       *
+       * The key is the pair, never the Bauteil alone: this same file has
+       * Dach at 0,40 and at 1,00, and Wand an unbeheizt at three different
+       * values. Grouping on the name would have merged constructions that
+       * are plainly not the same thing.
+       *
+       * The reverse risk stands and is not hidden: two walls with the same
+       * U but a different build-up become one construction, and editing it
+       * moves both. That is why the code is the Bauteil and the U rather
+       * than a friendly name — what it was grouped on is visible in what
+       * it is called.
+       */
+      const code = constructionCode(el.kind, el.u);
+      if (!byCode.has(code)) {
+        byCode.set(code, createConstruction({ id: code, name: `${el.kind} U ${el.u}`, u: el.u }));
+      }
       return {
         name: el.kind,
+        construction: code,
         area: el.areaM2,
         u: el.u,
         adjacency,
@@ -316,6 +361,16 @@ export function toProject(imported, { country = null, name = null } = {}) {
     });
     if (room.area == null) noGeometry += 1;
     project.rooms.push(room);
+  }
+  // Inserted after the rooms, so an element that named an unknown Bauteil
+  // and was refused above never leaves a construction behind for it.
+  project.constructions = [...byCode.values()];
+  if (byCode.size) {
+    findings.push({
+      code: 'danbasic.constructionsGrouped',
+      severity: SEVERITY.INFORMATIONAL,
+      params: { constructions: byCode.size, elements: project.rooms.reduce((n, r) => n + (r.envelope?.length ?? 0), 0) },
+    });
   }
 
   /**
@@ -329,7 +384,13 @@ export function toProject(imported, { country = null, name = null } = {}) {
    */
   const units = [...new Set(rooms.map((r) => r.unit).filter(Boolean))].sort();
   for (const unit of units) {
-    project.storeys.push(createStorey({ id: unit, name: `Wohneinheit ${unit}` }));
+    /**
+     * "Bouwlaag", not DanBasic's "Wohneinheit". That word means dwelling
+     * unit, and in a block of flats it would be one. The number comes from
+     * the room-number prefix and nothing in the printout says which of the
+     * two it is, so the name stays neutral and the user renames it.
+     */
+    project.storeys.push(createStorey({ id: unit, name: `Bouwlaag ${unit}` }));
   }
   for (const room of project.rooms) {
     const r = rooms.find((x) => x.number === room.id);

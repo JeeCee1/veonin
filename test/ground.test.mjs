@@ -198,5 +198,62 @@ console.log('\nevery code emitted here has Dutch text');
   check(`all ${codes.size} codes have text`, missing.length === 0, missing.join(', '));
 }
 
+console.log('\na storey is one slab, and a partly cellared one says so');
+{
+  const { groundSlabForStorey, GROUND_MISMATCH_LIMIT } = await import('../js/ground.js');
+  const { createProject, createRoom, createStorey } = await import('../js/project.js');
+
+  /** @param onGround how much of the 100 m² floor actually sits on soil. */
+  const house = (onGround) => {
+    const p = createProject({ name: 'T' });
+    p.storeys.push(createStorey({ id: '00', name: 'Bouwlaag 00', height: 2.5 }));
+    const r = createRoom({ id: 'r1', name: 'Woonkamer', type: 'living', area: 100, indoorTemp: 20 });
+    r.storeyId = '00';
+    r.envelope = [
+      { name: 'Außenwand', kind: 'wall', area: 100, u: 0.4, adjacency: 'outdoor' },
+      // A window inside that wall: its area must NOT lengthen the facade.
+      { name: 'Außenfenster', kind: 'window', area: 20, u: 1.2, adjacency: 'outdoor' },
+      { name: 'Boden an Erdreich', kind: 'floor', ground: true, area: onGround, u: null, adjacency: null },
+    ];
+    if (onGround < 100) {
+      r.envelope.push({ name: 'Fußboden an Keller', kind: 'floor', area: 100 - onGround, u: 0.8, adjacency: 'unheated' });
+    }
+    p.rooms.push(r);
+    return p;
+  };
+  const codes = (r) => r.findings.map((f) => f.code);
+
+  const whole = groundSlabForStorey(house(100), '00', { floorR: 0.2, wallThicknessM: 0.3 });
+  // 100 m² of wall over 2,5 m is 40 m of facade. The window must not add 8 m.
+  check('the perimeter comes from the walls only, not the openings',
+    near(whole.perimeterM, 40, 0.05), `${whole.perimeterM} m`);
+  check('a fully grounded storey gets a U', whole.u != null, String(whole.u));
+  check('...and no mismatch warning', !codes(whole).includes('ground.perimeterIncludesOther'));
+
+  const partly = groundSlabForStorey(house(95), '00', { floorR: 0.2, wallThicknessM: 0.3 });
+  check('A is summed from the slab elements, not from the room area',
+    near(partly.areaM2, 95, 1e-9), `${partly.areaM2} m²`);
+  check('...and the five percent over a cellar is named, not hidden',
+    codes(partly).includes('ground.perimeterIncludesOther'));
+  check('...while still producing a U, since the deviation is small', partly.u != null);
+  check('the smaller slab is the worse one, because B\u2032 shrinks',
+    partly.u > whole.u, `${partly.u} vs ${whole.u}`);
+
+  const mostly = groundSlabForStorey(house(50), '00', { floorR: 0.2, wallThicknessM: 0.3 });
+  check('half a floor on soil is past the limit and refuses',
+    mostly.u === null && codes(mostly).includes('ground.tooLittleOnGround'),
+    `${GROUND_MISMATCH_LIMIT}`);
+
+  // An imported element with no kind used to be counted as a wall.
+  // Only the facade loses its kind; the slab keeps one, or there would be
+  // no slab to find a perimeter for and the test would pass for the wrong
+  // reason.
+  const noKind = house(100);
+  for (const e of noKind.rooms[0].envelope) if (e.kind !== 'floor') delete e.kind;
+  const r = groundSlabForStorey(noKind, '00', { floorR: 0.2, wallThicknessM: 0.3 });
+  check('elements that do not say what they are get named, not assumed to be walls',
+    codes(r).includes('ground.elementsWithoutKind'));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

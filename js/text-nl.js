@@ -12,9 +12,25 @@ import { CONSTRAINT, SEVERITY, VALIDATION_STATE, KVS } from './valves.js';
 
 // The second argument is DECIMALS. It was silently ignored, so every nf(x, 2)
 // in this file was a no-op and 11.523456789 reached the reader unrounded.
-const nf = (n, decimals = null) => (typeof n === 'number'
-  ? (decimals == null ? String(n) : n.toFixed(decimals)).replace('.', ',')
-  : String(n));
+/**
+ * A number for a reader, and an em dash for a value that is not there.
+ *
+ * This used to fall through to String(n), so a missing figure reached the
+ * screen as the word "null" inside an otherwise fluent Dutch sentence —
+ * and worse, the sentence around it went on drawing its conclusion as if
+ * the number had been there. An em dash cannot be mistaken for a value.
+ *
+ * It is a backstop, not a licence: a message whose argument needs the
+ * number should not be emitted at all when the number is missing. See
+ * danbasic.radiatorCrossCheck, which is now two messages for that reason.
+ */
+const nf = (n, decimals = null) => {
+  if (typeof n === 'number' && Number.isFinite(n)) {
+    return (decimals == null ? String(n) : n.toFixed(decimals)).replace('.', ',');
+  }
+  if (n == null || (typeof n === 'number' && !Number.isFinite(n))) return '\u2014';
+  return String(n);
+};
 const xpf = (n) => (n === KVS ? 'kvs' : `xp ${Number(n).toFixed(1).replace('.', ',')} K`);
 const list = (a) => (Array.isArray(a) ? a.join('; ') : String(a ?? ''));
 
@@ -896,7 +912,9 @@ const T = {
   'danbasic.valveWithoutRadiator': (p) =>
     `op positie ${p.position} in ruimte ${p.room} staat wel een ventiel maar geen radiator. Vaak is dat vloerverwarming of een streng, geen fout`,
   'danbasic.radiatorCrossCheck': (p) =>
-    `kruiscontrole op ${nf(p.compared)} radiatoren: de afdruk geeft zowel de afmetingen als de afgifte, dus Veonins eigen W/m-tabel is ertegen te leggen. Gemiddeld ${nf(p.meanAbs)} % verschil, met een vaste offset van ${nf(p.offset)} %. Doorslaggevend is de hélling: op de rekenkundige middeling loopt de fout ${nf(p.arithmeticSlope)} % op met de spreiding, op de logaritmische ${nf(p.logarithmicSlope)} %. Een middelingsfout loopt per definitie met de spreiding mee en een schaalfout niet, dus deze afdruk is op de logaritmische middeling gerekend`,
+    `kruiscontrole op ${nf(p.compared)} radiatoren: de afdruk geeft zowel de afmetingen als de afgifte, dus Veonins eigen W/m-tabel is ertegen te leggen. Gemiddeld ${nf(p.meanAbs)} % verschil, met een vaste offset van ${nf(p.offset)} %. Doorslaggevend is de hélling: op de rekenkundige middeling loopt de fout ${nf(p.arithmeticSlope)} % op met de spreiding, op de logaritmische ${nf(p.logarithmicSlope)} %. Een middelingsfout loopt per definitie met de spreiding mee en een schaalfout niet, dus deze afdruk is op de ${p.favours === 'logarithmic' ? 'logaritmische' : 'rekenkundige'} middeling gerekend`,
+  'danbasic.radiatorCrossCheckNoSlope': (p) =>
+    `kruiscontrole op ${nf(p.compared)} radiatoren: gemiddeld ${nf(p.meanAbs)} % verschil met Veonins eigen W/m-tabel, met een vaste offset van ${nf(p.offset)} %. Welke middeling de afdruk gebruikt is hieruit NIET af te leiden: daarvoor zijn zowel smalle als brede spreidingen nodig en die staan er niet allebei in. Een vaste offset alleen wijst op een schaalverschil in de tabel, niet op een middelingsfout`,
   'danbasic.noRadiatorCrossCheck': (p) =>
     `geen enkele radiator was te kruiscontroleren (${nf(p.skipped)} overgeslagen): daarvoor zijn afmetingen, temperaturen en de ruimtetemperatuur samen nodig`,
 
@@ -1061,6 +1079,10 @@ const T = {
     `gerekend met \u03bb = ${nf(p.lambda)} W/(m\u00b7K) voor de grond. Dat is de standaardwaarde uit de norm voor als niemand heeft gegraven; zand of grind, klei en massief gesteente lopen van 1,5 tot 3,5`,
   'ground.noRoomsOnStorey': (p) => `er staan geen ruimten op verdieping ${p.storeyId ?? '?'}`,
   'ground.roomWithoutHeight': (p) => `ruimte ${p.room} heeft geen hoogte, dus de gevellengte is er niet uit af te leiden`,
+  'ground.noSlabOnStorey': (p) => `op bouwlaag ${p.storeyId} ligt geen enkel vloerdeel op grond`,
+  'ground.tooLittleOnGround': (p) => `van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt maar ${nf(p.area)} m\u00b2 op grond \u2014 ${nf(p.pct)} % ligt ergens anders op, boven de grens van ${nf(p.limit)} %. De gevelomtrek omsluit dan grotendeels iets wat geen vloerplaat is, dus Veonin stelt niets voor: voer A en de blootgestelde omtrek zelf in`,
+  'ground.perimeterIncludesOther': (p) => `${nf(p.area)} m\u00b2 van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt op grond; de overige ${nf(p.pct)} % ligt boven een kelder of kruipruimte. De omtrek is die van de hele gevel en omsluit dus ook dat deel, waardoor B\u2032 iets te groot uitvalt en de vloer iets te gunstig. Corrigeer de omtrek als je de werkelijke lengte van het deel op grond kent`,
+  'ground.elementsWithoutKind': (p) => `${nf(p.count)} elementen zeggen niet w\u00e1t ze zijn (${p.elements}), dus ze tellen niet mee in de omtrek. Ze als muur meetellen zou ramen en deuren dubbel rekenen en de vloer gunstiger maken dan hij is`,
   'ground.noOutdoorWalls': () => 'geen enkele wand is als buitenwand gemarkeerd, dus er is geen blootgestelde omtrek',
   'ground.perimeterDerived': (p) =>
     `blootgestelde omtrek ${nf(p.perimeter)} m, afgeleid uit ${nf(p.walls)} buitenwanden (oppervlak gedeeld door verdiepingshoogte). Niet gevraagd en niet uit een gebouwtype geraden: dat laatste zou een gok naar deze lengte zijn. Ramen en deuren tellen niet apart, want ze zitten in een wand waarvan het oppervlak die gevel al dekt`,

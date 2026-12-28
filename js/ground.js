@@ -57,6 +57,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { effectiveHeight } from './project.js';
 
 /**
  * Ground conductivity, W/(m·K) — EN ISO 13370 Annex G, informative.
@@ -258,6 +259,73 @@ export function floorResistanceFromLayers(layers = [], layerResistance) {
  * the disagreement is Veonin being right — which is worth saying out loud,
  * because every other disagreement so far has gone the other way.
  */
+/**
+ * The ground-contact floor of one storey, as one slab.
+ *
+ * B' = A/(0,5·P) is a property of the SLAB, not of a room, so this works
+ * per storey and not per element. Earlier in this project the same 60 m²
+ * floor came out at U 0,427 terraced and 0,790 detached — the perimeter
+ * does more than the area, and splitting a slab per room would invent a
+ * perimeter for each.
+ *
+ * PARTIALLY CELLARED IS THE NORMAL CASE, AND THE PRINTOUT SAYS SO
+ *
+ * A is summed from the ground-contact floor elements, not from the room
+ * areas, because the two differ exactly when part of the floor sits over
+ * something else — a cellar or a crawl space. DanBasic names those with a
+ * different Bauteil, which Veonin already maps to an unheated neighbour,
+ * so the split needs no guessing: the two sums simply disagree.
+ *
+ * The perimeter cannot make that distinction. It is the facade of the
+ * whole storey, so it encloses the cellared part too, and B' comes out a
+ * little large. That is stated rather than hidden, and past a quarter of
+ * the floor the offer is withdrawn: at that point it is not a deviation
+ * but a different building.
+ */
+export const GROUND_MISMATCH_LIMIT = 0.25;
+
+export function groundSlabForStorey(project, storeyId, { soilLambda = SOIL.unknown, wallThicknessM = null, floorR = null } = {}) {
+  const rooms = (project.rooms ?? []).filter((r) => r.storeyId === storeyId);
+  const slabs = rooms.flatMap((r) => (r.envelope ?? []).filter((e) => e.ground && e.kind === 'floor'));
+  if (!slabs.length) return { u: null, findings: [{ code: 'ground.noSlabOnStorey', severity: SEVERITY.NOT_PERMITTED, params: { storeyId } }] };
+
+  const areaM2 = slabs.reduce((a, e) => a + (e.area ?? 0), 0);
+  const roomArea = rooms.reduce((a, r) => a + (r.area ?? 0), 0);
+  const findings = [];
+
+  const per = exposedPerimeterFromEnvelope(project, { storeyId });
+  findings.push(...per.findings);
+  if (per.perimeterM == null) return { u: null, areaM2, findings };
+
+  const missing = roomArea > 0 ? (roomArea - areaM2) / roomArea : 0;
+  if (missing > GROUND_MISMATCH_LIMIT) {
+    findings.push({
+      code: 'ground.tooLittleOnGround',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { pct: Math.round(missing * 100), limit: Math.round(GROUND_MISMATCH_LIMIT * 100), area: Number(areaM2.toFixed(1)), roomArea: Number(roomArea.toFixed(1)) },
+    });
+    return { u: null, areaM2, perimeterM: per.perimeterM, findings };
+  }
+  if (missing > 0.01) {
+    findings.push({
+      code: 'ground.perimeterIncludesOther',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { pct: Math.round(missing * 100), area: Number(areaM2.toFixed(1)), roomArea: Number(roomArea.toFixed(1)) },
+    });
+  }
+
+  const slab = slabOnGroundU({ areaM2, exposedPerimeterM: per.perimeterM, wallThicknessM, floorR, soilLambda });
+  findings.push(...slab.findings);
+  return {
+    u: slab.u,
+    areaM2: Number(areaM2.toFixed(1)),
+    perimeterM: Number(per.perimeterM.toFixed(1)),
+    elements: slabs.length,
+    provenance: PROVENANCE.COMPUTED,
+    findings,
+  };
+}
+
 export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKinds = ['wall'] } = {}) {
   const findings = [];
   const rooms = (project.rooms ?? []).filter((r) => storeyId == null || r.storeyId === storeyId);
@@ -267,10 +335,11 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
 
   let perimeterM = 0;
   let counted = 0;
+  const unknownKind = [];
   const heightsSeen = new Set();
 
   for (const room of rooms) {
-    const height = room.height ?? null;
+    const height = effectiveHeight(project, room);
     if (height == null || !(height > 0)) {
       findings.push({ code: 'ground.roomWithoutHeight', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } });
       continue;
@@ -278,8 +347,21 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
     heightsSeen.add(height);
     for (const element of room.envelope ?? []) {
       if (element.adjacency !== 'outdoor') continue;
-      // Openings live inside a wall whose area already spans that facade.
-      const kind = element.kind ?? 'wall';
+      /**
+       * Openings live inside a wall whose area already spans that facade,
+       * so they must not be added again. This defaulted a missing kind to
+       * 'wall', and an imported element has no kind at all — every window
+       * and door was counted as facade, which lengthens the perimeter,
+       * enlarges B' and makes the floor look better than it is.
+       *
+       * An element whose kind is unknown is now skipped and named, because
+       * guessing it is a wall is the error that was already here.
+       */
+      const kind = element.kind ?? null;
+      if (kind == null) {
+        unknownKind.push(element.name ?? '?');
+        continue;
+      }
       if (!wallKinds.includes(kind)) continue;
       if (element.area == null || !(element.area > 0)) continue;
       perimeterM += element.area / height;
@@ -287,6 +369,13 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
     }
   }
 
+  if (unknownKind.length) {
+    findings.push({
+      code: 'ground.elementsWithoutKind',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { count: unknownKind.length, elements: [...new Set(unknownKind)].join(', ') },
+    });
+  }
   if (!counted) {
     return { perimeterM: null, findings: findings.concat([{ code: 'ground.noOutdoorWalls', severity: SEVERITY.NOT_PERMITTED, params: {} }]) };
   }

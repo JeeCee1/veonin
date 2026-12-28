@@ -136,6 +136,28 @@ const BAUTEIL_KEYS = Object.keys(BAUTEIL_ADJACENCY).sort((a, b) => b.length - a.
  * correctly — the U and the area were right — but they were three extra
  * constructions that no house has.
  */
+/**
+ * What a Bauteil IS, as opposed to what it borders on.
+ *
+ * Adjacency says where the heat goes; kind says what the thing is, and the
+ * ground calculation needs the second: a facade length is the sum of the
+ * WALL areas over the storey height, and counting the windows in that wall
+ * again would lengthen the perimeter that is supposed to enclose them.
+ *
+ * Imported elements carried no kind at all, so exposedPerimeterFromEnvelope
+ * fell back to treating everything as a wall.
+ */
+export function bauteilKind(name) {
+  const n = String(name ?? '').toLowerCase();
+  if (/fenster/.test(n)) return 'window';
+  if (/t\u00fcr|tuer/.test(n)) return 'door';
+  if (/dachraumdecke|decke/.test(n)) return 'ceiling';
+  if (/dach/.test(n)) return 'roof';
+  if (/boden|bodenplatte/.test(n)) return 'floor';
+  if (/wand/.test(n)) return 'wall';
+  return null;
+}
+
 /** A stable code for a Bauteil at a given U, e.g. "Außenwand-0.7". */
 export function constructionCode(kind, u) {
   return `${String(kind).trim()}-${u}`;
@@ -237,7 +259,25 @@ export function crossCheckRadiators({ radiators = [], rooms = [] } = {}) {
   if (!compared) {
     findings.push({ code: 'danbasic.noRadiatorCrossCheck', severity: SEVERITY.INFORMATIONAL, params: { skipped } });
   } else {
-    findings.push({
+    /**
+     * The slope argument only exists when the file HAS both narrow and
+     * wide spreads to compare. Without them both slopes are null, and the
+     * message was still printing the whole reasoning with "null %" in it
+     * and then concluding which mean basis the printout used — a verdict
+     * drawn from evidence that is not there.
+     *
+     * Two messages, so the one that claims a basis is only reachable when
+     * something actually supports it.
+     */
+    findings.push(basisEvidence == null ? {
+      code: 'danbasic.radiatorCrossCheckNoSlope',
+      severity: SEVERITY.INFORMATIONAL,
+      params: {
+        compared, skipped,
+        meanAbs: round(l.meanAbsDeviation, 1),
+        offset: round(l.meanDeviation, 1),
+      },
+    } : {
       code: 'danbasic.radiatorCrossCheck',
       severity: SEVERITY.INFORMATIONAL,
       params: {
@@ -246,6 +286,7 @@ export function crossCheckRadiators({ radiators = [], rooms = [] } = {}) {
         offset: round(l.meanDeviation, 1),
         arithmeticSlope: round(a.slope, 1),
         logarithmicSlope: round(l.slope, 1),
+        favours: basisEvidence.favours,
       },
     });
   }
@@ -352,6 +393,10 @@ export function toProject(imported, { country = null, name = null } = {}) {
       }
       return {
         name: el.kind,
+        kind: bauteilKind(el.kind),
+        // Marked at import rather than re-read from the name downstream:
+        // the dictionary that decides this lives here.
+        ground: reason === 'ground',
         construction: code,
         area: el.areaM2,
         u: el.u,

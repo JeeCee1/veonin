@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.106.0
+// Veonin — js/text-nl.js — v0.107.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -912,6 +912,10 @@ const T = {
     `op positie ${p.position} in ruimte ${p.room} staat wel een ventiel maar geen radiator. Vaak is dat vloerverwarming of een streng, geen fout`,
   'danbasic.radiatorCrossCheck': (p) =>
     `kruiscontrole op ${nf(p.compared)} radiatoren: de afdruk geeft zowel de afmetingen als de afgifte, dus Veonins eigen W/m-tabel is ertegen te leggen. Gemiddeld ${nf(p.meanAbs)} % verschil, met een vaste offset van ${nf(p.offset)} %. Doorslaggevend is de hélling: op de rekenkundige middeling loopt de fout ${nf(p.arithmeticSlope)} % op met de spreiding, op de logaritmische ${nf(p.logarithmicSlope)} %. Een middelingsfout loopt per definitie met de spreiding mee en een schaalfout niet, dus deze afdruk is op de ${p.favours === 'logarithmic' ? 'logaritmische' : 'rekenkundige'} middeling gerekend`,
+  'danbasic.noTransmissionCrossCheck': (p) =>
+    `geen enkele van de ${nf(p.skipped)} ruimten was op transmissie te kruiscontroleren. ${nf(p.ground)} heeft een grondvlak, dat nog geen U heeft \u2014 vul de vloeropbouw in bij de constructie, dan vallen die af. ${nf(p.unheated)} grenst aan een onverwarmde ruimte waarvan de temperatuur nog leeg is; vul die in op het tabblad Project. Een halve som tegen een volledig afgedrukt getal leggen zou een verschil verzinnen dat er niet is`,
+  'danbasic.transmissionCrossCheck': (p) =>
+    `kruiscontrole op de transmissie van ${nf(p.compared)} ruimten (${nf(p.skipped)} overgeslagen omdat ze een grondvlak hebben): Veonins herberekening wijkt gemiddeld ${nf(p.meanAbs)} % af van de afdruk, grootste afwijking ${nf(p.worst)} %. Dat is te groot voor afronding, dus de afdruk rekent koudebruggen anders \u2014 waarschijnlijk per aansluitdetail in plaats van als opslag op elke U. Veonin leidt die toeslag daarom NIET af uit deze getallen: dat lukt alleen met een pasvorm die er net zo goed uitziet en een onwaarschijnlijk kleine waarde oplevert${p.assumed ? `. In de vergelijking zit bovendien ${nf(p.unheated)} \u00b0C voor onverwarmde ruimten, een aanname van Veonin die geen enkele afdruk geeft` : ''}`,
   'danbasic.radiatorCrossCheckNoSlope': (p) =>
     `kruiscontrole op ${nf(p.compared)} radiatoren: gemiddeld ${nf(p.meanAbs)} % verschil met Veonins eigen W/m-tabel, met een vaste offset van ${nf(p.offset)} %. Welke middeling de afdruk gebruikt is hieruit NIET af te leiden: daarvoor zijn zowel smalle als brede spreidingen nodig en die staan er niet allebei in. Een vaste offset alleen wijst op een schaalverschil in de tabel, niet op een middelingsfout`,
   'danbasic.noRadiatorCrossCheck': (p) =>

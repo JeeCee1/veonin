@@ -184,5 +184,54 @@ console.log('\nevery code emitted here has Dutch text');
   check('no code is without text', missing.length === 0, missing.join(', '));
 }
 
+console.log('\ntransmission is compared, never fitted');
+{
+  const { transmissionCrossCheck } = await import('../js/danbasic-project.js');
+  const { createProject, createRoom } = await import('../js/project.js');
+
+  const build = (u) => {
+    const p = createProject({ name: 'T' });
+    p.design.outdoorDesignTemp = -10;
+    const r = createRoom({ id: 'r1', name: 'A', area: 20, height: 2.5, indoorTemp: 20 });
+    r.envelope = [{ name: 'W', kind: 'wall', area: 10, u, adjacency: 'outdoor' }];
+    p.rooms.push(r);
+    return p;
+  };
+  // 10 m² × 0,4 × 30 K = 120 W exactly.
+  const exact = transmissionCrossCheck(build(0.4), new Map([['A', 120]]));
+  check('a printout that agrees shows no deviation',
+    exact.compared === 1 && Math.abs(exact.meanAbs) < 1e-9, String(exact.meanAbs));
+
+  const off = transmissionCrossCheck(build(0.4), new Map([['A', 100]]));
+  check('one that disagrees reports by how much, in percent',
+    Math.abs(off.meanAbs - 20) < 1e-9, String(off.meanAbs));
+
+  /**
+   * The point of the whole thing: a disagreement is measured, never
+   * turned into a thermal-bridge surcharge. Fitting one to these numbers
+   * lands — any two-parameter fit on seven points does — but leaves a
+   * residual far above rounding and an implausibly small value.
+   */
+  check('and nothing is written back into the project',
+    build(0.4).design.thermalBridgeSurcharge == null);
+
+  // A room whose sum cannot be completed must not be compared at all.
+  const ground = build(0.4);
+  ground.rooms[0].envelope.push({ name: 'Boden', kind: 'floor', ground: true, area: 20, u: null, adjacency: null });
+  const skipped = transmissionCrossCheck(ground, new Map([['A', 120]]));
+  check('a room with a ground slab is skipped, not half-summed',
+    skipped.compared === 0 && skipped.reasons.ground === 1);
+
+  const unheated = build(0.4);
+  unheated.rooms[0].envelope.push({ name: 'Wand an unbeheizt', kind: 'wall', area: 5, u: 1, adjacency: 'unheated' });
+  const noTemp = transmissionCrossCheck(unheated, new Map([['A', 120]]), { unheatedTemp: null });
+  check('...and so is one next to an unheated space with no temperature yet',
+    noTemp.compared === 0 && noTemp.reasons.unheated === 1);
+  const withTemp = transmissionCrossCheck(unheated, new Map([['A', 120]]), { unheatedTemp: 8 });
+  check('...which compares once that temperature is given', withTemp.compared === 1);
+  check('...and says the temperature was an assumption of ours',
+    withTemp.findings[0].params.assumed === true);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

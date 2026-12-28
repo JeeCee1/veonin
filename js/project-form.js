@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.106.0
+/* Veonin — js/project-form.js — v0.107.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -97,6 +97,44 @@ function airtightnessProxy(project) {
  * from being welded to one norm's reference period, and still lets the
  * window move — deliberately, as an edit someone made.
  */
+/**
+ * What the import had to say, kept after the import view is gone.
+ *
+ * These notes used to live and die in that panel, so everything known
+ * about where the figures came from vanished the moment the project was
+ * adopted — which is exactly when someone starts working on them.
+ *
+ * Ticked off one at a time, and the tick is remembered with the project.
+ * "I have read this" is a different statement from "this no longer
+ * applies", and only the reader can make the first, so nothing here
+ * disappears by itself.
+ */
+function importNotesPanel(project, redraw) {
+  const notes = project.importNotes ?? [];
+  if (!notes.length) return [];
+  const open = notes.filter((n) => !n.dismissed);
+  const done = notes.length - open.length;
+
+  const rows = open.map((n) => el('div', { class: 'vn-note' }, [
+    el('p', {
+      class: `vf-hint${n.severity === SEVERITY.NOT_PERMITTED || n.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
+      text: t(n.code, n.params ?? {}),
+    }),
+    button('Gelezen', () => { n.dismissed = true; redraw(); }),
+  ]));
+
+  if (!open.length) {
+    rows.push(el('p', { class: 'vf-hint', text: 'Alle importnotities zijn afgevinkt.' }));
+  }
+  if (done) {
+    rows.push(button(`Toon de ${done} afgevinkte weer`, () => {
+      for (const n of notes) n.dismissed = false;
+      redraw();
+    }));
+  }
+  return [fieldset(`Uit de import (${open.length} van ${notes.length} open)`, rows)];
+}
+
 function climateWindowField(project, redraw) {
   const windows = climateWindows();
   if (!windows.length) return [];
@@ -245,6 +283,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       eraPanel(project),
     ]),
+
+    ...importNotesPanel(project, redraw),
 
     fieldset('Ontwerpcondities', [
       textField(project, 'location', {

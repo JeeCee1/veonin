@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.76.0
+ * Veonin — js/import-view.js — v0.107.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *
@@ -144,6 +144,23 @@ function preview(imported, converted, onAdopt) {
     + 'dus sla eerst op als je het huidige project wilt houden.',
   ]));
   kids.push(button('Dit project overnemen', () => {
+    /**
+     * The findings used to live and die in this panel, so everything the
+     * import had to say about the printout was gone the moment the project
+     * was adopted — exactly when someone starts working on it.
+     *
+     * They ride along instead, each with a key so it can be ticked off one
+     * at a time. Dismissing is per note and remembered with the project:
+     * "I have looked at this" is a different statement from "this no
+     * longer applies", and only the reader can make the first.
+     */
+    project.importNotes = imported.findings.concat(converted.findings).map((f, i) => ({
+      key: `${f.code}#${i}`,
+      code: f.code,
+      severity: f.severity,
+      params: f.params ?? {},
+      dismissed: false,
+    }));
     if (onAdopt) onAdopt(project);
   }));
 

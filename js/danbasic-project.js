@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.106.0
+ * Veonin — js/danbasic-project.js — v0.107.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -159,6 +159,87 @@ export function bauteilKind(name) {
 }
 
 /** A stable code for a Bauteil at a given U, e.g. "Außenwand-0.7". */
+/**
+ * Veonin's own transmission against the printed one, where it can be done.
+ *
+ * WHAT THIS IS NOT
+ *
+ * It is not a derivation of the thermal-bridge surcharge. That was tried:
+ * fit a uniform ΔU and an unheated-space temperature to the printed
+ * figures and read them off. The fit lands, as any two-parameter fit on
+ * seven points will, but the residual is around 3 % rms with room errors
+ * spanning ten points — where a correct model would leave rounding noise.
+ * A surcharge recovered that way comes out implausibly small and would sit
+ * in the field looking derived. So nothing is written; the disagreement is
+ * measured and reported.
+ *
+ * Ground-contact elements are skipped because they have no U yet, and so
+ * is any room containing one — a partial sum compared against a complete
+ * printed figure would manufacture a difference that is not there.
+ *
+ * The unheated-space temperature is Veonin's own, not DanBasic's, which no
+ * printout gives. It therefore enters the comparison as an assumption and
+ * the finding says so.
+ */
+export function transmissionCrossCheck(project, printedByName, { unheatedTemp = null } = {}) {
+  const te = project.design?.outdoorDesignTemp ?? null;
+  if (te == null) return { compared: 0, findings: [] };
+
+  const rows = [];
+  let skipped = 0;
+  const reasons = { ground: 0, unheated: 0 };
+  for (const room of project.rooms ?? []) {
+    const printed = printedByName.get(room.name);
+    const els = room.envelope ?? [];
+    const usable = els.length
+      && room.indoorTemp != null
+      && printed != null
+      && !els.some((e) => e.ground || e.u == null)
+      && !els.some((e) => e.adjacency !== 'outdoor' && e.adjacency !== 'unheated');
+    if (!usable) {
+      skipped += 1;
+      if (els.some((e) => e.ground)) reasons.ground += 1;
+      continue;
+    }
+    const dT = room.indoorTemp - te;
+    if (!(dT > 0)) { skipped += 1; continue; }
+    let watts = 0;
+    let assumed = false;
+    for (const e of els) {
+      let f = 1;
+      if (e.adjacency === 'unheated') {
+        if (unheatedTemp == null) { f = null; } else { f = (room.indoorTemp - unheatedTemp) / dT; assumed = true; }
+      }
+      if (f == null) { watts = null; reasons.unheated += 1; break; }
+      watts += e.area * e.u * f * dT;
+    }
+    if (watts == null) { skipped += 1; continue; }
+    rows.push({ printed, computed: watts, assumed, deviation: (watts - printed) / printed * 100 });
+  }
+  if (!rows.length) {
+    return { compared: 0, skipped, reasons, findings: [{ code: 'danbasic.noTransmissionCrossCheck', severity: SEVERITY.INFORMATIONAL, params: { skipped, ground: reasons.ground, unheated: reasons.unheated } }] };
+  }
+  const meanAbs = rows.reduce((a, r) => a + Math.abs(r.deviation), 0) / rows.length;
+  const worst = rows.reduce((a, r) => (Math.abs(r.deviation) > Math.abs(a) ? r.deviation : a), 0);
+  return {
+    compared: rows.length,
+    skipped,
+    meanAbs,
+    findings: [{
+      code: 'danbasic.transmissionCrossCheck',
+      severity: SEVERITY.INFORMATIONAL,
+      params: {
+        compared: rows.length,
+        skipped,
+        meanAbs: Math.round(meanAbs * 10) / 10,
+        worst: Math.round(worst * 10) / 10,
+        assumed: rows.some((r) => r.assumed),
+        unheated: unheatedTemp,
+      },
+    }],
+  };
+}
+
 export function constructionCode(kind, u) {
   return `${String(kind).trim()}-${u}`;
 }
@@ -595,10 +676,18 @@ export function toProject(imported, { country = null, name = null } = {}) {
 
   const cross = crossCheckRadiators({ radiators, rooms });
 
+  // The printed transmission against our own, on the rooms where the sum
+  // can be completed. Measured, never fitted — see transmissionCrossCheck.
+  const printedByName = new Map(rooms.filter((r) => r.transmissionW != null).map((r) => [r.name, r.transmissionW]));
+  const trans = transmissionCrossCheck(project, printedByName, {
+    unheatedTemp: project.design?.unheatedTemp ?? null,
+  });
+
   return {
     project,
     crossCheck: cross,
-    findings: findings.concat(cross.findings),
+    transmissionCheck: trans,
+    findings: findings.concat(cross.findings, trans.findings),
     basis: [{ what: 'DanBasic printout', provenance: PROVENANCE.EXAMPLE }],
   };
 }

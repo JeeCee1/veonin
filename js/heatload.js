@@ -19,7 +19,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
-import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY } from './project.js';
+import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY, missingGeometry } from './project.js';
 
 /** ρ·c of air, Wh/(m³·K). The one constant in the ventilation term. */
 export const AIR_HEAT_CAPACITY = 0.34;
@@ -210,7 +210,7 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
   const who = room.name ?? room.id;
   const volume = roomVolume(room);
 
-  if (volume == null) findings.push({ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
+  if (volume == null) findings.push({ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: who, missing: missingGeometry(room) } });
   if (room.type == null) findings.push({ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
   if (airtightness == null) {
     findings.push({ code: 'vent.permeabilityUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
@@ -434,7 +434,7 @@ export function reheatLoss(room, { reheatFactor }) {
     return { watts: null, findings: [{ code: 'need.reheatFactor', severity: SEVERITY.NOT_PERMITTED, params: {} }], basis: [] };
   }
   if (room.area == null) {
-    return { watts: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }], basis: [] };
+    return { watts: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, missing: missingGeometry(room) } }], basis: [] };
   }
   return {
     watts: room.area * reheatFactor,

@@ -359,7 +359,7 @@ export function hygienicFlow(room, { country = null } = {}) {
     const n = N_MIN.byRoomType[room.type];
     const volume = roomVolume(room);
     if (n == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
-    if (volume == null) return { flowM3H: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
+    if (volume == null) return { flowM3H: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, missing: missingGeometry(room) } }] };
     return { flowM3H: n * volume, rate: n, basis: 'rate', findings: [{ code: N_MIN.source.noteCode, params: {} }] };
   }
   if (country === COUNTRY.NL) {
@@ -896,6 +896,25 @@ export function roomVolume(room) {
   return room.area * room.height;
 }
 
+/**
+ * Which half of the volume is missing — 'area', 'height', 'both' or null.
+ *
+ * One message used to cover both, so an imported project told the user to
+ * supply an area that was already on the screen. A DanBasic printout DOES
+ * carry the floor area, in a column headed Nettogrundfläche, and the
+ * importer reads it; only the height is absent, because no build prints
+ * one. Eleven rooms each asking for two things, one of which was already
+ * there, is how a short list of real work looks like a wall.
+ */
+export function missingGeometry(room) {
+  const noArea = room.area == null;
+  const noHeight = room.height == null;
+  if (noArea && noHeight) return 'both';
+  if (noArea) return 'area';
+  if (noHeight) return 'height';
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // The one normative gate worth enforcing in the model
 // ---------------------------------------------------------------------------
@@ -1000,7 +1019,7 @@ export function missingInputs(project) {
     const who = r.name ?? r.id ?? '?';
     need(r.indoorTemp == null, 'need.roomIndoorTemp', { room: who });
     need(r.type == null, 'need.roomType', { room: who });
-    need(roomVolume(r) == null, 'need.roomVolume', { room: who });
+    need(roomVolume(r) == null, 'need.roomVolume', { room: who, missing: missingGeometry(r) });
     need(r.envelope.length === 0, 'need.roomEnvelope', { room: who });
   }
   for (const g of project.groups) {

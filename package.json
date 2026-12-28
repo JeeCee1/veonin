@@ -1,5 +1,13 @@
 {
   "name": "veonin",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "comment": "jsdom and pdfjs-dist are TEST-only. Nothing in js/ imports them: the app is a static ES-module PWA with no build step and no runtime dependencies, and pdf.js is fetched from a CDN by js/pdf-import.js at runtime. They are declared here because installing them ad hoc with --no-save removes whichever was installed before, which silently took three suites out of the run.",
+  "devDependencies": {
+    "jsdom": "^26.0.0",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "scripts": {
+    "test": "node test/all.mjs"
+  }
 }

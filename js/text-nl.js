@@ -610,7 +610,11 @@ const T = {
   'need.rooms': () => 'ten minste \u00e9\u00e9n ruimte',
   'need.roomIndoorTemp': (p) => `binnentemperatuur van ${p.room}`,
   'need.roomType': (p) => `ruimtetype van ${p.room} (bepaalt de minimale luchtwisseling)`,
-  'need.roomVolume': (p) => `oppervlakte en hoogte van ${p.room}`,
+  'need.roomVolume': (p) => {
+    if (p.missing === 'area') return `oppervlakte van ${p.room}`;
+    if (p.missing === 'height') return `hoogte van ${p.room}`;
+    return `oppervlakte en hoogte van ${p.room}`;
+  },
   'need.roomEnvelope': (p) => `scheidingsconstructies van ${p.room}`,
   'need.groupMethod': (p) => `inregelmethode van ${p.group}`,
   'need.groupEmitter': (p) => `afgifte-element van ${p.group}`,

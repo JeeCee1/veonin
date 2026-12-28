@@ -1,4 +1,4 @@
-/* Veonin — js/climate.js — v0.93.0
+/* Veonin — js/climate.js — v0.94.0
  * A design outdoor temperature computed from a measured series.
  *
  * DELETED IN v0.81.0, BACK IN v0.91.0

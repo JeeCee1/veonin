@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.93.0
+ * Veonin — js/data-view.js — v0.94.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *

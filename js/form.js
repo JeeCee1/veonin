@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.93.0
+/* Veonin — js/form.js — v0.94.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -148,6 +148,23 @@ function isEditable(node) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+/**
+ * A box you type into, as opposed to a dropdown.
+ *
+ * Both defer, but on different signals. A select has no soft keyboard to
+ * lose and a user who picks an option expects an answer at once, so it
+ * rebuilds on `change`. A typed box rebuilds when the user says they are
+ * done with it: leaving it, or pressing Enter.
+ *
+ * Enter is listened for directly rather than through `change`, which only
+ * fires when the value actually differs — so correcting a digit and typing
+ * it back would leave Enter doing nothing at all.
+ */
+function isTypedInto(node) {
+  const tag = node?.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA';
+}
+
 export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
   const active = root?.ownerDocument?.activeElement ?? null;
 
@@ -173,6 +190,7 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
     const run = () => {
       active.removeEventListener?.('blur', run);
       active.removeEventListener?.('change', run);
+      if (state.onEnter) active.removeEventListener?.('keydown', state.onEnter);
       PENDING.delete(active);
       // Run through this function again, so a field that still has focus —
       // the user tabbed to another box — defers once more instead of being
@@ -181,10 +199,13 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
       // another box must still defer rather than pull it out from under you.
       rebuildKeepingFocus(root, state.build, { ignore: active });
     };
+    const onEnter = (e) => { if (e.key === 'Enter') run(); };
     state.run = run;
+    state.onEnter = onEnter;
     PENDING.set(active, state);
     active.addEventListener?.('blur', run, { once: false });
-    active.addEventListener?.('change', run, { once: false });
+    if (isTypedInto(active)) active.addEventListener?.('keydown', onEnter);
+    else active.addEventListener?.('change', run, { once: false });
     return;
   }
 

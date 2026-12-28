@@ -1,4 +1,4 @@
-/* Veonin — js/design-temp.js — v0.93.0
+/* Veonin — js/design-temp.js — v0.94.0
  * A design outdoor temperature for a postcode, from open measurements.
  *
  * WHY THIS EXISTS

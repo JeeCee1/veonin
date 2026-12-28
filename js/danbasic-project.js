@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.76.0
+ * Veonin — js/danbasic-project.js — v0.95.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -13,10 +13,15 @@
  * a finding instead, so an imported project looks exactly as finished as it
  * is. Three places where that bites:
  *
- *   ROOM GEOMETRY IS NOT IN A PRINTOUT. The Räume page gives temperature and
- *   heat load, never area or height. Those stay null and the project cannot
- *   be calculated until someone types them. Deriving an area from the heat
- *   load would be circular — the load is what we are trying to recompute.
+ *   ONLY THE ROOM HEIGHT IS MISSING, NOT THE AREA. This used to claim that
+ *   a printout gives temperature and heat load and never geometry, which is
+ *   wrong: the Räume page of this dialect has a Nettogrundfläche column and
+ *   the parser has always read it. The height is the absent one — no build
+ *   prints a room height — so volume, and with it the ventilation term,
+ *   waits on a single number per room.
+ *
+ *   The area is never derived from the heat load even when it is absent:
+ *   that would be circular, since the load is what Veonin is recomputing.
  *
  *   ROOM TYPE IS NOT IN A PRINTOUT EITHER, and it is not guessed from the
  *   name. A room called "bath" looks obvious, but the type sets a ventilation rate and a

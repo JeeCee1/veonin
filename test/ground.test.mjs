@@ -225,7 +225,7 @@ console.log('\na storey is one slab, and a partly cellared one says so');
     r.storeyId = '00';
     r.envelope = [
       { name: 'Außenwand', kind: 'wall', area: 100, u: 0.4, adjacency: 'outdoor' },
-      // A window inside that wall: its area must NOT lengthen the facade.
+      // Beside the wall, not in it: the load adds the two, so the wall is net.
       { name: 'Außenfenster', kind: 'window', area: 20, u: 1.2, adjacency: 'outdoor' },
       { name: 'Boden an Erdreich', kind: 'floor', ground: true, area: onGround, u: null, adjacency: null },
     ];
@@ -238,9 +238,9 @@ console.log('\na storey is one slab, and a partly cellared one says so');
   const codes = (r) => r.findings.map((f) => f.code);
 
   const whole = groundSlabForStorey(house(100), '00', { floorR: 0.2, wallThicknessM: 0.3 });
-  // 100 m² of wall over 2,5 m is 40 m of facade. The window must not add 8 m.
-  check('the perimeter comes from the walls only, not the openings',
-    near(whole.perimeterM, 40, 0.05), `${whole.perimeterM} m`);
+  // 100 m² of wall and 20 m² of window over 2,5 m is 48 m of facade.
+  check('the facade is as long as wall and openings together',
+    near(whole.perimeterM, 48, 0.05), `${whole.perimeterM} m`);
   check('a fully grounded storey gets a U', whole.u != null, String(whole.u));
   check('...and no mismatch warning', !codes(whole).includes('ground.perimeterIncludesOther'));
 

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.123.0
+/* Veonin — js/project.js — v0.125.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -257,6 +257,13 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       facadeVents: null,
       shieldingSituation: null,  // DE: good, moderate, none; null reads as moderate
       multipleFacades: null,     // DE: true, false, or null to derive it
+      /**
+       * Height of the ground above the floor of the lowest storey, m. One
+       * figure for the house, because a German cellar often stands a metre
+       * out of the ground and then no storey IS the ground level. Null reads
+       * as 0: no cellar.
+       */
+      groundLevel: null,
       bathAirChange: null,       // DE: 1/h, 1,0 or 0,5; null reads as 1,0
       heatRecovery: null,        // true or false, asked for a balanced system
       recoveryEfficiency: null,  // %, of the heat recovery unit
@@ -491,7 +498,7 @@ export function applyConstructions(project) {
   const byId = new Map((project.constructions ?? []).map((c) => [c.id, c]));
   const findings = [];
   let applied = 0;
-  for (const room of project.rooms ?? []) {
+  for (const room of [...(project.rooms ?? []), ...(project.unheatedSpaces ?? [])]) {
     for (const element of room.envelope ?? []) {
       if (element.construction == null) continue;
       const found = byId.get(element.construction);
@@ -561,6 +568,8 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     roofRafterLength: roof?.rafterLength ?? null,
     roofCollarHeight: roof?.collarHeight ?? null,
     roofMeasuredArea: roof?.measuredArea ?? null,
+    /** The build-up of the roof over this storey; null takes the only one there is. */
+    roofConstruction: null,
     // One floor covering per storey, which a circuit overrides when it
     // differs. Tiles downstairs and something soft up is how a house is
     // actually finished; answering it per circuit is twenty-three times.
@@ -589,6 +598,15 @@ export function storeyBase(project, storeyId) {
     base += storeys[i].height;
   }
   return base;
+}
+
+/**
+ * How deep the floor of a storey lies below ground, m; 0 at or above it.
+ * An unknown height below it reads as 0, and that height is asked elsewhere.
+ */
+export function storeyDepth(project, storeyId) {
+  const base = storeyBase(project, storeyId);
+  return base == null ? 0 : Math.max(0, (project.design?.groundLevel ?? 0) - base);
 }
 
 /**
@@ -938,7 +956,10 @@ export function missingInputs(project) {
   need(project.design.thermalBridgeSurcharge == null, 'need.thermalBridge', {}, { scope: 'project', field: 'thermalBridgeSurcharge' });
   // Only when something actually touches soil: a flat with no ground floor
   // should not be asked for a ground factor it will never use.
-  const touchesGround = (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === 'ground'));
+  const kind = (e) => e.kind ?? (project.constructions ?? []).find((c) => c.id === e.construction)?.kind;
+  const touchesGround = (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === 'ground'
+    // A cellar wall is entered as an outside wall and split at ground level.
+    || (e.adjacency === 'outdoor' && kind(e) === 'wall' && storeyDepth(project, r.storeyId) > 0)));
   need(touchesGround && project.design.annualMeanTemp == null, 'need.annualMeanTemp', {}, { scope: 'project', field: 'annualMeanTemp' });
   need(touchesGround && project.design.groundFactor == null, 'need.groundFactor', {}, { scope: 'project', field: 'groundFactor' });
   need(touchesGround && project.design.groundwaterFactor == null, 'need.groundwaterFactor', {}, { scope: 'project', field: 'groundwaterFactor' });
@@ -957,6 +978,8 @@ export function missingInputs(project) {
         effectiveHeight(project, r) == null ? { scope: 'room', id: r.id, field: 'height' } : null,
         effectiveHeight(project, r) == null && r.storeyId != null ? { scope: 'storey', id: r.storeyId, field: 'height' } : null,
       ].filter(Boolean));
+    need(r.envelope.some((e) => e.derived === 'roof' && e.construction == null), 'need.roofConstruction', { room: who },
+      { scope: 'storey', id: r.storeyId, field: 'roofConstruction' });
     need(r.envelope.length === 0, 'need.roomEnvelope', { room: who }, { scope: 'room', id: r.id, field: 'envelope' });
   }
   for (const g of project.groups) {

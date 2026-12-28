@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.123.0
+/* Veonin — js/project-form.js — v0.125.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -570,6 +570,18 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           why: 'Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
           source: 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur hierboven, dus de twee komen uit \u00e9\u00e9n monster.',
           consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
+        },
+        onChange: () => redraw({ keepFocus: true }),
+      }),
+      numberField(project.design, 'groundLevel', {
+        label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
+        hint: 'Gemeten vanaf de vloer van de onderste verdieping. Leeg of 0: geen kelder.',
+        tip: {
+          title: 'Hoogte van het maaiveld',
+          body: 'Hoe hoog de grond buiten ligt boven de vloer van de onderste verdieping. Hieruit volgt welk deel van een kelderwand in de grond zit.',
+          range: 'Een kelder van 2,4 m die helemaal in de grond zit: 2,4. Steekt dezelfde kelder 1 m boven de grond uit: 1,4.',
+          source: 'EN ISO 13370 voor het deel onder maaiveld.',
+          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte.',
         },
         onChange: () => redraw({ keepFocus: true }),
       }),

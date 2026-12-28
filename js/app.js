@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.95.0
+/* Veonin — js/app.js — v0.125.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -35,8 +35,9 @@ import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
 import { saveProjectWithHistory, listProjects, loadProject } from './project-store.js';
-import { createProject } from './project.js';
+import { applyConstructions, createProject } from './project.js';
 import { demoProject } from './demo-project.js';
+import { deriveGeometry } from './derived-geometry.js';
 import { buildReport } from './report.js';
 
 const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
@@ -195,6 +196,9 @@ function changed() {
 
 /** Opening or restoring replaces the project and redraws everything. */
 function setProject(next, id = null) {
+  // An older save may hold a roof or a ground level that nothing had applied.
+  deriveGeometry(next);
+  applyConstructions(next);
   project = next;
   projectId = id;
   refreshStrip();

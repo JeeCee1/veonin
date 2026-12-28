@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.123.0
+/* Veonin — js/heatload.js — v0.125.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -20,6 +20,7 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
 import { missingGeometry, effectiveHeight } from './project.js';
+import { groundedEnvelope } from './derived-geometry.js';
 import { AIR_HEAT_CAPACITY, envelopeArea, resolveVentilation } from './ventilation.js';
 
 export { AIR_HEAT_CAPACITY, envelopeArea };
@@ -191,7 +192,7 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
     const w = el.area * uEffective * f * dTheta;
     // The label may be a CODE (from the floor plan) or a typed name. Passed
     // through either way: rendering it is the text layer's job, not this one's.
-    perElement.push({ adjacency: el.adjacency ?? null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
+    perElement.push({ adjacency: el.adjacency ?? null, part: el.part ?? null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
     inputs.push([`U ${el.nameCode ?? el.name ?? '?'}`, el.provenance ?? PROVENANCE.MANUAL]);
     watts += w;
   }
@@ -339,7 +340,9 @@ export function buildingHeatLoad(project) {
    */
   const spaceTemps = resolveUnheatedSpaces(project, design.outdoorDesignTemp);
   const spaceFindings = [...spaceTemps.values()].flatMap((v) => v.findings ?? []);
-  const withSpaceTemps = (room) => {
+  const slabs = new Map();
+  const withSpaceTemps = (entered) => {
+    const room = { ...entered, envelope: groundedEnvelope(project, entered, slabs) };
     if (!(room.envelope ?? []).some((el) => el.unheatedSpace != null)) return room;
     return {
       ...room,

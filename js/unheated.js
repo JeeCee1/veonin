@@ -1,4 +1,4 @@
-// Veonin — v0.118.0
+// Veonin — v0.125.0
 //
 // The temperature of an unheated space, from its own heat balance.
 //
@@ -31,6 +31,8 @@
 // stated-by-hand alternative.
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { effectiveHeight } from './project.js';
+import { groundedEnvelope } from './derived-geometry.js';
 
 /**
  * Volumetric heat capacity of air, W·h/(m³·K), as EN 12831-1 uses it for
@@ -72,6 +74,7 @@ export function unheatedSpaceTemp({
   airChangePerHour = null,
   volumeM3 = null,
   outdoorDesignTemp = null,
+  annualMeanTemp = null,
 } = {}) {
   const findings = [];
   if (outdoorDesignTemp == null) {
@@ -89,13 +92,21 @@ export function unheatedSpaceTemp({
     hInTheta += e.area * e.u * e.indoorTemp;
   }
 
+  // Soil is not outdoor air: a cellar floor pulls towards the annual mean.
   let hOut = 0;
+  let hOutTheta = 0;
   for (const e of toOutdoor) {
     if (e.area == null || e.u == null) {
       findings.push({ code: 'unheated.elementIncomplete', severity: SEVERITY.NOT_PERMITTED, params: { element: e.name ?? '?' } });
       continue;
     }
+    const soil = e.adjacency === 'ground';
+    if (soil && annualMeanTemp == null) {
+      findings.push({ code: 'need.annualMeanTemp', severity: SEVERITY.NOT_PERMITTED, params: {} });
+      continue;
+    }
     hOut += e.area * e.u;
+    hOutTheta += e.area * e.u * (soil ? annualMeanTemp : outdoorDesignTemp);
   }
 
   if (!toOutdoor.length) {
@@ -127,7 +138,7 @@ export function unheatedSpaceTemp({
     };
   }
 
-  const temp = (hInTheta + hTotalOut * outdoorDesignTemp) / (hIn + hTotalOut);
+  const temp = (hInTheta + hOutTheta + hVent * outdoorDesignTemp) / (hIn + hTotalOut);
 
   /**
    * Where the answer sits between the two ends, reported so a reader can
@@ -156,6 +167,13 @@ export function unheatedSpaceTemp({
     hVent,
     provenance: PROVENANCE.COMPUTED,
   };
+}
+
+/** A space's volume: typed, or its floor area times its height. */
+export function spaceVolume(project, space) {
+  if (space.volumeM3 != null) return space.volumeM3;
+  const height = effectiveHeight(project, space);
+  return space.area != null && height != null ? space.area * height : null;
 }
 
 /**
@@ -201,10 +219,12 @@ export function resolveUnheatedSpaces(project, outdoorDesignTemp = null) {
     }
     const r = unheatedSpaceTemp({
       toHeated: toHeatedBySpace.get(space.id) ?? [],
-      toOutdoor: space.envelope ?? [],
+      // What faces a heated room is entered there, and already in toHeated.
+      toOutdoor: groundedEnvelope(project, space).filter((e) => ['outdoor', 'ground', null, undefined].includes(e.adjacency)),
       airChangePerHour: space.airChangePerHour ?? null,
-      volumeM3: space.volumeM3 ?? null,
+      volumeM3: spaceVolume(project, space),
       outdoorDesignTemp,
+      annualMeanTemp: project.design?.annualMeanTemp ?? null,
     });
     out.set(space.id, {
       temp: r.temp,

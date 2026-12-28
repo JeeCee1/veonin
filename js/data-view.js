@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.123.0
+ * Veonin — js/data-view.js — v0.125.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -34,6 +34,7 @@ import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from
 import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
+import { GLOSSARY } from './glossary.js';
 
 /** How sure a row is, which is the first thing worth knowing about it. */
 export const STANDING = Object.freeze({
@@ -290,6 +291,17 @@ export function dataSections() {
   return out;
 }
 
+/** The words, folded per subject: a reader comes here with one of them. */
+export function glossarySection() {
+  return el('section', { class: 'vd-section' }, [
+    el('h3', { class: 'vd-title', text: 'Begrippen' }),
+    ...GLOSSARY.map(([subject, words]) => el('details', { class: 'vd-legend' }, [
+      el('summary', { text: subject }),
+      el('dl', {}, words.flatMap(([word, meaning]) => [el('dt', { text: word }), el('dd', { text: meaning })])),
+    ])),
+  ]);
+}
+
 /** Mounts the tab. */
 export function mountDataView(root) {
   if (!root) throw new Error('mountDataView: geen doelelement');
@@ -299,6 +311,7 @@ export function mountDataView(root) {
       text: 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt. '
         + 'Niets hiervan is geheim: als je een getal niet vertrouwt, hoor je te kunnen zien waar het vandaan komt.',
     }),
+    glossarySection(),
     ...dataSections(),
   );
   return root;

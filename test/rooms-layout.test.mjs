@@ -1,4 +1,4 @@
-// Veonin — test/rooms-layout.test.mjs — v0.124.0
+// Veonin — test/rooms-layout.test.mjs — v0.125.0
 //
 // The Ruimten tab narrows: constructions, one storey, one room, one group of
 // settings. Narrowing hides things, so what is checked here is mostly that
@@ -12,7 +12,8 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><div id="root"></div>');
 global.document = dom.window.document;
 global.window = dom.window;
-const { mountRoomsForm, roofExposure } = await import('../js/rooms-form.js');
+const { mountRoomsForm } = await import('../js/rooms-form.js');
+const { roofExposure } = await import('../js/derived-geometry.js');
 const { createProject, createRoom, createStorey, createGroup } = await import('../js/project.js');
 
 let pass = 0; const fails = [];
@@ -53,8 +54,8 @@ console.log('\nfrom the house, to a storey, to a room');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  check('the order is constructions, storey, roof, comparison, room, unheated',
-    legends().join('|') === 'Constructies|Verdieping|Dak|Ruimten op deze verdieping|Algemeen|Onverwarmde ruimten', legends().join('|'));
+  check('the order is constructions, storey, roof, comparison, room',
+    legends().join('|') === 'Constructies|Verdieping|Dak|Ruimten op deze verdieping|Algemeen', legends().join('|'));
   check('only the rooms of this storey are offered', options('vf-room-picker').length === 2, options('vf-room-picker').join());
   pick('vf-storey-picker', 'v1');
   check('another storey brings its own rooms', /Slaapkamer/.test(options('vf-room-picker')[0]) && form.selected === 'c');

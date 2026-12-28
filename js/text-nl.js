@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.123.0
+// Veonin — js/text-nl.js — v0.125.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -933,7 +933,7 @@ const T = {
   'unheated.stated': (p) =>
     `de temperatuur van \u201e${p.name}\u201d is ingevuld op ${nf(p.temp)} \u00b0C en niet berekend. Dat gaat v\u00f3\u00f3r de warmtebalans: wie de ruimte gemeten heeft weet het beter dan welke berekening ook. Laat het veld leeg om de temperatuur uit de balans te laten volgen`,
   'unheated.noOutwardEnvelope': (p) =>
-    `van \u201e${p.name ?? 'deze onverwarmde ruimte'}\u201d is nog niet beschreven waar zij haar warmte aan kwijtraakt, dus haar temperatuur is niet te berekenen. Een afdruk kan dat ook niet leveren: die noemt alleen wat aan verwarmde ruimten grenst, dus het dak bóven een zolder staat er nooit in. Vul op welk oppervlak en welke opbouw de ruimte naar buiten heeft \u2014 of vul haar temperatuur rechtstreeks in op het tabblad Project`,
+    `van \u201e${p.name ?? 'deze onverwarmde ruimte'}\u201d is nog niet beschreven waar zij haar warmte aan kwijtraakt, dus haar temperatuur is niet te berekenen. Een afdruk kan dat ook niet leveren: die noemt alleen wat aan verwarmde ruimten grenst, dus het dak bóven een zolder staat er nooit in. Vul op welk oppervlak en welke opbouw de ruimte naar buiten heeft \u2014 of vul haar temperatuur rechtstreeks in bij de ruimte, onder Algemeen`,
   'unheated.ventilationUnknown': (p) =>
     `de luchtwisseling van \u201e${p.name ?? 'deze onverwarmde ruimte'}\u201d ontbreekt${p.hasVolume ? '' : ', en haar volume ook'}, dus de balans is niet rond te rekenen. Dit wordt niet op nul gezet: dat zou elke onverwarmde ruimte te warm maken en daarmee de ruimten ernaast te licht \u2014 de richting die radiatoren te klein maakt. Nul invullen mag w\u00e9l, dat is de uitspraak dat de ruimte dicht is`,
   'unheated.barelyCoupledOutward': (p) =>
@@ -1016,6 +1016,7 @@ const T = {
 
 
   // ventilation: what is still needed
+  'need.roofConstruction': (p) => `constructie van het dak boven ${p.room}; kies die bij de verdieping`,
   'need.constructionYear': () => 'bouwjaar (bepaalt het ventilatiedebiet en de luchtdichtheid)',
   'need.dwellingType': () => 'woningtype (voor de luchtdichtheid; niet nodig als die gemeten is)',
   'need.dwellingPosition': () => 'ligging van de woning (voor de luchtdichtheid; niet nodig als die gemeten is)',
@@ -1107,14 +1108,14 @@ const T = {
   'ground.noRoomsOnStorey': (p) => `er staan geen ruimten op verdieping ${p.storeyId ?? '?'}`,
   'ground.perimeterIncomplete': (p) => `${nf(p.count)} ruimten op deze bouwlaag hebben geen hoogte (${p.rooms}), en zonder hoogte is hun gevelvlak niet in lengte om te rekenen. Hun gevel zou dan buiten de omtrek vallen, wat de omtrek te kort maakt, B\u2032 te groot en de vloer te gunstig \u2014 daarom geen getal in plaats van een optimistisch getal. \u00c9\u00e9n hoogte op bouwlaag ${p.storeyId} invullen lost ze allemaal tegelijk op`,
   'ground.noSlabOnStorey': (p) => `op bouwlaag ${p.storeyId} ligt geen enkel vloerdeel op grond`,
-  'ground.tooLittleOnGround': (p) => `van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt maar ${nf(p.area)} m\u00b2 op grond \u2014 ${nf(p.pct)} % ligt ergens anders op, boven de grens van ${nf(p.limit)} %. De gevelomtrek omsluit dan grotendeels iets wat geen vloerplaat is, dus Veonin stelt niets voor: voer A en de blootgestelde omtrek zelf in`,
+  'ground.tooLittleOnGround': (p) => `van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt maar ${nf(p.area)} m\u00b2 op grond \u2014 ${nf(p.pct)} % ligt ergens anders op, boven de grens van ${nf(p.limit)} %. De gevelomtrek omsluit dan grotendeels iets wat geen vloerplaat is, dus de invloed van de grond wordt hier niet afgeleid`,
   'ground.perimeterIncludesOther': (p) => `${nf(p.area)} m\u00b2 van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt op grond; de overige ${nf(p.pct)} % ligt boven een kelder of kruipruimte. De omtrek is die van de hele gevel en omsluit dus ook dat deel, waardoor B\u2032 iets te groot uitvalt en de vloer iets te gunstig. Corrigeer de omtrek als je de werkelijke lengte van het deel op grond kent`,
-  'ground.elementsWithoutKind': (p) => `${nf(p.count)} elementen zeggen niet w\u00e1t ze zijn (${p.elements}), dus ze tellen niet mee in de omtrek. Ze als muur meetellen zou ramen en deuren dubbel rekenen en de vloer gunstiger maken dan hij is`,
+  'ground.elementsWithoutKind': (p) => `${nf(p.count)} elementen zeggen niet w\u00e1t ze zijn (${p.elements}), dus ze tellen niet mee in de omtrek. Kies bij de constructie de soort`,
   'ground.noOutdoorWalls': () => 'geen enkele wand is als buitenwand gemarkeerd, dus er is geen blootgestelde omtrek',
   'ground.perimeterDerived': (p) =>
-    `blootgestelde omtrek ${nf(p.perimeter)} m, afgeleid uit ${nf(p.walls)} buitenwanden (oppervlak gedeeld door verdiepingshoogte). Niet gevraagd en niet uit een gebouwtype geraden: dat laatste zou een gok naar deze lengte zijn. Ramen en deuren tellen niet apart, want ze zitten in een wand waarvan het oppervlak die gevel al dekt`,
+    `blootgestelde omtrek ${nf(p.perimeter)} m, afgeleid uit ${nf(p.walls)} gevelvlakken (oppervlak gedeeld door verdiepingshoogte). Niet gevraagd en niet uit een gebouwtype geraden: dat laatste zou een gok naar deze lengte zijn. ${p.openings ? 'Ramen en deuren tellen mee, want samen met de muren zijn zij de gevel' : 'Ramen en deuren tellen niet mee'}`,
   'ground.whatIsNotModelled': () =>
-    'niet meegerekend: randisolatie (maakt het gunstiger), stromend grondwater (ongunstiger), kruipruimtevloeren en verwarmde kelders (andere gevallen), en het jaarlijks peri\u00f3dieke deel dat over energieverbruik gaat in plaats van over ontwerpvermogen',
+    'niet meegerekend: randisolatie (maakt het gunstiger), stromend grondwater (ongunstiger), kruipruimtevloeren (een ander geval), en het jaarlijks peri\u00f3dieke deel dat over energieverbruik gaat in plaats van over ontwerpvermogen',
 
   // construction build-ups
   'layer.unknownKind': (p) =>

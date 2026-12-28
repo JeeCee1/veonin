@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.123.0
+/* Veonin — js/results-view.js — v0.125.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -72,7 +72,8 @@ function el(tag, attrs = {}, kids = []) {
 function elementLabel(e) {
   const label = e.element;
   if (label == null) return '—';
-  return /^[a-z][A-Za-z0-9]*\.[A-Za-z0-9]+$/.test(label) ? t(label, { side: e.side }) : String(label);
+  const text = /^[a-z][A-Za-z0-9]*\.[A-Za-z0-9]+$/.test(label) ? t(label, { side: e.side }) : String(label);
+  return e.part ? `${text}, ${e.part === 'below' ? 'onder' : 'boven'} maaiveld` : text;
 }
 
 function bandOf(f) {

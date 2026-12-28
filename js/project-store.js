@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.123.0
+/* Veonin — js/project-store.js — v0.125.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -345,6 +345,7 @@ export function fillDefaults(project) {
     fill(project.design, createProject({}).design ?? {}, 'design');
   }
   for (const room of project.rooms ?? []) fill(room, createRoom({ id: room.id }), 'room');
+  for (const space of project.unheatedSpaces ?? []) fill(space, createRoom({ id: space.id }), 'unheated');
   for (const group of project.groups ?? []) fill(group, createGroup({ id: group.id }), 'group');
   for (const storey of project.storeys ?? []) fill(storey, createStorey({ id: storey.id }), 'storey');
 
@@ -357,6 +358,7 @@ export function fillDefaults(project) {
     project.design.ventilationConcept = VENTILATION_CONCEPT.BALANCED;
     project.design.heatRecovery = true;
   }
+  for (const space of project.unheatedSpaces ?? []) space.envelope = space.envelope ?? [];
   for (const room of project.rooms ?? []) room.type = canonicalRoomType(room.type ?? room.userType);
 
   return { project, added };

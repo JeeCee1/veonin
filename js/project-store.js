@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.128.0
+/* Veonin — js/project-store.js — v0.137.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -273,6 +273,11 @@ export async function saveProjectWithHistory(project, options = {}) {
     await remove(HISTORY_STORE, stale.id);
   }
   return { ...result, versioned: true };
+}
+
+/** Every saved project and every version of one, to see what they still name. */
+export async function everyProject() {
+  return [...(await getAll(STORE)).map((r) => r.project), ...(await getAll(HISTORY_STORE)).map((v) => v.record?.project)].filter(Boolean);
 }
 
 /** Newest first. Identity only — enough to choose one, never the whole project. */

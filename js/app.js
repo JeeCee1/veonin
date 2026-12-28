@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.136.0
+/* Veonin — js/app.js — v0.137.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -39,7 +39,8 @@ import { mountPlanImport } from './plan-import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
-import { saveProjectWithHistory, listProjects, loadProject } from './project-store.js';
+import { saveProjectWithHistory, listProjects, loadProject, everyProject } from './project-store.js';
+import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject } from './project.js';
 import { demoProject } from './demo-project.js';
 import { deriveGeometry } from './derived-geometry.js';
@@ -252,6 +253,7 @@ function tabs() {
         panel.replaceChildren(plan, printout);
         // A plan adds to the open project; a printout replaces it.
         planImport = mountPlanImport(project, plan, {
+          onChange: changed,
           onAdded: () => { applyConstructions(project); changed(); if (shell) { shell.refresh('ruimten'); shell.select('ruimten'); } },
         });
         mountImportView(printout, {
@@ -294,7 +296,7 @@ function start() {
   if (root) shell = mountTabs(tabs(), root, { onSelect: (id) => { if (id === 'importeren') planImport?.redraw(); } });
 
   refreshStrip();
-  openMostRecent();
+  openMostRecent().then(async () => sweepPictures(await everyProject())).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.

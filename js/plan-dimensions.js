@@ -1,4 +1,4 @@
-/* Veonin — js/plan-dimensions.js — v0.131.0
+/* Veonin — js/plan-dimensions.js — v0.135.0
  * How large a floor plan is, from the numbers written on it.
  *
  * A NUMBER THAT WAS READ IS NOT YET A MEASURE. Small print is misread, and a
@@ -269,37 +269,65 @@ function border(rects, a, b, all, words, scale) {
   return null;
 }
 
-/** Divide open spaces that carry more than one name. Returns {plan, labels}. */
-export function divideOpen(plan, labels, words, scale) {
-  if (!scale) return { plan, labels };
-  let next = Math.max(...plan.rooms.map((r) => r.id)) + 1;
-  const rooms = [];
-  const placed = [];
-  const openings = plan.openings.map((o) => ({ ...o }));
-  const divide = (rects, here) => {
+/**
+ * Where open spaces that carry more than one name are to be divided.
+ *
+ * A cut is { id, room, axis, at }: the line across `room` at that pixel. The
+ * part to the left or at the top keeps the room's id, the other becomes
+ * `c<id>`, which a later cut can divide again. So a cut can be moved without
+ * anything else losing its name.
+ */
+export function proposeCuts(plan, labels, words, scale) {
+  const cuts = [];
+  if (!scale) return cuts;
+  const divide = (room, rects, here) => {
     const pairs = here.flatMap((a, i) => here.slice(i + 1).map((b) => [a, b]))
       .sort(([a, b], [c, d]) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - d.x, c.y - d.y));
     for (const [a, b] of pairs) {
       const line = border(rects, a, b, here, words, scale);
       if (!line) continue;
+      const made = { id: cuts.length + 1, room, ...line };
+      cuts.push(made);
       const [one, two] = cut(rects, line.axis, line.at);
-      return [...divide(one, here.filter((l) => l[line.axis] < line.at)), ...divide(two, here.filter((l) => l[line.axis] >= line.at))];
+      divide(room, one, here.filter((l) => l[line.axis] < line.at));
+      divide(`c${made.id}`, two, here.filter((l) => l[line.axis] >= line.at));
+      return;
     }
-    return [{ rects, here }];
   };
-  for (const r of plan.rooms) {
-    const parts = divide(r.rects, labels.filter((l) => l.room === r.id));
-    const made = parts.map((part, i) => ({ ...r, id: i ? next++ : r.id, rects: [...part.rects].sort((a, b) => b.width * b.height - a.width * a.height), size: areaOf(part.rects) }));
-    parts.forEach((part, i) => part.here.forEach((l) => placed.push({ ...l, room: made[i].id })));
-    if (made.length > 1) {
-      const far = (q, x, y) => Math.hypot(Math.max(q.x - x, 0, x - q.x - q.width), Math.max(q.y - y, 0, y - q.y - q.height));
-      for (const o of openings.filter((x) => x.room === r.id)) {
-        const [x, y] = middle(o.box);
-        o.room = made.map((m) => ({ id: m.id, d: Math.min(...m.rects.map((q) => far(q, x, y))) })).sort((a, b) => a.d - b.d)[0].id;
-      }
-    }
-    rooms.push(...made);
+  for (const r of plan.rooms) divide(r.id, r.rects, labels.filter((l) => l.room === r.id));
+  return cuts;
+}
+
+/** How far a room reaches along an axis, in pixels. */
+export function reach(rects, axis) {
+  const [lo, size] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
+  return [Math.min(...rects.map((q) => q[lo])), Math.max(...rects.map((q) => q[lo] + q[size]))];
+}
+
+/**
+ * The plan with its cuts made. `lines` says per cut that could be made what it
+ * runs across; one that lies outside its room, or whose room is gone, is left.
+ */
+export function applyCuts(plan, labels, cuts) {
+  let rooms = plan.rooms.map((r) => ({ ...r }));
+  const lines = [];
+  for (const c of cuts) {
+    const whole = rooms.find((r) => r.id === c.room);
+    if (!whole) continue;
+    const [one, two] = cut(whole.rects, c.axis, c.at);
+    if (!one.length || !two.length) continue;
+    lines.push({ ...c, rects: whole.rects });
+    const part = (id, rects) => ({ ...whole, id, rects: [...rects].sort((a, b) => b.width * b.height - a.width * a.height), size: areaOf(rects) });
+    rooms = rooms.flatMap((r) => (r === whole ? [part(r.id, one), part(`c${c.id}`, two)] : [r]));
   }
-  rooms.sort((a, b) => b.size - a.size);
-  return { plan: { ...plan, rooms, openings }, labels: placed };
+  const parent = (id) => { const c = cuts.find((x) => `c${x.id}` === id); return c ? parent(c.room) : id; };
+  const far = (q, x, y) => Math.hypot(Math.max(q.x - x, 0, x - q.x - q.width), Math.max(q.y - y, 0, y - q.y - q.height));
+  /** Which part of the room it was in this now belongs to. */
+  const now = (room, [x, y]) => rooms.filter((r) => parent(r.id) === room)
+    .map((r) => ({ id: r.id, d: Math.min(...r.rects.map((q) => far(q, x, y))) })).sort((a, b) => a.d - b.d)[0]?.id ?? room;
+  return {
+    plan: { ...plan, rooms, openings: plan.openings.map((o) => ({ ...o, room: now(o.room, middle(o.box)) })) },
+    labels: labels.map((l) => ({ ...l, room: now(l.room, [l.x, l.y]) })),
+    lines,
+  };
 }

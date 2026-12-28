@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.134.0
+// Veonin — js/text-nl.js — v0.135.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -762,7 +762,7 @@ const T = {
   'foil.smallGain': (p) =>
     `Winst van folie: maar ${nf(p.saved, 1)} W bij ${nf(p.outdoor)} \u00b0C buiten. De muur is met een U van ${nf(p.u, 2)} al goed ge\u00efsoleerd`,
   'foil.lessOutput': (p) =>
-    `Zonder folie wordt de muur warm en geeft hij ook warmte terug aan de kamer, ongeveer ${nf(p.watts, 0)} W. Met folie valt dat weg. Heeft de radiator ruimte over, dan merk je daar niets van. Is hij krap, dan moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
+    `Folie kaatst de straling terug naar de radiator, niet naar de kamer: het water koelt daardoor minder af. De radiator geeft per saldo ongeveer ${nf(p.watts, 0)} W minder af dan de kamer nodig heeft. Heeft hij ruimte over, dan merk je daar niets van. Is hij krap, dan moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
   'booster.airflowScaledToDepth': (p) =>
     `type ${p.type} is ${nf(p.depth)} mm diep, dus er past een grotere ventilator onder dan onder een type ${p.reference}: ongeveer ${nf(p.airflow)} m\u00b3/h in plaats van het referentiedebiet`,
   'booster.needRadiatorHeight': () => 'de hoogte van de radiator',

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.95.0
+// Veonin — js/text-nl.js — v0.99.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -617,6 +617,8 @@ const T = {
   },
   'need.roomEnvelope': (p) => `scheidingsconstructies van ${p.room}`,
   'need.groupMethod': (p) => `inregelmethode van ${p.group}`,
+  'need.floorSpacing': (p) => `legafstand van ${p.group}`,
+  'need.floorCovering': (p) => `vloerbedekking van ${p.group} \u2014 bepaalt de weerstand boven de buizen`,
   'need.groupEmitter': (p) => `afgifte-element van ${p.group}`,
   'need.groupRooms': (p) => `welke ruimten bij ${p.group} horen`,
 

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.95.0
+/* Veonin — js/rooms-form.js — v0.99.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -24,7 +24,7 @@ import { el, numberField, textField, selectField, fieldset, parseNumber, showNum
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
-  resolveRoomType, userTypeOf,
+  resolveRoomType, userTypeOf, storeyOf,
 } from './project.js';
 import { ADJACENCY } from './heatload.js';
 import { PROVENANCE } from './valves.js';
@@ -636,7 +636,22 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           roomTypeNote(room),
           storeyField(project, room, redraw),
           numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }),
-          numberField(room, 'height', { label: 'Hoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }),
+          /**
+           * Shown with the storey's height standing in, marked derived, so
+           * the field stays visibly empty and the storey remains the one
+           * place to change it. Typing here overrides for this room only.
+           */
+          numberField(room, 'height', {
+            label: 'Hoogte', unit: 'm',
+            derived: room.height == null && storeyOf(project, room)?.height != null,
+            placeholder: room.height == null
+              ? (storeyOf(project, room)?.height != null ? showNumber(storeyOf(project, room).height) : null)
+              : null,
+            hint: room.height == null && storeyOf(project, room)?.height != null
+              ? `Volgt de verdieping: ${showNumber(storeyOf(project, room).height)} m. Vul alleen in als deze ruimte afwijkt.`
+              : null,
+            onChange: () => redraw({ keepFocus: true }),
+          }),
           numberField(room, 'indoorTemp', {
             label: 'Ontwerptemperatuur', unit: '°C',
             hint: 'Grijs betekent uit de tabel ingevuld; typ eroverheen en het is jouw waarde.',

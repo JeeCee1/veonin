@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.95.0
+/* Veonin — js/project.js — v0.99.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -897,6 +897,25 @@ export function roomVolume(room) {
 }
 
 /**
+ * A room's height, taken from its storey when the room has none of its own.
+ *
+ * A DanBasic printout gives no room height, so an import left thirteen of
+ * them empty — thirteen identical numbers to type. It does say which unit
+ * each room is in, and the importer turns those into storeys, so one
+ * height per storey is enough. Jeroen asked for exactly this.
+ *
+ * The room's own value always wins. A storey height is the ordinary case,
+ * not a rule: a room with a sloping ceiling or a raised floor has its own
+ * and keeps it. Nothing is written into the room — the fallback is
+ * resolved where it is used and shown as derived, so the field stays
+ * visibly empty and the storey stays the single place to change it.
+ */
+export function effectiveHeight(project, room) {
+  if (room?.height != null) return room.height;
+  return storeyOf(project, room)?.height ?? null;
+}
+
+/**
  * Which half of the volume is missing — 'area', 'height', 'both' or null.
  *
  * One message used to cover both, so an imported project told the user to
@@ -906,9 +925,9 @@ export function roomVolume(room) {
  * one. Eleven rooms each asking for two things, one of which was already
  * there, is how a short list of real work looks like a wall.
  */
-export function missingGeometry(room) {
+export function missingGeometry(room, project = null) {
   const noArea = room.area == null;
-  const noHeight = room.height == null;
+  const noHeight = (project ? effectiveHeight(project, room) : room.height) == null;
   if (noArea && noHeight) return 'both';
   if (noArea) return 'area';
   if (noHeight) return 'height';
@@ -1019,13 +1038,31 @@ export function missingInputs(project) {
     const who = r.name ?? r.id ?? '?';
     need(r.indoorTemp == null, 'need.roomIndoorTemp', { room: who });
     need(r.type == null, 'need.roomType', { room: who });
-    need(roomVolume(r) == null, 'need.roomVolume', { room: who, missing: missingGeometry(r) });
+    need(r.area == null || effectiveHeight(project, r) == null, 'need.roomVolume', { room: who, missing: missingGeometry(r, project) });
     need(r.envelope.length === 0, 'need.roomEnvelope', { room: who });
   }
   for (const g of project.groups) {
     const who = g.name ?? g.id ?? '?';
     need(g.method == null, 'need.groupMethod', { group: who });
-    need(g.emitter == null, 'need.groupEmitter', { group: who });
+    /**
+     * A FLOOR CIRCUIT'S EMITTER IS THE FLOOR, and asking for a radiator
+     * instead was most of what made an imported project look unfinished.
+     *
+     * The check used to be unconditional. On a printout with twenty-three
+     * circuits that is twenty-three demands for a thing that does not
+     * apply, next to none at all for the thing that does: the covering
+     * resistance, without which the floor's output cannot be computed.
+     * Asking loudly for the wrong input and silently for the right one is
+     * worse than asking for neither.
+     */
+    if (g.floorHeating == null) {
+      need(g.emitter == null, 'need.groupEmitter', { group: who });
+    } else {
+      // kh replaces the pair, where a system sheet gives one.
+      const byTable = g.floorHeating.kh != null;
+      need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who });
+      need(!byTable && g.floorHeating.coveringR == null, 'need.floorCovering', { group: who });
+    }
     need(g.rooms.length === 0, 'need.groupRooms', { group: who });
   }
   return out;

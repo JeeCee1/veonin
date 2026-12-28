@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.95.0
+/* Veonin — js/heatload.js — v0.99.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
-import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY, missingGeometry } from './project.js';
+import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY, missingGeometry, effectiveHeight } from './project.js';
 
 /** ρ·c of air, Wh/(m³·K). The one constant in the ventilation term. */
 export const AIR_HEAT_CAPACITY = 0.34;
@@ -495,7 +495,18 @@ export function buildingHeatLoad(project) {
   // any project literal that had no country of its own, which blocked every
   // room rather than using the country that was sitting right there.
   const design = { ...project.design, country: project.country ?? project.design?.country ?? null };
-  const rooms = project.rooms.map((room) => ({ room: room.name ?? room.id, load: roomHeatLoad(room, design) }));
+  /**
+   * The storey's height stands in for a room that has none.
+   *
+   * Resolved here rather than written into the room, so the field stays
+   * visibly empty and the storey remains the single place to change it.
+   * A room with its own height is untouched.
+   */
+  const rooms = project.rooms.map((room) => {
+    const h = effectiveHeight(project, room);
+    const resolved = h === room.height ? room : { ...room, height: h };
+    return { room: room.name ?? room.id, load: roomHeatLoad(resolved, design) };
+  });
   const blocked = rooms.filter((r) => r.load.watts == null);
   if (blocked.length) {
     return { watts: null, rooms, blocked: blocked.map((b) => b.room), findings: blocked.flatMap((b) => b.load.findings) };

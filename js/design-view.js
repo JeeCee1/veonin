@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.89.0
+/* Veonin — js/design-view.js — v0.90.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this

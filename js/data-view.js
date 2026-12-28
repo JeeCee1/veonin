@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.74.0
+ * Veonin — js/data-view.js — v0.90.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -60,6 +60,44 @@ function section({ title, standing, source, limit, columns, rows }) {
 /** Every table, in one place, with what it rests on. */
 export function dataSections() {
   const out = [];
+
+  /**
+   * The gaps, first rather than last.
+   *
+   * This table used to sit at the bottom, after thirteen sections of things
+   * Veonin does have. That is the wrong way round: what a calculation rests
+   * on matters less than what it is missing, and a reader who stops halfway
+   * should have seen the holes already.
+   *
+   * Every row names a document that is sold rather than published. That is
+   * not a complaint — it is why these stay empty instead of being filled
+   * with a plausible number, and it tells you exactly what buying would fix.
+   */
+  out.push(section({
+    title: 'Wat Veonin niet heeft',
+    standing: STANDING.ABSENT,
+    source: 'Normen en nationale bijlagen die niet in bezit zijn',
+    columns: ['Ontbrekend', 'Waar het staat', 'Wat Veonin doet'],
+    rows: [
+      ['f_qv en f_e (afscherming, hoogte)', 'EN 12831-1:2017, tabel B.8 — ca. € 210',
+        'Vraagt ze, en meldt bij elke berekening dat ze niet uit B.8 komen'],
+      ['q_env,50 per luchtdichtheidsklasse', 'EN 12831-1:2017, tabel B.6 — ca. € 210',
+        'Eén waarde bekend: 2,0 voor "hoog", uit DIN/TS tabel 11. Geen klassenlijst'],
+      ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage',
+        'Niets — het postcodeveld doet nog niets'],
+      ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
+        'Niets; ISSO gaat uit van −10 °C met correcties'],
+      ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
+        'Binnentemperaturen, qv;10 en de infiltratietabel komen tweedehands uit editie 2017'],
+      ['Opwarmtoeslag', 'Nationale bijlage bij EN 12831', 'Vraagt hem'],
+      ['ψ per aansluitdetail (NL)', 'NTA 8800, bijlage I', 'Vraagt hem, of weigert'],
+      ['q_env,50 of n50 per bouwperiode', 'Geen citeerbare tabel gevonden',
+        'Laat het veld leeg; een verzonnen kental zou net zo stellig in het rapport staan'],
+    ],
+    limit: 'Deze waarden vult Veonin niet in. Waar een gepubliceerd voorbeeld een orde van grootte geeft, staat die erbij — '
+      + 'als indicatie, nooit als vervanging van de tabel. De oude e en ε staan hier niet meer tussen: die horen bij '
+      + 'EN 12831:2003, dat in 2017 is vervangen, en zijn dus niet ontbrekend maar vervallen.',
+  }));
 
   out.push(section({
     title: 'Radiatorafgifte per strekkende meter',
@@ -189,23 +227,6 @@ export function dataSections() {
       .map(([roomType, v]) => [country, roomType, v])),
     limit: 'Voor Nederland is geen eigen tabel in bezit. Eén bron van tweede hand noemt 22 °C voor alle verblijfsruimten, '
       + 'dus de Nederlandse waarden liggen vermoedelijk hóger en de Duitse zijn hier een ondergrens.',
-  }));
-
-  out.push(section({
-    title: 'Wat Veonin niet heeft',
-    standing: STANDING.ABSENT,
-    source: 'Nationale bijlagen en normen, niet in bezit',
-    columns: ['Grootheid', 'Waar het staat'],
-    rows: [
-      ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage'],
-      ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51'],
-      ['Afschermingscoëfficiënt e / f_qv,z', 'DIN/TS 12831-1, tabellen'],
-      ['Opwarmtoeslag', 'Nationale bijlage bij EN 12831'],
-      ['ψ per aansluitdetail (NL)', 'NTA 8800, bijlage I'],
-      ['n50 per bouwperiode', 'Geen citeerbare tabel gevonden'],
-    ],
-    limit: 'Deze waarden vult Veonin niet in. Waar een gepubliceerd voorbeeld een orde van grootte geeft, staat die erbij — '
-      + 'als indicatie, nooit als vervanging van de tabel.',
   }));
 
   return out;

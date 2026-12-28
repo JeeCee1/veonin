@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.89.0
+/* Veonin — js/floor-heating.js — v0.90.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A

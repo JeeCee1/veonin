@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.116.0
+/* Veonin — js/rooms-form.js — v0.117.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -27,7 +27,7 @@ import {
   resolveRoomType, userTypeOf, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { COVERING_R } from './floor-heating.js';
 import { groundSlabForStorey, SOIL } from './ground.js';
-import { resolveUnheatedSpaces } from './unheated.js';
+import { resolveUnheatedSpaces, roofAreaFromFootprint, footprintOfSpace, ROOF_SHAPE } from './unheated.js';
 
 /** The same list the group form offers, minus its own-build-up option. */
 const STOREY_COVERING_OPTIONS = [
@@ -571,8 +571,50 @@ function unheatedSpacesPanel(project, redraw) {
       }));
     }
 
+    /**
+     * THE FOOTPRINT IS KNOWN, SO THE ROOF IS OFFERED RATHER THAN ASKED
+     *
+     * The area between this space and the heated rooms is in the data
+     * already -- for an attic that is the ceilings below it, which is the
+     * roof's plan area. All that is missing is how much bigger the roof is
+     * than the floor under it, and a pitch angle answers that from the
+     * footprint alone where a length measurement cannot.
+     */
+    const footprint = footprintOfSpace(project, space.id);
+    if (footprint != null) {
+      kids.push(el('p', { class: 'vf-hint', text: `Grondvlak uit de invoer: ${showNumber(Number(footprint.toFixed(1)))} m². Daarmee kan het dakoppervlak worden voorgesteld.` }));
+      kids.push(selectField(space, 'roofShape', [
+        { value: ROOF_SHAPE.FLAT, label: 'Plat dak' },
+        { value: ROOF_SHAPE.PITCHED, label: 'Schuin dak' },
+      ], { label: 'Dakvorm', onChange: () => redraw() }));
+      if (space.roofShape === ROOF_SHAPE.PITCHED) {
+        kids.push(numberField(space, 'roofPitchDeg', {
+          label: 'Hellingshoek', unit: '°',
+          onChange: () => redraw({ keepFocus: true }),
+        }));
+      }
+      if (space.roofShape != null) {
+        const r = roofAreaFromFootprint({
+          footprintM2: footprint, shape: space.roofShape, pitchDeg: space.roofPitchDeg ?? null,
+        });
+        for (const f of r.findings) {
+          kids.push(el('p', {
+            class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`,
+            text: t(f.code, f.params ?? {}),
+          }));
+        }
+        if (r.area != null) {
+          kids.push(button(`Neem ${showNumber(Number(r.area.toFixed(1)))} m² over als dakvlak`, () => {
+            space.envelope = space.envelope ?? [];
+            space.envelope.push({ name: 'Dak', construction: null, area: Number(r.area.toFixed(1)), u: null });
+            redraw();
+          }));
+        }
+      }
+    }
+
     // The envelope this space loses heat through. A printout never has it.
-    kids.push(el('p', { class: 'vf-hint', text: 'Wat deze ruimte naar buiten verliest — bij een zolder het dak erboven.' }));
+    kids.push(el('p', { class: 'vf-hint', text: 'Wat deze ruimte naar buiten verliest — bij een zolder het dak erboven. Het oppervlak kan hierboven worden voorgesteld; de constructie kies je zelf.' }));
     for (const [i, e] of (space.envelope ?? []).entries()) {
       const area = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(e.area) });
       if (area.addEventListener) {

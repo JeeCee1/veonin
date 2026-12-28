@@ -1,5 +1,5 @@
 /**
- * Veonin — js/ground.js — v0.116.0
+ * Veonin — js/ground.js — v0.117.0
  *
  * Heat loss to the ground, which Veonin used to refuse outright.
  *

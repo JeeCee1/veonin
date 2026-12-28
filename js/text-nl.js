@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.116.0
+// Veonin — js/text-nl.js — v0.117.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -926,6 +926,18 @@ const T = {
   // --- onverwarmde ruimtes: temperatuur uit de eigen warmtebalans
   'unheated.computed': (p) =>
     `de temperatuur van \u201e${p.name ?? 'deze onverwarmde ruimte'}\u201d is berekend op ${nf(p.temp)} \u00b0C uit haar eigen warmtebalans, niet aangenomen: ${nf(p.fractionOutward)} % van haar warmteverlies gaat naar buiten en de rest komt uit de verwarmde ruimten ernaast${p.ventShare > 0 ? `, waarvan ${nf(p.ventShare)} % via ventilatie` : ''}. Dat aandeel is ook waar de temperatuur vandaan komt: hoe meer een ruimte naar buiten verliest, hoe dichter zij bij buiten ligt. Daarom levert \u201ezolder\u201d of \u201ekelder\u201d als categorie geen temperatuur op \u2014 en daarom hangt dit getal aan de beschrijving: verander het dakoppervlak of de luchtwisseling en het schuift mee`,
+  'roof.needFootprint': () =>
+    'het grondvlak van deze onverwarmde ruimte is niet bekend: er grenst nog geen enkel vlak van een verwarmde ruimte aan',
+  'roof.needShape': () =>
+    'kies eerst of het dak boven deze ruimte plat of schuin is',
+  'roof.needPitch': () =>
+    'bij een schuin dak hoort een hellingshoek. Uit het grondvlak alléén volgt geen dakoppervlak: een hoek geeft het wel (grondvlak gedeeld door de cosinus), maar een lengtemaat niet \u2014 daarvoor zou de overspanning er ook bij moeten, want hetzelfde grondvlak kan lang en smal zijn of juist gedrongen, en dat vraagt bij hetzelfde dak een andere lengtemaat. Weet je het oppervlak gewoon, vul dat dan rechtstreeks in',
+  'roof.pitchOutOfRange': (p) =>
+    `een hellingshoek van ${nf(p.pitchDeg)}\u00b0 kan niet: bij ${nf(p.limit)}\u00b0 en meer is het geen dak meer maar een wand`,
+  'roof.flatEqualsFootprint': (p) =>
+    `een plat dak is even groot als het grondvlak eronder: ${nf(p.area)} m\u00b2`,
+  'roof.pitchedFromFootprint': (p) =>
+    `bij ${nf(p.pitchDeg)}\u00b0 helling is het dak ${nf(p.area)} m\u00b2 over een grondvlak van ${nf(p.footprint)} m\u00b2 \u2014 ${nf(p.extra)} % meer. Dit geldt voor een zadeldak en een lessenaarsdak gelijk: twee schuintes over elk een halve overspanning komen op hetzelfde uit als \u00e9\u00e9n over de hele`,
   'unheated.stated': (p) =>
     `de temperatuur van \u201e${p.name}\u201d is ingevuld op ${nf(p.temp)} \u00b0C en niet berekend. Dat gaat v\u00f3\u00f3r de warmtebalans: wie de ruimte gemeten heeft weet het beter dan welke berekening ook. Laat het veld leeg om de temperatuur uit de balans te laten volgen`,
   'unheated.noOutwardEnvelope': (p) =>

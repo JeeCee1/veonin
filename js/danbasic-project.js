@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.116.0
+ * Veonin — js/danbasic-project.js — v0.117.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *

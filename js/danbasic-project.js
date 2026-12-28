@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.107.0
+ * Veonin — js/danbasic-project.js — v0.108.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -173,9 +173,27 @@ export function bauteilKind(name) {
  * in the field looking derived. So nothing is written; the disagreement is
  * measured and reported.
  *
- * Ground-contact elements are skipped because they have no U yet, and so
- * is any room containing one — a partial sum compared against a complete
- * printed figure would manufacture a difference that is not there.
+ * WHY A ROOM WITH A GROUND SLAB IS LEFT OUT, WHICH IS NOT WHAT IT LOOKS
+ *
+ * Not for want of a U: a printout gives one for Boden an Erdreich like
+ * any other element. The trouble is the temperature it is referenced to.
+ * A floor on soil never sees the design outdoor temperature; its
+ * equivalent U belongs with the annual mean, and the printout does not
+ * say which it used.
+ *
+ * Measured on a real file: treating the ground as if it faced outdoor air
+ * puts the whole comparison 13 % out, and the DIN annual-variation factor
+ * 1,45 makes it 18 %. Fitting the factor instead drives it to the bottom
+ * of any plausible range, which is the fit absorbing an unknown rather
+ * than finding one. So those rooms stay out, and a partial sum is never
+ * compared against a complete printed figure.
+ *
+ * THE UNHEATED TEMPERATURE MOVES THE ANSWER, AND BY HOW MUCH IS REPORTED
+ *
+ * On the same file the average deviation runs from 3,7 % at 6 °C to 11 %
+ * at 12 °C. Veonin's own 8 °C gives 5,6 %. So a reader who changes that
+ * field will watch this number move, and should know that is the
+ * assumption shifting rather than the building.
  *
  * The unheated-space temperature is Veonin's own, not DanBasic's, which no
  * printout gives. It therefore enters the comparison as an assumption and

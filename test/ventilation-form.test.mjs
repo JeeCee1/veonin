@@ -1,4 +1,4 @@
-// Veonin — test/ventilation-form.test.mjs — v0.123.0
+// Veonin — test/ventilation-form.test.mjs — v0.124.0
 //
 // Which ventilation fields each country and system shows, and nothing else.
 //
@@ -70,9 +70,8 @@ console.log('\nthe Ruimten tab, per country, system and room');
     const r = createRoom({ id: 'a', name: 'A', type, area: 12, height: 2.5, indoorTemp: 20 });
     Object.assign(r.ventilation, ventilation);
     p.rooms = [r, createRoom({ id: 'g', name: 'Gang', type: 'hall', area: 6, height: 2.5, indoorTemp: 20 })];
-    mountRoomsForm(p, root);
-    const all = labels('Ruimte');
-    return all.slice(all.indexOf('Ontwerptemperatuur') + 1);
+    mountRoomsForm(p, root).show({ group: 'air' });
+    return labels('Ventilatie');
   };
   const cases = [
     ['NL', 'exhaust', 'bedroom', {}, 'Luchtdebiet|Herkomst van de lucht'],
@@ -91,9 +90,9 @@ console.log('\nthe Ruimten tab, per country, system and room');
     check(`${country} ${concept} ${type}`, got === want, got);
   }
   roomLabels('NL', 'exhaust', 'bath');
-  const source = fieldOf('Ruimte', 'Herkomst van de lucht').querySelector('select');
+  const source = fieldOf('Ventilatie', 'Herkomst van de lucht').querySelector('select');
   check('the prefilled source is named, with its temperature', /Gang, 20 °C/.test(source.options[0].textContent), source.options[0].textContent);
-  check('the flow stands grey in the box', fieldOf('Ruimte', 'Luchtdebiet').querySelector('input').placeholder === '14');
+  check('the flow stands grey in the box', fieldOf('Ventilatie', 'Luchtdebiet').querySelector('input').placeholder === '14');
 }
 
 console.log('\nno combination of country, system and room type throws');
@@ -104,8 +103,10 @@ console.log('\nno combination of country, system and room type throws');
       for (const type of ROOM_TYPES_BY_COUNTRY[country]) {
         const p = project(country, concept, { heatRecovery: true, facadeVents: true });
         p.rooms = [createRoom({ id: 'a', name: 'A', type }), createRoom({ id: 'b', name: 'B' })];
-        try { mountRoomsForm(p, root); } catch (e) { bad.push(`${country} ${concept} ${type}: ${e.message}`); }
-        if (/undefined|NaN|\[object/.test(root.textContent)) bad.push(`${country} ${concept} ${type}: hole in the text`);
+        for (const group of ['general', 'plan', 'envelope', 'air', 'emitter']) {
+          try { mountRoomsForm(p, root).show({ group }); } catch (e) { bad.push(`${country} ${concept} ${type} ${group}: ${e.message}`); }
+          if (/undefined|NaN|\[object/.test(root.textContent)) bad.push(`${country} ${concept} ${type} ${group}: hole in the text`);
+        }
       }
     }
   }
@@ -129,13 +130,13 @@ console.log('\nthe bathroom setting and the assumed temperatures');
 {
   const p = project('DE', 'natural', { facadeVents: false, bathAirChange: 0.5 });
   p.rooms = [createRoom({ id: 'a', name: 'Bad', type: 'bath', area: 6, height: 2.5, indoorTemp: 24 })];
-  mountRoomsForm(p, root);
-  check('the room follows the setting', fieldOf('Ruimte', 'Luchtdebiet: luchtwisseling').querySelector('input').placeholder === '0,5');
+  mountRoomsForm(p, root).show({ group: 'air' });
+  check('the room follows the setting', fieldOf('Ventilatie', 'Luchtdebiet: luchtwisseling').querySelector('input').placeholder === '0,5');
   p.rooms[0].type = 'utility'; p.rooms[0].indoorTemp = 20;
-  mountRoomsForm(p, root);
-  fieldOf('Ruimte', 'Ontwerptemperatuur').querySelector('.vn-tip-trigger').click();
-  check('the info button says 20 °C is not a norm figure', /Geen norm/.test(fieldOf('Ruimte', 'Ontwerptemperatuur').textContent));
-  check('...and nothing beside it claims the norm', !/De norm geeft|uit de tabel/.test(legend('Ruimte').querySelector('.vf-offer')?.textContent ?? ''));
+  mountRoomsForm(p, root).show({ group: 'general' });
+  fieldOf('Algemeen', 'Ontwerptemperatuur').querySelector('.vn-tip-trigger').click();
+  check('the info button says 20 °C is not a norm figure', /Geen norm/.test(fieldOf('Algemeen', 'Ontwerptemperatuur').textContent));
+  check('...and nothing beside it claims the norm', !/De norm geeft|uit de tabel/.test(legend('Algemeen').querySelector('.vf-offer')?.textContent ?? ''));
 }
 
 console.log('\nwhat the calculation asks, a form offers');

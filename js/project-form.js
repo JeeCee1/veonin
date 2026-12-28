@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.101.0
+/* Veonin — js/project-form.js — v0.102.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -20,7 +20,7 @@ import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { missingInputs } from './project.js';
 import { t } from './text-nl.js';
-import { designTempForPostcode } from './design-temp.js';
+import { designTempForPostcode, climateWindows } from './design-temp.js';
 
 /**
  * Where the building stands, which is what the shielding coefficient is
@@ -89,10 +89,35 @@ function airtightnessProxy(project) {
  * way and this one has more reason than most: the figure is not the norm's
  * and the user has to see what they are accepting before they accept it.
  */
+/**
+ * Which measurement window the suggestion rests on.
+ *
+ * A choice rather than a fixed default, and stored on the project. That
+ * keeps a report reproducible when a newer window is added, keeps the app
+ * from being welded to one norm's reference period, and still lets the
+ * window move — deliberately, as an edit someone made.
+ */
+function climateWindowField(project, redraw) {
+  const windows = climateWindows();
+  if (!windows.length) return [];
+  return [selectField({
+    get w() { return project.design.climateWindow ?? null; },
+    set w(v) { project.design.climateWindow = v; },
+  }, 'w', windows.map((w) => ({
+    value: w.key,
+    label: w.key === 'norm' ? `${w.label} — grondslag van DIN/TS 12831-1:2020` : `${w.label} — actueel`,
+  })), {
+    label: 'Meetperiode',
+    hint: 'Waarover de voorgestelde buitentemperatuur wordt bepaald. Beide zijn 18 jaar met negen voorvallen, dus alleen de '
+      + 'periode verschilt. Leeg laten neemt de grondslag van de norm, die het koudst is en dus de veilige kant.',
+    onChange: redraw,
+  })];
+}
+
 function postcodeSuggestion(project, redraw) {
   const code = String(project.location ?? '').trim();
   if (!code || !project.country) return [];
-  const r = designTempForPostcode(code, project.country);
+  const r = designTempForPostcode(code, project.country, undefined, { window: project.design.climateWindow ?? null });
   const lines = [];
   for (const f of r.findings) {
     lines.push(el('p', {
@@ -229,6 +254,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: 'Postcode. Daarmee kan Veonin een ontwerpbuitentemperatuur voorstellen uit openbare metingen van het dichtstbijzijnde station.',
         onChange: redraw,
       }),
+      ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
       field(project.design, 'outdoorDesignTemp', {
         label: 'Buitentemperatuur', unit: '°C',

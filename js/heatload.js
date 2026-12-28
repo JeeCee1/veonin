@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.101.0
+/* Veonin — js/heatload.js — v0.102.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i

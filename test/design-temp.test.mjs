@@ -16,24 +16,57 @@ const codes = JSON.parse(readFileSync(here + 'postcode-centroids.json', 'utf8'))
 useClimateData({ temps, codes });
 const codesOf = (r) => r.findings.map((f) => f.code);
 
-console.log('\nthe two points where a published norm figure can check this');
+console.log('\nthe published norm figures do NOT settle the counting');
 {
   /**
-   * These are the whole reason the overlapping counting ships. climate.js
-   * could not settle which reading the norm means; these two can, because
-   * DIN/TS publishes a number for both places.
+   * v0.92.0 asserted the opposite here, and shipped on it.
+   *
+   * It compared a 2006-2025 computation against DIN/TS figures that rest
+   * on 1995-2012 with nine occurrences, so two things differed at once.
+   * And the station that matched best at Körner begins in December 2004:
+   * it covers 45 % of the period the norm's own number came from.
+   *
+   * What these tests now pin is the reason the claim was withdrawn, so it
+   * cannot quietly come back: on the norm's own window the stations near
+   * Körner disagree with each other by more than the two countings
+   * disagree, which is what "this cannot decide" means in numbers.
    */
-  const koerner = designTempForPostcode('99998', 'DE');
-  check('Körner lands on DIN/TS -12,9 within half a degree',
-    Math.abs(koerner.temp - (-12.9)) <= 0.5, `${koerner.temp} via ${koerner.station.n}`);
-  check('...and the separated counting would have been too mild',
-    koerner.alternative > koerner.temp, `${koerner.alternative} vs ${koerner.temp}`);
+  const koerner = designTempForPostcode('99998', 'DE', undefined, { window: 'norm' });
+  check('Körner resolves on the norm window', koerner.temp != null, String(koerner.temp));
+  check('...and says the counting is still open',
+    koerner.findings.some((f) => f.code === 'climate.countingUnsettled'));
 
-  const dresden = designTempForPostcode('01067', 'DE');
-  check('Dresden falls inside the DIN/TS band of -12,1 to -14,0',
-    dresden.temp <= -12.1 && dresden.temp >= -14.0, String(dresden.temp));
-  check('...where the separated counting would have fallen outside it',
-    dresden.alternative > -12.1, String(dresden.alternative));
+  // The three nearest stations with a full 1995-2012 record.
+  const near = temps.stations
+    .filter((st) => st.c === 'DE' && st.norm)
+    .map((st) => ({ st, d: distanceKm({ lat: 51.213, lon: 10.639 }, { lat: st.la, lon: st.lo }) }))
+    .sort((a, b) => a.d - b.d).slice(0, 3);
+  const spread = Math.max(...near.map((x) => x.st.norm.t)) - Math.min(...near.map((x) => x.st.norm.t));
+  const countingGap = Math.max(...near.map((x) => Math.abs(x.st.norm.t - x.st.norm.ts)));
+  check('stations within ~35 km of Körner scatter by more than a degree',
+    spread > 1, `${spread.toFixed(1)} K`);
+  check('...and that scatter is wider than the gap between the two countings',
+    spread > countingGap, `scatter ${spread.toFixed(1)} vs counting ${countingGap.toFixed(1)}`);
+  check('the nearest station with a full norm-window record is not next door',
+    near[0].d > 15, `${near[0].d.toFixed(0)} km`);
+}
+
+console.log('\nthe two windows differ only in when');
+{
+  const w = temps.windows;
+  check('both windows are 18 years with nine occurrences',
+    w.length === 2 && w.every((x) => x.years === 18 && x.occurrences === 9));
+  check('the shift is measured over stations that cover both',
+    temps.shift.stations > 200, String(temps.shift.stations));
+  check('...and the current window is the milder one',
+    temps.shift.medianK > 0, `${temps.shift.medianK} K`);
+
+  const asNorm = designTempForPostcode('01067', 'DE', undefined, { window: 'norm' });
+  const asNow = designTempForPostcode('01067', 'DE', undefined, { window: 'current' });
+  check('asking for a different window gives a different answer',
+    asNorm.temp !== asNow.temp, `${asNorm.temp} vs ${asNow.temp}`);
+  check('...and each says which window it used',
+    asNorm.window === 'norm' && asNow.window === 'current');
 }
 
 console.log('\nit never passes itself off as the norm');
@@ -66,15 +99,30 @@ console.log('\ndistance is reported, and flagged when it stops meaning anything'
   check('...so it carries no distance warning', !codesOf(berlin).includes('climate.stationFar'));
   // Every postcode in both countries is within reach; assert that rather
   // than inventing a far one, because it is the useful fact.
-  let worst = 0;
-  for (const c of ['DE', 'NL']) {
-    for (const pc of Object.keys(codes[c])) {
-      const d = designTempForPostcode(pc, c).distanceKm;
-      if (d > worst) worst = d;
+  /**
+   * The older window has thinner coverage, and that is worth pinning
+   * rather than hiding behind a generous threshold: 317 of 473 stations
+   * have a full 1995-2012 record against 462 for 2008-2025, so the worst
+   * reach grows from 51 km to 61 km in Germany. The Netherlands is
+   * unaffected -- its stations are long-lived.
+   */
+  const worstOf = (w) => {
+    let worst = 0;
+    for (const c of ['DE', 'NL']) {
+      for (const pc of Object.keys(codes[c])) {
+        const d = designTempForPostcode(pc, c, undefined, { window: w }).distanceKm;
+        if (d > worst) worst = d;
+      }
     }
-  }
-  check('no postcode in either country is further than 60 km from a station',
-    worst < 60, `worst ${worst.toFixed(0)} km`);
+    return worst;
+  };
+  const worstNorm = worstOf('norm');
+  const worstNow = worstOf('current');
+  check('every postcode reaches a station on both windows',
+    worstNorm < 70 && worstNow < 70, `norm ${worstNorm.toFixed(0)} km, current ${worstNow.toFixed(0)} km`);
+  check('...and the older window reaches further, because fewer stations are that old',
+    worstNorm > worstNow, `${worstNorm.toFixed(0)} vs ${worstNow.toFixed(0)}`);
+  const worst = worstNow;
   check('...and the warning threshold sits below that, so it can fire', FAR_KM < worst);
 }
 

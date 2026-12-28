@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.101.0
+/* Veonin — js/project.js — v0.102.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -558,6 +558,13 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * is balanced one way.
        */
       balancingMethod: null,
+      /**
+       * Which measurement period the suggested outdoor temperature comes
+       * from. Stored, so a report made today still reproduces when a newer
+       * window is added later: the window shifts only when someone changes
+       * this field, never underneath an existing project.
+       */
+      climateWindow: null,
       ventilationConcept: null,
       topology: null,
       supplyDesign: null,        // °C

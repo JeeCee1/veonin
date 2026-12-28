@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.101.0
+// Veonin — js/text-nl.js — v0.102.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -997,6 +997,11 @@ const T = {
   'climate.postcodeUnknown': (p) => `postcode ${p.postcode} is in ${p.country} niet te plaatsen. Sommige postcodes staan in de brongegevens met vermeldingen die over het hele land verspreid liggen; die worden overgeslagen in plaats van tot een gemiddelde gemaakt dat nergens op slaat`,
   'climate.notTheNormTable': (p) =>
     `dit is NIET de tabelwaarde van de norm. Het is dezelfde regel toegepast op openbare metingen van 2006 t/m 2025 \u2014 ${p.country === 'DE' ? 'DIN/TS 12831-1:2020' : 'ISSO 51'} gebruikt een eigen referentieperiode, eigen stations en eigen interpolatie. Voor een indiening die om de normwaarde vraagt, is alleen die goed`,
+  'climate.noWindowForStation': (p) => `station ${p.station} heeft geen volledige reeks over het venster ${p.window}; kies een ander venster`,
+  'climate.countingUnsettled': (p) =>
+    `de norm zegt niet of overlappende tweedaagse vensters binnen \u00e9\u00e9n koudegolf apart tellen. De andere telwijze geeft ${nf(p.other)} \u00b0C. Een eerdere versie van deze app beweerde dat twee gepubliceerde normwaarden dit beslisten; dat klopte niet \u2014 de spreiding tussen stations op 20 \u00e0 35 km is groter dan het verschil tussen de telwijzen`,
+  'climate.windowShift': (p) =>
+    `ditzelfde station geeft ${nf(p.norm)} \u00b0C over 1995\u20132012 en ${nf(p.current)} \u00b0C over 2008\u20132025. Over 306 stations is dat verschil mediaan ${nf(p.medianK)} K milder \u2014 zelfde regel, zelfde 18 jaar, alleen een andere periode`,
   'climate.fromStation': (p) => `station ${p.station}, ${nf(p.km)} km, over ${p.window}`,
   'climate.stationFar': (p) => `het dichtstbijzijnde station is ${p.station} op ${nf(p.km)} km, meer dan ${nf(p.limit)} km. Op die afstand beschrijft het getal ergens anders`,
 

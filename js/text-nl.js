@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.129.0
+// Veonin — js/text-nl.js — v0.132.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -737,14 +737,17 @@ const T = {
     `het opgegeven debiet van ${nf(p.free)} m\u00b3/h geldt bij n\u00fal tegendruk. Door lamellen heen blijft daar ongeveer ${nf(p.working)} m\u00b3/h van over, ${nf(p.percent)} %. Rekenen met het opgegeven debiet is de makkelijkste manier om een booster te overschatten`,
   'booster.beyondAnchorRange': (p) =>
     `${nf(p.airflow)} m\u00b3/h is ${nf(p.stretch, 1)}x het ankerpunt van ${nf(p.anchor)} m\u00b3/h. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
-  'booster.needBackRadiation': () => 'de straling naar de muur achter de radiator',
-  'booster.needWallU': () => 'de U-waarde van de muur achter de radiator',
-  'booster.foilOnInternalWall': () =>
-    'achter een binnenmuur levert folie niets op: de warmte gaat niet verloren maar komt in de kamer ernaast terecht',
-  'booster.foilWorthIt': (p) =>
-    `van de straling naar de muur lekt ${nf(p.percent)} % naar buiten (${nf(p.lost, 1)} W) bij een U van ${nf(p.wallU, 2)}; folie houdt daar ${nf(p.saved, 1)} W van binnen`,
-  'booster.foilBarelyWorthIt': (p) =>
-    `bij een U van ${nf(p.wallU, 2)} lekt er maar ${nf(p.lost, 1)} W naar buiten, dus folie levert ${nf(p.saved, 1)} W op. Op een goed ge\u00efsoleerde muur is er weinig te winnen \u2014 folie hoort op een slechte muur`,
+  'foil.needSize': () => 'Vul de hoogte en lengte van de radiator in, dan volgt wat folie scheelt',
+  'foil.needWall': () => 'Kies de muur achter de radiator, dan volgt wat folie scheelt',
+  'foil.needWallU': () => 'De muur achter de radiator heeft nog geen U-waarde. Geef hem een constructie, dan volgt wat folie scheelt',
+  'foil.needTemperatures': () => 'Wat folie scheelt volgt zodra de aanvoer, de retour, de ruimtetemperatuur en de temperatuur achter de muur bekend zijn',
+  'foil.insideWall': () => 'Folie levert hier niets op: de warmte door deze muur komt in de verwarmde ruimte ernaast',
+  'foil.gain': (p) =>
+    `Winst van folie: ongeveer ${nf(p.saved, 0)} W minder verlies door de muur bij ${nf(p.outdoor)} \u00b0C buiten (van ${nf(p.before, 0)} naar ${nf(p.after, 0)} W)`,
+  'foil.smallGain': (p) =>
+    `Winst van folie: maar ${nf(p.saved, 1)} W bij ${nf(p.outdoor)} \u00b0C buiten. De muur is met een U van ${nf(p.u, 2)} al goed ge\u00efsoleerd`,
+  'foil.lessOutput': (p) =>
+    `Daar staat tegenover dat de radiator bij dezelfde watertemperatuur ongeveer ${nf(p.watts, 0)} W (${nf(p.percent, 0)} %) minder aan de kamer geeft, omdat de muur erachter niet meer meewarmt. Om dat in te halen moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
   'booster.airflowScaledToDepth': (p) =>
     `type ${p.type} is ${nf(p.depth)} mm diep, dus er past een grotere ventilator onder dan onder een type ${p.reference}: ongeveer ${nf(p.airflow)} m\u00b3/h in plaats van het referentiedebiet`,
   'booster.needRadiatorHeight': () => 'de hoogte van de radiator',

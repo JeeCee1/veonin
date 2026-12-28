@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.128.0
+/* Veonin — js/groups-form.js — v0.132.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -21,6 +21,9 @@ import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor, neededFields } from
 import { MEAN_BASIS } from './emitter.js';
 import { groupPipeComplete } from './pipe-network.js';
 import { solveProject } from './balancing.js';
+import { buildingHeatLoad } from './heatload.js';
+import { foilGain, INSIDE, wallBehind, wallsFor } from './radiator-foil.js';
+import { kindOf } from './derived-geometry.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { KVS, SEVERITY } from './valves.js';
@@ -229,10 +232,11 @@ function radiatorPanel(project, group, redraw) {
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
     numberField(emitter, 'lengthMm', {
       label: 'Lengte radiator', unit: 'mm',
-      hint: 'Nodig zodra er ventilatoren onder komen: die dekken maar een deel van de lengte.',
+      hint: 'Voor de generieke afgifte, radiatorfolie en ventilatoren.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     sizingPanel(project, group),
+    ...foilFields(project, group, redraw),
     boosterPanel(project, group, redraw),
     group.floorHeating == null
       ? button('Vervang door vloerverwarming', () => {
@@ -242,6 +246,53 @@ function radiatorPanel(project, group, redraw) {
       })
       : button('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
   ]);
+}
+
+const BEYOND = {
+  outdoor: 'buiten', unheated: 'onverwarmd', ground: 'grond', 'neighbour-dwelling': 'buurwoning',
+  'heated-neighbour': 'verwarmde ruimte', 'same-temperature': 'even warme ruimte',
+};
+
+/** Foil, the wall it is on, and what it brings. The gain shows before it is chosen. */
+function foilFields(project, group, redraw) {
+  const { emitter } = group;
+  const walls = wallsFor(project, group);
+  const behind = wallBehind(project, group);
+  const several = new Set(walls.map((w) => w.room.id)).size > 1;
+  const wallProxy = {
+    get backWall() { return emitter.backWall ?? (behind?.derived ? behind.key : null); },
+    set backWall(value) { emitter.backWall = value; },
+  };
+  const foilProxy = {
+    get foil() { return emitter.foil ? 'yes' : 'no'; },
+    set foil(value) { emitter.foil = value === 'yes'; },
+  };
+  const wallField = selectField(wallProxy, 'backWall', [
+    ...walls.map(({ key, room, element }) => ({
+      value: key,
+      label: `${several ? `${room.name ?? room.id}: ` : ''}${element.name ?? { window: 'Raam', door: 'Deur' }[kindOf(project, element)] ?? 'Muur'} — ${BEYOND[element.adjacency] ?? 'onbekend'}`,
+    })),
+    { value: INSIDE, label: 'Binnenmuur, aan de andere kant even warm' },
+  ], {
+    label: 'Muur achter de radiator',
+    hint: behind?.derived ? 'De enige buitenmuur van deze ruimte. Staat de radiator ergens anders, kies dan die muur.' : null,
+    onChange: () => redraw(),
+  });
+  wallField.querySelector?.('select')?.classList.toggle('is-derived', behind?.derived === true);
+  const gain = foilGain(project, group, buildingHeatLoad(project).unheatedSpaces);
+  return [
+    el('p', { class: 'vv-sub', text: 'Radiatorfolie' }),
+    wallField,
+    selectField(foilProxy, 'foil', [{ value: 'no', label: 'Nee' }, { value: 'yes', label: 'Ja' }], {
+      label: 'Folie achter de radiator',
+      tip: 'Folie kaatst de straling van de achterkant terug. Er gaat minder warmte door de muur, dus de opwekker hoeft minder te leveren. '
+        + 'De watertemperatuur gaat er niet door omlaag: de muur geeft ook minder warmte terug aan de kamer. '
+        + 'De muur isoleren doet w\u00e9l beide: minder verlies \u00e9n lager water, en dat laatste verbetert het rendement van een warmtepomp. '
+        + 'De winst is een schatting en telt niet mee in het warmteverlies, want de norm kent dit verlies niet.',
+      onChange: () => redraw(),
+    }),
+    ...gain.findings.map((f) => el('p', { class: 'vf-hint', text: `${f.code === 'foil.gain' && !emitter.foil ? 'Nog niet aangebracht. ' : ''}${t(f.code, f.params)}.` })),
+  ];
 }
 
 /**

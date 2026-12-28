@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.65.0
+ * Veonin — js/booster.js — v0.132.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -692,88 +692,7 @@ export function netGain({
 }
 
 // ---------------------------------------------------------------------------
-// The wall behind, and foil against it. Added at v0.61.0.
-
-/**
- * Combined inside surface coefficient, W/(m²·K).
- *
- * Convection plus radiation at an ordinary inside wall surface. It appears
- * here only as the counterweight to the wall's U in a split, so its exact
- * value matters far less than the ratio it forms.
- */
-export const INSIDE_SURFACE_H = 8;
-
-/** How much of the incident radiation reflective foil sends back. */
-export const FOIL_REFLECTIVITY = 0.9;
-
-/**
- * What radiator foil is worth, which depends almost entirely on the wall.
- *
- * Jeroen's correction: the outer faces do not only face the room. The BACK
- * face radiates at the wall behind, and that is exactly why reflective foil
- * exists. Heat landing on that wall sheds two ways — inward again by
- * convection and radiation, or outward through the wall's own resistance:
- *
- *   lost outward = Φ_back · U / (U + h_inside)
- *
- * So foil is worth a great deal on a solid uninsulated wall and almost
- * nothing on a well-insulated one. On an INTERNAL wall it is worth nothing at
- * all, because the far side is another heated room — the heat is not lost,
- * only delivered next door, and the module says so rather than crediting a
- * saving.
- *
- * None of this changes the radiator's rated output, which is measured in a
- * chamber where everything radiated eventually returns. It changes how much
- * of that output stays in the room, which is a different question and the one
- * the occupant actually has.
- */
-export function radiatorFoil({
-  backRadiationW, wallU, external = true, reflectivity = FOIL_REFLECTIVITY, insideH = INSIDE_SURFACE_H,
-}) {
-  const findings = [];
-  if (backRadiationW == null || !(backRadiationW > 0)) {
-    findings.push({ code: 'booster.needBackRadiation', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  }
-  if (wallU == null || !(wallU > 0)) {
-    findings.push({ code: 'booster.needWallU', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  }
-  if (findings.length) return { savedW: null, findings };
-
-  if (!external) {
-    return {
-      savedW: 0,
-      lostW: 0,
-      findings: [{ code: 'booster.foilOnInternalWall', severity: SEVERITY.INFORMATIONAL, params: {} }],
-    };
-  }
-
-  const outwardFraction = wallU / (wallU + insideH);
-  const lostW = backRadiationW * outwardFraction;
-  const savedW = lostW * reflectivity;
-
-  findings.push({
-    code: savedW < 5 ? 'booster.foilBarelyWorthIt' : 'booster.foilWorthIt',
-    severity: savedW < 5 ? SEVERITY.INFORMATIONAL : SEVERITY.INFORMATIONAL,
-    params: {
-      saved: Math.round(savedW * 10) / 10,
-      lost: Math.round(lostW * 10) / 10,
-      percent: Math.round(outwardFraction * 100),
-      wallU: Number(wallU.toFixed(2)),
-    },
-  });
-
-  return {
-    savedW,
-    lostW,
-    outwardFraction,
-    findings,
-    basis: [
-      { what: 'wall U', provenance: PROVENANCE.COMPUTED },
-      { what: 'inside surface coefficient', provenance: PROVENANCE.GENERIC },
-      { what: 'foil reflectivity', provenance: PROVENANCE.GENERIC },
-    ],
-  };
-}
+// Depth of a radiator. The wall behind it and foil: see radiator-foil.js.
 
 /**
  * Typical built-in depth by type, mm — the space a fan has to sit in.

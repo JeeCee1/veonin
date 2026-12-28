@@ -110,7 +110,7 @@ console.log('\nno country, no rule — it is never guessed');
 
 console.log('\nthe heat load uses the country, and an override still wins');
 {
-  const design = { airtightness: { n50: 3 }, shielding: 0.03, heightCorrection: 1 };
+  const design = { airtightness: { qEnv50: 2.5 }, shielding: 0.03, heightCorrection: 1, facadeVents: false };
   const deFlow = ventilationFlow(bath, { ...design, country: COUNTRY.DE });
   const nlFlow = ventilationFlow(bath, { ...design, country: COUNTRY.NL });
   check('the same room gives different flows per country', deFlow.flow !== nlFlow.flow);

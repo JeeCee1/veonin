@@ -1,4 +1,4 @@
-/* Veonin — js/demo-project.js — v0.83.0
+/* Veonin — js/demo-project.js — v0.88.0
  * A worked example project, so the results view has something real to render
  * before any input screen exists.
  *
@@ -61,7 +61,16 @@ export function demoProject() {
   Object.assign(p.design, {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,
-    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    /**
+     * This house used to carry n50 = 2,4. Converting that is impossible in
+     * general — the two are normalised on different areas — but it is
+     * possible HERE, because this house's geometry is known: V = 277,7 m³
+     * over A_env = 119,3 m², so V/A_env = 2,33 m and q_env,50 = 2,4 × 2,33.
+     *
+     * That ratio is the whole argument for refusing the conversion anywhere
+     * else. It is a property of this shape, not a constant.
+     */
+    airtightness: { qEnv50: 5.6, provenance: PROVENANCE.EXAMPLE }, facadeVents: false,
     shielding: 0.03,
     heightCorrection: 1.0,
     reheatFactor: 0,

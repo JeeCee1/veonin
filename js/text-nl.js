@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.87.0
+// Veonin — js/text-nl.js — v0.88.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -583,10 +583,6 @@ const T = {
     'ingetrokken bron; het getal is niet geverifieerd tegen een norm die voor dit project in bezit is',
 
   // ventilation: why the simplified figure may not be used
-  'vent.n50Unknown': () =>
-    'de luchtdichtheid (n50) is niet bekend; zonder blowerdoortest mag de vereenvoudigde ventilatiewaarde niet worden gebruikt',
-  'vent.n50TooHigh': (p) =>
-    `n50 is ${p.n50} /h en daarmee hoger dan de grens van ${p.limit} /h; de vereenvoudigde ventilatiewaarde vervalt`,
   'vent.conceptUnknown': () => 'het ventilatieconcept is nog niet vastgelegd',
   'vent.mechanical': () =>
     'het gebouw heeft mechanische ventilatie; de vereenvoudigde ventilatiewaarde geldt alleen bij natuurlijke ventilatie',
@@ -987,6 +983,16 @@ const T = {
     `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
   'vent.nlCapacityNotDesignFlow': () =>
     'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
+
+  // infiltration, EN 12831-1:2017 (envelope area, not volume)
+  'vent.permeabilityUnknown': () => 'de luchtdoorlatendheid van de schil q_env,50 is niet ingevuld',
+  'vent.permeabilityWasN50': (p) =>
+    `dit project bewaart nog n\u2085\u2080 = ${nf(p.n50)} 1/h. EN 12831-1:2017 rekent niet meer met een luchtwisseling op het volume maar met de doorlatendheid van de schil q_env,50 in m\u00b3/(m\u00b2\u00b7h). Die twee zijn op een ander oppervlak genormeerd, dus omrekenen zou een factor nodig hebben die alleen voor dit huis geldt \u2014 vul q_env,50 opnieuw in`,
+  'vent.factorsNotFromB8': () =>
+    'de structuur van de infiltratie volgt EN 12831-1:2017, maar de beschuttings- en hoogtefactor niet: die horen in deze editie uit tabel B.8 te komen en die heb ik niet. De ingevulde waarden komen vermoedelijk uit de oude tabellen D.8 en D.9, die bij de vervangen formule horen \u2014 reken dit dus niet als normconform',
+  'vent.permeabilityTooHigh': (p) => `q_env,50 = ${nf(p.qEnv50)} m\u00b3/(m\u00b2\u00b7h) ligt boven de grens van ${nf(p.limit)} die Veonin aanhoudt; bij zo'n lekke schil zegt een ontwerplast weinig meer`,
+  'vent.envelopeAreaMissing': (p) => `ruimte ${p.room}: van ${p.elements} is het oppervlak niet bekend, dus het schiloppervlak klopt niet`,
+  'need.atdFlow': (p) => `ruimte ${p.room}: het debiet door ventilatieroosters in de gevel is niet ingevuld. Vul 0 in als er geen roosters zijn \u2014 een leeg veld wordt niet als nul gelezen`,
 
   // floor covering resistance, worked out instead of picked
   'floor.coveringNoLayers': () => 'er zijn nog geen lagen opgegeven voor de vloerbedekking',

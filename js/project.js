@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.87.0
+/* Veonin — js/project.js — v0.88.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -157,6 +157,23 @@ export const NL_VENTILATION_CAPACITY = Object.freeze({
     storage: null,              // "geen eis"
   }),
 });
+
+/**
+ * The one q_env,50 figure Veonin can cite, and the ceiling it refuses above.
+ *
+ * DIN/TS 12831-1:2020 table 11 gives 2,0 m³/(m²·h) for "Luftdichtheit hoch";
+ * that single value is quoted in DIN's own errata sheet for Markert, Praxis
+ * Heizlastberechnung, which is where this comes from. The rest of that table
+ * and EN 12831-1 table B.6 are NOT held, so no band structure is offered:
+ * one sourced number and an empty field beats seven invented ones.
+ *
+ * The ceiling is the old n₅₀ > 3 refusal carried across in spirit, not in
+ * arithmetic — the two are not convertible. It is set where a dwelling is
+ * leaky enough that a design load stops meaning much, and it is a guard, not
+ * a norm value.
+ */
+export const Q_ENV_50_HIGH_TIGHTNESS = 2.0;
+export const Q_ENV_50_LIMIT = 9.0;
 
 /**
  * Dutch airtightness defaults, qv;10 in dm³/(s·m² Ag).
@@ -394,7 +411,11 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
     deliverable: DELIVERABLE.OWN_USE,
     design: {
       outdoorDesignTemp: null,   // θe, °C — from the national annex by location
-      airtightness: null,        // { n50, provenance } or null when unmeasured
+      airtightness: null,        // { qEnv50, provenance } or null when unmeasured
+      // Three-state on purpose: false is "no vents in the facade", which
+      // makes every room's ATD flow zero as a stated answer. null is "not
+      // asked yet" and refuses. See ventilationFlow.
+      facadeVents: null,
       ventilationConcept: null,
       topology: null,
       supplyDesign: null,        // °C
@@ -644,7 +665,7 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     area: area ?? null,          // m²
     height: height ?? null,      // m
     indoorTemp: indoorTemp ?? null, // θi, °C — never defaulted
-    ventilation: { airChangeOverride: null, hasExteriorVent: null },
+    ventilation: { airChangeOverride: null, hasExteriorVent: null, atdFlow50: null },
     envelope: [],
   };
 }
@@ -755,13 +776,19 @@ export function simplifiedVentilationAllowed(project) {
   const d = project.design;
   const blockers = [];
 
-  if (d.airtightness == null) {
-    blockers.push({ code: 'vent.n50Unknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  } else if (d.airtightness.n50 > 3) {
+  if (d.airtightness == null || (d.airtightness.qEnv50 == null && d.airtightness.n50 == null)) {
+    blockers.push({ code: 'vent.permeabilityUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  } else if (d.airtightness.qEnv50 == null) {
     blockers.push({
-      code: 'vent.n50TooHigh',
+      code: 'vent.permeabilityWasN50',
       severity: SEVERITY.NOT_PERMITTED,
-      params: { n50: d.airtightness.n50, limit: 3 },
+      params: { n50: d.airtightness.n50 },
+    });
+  } else if (d.airtightness.qEnv50 > Q_ENV_50_LIMIT) {
+    blockers.push({
+      code: 'vent.permeabilityTooHigh',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { qEnv50: d.airtightness.qEnv50, limit: Q_ENV_50_LIMIT },
     });
   }
 

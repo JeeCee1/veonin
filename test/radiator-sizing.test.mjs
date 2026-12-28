@@ -128,10 +128,17 @@ console.log('\ntwo independent routes to the same radiator');
   // 'what radiator does this supply need'. On the demo's deliberately
   // undersized group the two must meet. They are separate modules with
   // separate arithmetic, so agreement is a real check and not a tautology.
+  // The shortfall is made HERE rather than borrowed from the demo. The
+  // demo's living room used to be a few watts short by accident, and the
+  // 2017 infiltration method in v0.88.0 lowered every load enough to turn
+  // that into a few watts spare — which would have silently skipped this
+  // whole cross-check, since the body below is guarded by `if (short)`.
   const p = demoProject();
+  const wk = p.groups.find((g) => (g.name ?? g.id) === 'Woonkamer');
+  wk.emitter = { ...wk.emitter, watts: 1000 };
   const study = supplyStudy(p);
   const short = study.groups.find((g) => g.adequateAtDesign === false);
-  check('the demo still has a group that cannot be met', short != null);
+  check('the undersized group is found', short != null);
   if (short) {
     const need = requiredNominal({
       load: short.load,

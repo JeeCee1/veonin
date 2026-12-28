@@ -36,7 +36,8 @@ function project({ emitterWatts = 1500, supply = 55, ret = 45 } = {}) {
   const p = createProject({ name: 'T', country: COUNTRY.DE });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
-    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
+    facadeVents: false,
     shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: supply, returnDesign: ret,

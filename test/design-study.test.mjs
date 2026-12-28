@@ -23,9 +23,31 @@ const check = (n, ok, d = '') => {
 };
 const near = (a, b, tol = 1e-6) => a != null && b != null && Math.abs(a - b) <= tol;
 
+/**
+ * The demo house with ONE deliberately undersized radiator.
+ *
+ * These tests need a group that falls short, and they used to get one by
+ * accident: the demo's living room happened to sit just under its load. It
+ * was never more than a few watts under, so when the 2017 infiltration
+ * method lowered every load in v0.88.0 the room became adequate by 8 W and
+ * six assertions failed while the study was working perfectly.
+ *
+ * That is the second time this file has been bitten by the same thing (see
+ * the note on the 5 K threshold below), so the shortfall is now made here
+ * and stated: 1000 W against a load near 450 W, which at the design
+ * temperature yields about 300 W. Not a boundary, and not dependent on what
+ * the demo house happens to lose.
+ */
+function studyProject() {
+  const p = demoProject();
+  const wk = p.groups.find((g) => (g.name ?? g.id) === 'Woonkamer');
+  wk.emitter = { ...wk.emitter, watts: 1000 };
+  return p;
+}
+
 console.log('\nthree different questions per group');
 {
-  const s = supplyStudy(demoProject());
+  const s = supplyStudy(studyProject());
   check('the spread comes from the design', s.spread === 10 && designSpread(demoProject()) === 10);
   check('every group is studied', s.groups.length === 8, `${s.groups.length}`);
 
@@ -50,7 +72,7 @@ console.log('\nthree different questions per group');
 
 console.log('\nthe worst room sets the temperature for all of them');
 {
-  const s = supplyStudy(demoProject());
+  const s = supplyStudy(studyProject());
   const supplies = s.groups.map((g) => g.requiredSupply);
   check('the house figure is the maximum, not the mean',
     near(s.lowestFeasibleSupply, Math.max(...supplies)));
@@ -67,7 +89,7 @@ console.log('\nthe worst room sets the temperature for all of them');
 
 console.log('\nreplacing the wrong radiator changes nothing');
 {
-  const p = demoProject();
+  const p = studyProject();
   const before = supplyStudy(p);
   const binding = before.binding.group;
   const other = before.groups.find((g) => g.group !== binding && g.adequateAtDesign);

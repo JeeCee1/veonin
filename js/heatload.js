@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.83.0
+/* Veonin — js/heatload.js — v0.88.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -25,7 +25,13 @@ import { N_MIN, roomVolume, hygienicFlow } from './project.js';
 export const AIR_HEAT_CAPACITY = 0.34;
 
 /** Infiltration doubles the envelope air change; EN 12831-1 ventilation term. */
-export const INFILTRATION_FACTOR = 2;
+/**
+ * The 2003 factor, kept only to recognise a project that still carries one.
+ *
+ * EN 12831-1:2017 did not change this number, it removed the formula it
+ * belonged to. See envelopeArea below.
+ */
+export const INFILTRATION_FACTOR_2003 = 2;
 
 /**
  * Temperature correction factor f for what lies on the other side of an
@@ -149,27 +155,102 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
 // ---------------------------------------------------------------------------
 
 /**
+ * The part of a room's surface that stands between the heated volume and
+ * something that is not heated.
+ *
+ * WHY THIS EXISTS AT ALL — THE FOURTH TIME THE SAME TRAP WAS SET
+ *
+ * EN 12831-1:2017 did not re-tune the 2003 infiltration formula, it changed
+ * the quantity it is built on: leakage is the envelope's permeability times
+ * the ENVELOPE AREA, where 2003 used an air change rate times the VOLUME.
+ * Veonin carried the 2003 formula under a 2017 heading until this was
+ * caught, which is the same mistake as the thermal bridges, the ventilation
+ * rule and the two era tables: not a different value, a different quantity.
+ *
+ * A consequence worth stating, because it is the visible difference: an
+ * inner room with no outside surface now has NO infiltration. Under the
+ * volume method it had some, which is why a windowless hallway used to be
+ * handed a leakage flow it has no way to leak through.
+ *
+ * WHICH SURFACES COUNT IS REASONED, NOT READ
+ *
+ * q_env,50 comes from a blower-door test, and EN ISO 9972 measures against
+ * everything enclosing the tested volume — so A_env has to be counted the
+ * same way or the permeability is divided by one area and multiplied by
+ * another. That makes it every surface except the ones facing another space
+ * at the same temperature or a heated neighbour: both sit INSIDE the
+ * pressure boundary and leak nothing to outside.
+ *
+ * This reasoning is mine. It is not a line read out of EN 12831-1, which
+ * Veonin does not hold, so the report says so.
+ */
+export function envelopeArea(room) {
+  const inside = new Set([ADJACENCY.SAME_TEMPERATURE, ADJACENCY.HEATED_NEIGHBOUR]);
+  let total = 0;
+  const missing = [];
+  for (const element of room.envelope ?? []) {
+    if (inside.has(element.adjacency)) continue;
+    if (element.area == null) { missing.push(element.name ?? '?'); continue; }
+    total += element.area;
+  }
+  return { area: total, missing };
+}
+
+/**
  * The air flow that sizes the ventilation term is the LARGER of infiltration
  * and the hygienic minimum, never their sum. Adding them is the single most
  * common error in hand calculations and it oversizes every room.
  *
- *   V̇_inf = 2 · V · n50 · e · ε
+ *   V̇_inf = (q_env,50 · A_env + V̇_ATD,50) · f_qv · f_e     [EN 12831-1:2017]
  *   V̇_min = n_min · V
  *   V̇     = max(V̇_inf, V̇_min)
  */
-export function ventilationFlow(room, { airtightness, shielding, heightCorrection, country = null }) {
+export function ventilationFlow(room, { airtightness, shielding, heightCorrection, country = null, facadeVents = null }) {
   const findings = [];
   const who = room.name ?? room.id;
   const volume = roomVolume(room);
 
   if (volume == null) findings.push({ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
   if (room.type == null) findings.push({ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
-  if (airtightness == null) findings.push({ code: 'vent.n50Unknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  if (airtightness == null) {
+    findings.push({ code: 'vent.permeabilityUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  } else if (airtightness.qEnv50 == null) {
+    // A project saved before this change carries n50, which is a rate on the
+    // VOLUME. It cannot be converted here: the two are normalised on
+    // different areas, so any factor would be this house's alone. Refusing
+    // is the only honest move; the form asks for the new figure.
+    findings.push({
+      code: airtightness.n50 == null ? 'vent.permeabilityUnknown' : 'vent.permeabilityWasN50',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { n50: airtightness.n50 },
+    });
+  }
   if (shielding == null) findings.push({ code: 'need.shielding', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  // A room may carry its own epsilon, set from its storey: wind exposure
-  // rises with height, so one figure for a whole house is wrong by design.
+  // A room may carry its own height factor, set from its storey: wind
+  // exposure rises with height, so one figure for a whole house is wrong by
+  // design.
   const epsilon = room.heightCorrection ?? heightCorrection;
   if (epsilon == null) findings.push({ code: 'need.heightCorrection', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  const envelope = envelopeArea(room);
+  if (envelope.missing.length) {
+    findings.push({
+      code: 'vent.envelopeAreaMissing',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { room: who, elements: envelope.missing.join(', ') },
+    });
+  }
+  /**
+   * Air through purpose-built facade vents, which 2017 adds to the leakage
+   * before the factors rather than leaving it in the hygienic term.
+   *
+   * Zero is a real and common answer, but it has to be SAID. It is asked
+   * once for the house — "are there vents in the facade" — because asking
+   * per room would be a dozen questions with the same answer, and because
+   * answering it per room is what makes people type a plausible number
+   * instead of looking. A room may still override with its own figure.
+   */
+  const atd = room.ventilation?.atdFlow50 ?? (facadeVents === false ? 0 : null);
+  if (atd == null) findings.push({ code: 'need.atdFlow', severity: SEVERITY.NOT_PERMITTED, params: { room: who } });
   if (findings.length) return { flow: null, findings, basis: [] };
 
   /**
@@ -195,7 +276,17 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
     notes = got.findings;
   }
 
-  const infiltration = INFILTRATION_FACTOR * volume * airtightness.n50 * shielding * epsilon;
+  /**
+   * THE STRUCTURE IS 2017, THE TWO FACTORS ARE NOT.
+   *
+   * EN 12831-1:2017 takes f_qv and f_e from its table B.8. Veonin does not
+   * hold that table, so these are whatever the user entered — in practice
+   * the old D.8 and D.9 values, which belong to the formula this one
+   * replaced. Using them here is the same trap one level down, so the
+   * result says so rather than presenting the figure as the norm's.
+   */
+  findings.push({ code: 'vent.factorsNotFromB8', severity: SEVERITY.INFORMATIONAL, params: {} });
+  const infiltration = (airtightness.qEnv50 * envelope.area + atd) * shielding * epsilon;
   const flow = Math.max(infiltration, hygienic);
   return {
     flow,
@@ -206,7 +297,11 @@ export function ventilationFlow(room, { airtightness, shielding, heightCorrectio
     findings: [],
     basis: basisOf([
       ['V', PROVENANCE.MANUAL],
-      ['n50', airtightness.provenance ?? PROVENANCE.MANUAL],
+      ['q_env,50', airtightness.provenance ?? PROVENANCE.MANUAL],
+      // Marked computed, not measured: the rule for which surfaces belong in
+      // A_env is reasoned from the blower-door definition, not read from the
+      // norm. See envelopeArea.
+      ['A_env', PROVENANCE.COMPUTED],
       ['e', PROVENANCE.GENERIC],
       ['ε', PROVENANCE.GENERIC],
       ['n_min', usedOverride ? PROVENANCE.MANUAL : PROVENANCE.GENERIC],

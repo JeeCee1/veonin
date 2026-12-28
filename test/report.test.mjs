@@ -32,7 +32,8 @@ function completeProject() {
   const p = createProject({ name: 'Angeren', country: COUNTRY.NL });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
-    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
+    facadeVents: false,
     shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: 55, returnDesign: 45,
@@ -204,14 +205,26 @@ console.log('\na complete project produces a complete report');
    * (0.5 /h over 50 m³ inside the load), and 664 W was v0.82.0 putting the
    * Dutch maximum CAPACITY inside the German structure, which double-counted.
    */
-  const roomW = 150 + 0.34 * 7.2 * 30;
-  check('the building load is 446,88 W over two Dutch rooms',
+  /**
+   * A third figure this replaces: 7,2 m³/h was the 2003 infiltration,
+   * 2 × 50 m³ × n50 2,4 × e 0,03. v0.88.0 moved to EN 12831-1:2017, which
+   * multiplies the ENVELOPE AREA by a permeability instead of the volume by
+   * a rate: (q_env,50 2,0 × A_env 10 m² + 0) × 0,03 = 0,60 m³/h. The room's
+   * one outdoor wall is 10 m², so A_env is 10.
+   *
+   * The 30 % fall is not a correction of the old number. The two are
+   * normalised on different things, so there is no factor between them that
+   * holds for another house.
+   */
+  const infiltrationM3H = (2.0 * 10 + 0) * 0.03 * 1.0;
+  const roomW = 150 + 0.34 * infiltrationM3H * 30;
+  check('the building load is 312,24 W over two Dutch rooms',
     near(r.heatLoad.watts, 2 * roomW, 1e-9), String(r.heatLoad.watts));
   check('...with the ventilation air as a separate post, not summed in',
     r.heatLoad.rooms[0].ventilationAirHeating > 0);
   check('each room is broken into its three terms',
     near(r.heatLoad.rooms[0].transmission, 150, 1e-9)
-    && near(r.heatLoad.rooms[0].ventilation, 0.34 * 7.2 * 30, 1e-9)
+    && near(r.heatLoad.rooms[0].ventilation, 0.34 * infiltrationM3H * 30, 1e-9)
     && r.heatLoad.rooms[0].reheat === 0);
   // Infiltration, now the hygienic flow contributes nothing to a Dutch load.
   check('...and says which flow governed its ventilation',
@@ -234,10 +247,10 @@ console.log('\na complete project produces a complete report');
   check('both groups got a setting',
     r.balancing.groups.every((g) => g.setting != null));
   // Angeren is Dutch, so its ventilation flow and therefore its circuit flows
-  // went up in v0.82.0; the head follows. 8.165 was the German reading.
+  // went up in v0.82.0; the head follows. 8.165 was the German reading and
+  // 8.051 the Dutch one before v0.88.0 lowered the infiltration.
   check('the pump head is reported in kPa for a human',
-    // Follows the Dutch load, which fell when ventilation air left it.
-    near(r.balancing.headKPa, 8.051, 0.01), String(r.balancing.headKPa));
+    near(r.balancing.headKPa, 8.025, 0.01), String(r.balancing.headKPa));
   check('the valve snapshot rides along', r.balancing.snapshot.rows.length === 2);
 
   check('the heating curve was produced', r.heatingCurve.points.length > 0);
@@ -554,7 +567,8 @@ console.log('\na project built from a drawing reports that it was');
   const p = createProject({ name: 'Plattegrondwoning', country: COUNTRY.NL });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
-    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
+    facadeVents: false,
     shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.EXHAUST, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: 45, returnDesign: 35, unheatedTemp: 8, maxSupply: 55,

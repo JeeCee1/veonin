@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.87.0
+/* Veonin — js/project-form.js — v0.88.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -15,7 +15,7 @@
 
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber } from './form.js';
 import { SEVERITY } from './valves.js';
-import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.js';
+import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS } from './project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { missingInputs } from './project.js';
@@ -58,16 +58,25 @@ const DELIVERABLES = [
 ];
 
 /**
- * Airtightness is stored as { n50, provenance } but entered as one number, so
- * it needs a shim: a plain object the field can write to, which copies back.
+ * Airtightness is stored as { qEnv50, provenance } but entered as one number,
+ * so it needs a shim: a plain object the field can write to, which copies
+ * back.
+ *
+ * A project saved before EN 12831-1:2017 was implemented carries n50 instead.
+ * That value is NOT converted and NOT thrown away: it stays in the object so
+ * the refusal can quote it back, and the field shows empty, because an n50
+ * displayed in a q_env,50 box would be read as the answer.
  */
 function airtightnessProxy(project) {
   return {
-    get n50() { return project.design.airtightness?.n50 ?? null; },
-    set n50(value) {
-      project.design.airtightness = value == null
-        ? null
-        : { n50: value, provenance: PROVENANCE.MANUAL };
+    get qEnv50() { return project.design.airtightness?.qEnv50 ?? null; },
+    set qEnv50(value) {
+      const old = project.design.airtightness ?? {};
+      if (value == null) {
+        project.design.airtightness = old.n50 == null ? null : { n50: old.n50 };
+        return;
+      }
+      project.design.airtightness = { qEnv50: value, provenance: PROVENANCE.MANUAL };
     },
   };
 }
@@ -269,19 +278,39 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: 'Bepaalt of de vereenvoudigde ventilatieregel überhaupt mag. Met WTW mag die niet.',
         onChange: changed,
       }),
-      field(air, 'n50', {
-        label: 'Luchtdichtheid n50', unit: '1/h',
-        hint: 'Uit een blowerdoortest, of een aanname op grond van het bouwjaar.',
+      field(air, 'qEnv50', {
+        label: 'Luchtdoorlatendheid schil q_env,50', unit: 'm\u00b3/(m\u00b2\u00b7h)',
+        hint: `Uit een blowerdoortest, gedeeld door het schiloppervlak. Luchtdicht gebouwd is ongeveer ${showNumber(Q_ENV_50_HIGH_TIGHTNESS)}.`,
         tip: {
-          title: 'Luchtdichtheid n50',
-          body: 'Het aantal keer dat de volledige gebouwinhoud per uur wordt ververst bij een drukverschil van 50 pascal, '
-            + 'gemeten met een blowerdoortest. Hieruit volgt de infiltratie — de lucht die door kieren naar binnen lekt.',
-          source: 'Blowerdoortest volgens EN ISO 9972, of een aanname op grond van bouwjaar',
-          range: 'Zonder blowerdoortest is dit een aanname. Veonin vult hem niet uit het bouwjaar in: voor de isolatiewaarden bestaat een bronvaste tabel per bouwperiode, voor n50 vond ik die niet, en een verzonnen kental zou in het rapport net zo stellig staan als een gemeten waarde.',
-          consequence: 'De infiltratie en het hygiënisch minimum zijn een MAXIMUM van de twee, nooit een som. '
-            + 'Bij een luchtdichte woning wint het hygiënisch minimum en doet n50 niets; bij een lekke woning wint de infiltratie '
-            + 'en bepaalt n50 de hele ventilatiepost. Een geraden n50 is daarom vooral riskant bij oudere woningen.',
+          title: 'Waarom niet meer n50?',
+          body: 'EN 12831-1:2017 heeft de grondslag veranderd. Tot 2003 rekende de norm met een luchtwisseling op het '
+            + 'VOLUME (n50, in 1/h); sinds 2017 met de doorlatendheid van de SCHIL (q_env,50, in m\u00b3 per m\u00b2 schil per uur). '
+            + 'Dat is geen andere waarde van hetzelfde getal maar een andere grootheid, genormeerd op een ander oppervlak. '
+            + 'Daarom kan Veonin een oude n50 niet voor je omrekenen: de verhouding volume/schiloppervlak verschilt per huis.',
+          source: 'Blowerdoortest volgens EN ISO 9972; grondslag EN 12831-1:2017',
+          range: `DIN/TS 12831-1:2020 tabel 11 geeft ${showNumber(Q_ENV_50_HIGH_TIGHTNESS)} voor "luchtdichtheid hoog". `
+            + 'Dat ene getal staat in de errata van DIN bij Markert, Praxis Heizlastberechnung. De rest van die tabel en '
+            + 'tabel B.6 uit EN 12831-1 heb ik niet, dus Veonin biedt geen klassenlijst aan: \u00e9\u00e9n getal met bron is beter '
+            + 'dan zeven verzonnen banden.',
+          consequence: 'De infiltratie en het hygi\u00ebnisch minimum zijn een MAXIMUM van de twee, nooit een som. '
+            + 'Nieuw sinds 2017: een ruimte zonder buitenoppervlak heeft geen infiltratie meer. Een binnengang kreeg onder de '
+            + 'volumemethode lekdebiet toebedeeld terwijl er niets te lekken valt.',
         },
+      }),
+      booleanField({
+        get vents() { return project.design.facadeVents ?? null; },
+        set vents(v) { project.design.facadeVents = v; },
+      }, 'vents', {
+        label: 'Ventilatieroosters in de gevel',
+        hint: 'Roosters boven ramen of in de muur. Antwoord "nee" als die er niet zijn \u2014 leeg laten telt niet als nee.',
+        tip: {
+          title: 'Waarom dit apart gevraagd wordt',
+          body: 'EN 12831-1:2017 telt de lucht door roosters bij de lekkage op v\u00f3\u00f3r de factoren, in plaats van hem in de '
+            + 'hygi\u00ebnische post te laten. Nul is een prima antwoord, maar het moet gezegd worden: een leeg veld dat als nul '
+            + 'wordt gelezen is precies het soort stille aanname waar deze app niet aan wil.',
+          consequence: 'Met "nee" krijgt elke ruimte nul; met "ja" vraagt elke ruimte om een eigen debiet.',
+        },
+        onChange: redraw,
       }),
       selectField({
         get situation() { return project.design.shieldingSituation ?? null; },

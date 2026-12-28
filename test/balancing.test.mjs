@@ -146,7 +146,7 @@ function threeCircuitProject() {
   Object.assign(p.design, {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,
-    airtightness: { n50: 2.4, provenance: PROVENANCE.MANUAL },
+    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL }, facadeVents: false,
     shielding: 0.03,
     heightCorrection: 1.0,
     reheatFactor: 0,

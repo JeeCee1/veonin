@@ -7,8 +7,7 @@
 import {
   SCHEMA, COUNTRY, VENTILATION_CONCEPT, BALANCING_METHOD, TOPOLOGY, N_MIN,
   createProject, createRoom, createGroup, roomVolume,
-  simplifiedVentilationAllowed, methodAllowedForGroup, missingInputs, canCompute,
-} from '../js/project.js';
+  simplifiedVentilationAllowed, methodAllowedForGroup, missingInputs, canCompute, Q_ENV_50_LIMIT } from '../js/project.js';
 import { PROVENANCE, SEVERITY } from '../js/valves.js';
 
 let pass = 0; const fails = [];
@@ -52,14 +51,15 @@ console.log('\nthe simplified ventilation figure is gated, not offered');
   const bare = createProject({});
   const r0 = simplifiedVentilationAllowed(bare);
   check('an empty project does not qualify', r0.allowed === false);
-  check('...because airtightness is unknown', codes(r0.blockers).includes('vent.n50Unknown'));
+  check('...because airtightness is unknown', codes(r0.blockers).includes('vent.permeabilityUnknown'));
   check('...and the concept is unstated', codes(r0.blockers).includes('vent.conceptUnknown'));
   check('every blocker refuses rather than warns',
     r0.blockers.every((b) => b.severity === SEVERITY.NOT_PERMITTED));
 
   // A naturally ventilated, tight house with no vents: the one case that passes.
   const ok = createProject({ country: COUNTRY.NL });
-  ok.design.airtightness = { n50: 2.4, provenance: PROVENANCE.MANUAL };
+  ok.design.airtightness = { qEnv50: 2.0, provenance: PROVENANCE.MANUAL };
+  ok.design.facadeVents = false;
   ok.design.ventilationConcept = VENTILATION_CONCEPT.NATURAL;
   ok.rooms = [createRoom({ id: 'r1', name: 'Woonkamer' })];
   ok.rooms[0].ventilation.hasExteriorVent = false;
@@ -76,11 +76,18 @@ console.log('\nthe simplified ventilation figure is gated, not offered');
     codes(rw.blockers).includes('vent.heatRecovery'));
 
   const leaky = structuredClone(ok);
-  leaky.design.airtightness = { n50: 3.6, provenance: PROVENANCE.MANUAL };
+  leaky.design.airtightness = { qEnv50: 12.0, provenance: PROVENANCE.MANUAL };
+  leaky.design.facadeVents = false;
   const rl = simplifiedVentilationAllowed(leaky);
-  check('n50 above 3 disqualifies it', codes(rl.blockers).includes('vent.n50TooHigh'));
+  check('a permeability past the ceiling disqualifies it', codes(rl.blockers).includes('vent.permeabilityTooHigh'));
   check('...and the finding carries both the value and the limit',
-    rl.blockers.find((b) => b.code === 'vent.n50TooHigh').params.limit === 3);
+    rl.blockers.find((b) => b.code === 'vent.permeabilityTooHigh').params.limit === Q_ENV_50_LIMIT);
+  // The old units are refused on their own account, not read as a low
+  // permeability that happens to pass.
+  const stale = structuredClone(ok);
+  stale.design.airtightness = { n50: 2.4 };
+  check('an n50 left from the 2003 method does not pass as a permeability',
+    codes(simplifiedVentilationAllowed(stale).blockers).includes('vent.permeabilityWasN50'));
 
   const vent = structuredClone(ok);
   vent.rooms[0].ventilation.hasExteriorVent = true;

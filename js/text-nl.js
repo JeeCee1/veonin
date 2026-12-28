@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.135.0
+// Veonin — js/text-nl.js — v0.138.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -746,10 +746,11 @@ const T = {
   'usage.tooMild': () => 'Deze periode is te kort of te zacht om er iets uit af te leiden. Neem liefst een heel jaar, of in elk geval een paar wintermaanden',
   'usage.needTemperatures': () => 'De ruimten hebben nog geen temperatuur en oppervlak, of de ontwerpbuitentemperatuur ontbreekt',
   'usage.noCalculation': () => 'De berekening is nog niet compleet, dus er is nog niets om mee te vergelijken',
+  'usage.nothingHeated': () => 'Alle ruimten staan op niet verwarmd. Zet er minstens een op verwarmd',
   'usage.agrees': (p) =>
-    `Dat past bij elkaar: berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. De berekening valt normaal hoger uit, want die houdt alle ruimten dag en nacht op temperatuur`,
+    `Dat past bij elkaar: berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. De berekening valt normaal hoger uit, want die houdt de verwarmde ruimten dag en nacht op temperatuur`,
   'usage.calculatedHigh': (p) =>
-    `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Dat is meer dan gewoon. Kijk of de isolatie beter is dan je invulde en of de luchtdichtheid klopt. Stook je een deel van het huis niet of \u2019s nachts lager, dan verklaart dat ook een deel`,
+    `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Dat is meer dan gewoon. Kijk of de isolatie beter is dan je invulde en of de luchtdichtheid klopt. Zet hierboven ruimten die niet verwarmd waren op niet verwarmd. \u2019s Nachts lager stoken verklaart ook een deel`,
   'usage.calculatedLow': (p) =>
     `Berekend is maar ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Waarschijnlijk mist er verlies: een ruimte, een vlak, een te lage U-waarde of te weinig lucht. Een installatie op deze berekening kan te klein uitvallen`,
   'foil.needSize': () => 'Vul de hoogte en lengte van de radiator in, dan volgt wat folie scheelt',

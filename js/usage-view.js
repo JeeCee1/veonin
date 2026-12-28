@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.134.0
+/* Veonin — js/usage-view.js — v0.138.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -10,7 +10,7 @@
 import { el, numberField, selectField, showNumber } from './form.js';
 import { buildingHeatLoad } from './heatload.js';
 import { designTempForPostcode, loadClimateData } from './design-temp.js';
-import { CARRIERS, fetchDegreeDays, usageCheck } from './usage-check.js';
+import { CARRIERS, coldRooms, fetchDegreeDays, usageCheck, WINTER_DAY_C } from './usage-check.js';
 import { t } from './text-nl.js';
 
 const NAMES = [
@@ -73,11 +73,37 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         row('Graaddagen, stookgrens 16 en 18 °C', usage.weather.sums.map((s) => Math.round(s)).join(' en ')),
         row('Verlies per graad', `${Math.round(r.perK[0])} tot ${Math.round(r.perK[1])} W/K`),
         row(`Nodig bij ${showNumber(r.outdoor)} °C buiten, uit je verbruik`, `${kW(r.low)} tot ${kW(r.high)} kW`),
-        r.calculated == null ? null : row('Berekend: muren, glas en lucht', `${kW(r.calculated)} kW`),
+        r.calculated == null ? null : row(Object.keys(usage.cold ?? {}).length ? 'Berekend, met de koude ruimten' : 'Berekend: muren, glas en lucht', `${kW(r.calculated)} kW`),
       ].filter(Boolean))]),
       ...r.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'not-recommended' ? ' vf-warn' : ''}`, text: `${t(f.code, f.params)}.` })),
       usage.weather ? el('p', { class: 'vf-hint', text: `Buitentemperatuur van ${usage.weather.days} dagen: Open-Meteo.com (CC BY 4.0), voor het midden van je postcodegebied. Je verbruik blijft op dit apparaat.` }) : null,
     ].filter(Boolean));
+  }
+
+  /** Which rooms were heated then, and how cold the others got. */
+  function roomFields(typed) {
+    const rooms = project.rooms ?? [];
+    if (!rooms.length) return [];
+    const cold = coldRooms(project, usage.cold, buildingHeatLoad(project));
+    const rows = rooms.map((room) => {
+      const c = cold.get(room.id);
+      const select = el('select', { class: 'vf-input', 'aria-label': `${room.name ?? room.id} verwarmd` }, [el('option', { value: 'yes', text: 'Verwarmd' }), el('option', { value: 'no', text: 'Niet verwarmd' })]);
+      select.value = c ? 'no' : 'yes';
+      select.addEventListener?.('change', () => {
+        usage.cold = { ...usage.cold };
+        if (select.value === 'no') usage.cold[room.id] = { temp: null }; else delete usage.cold[room.id];
+        keep(); draw();
+      });
+      return el('tr', {}, [el('td', { text: room.name ?? room.id }), el('td', {}, [
+        select,
+        c ? numberField(usage.cold[room.id], 'temp', { label: 'Temperatuur daar', unit: '°C', placeholder: c.temp == null ? null : showNumber(Number(c.temp.toFixed(0))), onChange: typed }) : null,
+      ].filter(Boolean))]);
+    });
+    return [
+      el('p', { class: 'vv-sub', text: 'Welke ruimten waren verwarmd' }),
+      el('p', { class: 'vf-hint', text: `Een koude ruimte verliest minder, maar krijgt warmte van de ruimten ernaast. Grijs is de temperatuur die Veonin daar verwacht op een gewone winterdag van ${WINTER_DAY_C} °C buiten; dat is een schatting. Heb je hem gemeten, vul hem dan in.` }),
+      el('table', { class: 'vv-table vf-table vu-rooms' }, [el('tbody', {}, rows)]),
+    ];
   }
 
   function draw() {
@@ -101,6 +127,7 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
           ? numberField(usage, 'efficiency', { label: 'Gemiddeld rendement (SCOP)', unit: '', onChange: typed, hint: 'Geleverde warmte gedeeld door stroom, over dezelfde periode. Toont je warmtepomp de geleverde warmte, kies die dan hierboven; dat is nauwkeuriger.' })
           : usage.carrier === 'heat' ? null
             : numberField(percent, 'efficiency', { label: 'Rendement van de ketel', unit: '%', placeholder: showNumber(carrier.efficiency * 100), onChange: typed, hint: 'Op bovenwaarde. Leeg rekent met 90 %, gewoon voor een HR-ketel.' }),
+        ...roomFields(typed),
       ].filter(Boolean) : []),
       ...(carrier ? [answer] : []),
     ]));

@@ -1,4 +1,4 @@
-/* Veonin — js/floor-plan.js — v0.40.0
+/* Veonin — js/floor-plan.js — v0.129.0
  * Rooms as rectangles on a grid, and the walls that follow from them.
  *
  * WHAT THIS REMOVES
@@ -37,6 +37,9 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 export const TOLERANCE = 0.001;
 
 const eq = (a, b) => Math.abs(a - b) <= TOLERANCE;
+
+/** No wall is thicker, so a shorter bit of side between two rooms is one, m. */
+export const WALL_END = 0.5;
 
 /** The four sides, named as they read on a drawing. */
 export const SIDE = Object.freeze({ NORTH: 'north', EAST: 'east', SOUTH: 'south', WEST: 'west' });
@@ -114,8 +117,12 @@ function remaining(from, to, covered) {
  * each naming the other, and carries the same `shared` key in both — so a
  * caller that wants each party wall once can group by that key, and one that
  * wants a room's own envelope can read the room's own list.
+ *
+ * `gap` is how far two facing sides may lie apart and still be one wall. Rooms
+ * measured on the inside never touch: the wall itself is between them. Without
+ * it each of those walls would read as two facades.
  */
-export function wallSegments(rooms) {
+export function wallSegments(rooms, { gap = 0 } = {}) {
   const findings = validate(rooms);
   if (findings.length) return { findings, rooms: null };
 
@@ -142,7 +149,9 @@ export function wallSegments(rooms) {
       for (const other of rooms) {
         if (other.id === room.id) continue;
         const theirs = sideOf(other, OPPOSITE[side]);
-        if (!eq(line.at, theirs.at)) continue;        // not on the same line
+        // How far away it lies, going out from this side; negative is behind it.
+        const away = side === SIDE.NORTH || side === SIDE.WEST ? line.at - theirs.at : theirs.at - line.at;
+        if (away < -TOLERANCE || away > gap + TOLERANCE) continue;
         const from = Math.max(line.from, theirs.from);
         const to = Math.min(line.to, theirs.to);
         if (to - from <= TOLERANCE) continue;          // meeting at a corner only
@@ -151,12 +160,16 @@ export function wallSegments(rooms) {
           from,
           to,
           length: to - from,
+          away,
           // The same key in both rooms, so a party wall can be counted once.
           shared: [room.id, other.id].sort().join('|') + `@${side === SIDE.NORTH || side === SIDE.SOUTH ? 'y' : 'x'}${line.at.toFixed(3)}:${from.toFixed(3)}-${to.toFixed(3)}`,
         });
       }
 
       const exterior = remaining(line.from, line.to, shared.map((s) => [s.from, s.to]))
+        // Between two rooms behind a wall there is the end of the wall that
+        // parts them, and that is no facade.
+        .filter(([from, to]) => gap === 0 || !shared.length || to - from > Math.min(gap, WALL_END))
         .map(([from, to]) => ({ with: null, from, to, length: to - from }));
 
       byRoom.get(room.id).sides[side] = {

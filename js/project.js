@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.127.0
+/* Veonin — js/project.js — v0.129.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -635,7 +635,8 @@ export function planAreaOf(room) {
   const w = room?.planWidth;
   const l = room?.planLength;
   if (w == null || l == null || !(w > 0) || !(l > 0)) return null;
-  return w * l;
+  // A room that is not a rectangle is several of them.
+  return (room.planParts ?? []).reduce((s, p) => (p.width > 0 && p.length > 0 ? s + p.width * p.length : s), w * l);
 }
 
 /**
@@ -692,6 +693,8 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     planY: null,
     planWidth: null,
     planLength: null,
+    /** Further rectangles of a room that is not one: { x, y, width, length }. */
+    planParts: [],
     /**
      * The hand path for a room with no plan rectangle: one line per roof
      * surface, each with the run across the floor and the length along the

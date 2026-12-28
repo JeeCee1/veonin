@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.127.0
+/* Veonin — js/derived-geometry.js — v0.129.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -24,7 +24,6 @@ import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from '
 import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
 import { derivePlanEnvelope } from './plan-envelope.js';
 import { DERIVABLE_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
-import { storeyInterface } from './storeys.js';
 import { footprintOfSpace } from './unheated.js';
 import { basementWallU, equivalentThickness, groundSlabForStorey, RSE, RSI_FLOOR, SOIL } from './ground.js';
 
@@ -50,6 +49,90 @@ export function planRoomOf(r) {
 }
 
 /**
+ * Rooms are drawn on their insides; this much may lie between two of them, m.
+ * More than a wall, because a cupboard or a shaft nobody drew is no outdoors.
+ */
+export const WALL_GAP = 0.8;
+
+/**
+ * Every rectangle of a room, or null while its first is open. A room that is
+ * not a rectangle has more than one, and each carries the room's id with a
+ * number behind it; roomOfPart finds the room again.
+ */
+export function planRectsOf(r) {
+  const first = planRoomOf(r);
+  if (!first) return null;
+  const more = (r.planParts ?? []).filter((p) => p.x != null && p.y != null && p.width > 0 && p.length > 0);
+  return [first, ...more.map((p, i) => ({ id: `${r.id}§${i + 1}`, name: first.name, x: p.x, y: p.y, width: p.width, height: p.length }))];
+}
+export const roomOfPart = (id) => String(id).split('§')[0];
+
+/** The rectangles with the walls between them closed, to lay storeys on each other. */
+function closeWalls(rects) {
+  const across = (a, b, p, w) => Math.min(a[p] + a[w], b[p] + b[w]) - Math.max(a[p], b[p]) > 0.001;
+  return rects.map((r) => {
+    const out = { ...r };
+    const near = (list) => Math.min(...list.filter((d) => d > 0.001 && d <= WALL_GAP));
+    const others = rects.filter((o) => o !== r);
+    const [beside, behind] = [others.filter((o) => across(r, o, 'y', 'height')), others.filter((o) => across(r, o, 'x', 'width'))];
+    const grow = { left: near(beside.map((o) => r.x - o.x - o.width)), right: near(beside.map((o) => o.x - r.x - r.width)),
+      front: near(behind.map((o) => r.y - o.y - o.height)), back: near(behind.map((o) => o.y - r.y - r.height)) };
+    for (const k of Object.keys(grow)) grow[k] = Number.isFinite(grow[k]) ? grow[k] / 2 : 0;
+    out.x -= grow.left; out.width += grow.left + grow.right;
+    out.y -= grow.front; out.height += grow.front + grow.back;
+    return out;
+  });
+}
+
+/** Area of `rect` that a set of rectangles covers, each spot once. */
+function coveredArea(rect, others) {
+  const inside = others.map((o) => [Math.max(o.x, rect.x), Math.max(o.y, rect.y), Math.min(o.x + o.width, rect.x + rect.width), Math.min(o.y + o.height, rect.y + rect.height)])
+    .filter(([a, b, c, d]) => c > a && d > b);
+  const xs = [...new Set(inside.flatMap(([a, , c]) => [a, c]))].sort((p, q) => p - q);
+  let sum = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const strips = inside.filter(([a, , c]) => a < xs[i] && c > xs[i - 1]).map(([, b, , d]) => [b, d]).sort((p, q) => p[0] - q[0]);
+    let end = -Infinity;
+    for (const [b, d] of strips) { sum += (xs[i] - xs[i - 1]) * Math.max(0, d - Math.max(b, end)); end = Math.max(end, d); }
+  }
+  return sum;
+}
+
+/**
+ * Two storeys laid on each other, per ROOM: what lies above and below, and how
+ * much has nothing there. A wall upstairs is not a hole in the ceiling, and
+ * what little is left where walls cross is not one either.
+ */
+export function storeysBetween(lower, upper) {
+  const side = (mine, theirs) => {
+    const closed = closeWalls(theirs);
+    const walls = closed.some((c, i) => c.width !== theirs[i].width || c.height !== theirs[i].height);
+    const out = new Map();
+    for (const m of mine) {
+      const id = roomOfPart(m.id);
+      const got = out.get(id) ?? { room: id, area: 0, covered: 0, by: new Map() };
+      out.set(id, got);
+      got.area += m.width * m.height;
+      got.covered += coveredArea(m, closed);
+      closed.forEach((c) => {
+        const a = coveredArea(m, [c]);
+        if (a > 0.001) { const o = roomOfPart(c.id); got.by.set(o, { room: o, name: c.name, area: (got.by.get(o)?.area ?? 0) + a }); }
+      });
+    }
+    return [...out.values()].map((g) => {
+      const open = g.area - g.covered;
+      const total = [...g.by.values()].reduce((s, o) => s + o.area, 0);
+      return { room: g.room, area: g.area, open: open > (walls ? 0.3 : 0.001) ? open : 0,
+        parts: [...g.by.values()].map((o) => ({ ...o, area: total > 0 ? o.area * g.covered / total : 0 })).filter((o) => o.area > 0.05) };
+    });
+  };
+  return {
+    ceilings: side(lower, upper).map((c) => ({ room: c.room, area: c.area, uncovered: c.open, over: c.parts })),
+    floors: side(upper, lower).map((f) => ({ room: f.room, area: f.area, overhang: f.open, under: f.parts })),
+  };
+}
+
+/**
  * How much of a storey has no storey above it.
  *
  * The top one is wholly exposed. Below it the answer is in the plans, but only
@@ -60,14 +143,13 @@ export function roofExposure(project, storey) {
   const storeys = project.storeys ?? [];
   const at = storeys.indexOf(storey);
   if (at === storeys.length - 1) return { state: 'top' };
-  const drawn = [storey, storeys[at + 1]].map((s) => roomsOn(project, s).map(planRoomOf));
+  const drawn = [storey, storeys[at + 1]].map((s) => roomsOn(project, s).map(planRectsOf));
   if (drawn.some((list) => !list.length || list.some((r) => r == null))) return { state: 'unknown' };
-  const between = storeyInterface(drawn[0], drawn[1]);
-  if (between.ceilings == null) return { state: 'unknown' };
+  const between = storeysBetween(drawn[0].flat(), drawn[1].flat());
   const open = between.ceilings.reduce((sum, c) => sum + c.uncovered, 0);
   return {
     state: open > 0.05 ? 'partly' : 'covered', open, above: storeys[at + 1].name ?? storeys[at + 1].id,
-    byRoom: new Map(between.ceilings.map((c, i) => [drawn[0][i].id, c.uncovered])),
+    byRoom: new Map(between.ceilings.map((c) => [c.room, c.uncovered])),
   };
 }
 
@@ -81,7 +163,7 @@ export function storeyRoofOf(project, s) {
     ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,
     rafterLength: s.roofRafterLength, collarHeight: s.roofCollarHeight,
   });
-  const plan = roomsOn(project, s).map(planRoomOf).filter(Boolean);
+  const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
   const divided = resolved.roof != null && plan.length ? storeyRoofTotal(plan, resolved.roof) : null;
   return { resolved, plan, divided };
 }
@@ -102,11 +184,12 @@ export function roofAreas(project) {
       // is unknown nothing is derived: a typed surface can then still stand.
       const exposure = roofExposure(project, s);
       if (exposure.state === 'unknown') continue;
-      for (const r of plan) out.set(r.id, exposure.byRoom?.get(r.id) ?? r.width * r.height);
+      for (const r of roomsOn(project, s)) if (planRoomOf(r)) out.set(r.id, exposure.byRoom?.get(r.id) ?? planAreaOf(r));
       continue;
     }
-    const area = new Map((divided?.perRoom ?? []).map((r) => [r.room, r.pieces.reduce((sum, p) => sum + p.area, 0)]));
-    for (const r of plan) out.set(r.id, area.get(r.id) ?? null);
+    const area = new Map();
+    for (const r of divided?.perRoom ?? []) area.set(roomOfPart(r.room), (area.get(roomOfPart(r.room)) ?? 0) + r.pieces.reduce((sum, p) => sum + p.area, 0));
+    for (const r of plan) out.set(roomOfPart(r.id), area.get(roomOfPart(r.id)) ?? null);
   }
   // An unheated space that is not drawn: the ceilings below it are its plan.
   for (const space of project.unheatedSpaces ?? []) {

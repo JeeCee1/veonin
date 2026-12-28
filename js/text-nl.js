@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.128.0
+// Veonin — js/text-nl.js — v0.129.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -809,6 +809,10 @@ const T = {
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
+
+  // recognising a floor plan
+  'recog.noRooms': () => 'op deze tekening zijn geen gesloten ruimten gevonden. Veonin zoekt naar dikke, donkere muren. Een lichte of scheve foto, of een tekening met heel dunne muren, lukt vaak niet; probeer een scan of een schermafdruk',
+  'recog.unreadable': () => 'dit bestand kon niet worden gelezen. Een PDF heeft de eerste keer internet nodig; anders kun je er een schermafdruk van maken en die kiezen',
 
   // the pipe network
   'net.roomsWithoutGroup': (p) => `${p.count === 1 ? 'deze ruimte wordt' : 'deze ruimten worden'} door geen enkele groep verwarmd: ${p.rooms}`,

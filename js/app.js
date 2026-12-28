@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.126.0
+/* Veonin — js/app.js — v0.129.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -32,6 +32,7 @@ import { mountDesignView } from './design-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
+import { mountPlanImport } from './plan-import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
@@ -228,10 +229,18 @@ function tabs() {
     {
       id: 'importeren',
       label: 'Importeren',
-      render: (panel) => mountImportView(panel, {
-        country: project.country,
-        onAdopt: (next) => { setProject(next); if (shell) shell.select('ruimten'); },
-      }),
+      render: (panel) => {
+        const [plan, printout] = [document.createElement('div'), document.createElement('div')];
+        panel.replaceChildren(plan, printout);
+        // A plan adds to the open project; a printout replaces it.
+        mountPlanImport(project, plan, {
+          onAdded: () => { applyConstructions(project); changed(); if (shell) { shell.refresh('ruimten'); shell.select('ruimten'); } },
+        });
+        mountImportView(printout, {
+          country: project.country,
+          onAdopt: (next) => { setProject(next); if (shell) shell.select('ruimten'); },
+        });
+      },
     },
     // Last, because it is reference rather than work: every table and
     // constant the app calculates with, and what it does not have.

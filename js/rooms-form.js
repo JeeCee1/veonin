@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.126.0
+/* Veonin — js/rooms-form.js — v0.129.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -578,7 +578,7 @@ function planTable(project, storey) {
     const height = effectiveHeight(project, r);
     return el('tr', {}, [
       el('td', { class: 'vv-rowhead' }, [r.name ?? r.id, isUnheated(project, r) ? el('div', { class: 'vf-used', text: 'onverwarmd' }) : null].filter(Boolean)),
-      ...[r.planX, r.planY, r.planWidth, r.planLength].map((x) => el('td', { class: 'vf-used', text: m(x) })),
+      ...[r.planX, r.planY, r.planWidth, r.planLength].map((x, i) => el('td', { class: 'vf-used', text: i === 3 && r.planParts?.length ? `${m(x)} + ${r.planParts.length}` : m(x) })),
       el('td', { class: 'vf-used', text: area != null ? m(area) : (r.area != null ? `${m(r.area)} getypt` : '—') }),
       el('td', { class: 'vf-used', text: roofCell(r) }),
       el('td', { class: 'vf-used', text: m(height) }),
@@ -615,9 +615,23 @@ function planFields(project, room, replaced, redraw) {
     cell('planY', 'y', 'Afstand van het vaste punt tot de ruimte, naar achteren.'),
     cell('planWidth', 'Breedte'),
     cell('planLength', 'Lengte'),
+    ...(room.planParts ?? []).flatMap((part, i) => {
+      const more = (key, label) => numberField(part, key, { label, unit: 'm', needed: part[key] == null, onChange: () => redraw({ keepFocus: true }) });
+      return [
+        el('p', { class: 'vv-sub', text: `Deel ${i + 2}` }),
+        more('x', 'x'), more('y', 'y'), more('width', 'Breedte'), more('length', 'Lengte'),
+        button(`Deel ${i + 2} verwijderen`, () => { room.planParts.splice(i, 1); redraw(); }),
+      ];
+    }),
     area != null
-      ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m², breedte maal lengte.` })
+      ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m²${room.planParts?.length ? `, ${room.planParts.length + 1} delen samen` : ', breedte maal lengte'}.` })
       : null,
+    area != null ? button('Deel toevoegen', () => {
+      room.planParts = room.planParts ?? [];
+      room.planParts.push({ x: null, y: null, width: null, length: null });
+      redraw();
+    }) : null,
+    area != null && !room.planParts?.length ? el('p', { class: 'vf-hint', text: 'Voor een ruimte die geen rechthoek is, zoals een L-vorm. Meet binnenwerks: tot 80 cm tussen twee ruimten ziet Veonin als muur of kast, niet als buiten.' }) : null,
     // Said for as long as the tab is open: it was somebody's measurement.
     area != null && was != null
       ? el('p', { class: 'vf-hint vf-warn', text: `Het vloeroppervlak stond op ${showNumber(was)} m² en volgt nu uit de plattegrond. De maten winnen van het getypte getal, want zij zijn het oppervlak.` })

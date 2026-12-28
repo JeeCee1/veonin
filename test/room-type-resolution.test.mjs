@@ -56,9 +56,16 @@ console.log('\nwhat the rule needs is asked for, never guessed');
   const noArea = resolveRoomType('kitchen', {});
   check('a kitchen with no area resolves to nothing', noArea.type === null);
   check('and says what it needs', has(noArea, 'roomtype.kitchenNeedsArea'));
+  /**
+   * The bathroom USED to refuse here too, and that was wrong twice over:
+   * nothing in the app ever asked for the opening, so the type stayed null
+   * for ever; and when the question was added it turned out to change no
+   * figure in any table held here. See bath-split-immaterial.test.mjs, which
+   * fails the day that stops being true.
+   */
   const noWindow = resolveRoomType('bath', {});
-  check('a bathroom with no answer about its opening resolves to nothing', noWindow.type === null);
-  check('and says so', has(noWindow, 'roomtype.bathNeedsWindow'));
+  check('a bathroom resolves without being asked about its opening', noWindow.type != null);
+  check('and says the split is immaterial', has(noWindow, 'roomtype.bathSplitImmaterial'));
   check('no type at all is refused', has(resolveRoomType(null, {}), 'need.roomType'));
 }
 

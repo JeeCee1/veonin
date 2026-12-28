@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.119.0
+/* Veonin — js/project.js — v0.122.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -922,6 +922,32 @@ export function planAreaOf(room) {
   return w * l;
 }
 
+/**
+ * Is this room internal -- no surface facing outdoors at all?
+ *
+ * Derived from the envelope rather than asked, because the envelope already
+ * says it: a room with no element at ADJACENCY.OUTDOOR cannot have a window,
+ * a vent, or an exposed perimeter. Three things lean on that answer -- the
+ * exposed perimeter the ground term needs, the plan sanity check, and the
+ * height correction -- so it is worth deriving once instead of three times.
+ *
+ * The catch is a half-entered envelope: before the first exterior element is
+ * in, EVERY room looks internal. So an empty envelope returns unknown rather
+ * than true, and the user can state the answer when the drawing is not there
+ * to give it. A stated value always wins: `room.internal` is true, false, or
+ * null for "derive it".
+ */
+const ADJACENCY_OUTDOOR = 'outdoor';
+
+export function roomIsInternal(room) {
+  if (room?.internal === true) return { internal: true, source: 'stated' };
+  if (room?.internal === false) return { internal: false, source: 'stated' };
+  const envelope = room?.envelope ?? [];
+  if (envelope.length === 0) return { internal: null, source: 'unknown' };
+  const outward = envelope.some((e) => e.adjacency === ADJACENCY_OUTDOOR);
+  return { internal: !outward, source: 'derived' };
+}
+
 /** The storey a room sits on, or null. */
 export function storeyOf(project, room) {
   if (room?.storeyId == null) return null;
@@ -953,6 +979,12 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
   return {
     id: id ?? null,
     storeyId: storeyId ?? null,
+    /**
+     * Stated inpandig: true, false, or null to derive it from the envelope.
+     * See roomIsInternal — the derivation is right whenever the envelope is
+     * complete, and this is how you say so while it is not.
+     */
+    internal: null,
     /**
      * Where this room sits on its storey's plan, in metres: x and y for the
      * corner, then breedte and lengte. Four numbers, not a drawing --
@@ -1125,7 +1157,28 @@ export function resolveRoomType(userType, room = {}) {
   if (userType === USER_ROOM_TYPE.bath) {
     const hasVent = room.ventilation?.hasExteriorVent ?? null;
     if (hasVent == null) {
-      return { type: null, findings: [{ code: 'roomtype.bathNeedsWindow', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+      /**
+       * THE SPLIT THAT CHANGES NOTHING
+       *
+       * This used to refuse until the exterior opening was answered, and
+       * nothing in the app ever asked -- so picking Badkamer left the type
+       * null for ever. Worse, when the question was finally added it turned
+       * out to buy nothing: every table Veonin holds gives both branches the
+       * same value. N_MIN 1,5 against 1,5, the Dutch capacity 14 dm3/s
+       * against 14, and 22 C against 22 in the Netherlands and 24 against 24
+       * in Germany. The Bbl agrees in spirit: a bathroom's air has to be
+       * extracted directly outdoors whether or not there is a window, so a
+       * window does not change what the room needs.
+       *
+       * So an unanswered question resolves instead of blocking, and says so.
+       * The branch taken is arbitrary PRECISELY BECAUSE the tables agree, and
+       * bath-split-immaterial.test.mjs fails the day any of those four pairs
+       * stops agreeing -- at which point this has to start asking again.
+       */
+      return {
+        type: 'bathNoWindow',
+        findings: [{ code: 'roomtype.bathSplitImmaterial', severity: SEVERITY.INFORMATIONAL, params: {} }],
+      };
     }
     return {
       type: hasVent ? 'bathWithWindow' : 'bathNoWindow',

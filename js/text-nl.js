@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.120.0
+// Veonin — js/text-nl.js — v0.122.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1030,8 +1030,8 @@ const T = {
     `een keuken valt onder of boven ${nf(p.limit)} m\u00b2 en dat bepaalt het ventilatieminimum. Vul het vloeroppervlak in, dan volgt het daaruit`,
   'roomtype.kitchenResolved': (p) =>
     `${nf(p.area)} m\u00b2 is ${p.large ? 'vanaf' : 'onder'} ${nf(p.limit)} m\u00b2.`,
-  'roomtype.bathNeedsWindow': () =>
-    'een badkamer met en zonder buitenluchtopening valt onder een andere eis. Geef hieronder op of de ruimte er een heeft',
+  'roomtype.bathSplitImmaterial': () =>
+    'telt als badkamer. Of er een buitenluchtopening is, is niet gevraagd \u2014 het maakt in geen enkele tabel die Veonin bezit verschil: hetzelfde hygi\u00ebnisch minimum van 1,5 1/h, dezelfde 14 dm\u00b3/s Nederlandse capaciteit, en dezelfde norm-binnentemperatuur (22 \u00b0C in Nederland, 24 \u00b0C in Duitsland). Ook het Bbl vraagt afvoer rechtstreeks naar buiten, met of zonder raam. Gaan die waarden ooit uiteen, dan faalt de bewakingstest en wordt de vraag weer gesteld',
   'roomtype.bathResolved': (p) => `${p.hasVent ? 'Met' : 'Zonder'} buitenluchtopening.`,
 
   // ventilation, which is a national rule and not the same quantity twice

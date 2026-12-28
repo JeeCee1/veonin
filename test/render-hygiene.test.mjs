@@ -22,16 +22,36 @@ const dom = new JSDOM('<!doctype html><body></body>');
 global.document = dom.window.document;
 global.window = dom.window;
 
-const { createProject, createRoom, createGroup, COUNTRY } = await import('../js/project.js');
+const { createProject, createRoom, createGroup, createStorey, createConstruction, COUNTRY } = await import('../js/project.js');
 const { mountProjectForm } = await import('../js/project-form.js');
 const { mountRoomsForm } = await import('../js/rooms-form.js');
 const { mountGroupsForm } = await import('../js/groups-form.js');
 const { mountProjectBar } = await import('../js/project-bar.js');
 const { mountDataView } = await import('../js/data-view.js');
 
+/**
+ * WITH storeys, constructions and a ground slab, because an empty project
+ * is the one shape that never finds anything.
+ *
+ * floorLevelText was declared inside mountRoomsForm while storeysPanel,
+ * which calls it, sits at module scope. The Ruimten tab threw for every
+ * project that had a single storey — and every test here mounted a
+ * project that had none, so it rendered cleanly and said so.
+ */
 const project = () => {
   const p = createProject({ name: 'T', country: COUNTRY.NL });
-  p.rooms.push(createRoom({ id: 'r1', name: 'Woonkamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 }));
+  p.storeys.push(createStorey({ id: '00', name: 'Bouwlaag 00', height: 2.6 }));
+  p.storeys.push(createStorey({ id: '01', name: 'Bouwlaag 01', height: 2.4 }));
+  const con = createConstruction({ id: 'Boden-0.2', name: 'Boden an Erdreich', u: 0.2 });
+  con.floorR = 0.2; con.wallThicknessM = 0.3;
+  p.constructions.push(con);
+  const r = createRoom({ id: 'r1', name: 'Woonkamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
+  r.storeyId = '00';
+  r.envelope = [
+    { name: 'Außenwand', kind: 'wall', area: 26, u: 0.4, adjacency: 'outdoor' },
+    { name: 'Boden an Erdreich', kind: 'floor', ground: true, construction: 'Boden-0.2', area: 20, u: null, adjacency: null },
+  ];
+  p.rooms.push(r);
   p.groups.push(createGroup({ id: 'g1', name: 'Groep 1', rooms: ['r1'] }));
   return p;
 };

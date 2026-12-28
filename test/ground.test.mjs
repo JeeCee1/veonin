@@ -170,8 +170,22 @@ console.log('\nthe exposed perimeter comes from the envelope, not from a buildin
   const u = slabOnGroundU({ areaM2: 60, exposedPerimeterM: r.perimeterM, wallThicknessM: 0.3, floorR: 0.15 });
   check('which yields the terraced figure', near(u.u, 0.427, 5e-4), u.u.toFixed(3));
 
-  const noHeight = exposedPerimeterFromEnvelope({ rooms: [{ id: '1', name: 'A', envelope: [] }] });
-  check('a room without a height is named', has(noHeight, 'ground.roomWithoutHeight'));
+  /**
+   * A room without a height used to be skipped while the others were
+   * still counted, so the perimeter came back short — and a short
+   * perimeter gives a larger B' and a flatteringly low U. The number
+   * looked finished and was optimistic.
+   */
+  const noHeight = exposedPerimeterFromEnvelope({
+    rooms: [
+      { id: '1', name: 'Met hoogte', height: 2.6, envelope: [{ name: 'W', kind: 'wall', area: 26, adjacency: 'outdoor' }] },
+      { id: '2', name: 'Zonder hoogte', envelope: [{ name: 'W', kind: 'wall', area: 26, adjacency: 'outdoor' }] },
+    ],
+  });
+  check('a storey with a heightless room gives no perimeter at all',
+    noHeight.perimeterM == null, String(noHeight.perimeterM));
+  check('...and names the room, so one storey height clears it',
+    has(noHeight, 'ground.perimeterIncomplete'));
   check('no outdoor walls is a refusal',
     has(exposedPerimeterFromEnvelope({ rooms: [{ id: '1', name: 'A', height: 2.6, envelope: [] }] }), 'ground.noOutdoorWalls'));
   check('an empty storey is a refusal',

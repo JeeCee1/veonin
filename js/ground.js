@@ -1,5 +1,5 @@
 /**
- * Veonin — js/ground.js — v0.81.0
+ * Veonin — js/ground.js — v0.102.0
  *
  * Heat loss to the ground, which Veonin used to refuse outright.
  *
@@ -336,12 +336,26 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
   let perimeterM = 0;
   let counted = 0;
   const unknownKind = [];
+  const noHeight = [];
   const heightsSeen = new Set();
 
   for (const room of rooms) {
     const height = effectiveHeight(project, room);
     if (height == null || !(height > 0)) {
-      findings.push({ code: 'ground.roomWithoutHeight', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } });
+      /**
+       * NOT skipped-and-carry-on, which is what this used to do.
+       *
+       * A room without a height contributes no facade, so the perimeter
+       * came back SHORTER than the building — and a short perimeter means
+       * a larger B' and a floor that looks better than it is. The number
+       * looked complete and was optimistic, which is worse than no number.
+       *
+       * Refusing outright would be the easy answer and is not much better.
+       * So the room is recorded by name and the caller is told which ones
+       * to fill in: a storey height clears all of them at once, which is
+       * one field, not one per room.
+       */
+      noHeight.push(room.name ?? room.id);
       continue;
     }
     heightsSeen.add(height);
@@ -369,6 +383,16 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
     }
   }
 
+  if (noHeight.length) {
+    return {
+      perimeterM: null,
+      findings: findings.concat([{
+        code: 'ground.perimeterIncomplete',
+        severity: SEVERITY.NOT_PERMITTED,
+        params: { count: noHeight.length, rooms: noHeight.join(', '), storeyId },
+      }]),
+    };
+  }
   if (unknownKind.length) {
     findings.push({
       code: 'ground.elementsWithoutKind',

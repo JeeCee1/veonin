@@ -27,6 +27,7 @@ import {
   resolveRoomType, userTypeOf, storeyOf,
 } from './project.js';
 import { COVERING_R } from './floor-heating.js';
+import { groundSlabForStorey, SOIL } from './ground.js';
 
 /** The same list the group form offers, minus its own-build-up option. */
 const STOREY_COVERING_OPTIONS = [
@@ -39,7 +40,7 @@ const STOREY_COVERING_OPTIONS = [
   { value: 'thickCarpet', label: 'Dik tapijt' },
 ];
 import { ADJACENCY } from './heatload.js';
-import { PROVENANCE } from './valves.js';
+import { PROVENANCE, SEVERITY } from './valves.js';
 import { startingConstructions } from './era-defaults.js';
 import { erasForYear, fabricLabel } from './era-from-year.js';
 import { t } from './text-nl.js';
@@ -145,6 +146,57 @@ function button(label, onClick, { kind = '' } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * The ground floor's U, worked out instead of asked for seven times.
+ *
+ * A ground-contact element used to produce one blocking finding per room,
+ * each saying the same thing: this needs a floor area and an exposed
+ * perimeter. Both come out of what is already on the screen — the slab
+ * elements give the area, the outside walls over the storey height give
+ * the perimeter — so the offer replaces the complaint.
+ *
+ * Offered, never written, like every other table in this app. What still
+ * has to be typed is the floor's own build-up, because no printout gives
+ * it: once per construction rather than once per element.
+ */
+function groundOffers(project, redraw) {
+  const out = [];
+  for (const storey of project.storeys ?? []) {
+    const slabs = (project.rooms ?? [])
+      .filter((r) => r.storeyId === storey.id)
+      .flatMap((r) => (r.envelope ?? []).filter((e) => e.ground && e.kind === 'floor'));
+    if (!slabs.length) continue;
+
+    const codes = [...new Set(slabs.map((e) => e.construction).filter(Boolean))];
+    const con = (project.constructions ?? []).find((c) => codes.includes(c.id));
+    const res = groundSlabForStorey(project, storey.id, {
+      floorR: con?.floorR ?? null,
+      wallThicknessM: con?.wallThicknessM ?? null,
+      soilLambda: project.design?.soilLambda ?? SOIL.unknown,
+    });
+
+    out.push(el('p', { class: 'vf-hint', text: `${storey.name ?? storey.id}: ${slabs.length} vloerdelen op grond.` }));
+    for (const f of res.findings) {
+      out.push(el('p', {
+        class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED || f.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
+        text: t(f.code, f.params ?? {}),
+      }));
+    }
+    if (res.u == null) continue;
+    out.push(el('p', { class: 'vf-hint', text: `Voorstel: U = ${showNumber(Number(res.u.toFixed(3)))} W/m²K over ${showNumber(res.areaM2)} m² met een omtrek van ${showNumber(res.perimeterM)} m.` }));
+    for (const code of codes) {
+      const target = (project.constructions ?? []).find((c) => c.id === code);
+      if (!target || target.u === Number(res.u.toFixed(3))) continue;
+      out.push(button(`Neem U over in ${code}`, () => {
+        target.u = Number(res.u.toFixed(3));
+        target.provenance = PROVENANCE.COMPUTED;
+        redraw();
+      }));
+    }
+  }
+  return out;
+}
 
 function constructionRows(project, redraw) {
   return (project.constructions ?? []).map((c) => {
@@ -356,6 +408,21 @@ function periodStarter(project, redraw) {
  * sum of what is above it in this very table. Offering it as a field would
  * invite a second figure that disagrees with the first.
  */
+/**
+ * The floor level with the heights it was added up from.
+ *
+ * Module scope, not inside mountRoomsForm. It was declared in the mount's
+ * closure while storeysPanel — which calls it — lives out here, so the
+ * Ruimten tab threw as soon as a project had a single storey. An empty
+ * project mounts fine, which is why the render tests missed it.
+ */
+function floorLevelText(proj, storey, base) {
+  const below = (proj.storeys ?? []).slice(0, (proj.storeys ?? []).findIndex((x) => x.id === storey.id));
+  const m = `${showNumber(Number(base.toFixed(2)))} m`;
+  if (!below.length) return `${m} — maaiveld`;
+  return `${m} = ${below.map((b) => showNumber(b.height)).join(' + ')}`;
+}
+
 function storeysPanel(project, redraw) {
   const rows = (project.storeys ?? []).map((s, index) => {
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: s.name ?? '' });
@@ -443,6 +510,7 @@ function constructionsPanel(project, redraw) {
   return fieldset('Constructies', [
     el('p', { class: 'vf-hint', text: 'Eén keer invoeren, daarna per element bij naam noemen. Een U hier wijzigen verandert elk element dat deze code gebruikt. Een constructie die nog gebruikt wordt kan niet weg.' }),
     table,
+    ...groundOffers(project, redraw),
     el('div', { class: 'vf-rowbar' }, [
       button('Constructie toevoegen', () => {
         project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));
@@ -568,14 +636,6 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
    * or a dropdown is not typed into, so those still rebuild at once. The
    * argument is kept so the existing call sites compile, and ignored.
    */
-  /** The floor level with the heights it was added up from. */
-  function floorLevelText(proj, storey, base) {
-    const below = (proj.storeys ?? []).slice(0, (proj.storeys ?? []).findIndex((x) => x.id === storey.id));
-    const m = `${showNumber(Number(base.toFixed(2)))} m`;
-    if (!below.length) return `${m} — maaiveld`;
-    return `${m} = ${below.map((b) => showNumber(b.height)).join(' + ')}`;
-  }
-
   function redraw() {
     rebuildKeepingFocus(root, () => {
       applyConstructions(project);

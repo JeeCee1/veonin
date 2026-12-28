@@ -7,7 +7,8 @@
 import {
   SCHEMA, COUNTRY, VENTILATION_CONCEPT, BALANCING_METHOD, TOPOLOGY, N_MIN,
   createProject, createRoom, createGroup, roomVolume,
-  simplifiedVentilationAllowed, methodAllowedForGroup, missingInputs, canCompute, Q_ENV_50_LIMIT } from '../js/project.js';
+  simplifiedVentilationAllowed, methodAllowedForGroup, missingInputs, canCompute, Q_ENV_50_LIMIT,
+  planAreaOf } from '../js/project.js';
 import { PROVENANCE, SEVERITY } from '../js/valves.js';
 
 let pass = 0; const fails = [];
@@ -150,6 +151,19 @@ console.log('\nreadiness names every gap, per room and per group');
     !codes(m2).includes('need.roomVolume'));
   check('country is satisfied', !codes(m2).includes('need.country'));
   check('still not ready', canCompute(p).ready === false);
+}
+
+console.log('\nthe floor area follows from the plan rectangle, and only from breedte times lengte');
+{
+  check('breedte times lengte', planAreaOf({ planWidth: 4.8, planLength: 3.2 }) === 4.8 * 3.2);
+  check('x and y do not enter into it',
+    planAreaOf({ planX: 4, planY: 2, planWidth: 4.8, planLength: 3.2 }) === planAreaOf({ planWidth: 4.8, planLength: 3.2 }));
+  check('a missing side gives nothing rather than a half answer',
+    planAreaOf({ planWidth: 4.8 }) === null && planAreaOf({ planLength: 3.2 }) === null);
+  check('no rectangle at all gives nothing', planAreaOf({}) === null && planAreaOf(null) === null);
+  check('a zero or negative side is not a room',
+    planAreaOf({ planWidth: 0, planLength: 3 }) === null && planAreaOf({ planWidth: -4, planLength: 3 }) === null);
+  check('a typed area is not consulted', planAreaOf({ area: 99, planWidth: 2, planLength: 3 }) === 6);
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

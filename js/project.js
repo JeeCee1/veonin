@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.118.0
+/* Veonin — js/project.js — v0.119.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -904,6 +904,24 @@ export function storeyBase(project, storeyId) {
   return base;
 }
 
+/**
+ * A room's floor area from its plan rectangle, or null when it has none.
+ *
+ * WHY THIS REPLACES A TYPED AREA RATHER THAN CHECKING ONE
+ *
+ * Breedte times lengte IS the floor area. Keeping a typed area beside them
+ * makes two sources for one number, and nothing downstream can tell which of
+ * the two it is looking at. So where the rectangle exists the area follows
+ * from it, and where it does not the typed number stays the only source --
+ * the same rule floor-plan.js already applies to wall areas in its header.
+ */
+export function planAreaOf(room) {
+  const w = room?.planWidth;
+  const l = room?.planLength;
+  if (w == null || l == null || !(w > 0) || !(l > 0)) return null;
+  return w * l;
+}
+
 /** The storey a room sits on, or null. */
 export function storeyOf(project, room) {
   if (room?.storeyId == null) return null;
@@ -936,15 +954,17 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     id: id ?? null,
     storeyId: storeyId ?? null,
     /**
-     * Where this room sits on its storey's plan, in metres. Four numbers, not
-     * a drawing: floor-plan.js works in axis-aligned rectangles and says so
-     * in its own header. Filled in, the roof over the room follows from the
-     * storey's ridge and eaves instead of being measured room by room.
+     * Where this room sits on its storey's plan, in metres: x and y for the
+     * corner, then breedte and lengte. Four numbers, not a drawing --
+     * floor-plan.js works in axis-aligned rectangles and says so in its own
+     * header. Filled in, the roof over the room follows from the storey's
+     * ridge and eaves instead of being measured room by room, and the floor
+     * area stops being a typed number: see planAreaOf below.
      */
     planX: null,
     planY: null,
     planWidth: null,
-    planHeight: null,
+    planLength: null,
     /**
      * The hand path for a room with no plan rectangle: one line per roof
      * surface, each with the run across the floor and the length along the

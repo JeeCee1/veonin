@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.118.0
+/* Veonin — js/rooms-form.js — v0.119.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -23,6 +23,7 @@
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus } from './form.js';
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
+  planAreaOf,
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
   resolveRoomType, userTypeOf, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { COVERING_R } from './floor-heating.js';
@@ -469,6 +470,105 @@ function floorLevelText(proj, storey, base) {
  * overlap -- and the storey total and the sum over the rooms are then one
  * calculation rather than two that have to be reconciled.
  */
+/**
+ * THE PLAN, AS FOUR NUMBERS A ROOM
+ *
+ * x and y place the room's corner, breedte and lengte size it, and the floor
+ * area follows from the last two instead of being typed beside them. Two
+ * sources for one number is the thing this app does not do: where the
+ * rectangle exists it IS the area, and the typed field goes grey.
+ *
+ * A table rather than fields in the room panel, because these are compared
+ * across rooms -- a corner that does not line up with its neighbour is
+ * visible in a column and invisible in a form.
+ */
+function planPanel(project, redraw) {
+  const replaced = [];
+  const rows = (project.rooms ?? []).map((room) => {
+    const cell = (key, onDone = null) => {
+      const input = el('input', {
+        type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow',
+        value: showNumber(room[key]),
+      });
+      if (input.addEventListener) {
+        input.addEventListener('input', () => {
+          room[key] = parseNumber(input.value);
+          if (onDone) onDone();
+          redraw({ keepFocus: true });
+        });
+      }
+      return input;
+    };
+
+    /**
+     * The area follows the rectangle the moment both sides are there. Where a
+     * typed area is being replaced, that is said once under the table rather
+     * than done quietly: it was somebody's measurement.
+     */
+    const syncArea = () => {
+      const derivedArea = planAreaOf(room);
+      if (derivedArea == null) return;
+      if (room.area != null && Math.abs(room.area - derivedArea) > 0.05) {
+        replaced.push({ name: room.name ?? room.id, was: room.area, now: derivedArea });
+      }
+      room.area = Number(derivedArea.toFixed(2));
+    };
+    syncArea();
+
+    const heightInput = el('input', {
+      type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow',
+      value: showNumber(room.height), placeholder: 'verdieping',
+    });
+    if (heightInput.addEventListener) {
+      heightInput.addEventListener('input', () => {
+        room.height = parseNumber(heightInput.value);
+        redraw({ keepFocus: true });
+      });
+    }
+
+    const area = planAreaOf(room);
+    return el('tr', {}, [
+      el('td', { class: 'vv-rowhead', text: room.name ?? room.id }),
+      el('td', {}, [cell('planX')]),
+      el('td', {}, [cell('planY')]),
+      el('td', {}, [cell('planWidth', syncArea)]),
+      el('td', {}, [cell('planLength', syncArea)]),
+      el('td', {
+        class: 'vf-used',
+        text: area != null
+          ? `${showNumber(Number(area.toFixed(2)))}`
+          : (room.area != null ? `${showNumber(room.area)} getypt` : '—'),
+      }),
+      el('td', {}, [heightInput]),
+    ]);
+  });
+
+  const kids = [
+    el('p', { class: 'vf-hint', text: 'x en y zijn de hoek van de ruimte, breedte en lengte haar afmetingen, allemaal in hetzelfde stelsel als de nok en de goten hieronder. Het vloeroppervlak volgt uit breedte maal lengte en wordt dan niet meer getypt. Hoogte leeg betekent dat de verdiepingshoogte geldt.' }),
+    el('table', { class: 'vv-table vf-table' }, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { class: 'vv-rowhead', text: 'Ruimte' }),
+        el('th', { text: 'x m' }),
+        el('th', { text: 'y m' }),
+        el('th', { text: 'Breedte m' }),
+        el('th', { text: 'Lengte m' }),
+        el('th', { text: 'Oppervlak m²' }),
+        el('th', { text: 'Hoogte m' }),
+      ])]),
+      el('tbody', {}, rows.length ? rows : [
+        el('tr', {}, [el('td', { colspan: '7', class: 'vv-empty', text: 'Nog geen ruimten.' })]),
+      ]),
+    ]),
+  ];
+  for (const r of replaced) {
+    kids.push(el('p', {
+      class: 'vf-hint vf-warn',
+      text: `Het vloeroppervlak van „${r.name}" stond op ${showNumber(r.was)} m² en volgt nu uit de plattegrond: ${showNumber(Number(r.now.toFixed(2)))} m². De maten winnen van het getypte getal, want zij zijn het oppervlak.`,
+    }));
+  }
+  return fieldset('Plattegrond', kids);
+}
+
 function storeyRoofPanel(project, redraw) {
   const blocks = [];
   for (const s of project.storeys ?? []) {
@@ -516,9 +616,9 @@ function storeyRoofPanel(project, redraw) {
       }
       if (resolved.roof != null) {
         const plan = (project.rooms ?? [])
-          .filter((r) => r.storeyId === s.id && r.planWidth != null && r.planHeight != null
+          .filter((r) => r.storeyId === s.id && r.planWidth != null && r.planLength != null
             && r.planX != null && r.planY != null)
-          .map((r) => ({ id: r.id, name: r.name ?? r.id, x: r.planX, y: r.planY, width: r.planWidth, height: r.planHeight }));
+          .map((r) => ({ id: r.id, name: r.name ?? r.id, x: r.planX, y: r.planY, width: r.planWidth, height: r.planLength }));
         if (plan.length === 0) {
           kids.push(el('p', { class: 'vf-hint', text: 'Nog geen ruimte op deze verdieping heeft plattegrondmaten, dus er valt nog niets toe te delen. Zonder die maten vul je de dakvlakken per ruimte met de hand in.' }));
         } else {
@@ -1040,7 +1140,12 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           }),
           roomTypeNote(room),
           storeyField(project, room, redraw),
-          numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²', needed: needs.has(`room:${room.id}:area`), onChange: () => redraw({ keepFocus: true }) }),
+          numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²',
+            needed: needs.has(`room:${room.id}:area`),
+            // Grey once breedte and lengte supply it: the rectangle IS the area.
+            derived: planAreaOf(room) != null,
+            hint: planAreaOf(room) != null ? 'volgt uit breedte maal lengte op de plattegrond' : null,
+            onChange: () => redraw({ keepFocus: true }) }),
           /**
            * Shown with the storey's height standing in, marked derived, so
            * the field stays visibly empty and the storey remains the one
@@ -1085,6 +1190,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     root.replaceChildren(
       el('p', { class: 'vn-lead', text: 'Eerst de verdiepingen en constructies, dan per ruimte welke elementen eraan grenzen.' }),
       storeysPanel(project, redraw),
+      planPanel(project, redraw),
       storeyRoofPanel(project, redraw),
       constructionsPanel(project, redraw),
       header,

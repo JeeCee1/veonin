@@ -172,5 +172,31 @@ console.log('\nthe Dutch list is not the German one');
     ROOM_TEMPERATURE.DE.byRoomType.wc === 20, String(ROOM_TEMPERATURE.DE.byRoomType.wc));
 }
 
+console.log('\nevery type the dropdown offers can actually be resolved from fields the form asks for');
+{
+  /**
+   * The regression this exists for: resolveRoomType split Badkamer on
+   * hasExteriorVent, and NOTHING in the app ever asked for it. So picking
+   * Badkamer returned type null for ever and the "nodig" marker could not be
+   * cleared -- a dead end rather than a slow form. A type added later with a
+   * new dependency would do it again, so the check is on the dropdown's own
+   * contents rather than on a list written out by hand.
+   *
+   * The room below carries exactly what the form asks: an area and an answer
+   * to the exterior-opening question.
+   */
+  for (const [country, types] of Object.entries(ROOM_TYPES_BY_COUNTRY)) {
+    for (const userType of types) {
+      for (const vent of [true, false]) {
+        const room = createRoom({ id: 'r1', name: 'Proef', area: 12 });
+        room.ventilation.hasExteriorVent = vent;
+        const got = resolveRoomType(userType, room);
+        check(`${country} ${userType} resolves with vent=${vent}`,
+          got.type != null, got.findings.map((f) => f.code).join(', '));
+      }
+    }
+  }
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

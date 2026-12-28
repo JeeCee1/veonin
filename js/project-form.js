@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.109.0
+/* Veonin — js/project-form.js — v0.110.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -373,8 +373,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           body: 'Een opslag op de U-waarde van elk schil-element, als vereenvoudigde manier om koudebruggen mee te nemen: '
             + 'de aansluiting van kozijn op muur, de doorgaande betonvloer, de dakrand. Daar loopt warmte sneller naar buiten '
             + 'dan de U-waarde van het vlak alleen zegt.',
-          source: 'EN 12831-1, vereenvoudigde route voor koudebruggen',
-          range: 'Doorgaans 0,05 tot 0,15 W/m²K. Nul is geldig, maar alléén als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten.',
+          source: 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis',
+          range: 'Vier benoemde gevallen in Duitsland: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
+            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten \u2014 dat laatste is ook wat een DanBasic-afdruk lijkt te doen.',
           consequence: 'De toeslag werkt door op elk element tegelijk. Bij een goed geïsoleerde woning is dat relatief veel: '
             + 'bij U 0,28 is een toeslag van 0,10 al ruim een derde erbovenop. Te hoog kiezen maakt de hele woning zwaarder dan hij is, te laag maakt elke buitenmuur te licht.',
         },

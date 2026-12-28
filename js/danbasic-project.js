@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.109.0
+ * Veonin — js/danbasic-project.js — v0.110.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -264,10 +264,54 @@ export function transmissionCrossCheck(project, printedByName, { unheatedTemp = 
   }
   const meanAbs = rows.reduce((a, r) => a + Math.abs(r.deviation), 0) / rows.length;
   const worst = rows.reduce((a, r) => (Math.abs(r.deviation) > Math.abs(a) ? r.deviation : a), 0);
+
+  /**
+   * THE SUM, BESIDE THE PER-ROOM SCATTER, BECAUSE THEY SAY DIFFERENT THINGS
+   *
+   * Reporting only a per-room average invites one reading: the model is
+   * off by that much. On a real file it was not. The rooms scattered
+   * either way while the sum of all of them landed within half a percent
+   * of the sum printed -- the per-room errors cancelled.
+   *
+   * That is a different conclusion, and a more useful one: a sum that
+   * agrees while rooms disagree points at how loss is divided between
+   * rooms, not at the loss itself. One contributor was found and measured
+   * -- a single unheated temperature standing in for an attic, a cellar
+   * and an unheated room alike, worth about half a percentage point when
+   * ceilings are given their own figure -- and it did not account for the
+   * rest. So both numbers travel together and neither is called the
+   * verdict.
+   */
+  const printedSum = rows.reduce((a, r) => a + r.printed, 0);
+  const computedSum = rows.reduce((a, r) => a + r.computed, 0);
+  const totalDeviation = printedSum > 0 ? (computedSum - printedSum) / printedSum * 100 : null;
+
+  /**
+   * WHICH OF THE TWO READINGS THE NUMBERS ACTUALLY SUPPORT
+   *
+   * First attempt called it cancellation whenever the total came out
+   * below the per-room average. That is too generous: a total of -4,7 %
+   * against a per-room 5,6 % is a bias, not errors cancelling, and the
+   * sentence would have claimed the opposite.
+   *
+   * Cancellation has to mean two things at once -- the total is a small
+   * fraction of the per-room scatter AND small on its own terms. Between
+   * the two, nothing is claimed: both figures are reported and the reader
+   * draws the conclusion.
+   */
+  const CANCELS_FRACTION = 0.4;
+  const CANCELS_ABSOLUTE = 2.0;
+  const absTotal = totalDeviation == null ? null : Math.abs(totalDeviation);
+  const verdict = absTotal == null ? 'unknown'
+    : absTotal <= CANCELS_ABSOLUTE && absTotal <= CANCELS_FRACTION * meanAbs ? 'cancels'
+      : absTotal >= 0.8 * meanAbs ? 'systematic'
+        : 'mixed';
+
   return {
     compared: rows.length,
     skipped,
     meanAbs,
+    totalDeviation,
     findings: [{
       code: 'danbasic.transmissionCrossCheck',
       severity: SEVERITY.INFORMATIONAL,
@@ -276,6 +320,8 @@ export function transmissionCrossCheck(project, printedByName, { unheatedTemp = 
         skipped,
         meanAbs: Math.round(meanAbs * 10) / 10,
         worst: Math.round(worst * 10) / 10,
+        total: totalDeviation == null ? null : Math.round(totalDeviation * 10) / 10,
+        verdict,
         assumed: rows.some((r) => r.assumed),
         unheated: unheatedTemp,
       },

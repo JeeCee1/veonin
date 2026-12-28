@@ -1,4 +1,4 @@
-/* Veonin — js/design-temp.js — v0.102.0
+/* Veonin — js/design-temp.js — v0.110.0
  * A design outdoor temperature for a postcode, from open measurements.
  *
  * WHY THIS EXISTS
@@ -176,6 +176,22 @@ export function designTempForPostcode(postcode, country, data = cache, { window 
   return {
     temp: pick.t,
     alternative: pick.ts,
+    /**
+     * The annual mean over the SAME window and the same days.
+     *
+     * EN ISO 13370 references the steady-state part of ground heat flow
+     * to the annual mean, not to the design outdoor temperature -- the
+     * standard's own introduction adds that this steady flow is often a
+     * good approximation to the average over the heating season, so both
+     * descriptions name the same figure.
+     *
+     * Reported, not yet consumed: nothing in the heat load applies a
+     * ground term with f_g1 against it. Until that is wired in, this is
+     * here so the figure never has to be assumed. It is measured from the
+     * station, so when it does get used it carries the same provenance as
+     * the design temperature beside it.
+     */
+    annualMean: pick.m ?? null,
     window: chosen.key,
     windowLabel: chosen.label,
     other: station[windowKey === 'norm' ? 'current' : 'norm'] ?? null,

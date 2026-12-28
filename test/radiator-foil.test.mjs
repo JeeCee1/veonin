@@ -54,6 +54,10 @@ console.log('\nin a project');
   const [bare, foil] = both({ radiator: 40, room: 20, beyond: -7, u: 1.5 });
   check('0,6 m² of radiator', near(one.savedW, 0.6 * (bare.lost - foil.lost), 0.01), one.savedW);
   check('the water has to be a little warmer, not cooler', one.warmerK > 0 && one.warmerK < 2, one.warmerK);
+  // By hand: 1500 W at 75/65 is 454 W at 45/35. Without the warmer return the
+  // room would miss all that the wall no longer gives back.
+  const missed = 0.6 * (bare.radiated - foil.radiated) - one.savedW;
+  check('the warmer return makes good part of it, not all', one.lessW > 0.4 * missed && one.lessW < 0.85 * missed, `${one.lessW} of ${missed}`);
   g.emitter.backWall = 'k|in:east:b';
   check('next to a heated room it saves nothing', foilGain(p, g).savedW === 0);
   g.emitter.backWall = INSIDE;

@@ -762,7 +762,7 @@ const T = {
   'foil.smallGain': (p) =>
     `Winst van folie: maar ${nf(p.saved, 1)} W bij ${nf(p.outdoor)} \u00b0C buiten. De muur is met een U van ${nf(p.u, 2)} al goed ge\u00efsoleerd`,
   'foil.lessOutput': (p) =>
-    `Folie kaatst de straling terug naar de radiator, niet naar de kamer: het water koelt daardoor minder af. De radiator geeft per saldo ongeveer ${nf(p.watts, 0)} W minder af dan de kamer nodig heeft. Heeft hij ruimte over, dan merk je daar niets van. Is hij krap, dan moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
+    `De teruggekaatste warmte gaat terug in de radiator. Die wordt daar iets warmer van en haalt een deel zelf weer in. Bij dezelfde aanvoer blijft de kamer ongeveer ${nf(p.watts, 0)} W tekort. Heeft de radiator ruimte over, dan merk je daar niets van. Is hij krap, dan moet de aanvoer ongeveer ${nf(p.kelvin, 1)} \u00b0C hoger`,
   'booster.airflowScaledToDepth': (p) =>
     `type ${p.type} is ${nf(p.depth)} mm diep, dus er past een grotere ventilator onder dan onder een type ${p.reference}: ongeveer ${nf(p.airflow)} m\u00b3/h in plaats van het referentiedebiet`,
   'booster.needRadiatorHeight': () => 'de hoogte van de radiator',

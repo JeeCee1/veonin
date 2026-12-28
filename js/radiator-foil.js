@@ -8,9 +8,11 @@
  *   radiation in  +  air to wall  =  through the wall
  *   h_r·(T_rad − T_w)  +  h_c·(T_gap − T_w)  =  (T_w − T_beyond) / R
  *
- * That second effect is easily forgotten. At the same water temperature the
- * room gets a little less from a radiator with foil, so foil saves heat but
- * does not lower the water temperature. Insulating the wall does both.
+ * What is thrown back goes into the radiator, not into the room. Its water
+ * comes back warmer, which makes it give more again, but not all of it: with
+ * the same supply and flow a little is short. The heat is not lost, it stays in
+ * the water. So foil saves heat but does not lower the supply temperature.
+ * Insulating the wall does both.
  *
  * WHERE THE NUMBERS COME FROM. The emissivities are ordinary ones. How fast
  * the air in the gap takes heat from the wall, and how warm that air is, were
@@ -106,16 +108,33 @@ export function foilGain(project, group, spaces = new Map()) {
   const [bare, foil] = [behindRadiator(at), behindRadiator({ ...at, emissivity: EMISSIVITY.foil })];
   const area = emitter.heightMm * emitter.lengthMm / 1e6;
   const savedW = area * (bare.lost - foil.lost);
-  const lessW = area * (bare.radiated - foil.radiated) - savedW;
   const findings = [{
     code: savedW < 5 ? 'foil.smallGain' : 'foil.gain', severity: SEVERITY.INFORMATIONAL,
     params: { saved: savedW, before: area * bare.lost, after: area * foil.lost, outdoor, u: element.u },
   }];
-  const out = outputAt(emitter, { supply, ret, room: room.indoorTemp });
+  /*
+   * With foil the radiator gives `share` of what it gave at the same water.
+   * Flow stays, so what is not given comes back in a warmer return, and that
+   * warms the radiator. `short` is what remains missing after that.
+   */
+  const room_ = room.indoorTemp;
+  const full = outputAt(emitter, { supply, ret, room: room_ }).watts;
+  let lessW = null;
   let warmerK = null;
-  if (out.watts > 0 && lessW > 0 && lessW < out.watts / 2) {
-    warmerK = (radiator - room.indoorTemp) * ((1 - lessW / out.watts) ** (-1 / emitter.exponent) - 1);
-    findings.push({ code: 'foil.lessOutput', severity: SEVERITY.INFORMATIONAL, params: { watts: lessW, percent: 100 * lessW / out.watts, kelvin: warmerK } });
+  const kept = area * (bare.radiated - foil.radiated);
+  if (full > 0 && kept < full / 2) {
+    const share = 1 - kept / full;
+    const gives = (from) => {
+      let q = full;
+      for (let i = 0; i < 60; i++) q = (q + share * outputAt(emitter, { supply: from, ret: from - (supply - ret) * q / full, room: room_ }).watts) / 2;
+      return q;
+    };
+    const wanted = full - savedW;
+    lessW = wanted - gives(supply);
+    let [lo, hi] = [supply, supply + 20];
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (gives(mid) < wanted) lo = mid; else hi = mid; }
+    warmerK = lessW > 0 ? (lo + hi) / 2 - supply : 0;
+    if (lessW > 0.5) findings.push({ code: 'foil.lessOutput', severity: SEVERITY.INFORMATIONAL, params: { watts: lessW, kelvin: warmerK } });
   }
   return { savedW, lessW, warmerK, before: area * bare.lost, after: area * foil.lost, findings };
 }

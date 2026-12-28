@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.135.0
+/* Veonin — js/plan-import-view.js — v0.136.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -27,7 +27,9 @@ import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber }
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
 import { planInMetres, recognisePlan, scaleFrom } from './plan-recognise.js';
-import { applyCuts, labelsOf, proposeCuts, reach, scaleFromNumbers } from './plan-dimensions.js';
+import { labelsOf, proposeCuts, scaleFromNumbers } from './plan-dimensions.js';
+import { addCut, applyCuts, areaOf, dropCut, reach, sidesOf, tidy } from './plan-cuts.js';
+import { dragLines } from './drag-lines.js';
 import { openDrawing } from './plan-read.js';
 import { t } from './text-nl.js';
 
@@ -118,65 +120,14 @@ function kept(project) {
 /** The plan as it now stands: the recognised one with its lines. */
 function divided(work) {
   const { plan, labels, lines } = applyCuts(work.base, work.written, work.cuts);
+  // Only what a line cut through: there strips of a few centimetres are left.
+  const slack = 0.013 * Math.max(work.canvas.width, work.canvas.height);
+  for (const r of plan.rooms) if (lines.some((l) => l.room === r.id || `c${l.id}` === r.id)) { r.rects = tidy(r.rects, slack); r.size = areaOf(r.rects); }
   // A room keeps its number while lines move; a new one gets the next.
   if (!work.order.length) work.order = [...plan.rooms].sort((a, b) => b.size - a.size).map((r) => r.id);
   for (const r of plan.rooms) if (!work.order.includes(r.id)) work.order.push(r.id);
   plan.rooms.sort((a, b) => work.order.indexOf(a.id) - work.order.indexOf(b.id));
   return { plan, labels, lines };
-}
-
-const holdsAt = (q, axis, at) => (axis === 'x' ? at >= q.x && at <= q.x + q.width : at >= q.y && at <= q.y + q.height);
-
-/**
- * Lines to drag over the drawing. HTML rather than SVG: only there does a
- * phone leave the finger to us instead of scrolling the page.
- */
-function dragLines(picture, canvas, base, lines, { text, moved }) {
-  const wrap = el('div', { class: 'vp-draw' }, [picture]);
-  const all = base.rooms.flatMap((r) => r.rects);
-  for (const line of lines) {
-    const across = line.axis === 'x';
-    const [lo, hi] = reach(line.rects, line.axis);
-    const [from, to] = reach(line.rects.filter((q) => holdsAt(q, line.axis, line.at)), across ? 'y' : 'x');
-    const tag = el('span', { class: 'vp-line-tag' });
-    const node = el('div', { class: `vp-line ${across ? 'is-upright' : 'is-level'}`, role: 'slider', tabindex: '0', 'aria-label': `Splitslijn ${line.id}` }, [tag]);
-    const put = (at) => {
-      if (across) Object.assign(node.style, { left: `${100 * at / canvas.width}%`, top: `${100 * from / canvas.height}%`, height: `${100 * (to - from) / canvas.height}%` });
-      else Object.assign(node.style, { top: `${100 * at / canvas.height}%`, left: `${100 * from / canvas.width}%`, width: `${100 * (to - from) / canvas.width}%` });
-      tag.textContent = text(line, at);
-    };
-    put(line.at);
-    const least = 0.02 * Math.max(canvas.width, canvas.height);
-    // Corners of the walls are where a room usually ends.
-    const corners = [...new Set(all.flatMap((q) => (across ? [q.x, q.x + q.width] : [q.y, q.y + q.height])))];
-    let at = line.at;
-    const go = (raw, snap = true) => {
-      const near = corners.filter((c) => Math.abs(c - raw) < 0.012 * Math.max(canvas.width, canvas.height)).sort((a, b) => Math.abs(a - raw) - Math.abs(b - raw))[0];
-      at = Math.min(hi - least, Math.max(lo + least, snap && near != null ? near : raw));
-      put(at);
-    };
-    node.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      node.setPointerCapture(e.pointerId);
-      node.classList.add('is-held');
-      const area = picture.getBoundingClientRect();
-      const move = (m) => go(across ? (m.clientX - area.left) / area.width * canvas.width : (m.clientY - area.top) / area.height * canvas.height);
-      const end = () => { node.removeEventListener('pointermove', move); node.classList.remove('is-held'); if (at !== line.at) moved(line.id, at); };
-      node.addEventListener('pointermove', move);
-      node.addEventListener('pointerup', end, { once: true });
-      node.addEventListener('pointercancel', end, { once: true });
-    });
-    node.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-    node.addEventListener('keydown', (e) => {
-      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      go(at + step * canvas.width / 400, false);
-      moved(line.id, at);
-    });
-    wrap.append(node);
-  }
-  return wrap;
 }
 
 /** Floor areas further apart than this are not proposed as the same room. */
@@ -396,27 +347,13 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
     };
     const again = () => review(work);
     const cutBy = (id) => work.cuts.find((c) => c.id === id);
-    const addCut = (room) => {
-      const [x0, x1] = reach(room.rects, 'x');
-      const [y0, y1] = reach(room.rects, 'y');
-      const axis = x1 - x0 >= y1 - y0 ? 'x' : 'y';
-      work.cuts.push({ id: Math.max(0, ...work.cuts.map((c) => c.id)) + 1, room: room.id, axis, at: axis === 'x' ? (x0 + x1) / 2 : (y0 + y1) / 2 });
-      again();
-    };
-    /** Without this line, and without the lines that divided its far side. */
-    const dropCut = (id) => {
-      const gone = new Set([id]);
-      for (const c of work.cuts) if (gone.has(Number(String(c.room).replace(/^c/, ''))) && String(c.room).startsWith('c')) gone.add(c.id);
-      work.cuts = work.cuts.filter((c) => !gone.has(c.id));
-      work.order = work.order.filter((o) => ![...gone].some((g) => o === `c${g}`));
+    const recut = (cuts) => {
+      work.cuts = cuts;
+      work.order = work.order.filter((o) => !String(o).startsWith('c') || cuts.some((c) => `c${c.id}` === o));
       again();
     };
     const lineFields = () => lines.map((line) => {
-      // Both sides as they are now: another line may have divided one since.
-      const [across, wide] = line.axis === 'x' ? ['y', 'height'] : ['x', 'width'];
-      const big = [...line.rects].sort((a, b) => b[wide] - a[wide]).find((q) => holdsAt(q, line.axis, line.at)) ?? line.rects[0];
-      const mid = big[across] + big[wide] / 2;
-      const numbers = [-6, 6].map((off) => plan.rooms.findIndex((r) => r.rects.some((q) => holdsAt(q, line.axis, line.at + off) && holdsAt(q, across, mid))) + 1);
+      const numbers = sidesOf(line, plan.rooms);
       const box = { get metres() { return metresOf(line, line.at); }, set metres(v) {
         const [lo, hi] = reach(line.rects, line.axis);
         const at = v > 0 ? (line.axis === 'x' ? lo + v / scaleNow() : hi - v / scaleNow()) : null;
@@ -430,7 +367,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         el('p', { class: 'vf-hint', text: `Lijn tussen nummer ${numbers.join(' en ')}` }),
         selectField(turn, 'way', [{ value: 'x', label: 'Links en rechts' }, { value: 'y', label: 'Voor en achter' }], { label: 'Verdeelt in', onChange: again }),
         scaleNow() == null ? null : numberField(box, 'metres', { label: line.axis === 'x' ? 'Afstand vanaf links' : 'Afstand vanaf voor', unit: 'm', onChange: () => rebuildKeepingFocus(result, again) }),
-        button('Lijn weghalen', () => dropCut(line.id)),
+        button('Lijn weghalen', () => recut(dropCut(work.cuts, line.id))),
       ].filter(Boolean));
     });
     const size = (r) => {
@@ -458,7 +395,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         const name = el('input', { type: 'text', class: 'vf-input', value: picked[i].name, 'aria-label': `Naam van ruimte ${i + 1}` });
         name.addEventListener('input', () => { picked[i].name = name.value.trim(); save(); });
         return el('tr', {}, [
-          el('td', { class: 'vf-used', text: String(i + 1) }), el('td', { class: 'vp-to' }, [select, name, written ? el('p', { class: 'vf-hint', text: `Op de tekening: ${written}` }) : null, button('Splitsen', () => addCut(r))].filter(Boolean)), el('td', { class: 'vf-used vf-wrap' }),
+          el('td', { class: 'vf-used', text: String(i + 1) }), el('td', { class: 'vp-to' }, [select, name, written ? el('p', { class: 'vf-hint', text: `Op de tekening: ${written}` }) : null, button('Splitsen', () => recut(addCut(work.cuts, r)))].filter(Boolean)), el('td', { class: 'vf-used vf-wrap' }),
         ]);
       });
       const add = button('Overnemen in het project', () => {
@@ -511,7 +448,7 @@ export function mountPlanImport(project, root, { onAdded = null } = {}) {
         el('div', { class: 'vf-rowbar' }, [work.file ? el('span', { class: 'vf-hint', text: work.file }) : null, button('Reset', reset)].filter(Boolean)),
         work.done ? el('p', { class: 'vf-hint', text: `Overgenomen op ${work.done}. Je kunt hier nog iets aanpassen en opnieuw overnemen; er komt dan niets dubbel bij. Met Reset begin je opnieuw.` }) : null,
         el('p', { class: 'vf-hint', text: `${plan.rooms.length} ruimten, ${windows} ramen (blauw) en ${doors} buitendeuren (oranje) herkend.` }),
-        dragLines(overlay(canvas, plan, now.map((x) => x.to)), canvas, work.base, lines, {
+        dragLines(overlay(canvas, plan, now.map((x) => x.to)), { x: 0, y: 0, width: canvas.width, height: canvas.height }, work.base.rooms, lines, {
           text: (line, at) => { const m = metresOf(line, at); return m == null ? '' : `${showNumber(m)} m`; },
           moved: (id, at) => { cutBy(id).at = at; again(); },
         }),

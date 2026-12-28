@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.126.0
+/* Veonin — js/schema-form.js — v0.128.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -18,6 +18,7 @@ import { separates } from './separation.js';
 import { fromKPa, toKPa } from './hydraulics.js';
 import { SEVERITY } from './valves.js';
 import { t } from './text-nl.js';
+import { roomPicker } from './groups-form.js';
 
 const VIEWS = new WeakMap();
 
@@ -142,6 +143,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const loss = mine?.circuitLoss ?? null;
     const fromPipes = groupPipeComplete(group);
     return [
+      el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
+      roomPicker(project, group, redraw),
       hangsOn({ node: group, kind: 'group' }, 'distributorId'),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
       ...pipeFields(group.pipeRun, { floor: group.floorHeating, redraw }),
@@ -181,13 +184,13 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
 
     root.replaceChildren(...[
       el('p', { class: 'vn-lead', text: 'Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen.' }),
-      all.length ? schemaSvg(net.rows, { onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexCircuit) })
+      all.length ? schemaSvg(net.rows, { onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Maak ze op het tabblad Groepen.' }),
-      ...net.findings.filter((f) => f.code.startsWith('dist.')).map(warn),
+      ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
       ...pumps.map((d) => el('p', { class: 'vv-kv', text:
         `${d.id === GENERATOR ? mainName : `Pomp ${d.name}`}: ${showNumber(Number(toKPa(d.head).toFixed(1)))} kPa`
         + `${d.flow == null ? '' : ` bij ${showNumber(Math.round(d.flow * 1000))} l/h`}, maatgevend ${d.indexCircuit}` })),
-      ...(solved.networkFindings ?? []).map(warn),
+      ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
       el('div', { class: 'vf-rowbar' }, [
         button('Verdeler toevoegen', () => add('manifold')),
         button('Aftakking toevoegen', () => add('tee')),

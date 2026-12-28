@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.126.0
+/* Veonin — js/schema-svg.js — v0.128.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -34,6 +34,12 @@ export function sizeLabel(pipe) {
 
 function detail(row) {
   const parts = [];
+  // The room only where the name of the group does not say it already.
+  if (row.kind === 'group') {
+    const other = row.rooms.filter((r) => !row.name.includes(r));
+    if (!row.rooms.length) parts.push('geen ruimte');
+    else if (other.length) parts.push(other.join(' + '));
+  }
   if (row.flow != null) parts.push(`${n(row.flow * 1000, 0)} l/h`);
   if (row.kind === 'generator') { if (row.supply != null && row.ret != null) parts.push(`${showNumber(row.supply)}/${showNumber(row.ret)} °C`); return parts.join(' · '); }
   if (row.waterLength > 0 && sizeLabel(row.pipe)) parts.push(sizeLabel(row.pipe));
@@ -89,7 +95,7 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [] } =
     const chars = Math.floor((WIDTH - textX) / 7.4);
     g.appendChild(s('rect', { class: 'vs-hit', x: x + 14, y: y - ROW / 2 + 2, width: WIDTH - x - 15, height: ROW - 4, rx: 6 }));
     g.appendChild(symbol(row, x, y));
-    const governs = row.kind === 'group' && index.includes(row.name);
+    const governs = row.kind === 'group' && index.includes(row.id);
     g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? 'Opwekker' : row.name, governs ? chars - 13 : chars)));
     if (governs) g.appendChild(s('text', { class: 'vs-note', x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, 'maatgevend'));
     g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), chars + 6)));

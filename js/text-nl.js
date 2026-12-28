@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.127.0
+// Veonin — js/text-nl.js — v0.128.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -811,6 +811,8 @@ const T = {
     `${nf(p.watts)} W volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
 
   // the pipe network
+  'net.roomsWithoutGroup': (p) => `${p.count === 1 ? 'deze ruimte wordt' : 'deze ruimten worden'} door geen enkele groep verwarmd: ${p.rooms}`,
+  'net.groupWithoutRoom': (p) => `${p.group} bedient geen enkele ruimte, dus er is geen debiet te bepalen`,
   'net.velocityHigh': (p) => `in de leiding naar ${p.name} stroomt het water ${nf(p.v)} m/s; boven ${nf(p.limit)} m/s neemt de kans op geluid toe en loopt het drukverlies snel op. Kies een maat groter`,
   'net.mixingReturnMissing': (p) => `${p.name} mengt terug, maar de retourtemperatuur van dat deel ontbreekt; zonder die is het debiet niet te bepalen`,
   'net.branchIncomplete': (p) => `het verlies van ${p.group} is niet rond: de leiding naar ${p.name} is nog niet ingevuld op het tabblad Schema`,

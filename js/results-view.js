@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.127.0
+/* Veonin — js/results-view.js — v0.128.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -393,7 +393,7 @@ function networkSection(report) {
   if (!net) return null;
   const pumps = net.domains.filter((pump) => pump.headKPa != null);
   return section('Strangschema', [
-    schemaSvg(net.rows, { index: pumps.map((pump) => pump.indexCircuit) }),
+    schemaSvg(net.rows, { index: pumps.map((pump) => pump.indexId) }),
     ...pumps.map((pump) => el('p', { class: 'vv-kv', text: `${pump.name ? `Pomp ${pump.name}` : 'Hoofdpomp'}: ${num(pump.headKPa, 1)} kPa`
       + `${pump.flow == null ? '' : ` bij ${num(pump.flow * 1000)} l/h`}, maatgevend ${pump.indexCircuit}` })),
     ...net.findings.map((f) => findingNode({ ...f, where: 'network' }, { showWhere: false })),

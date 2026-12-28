@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.127.0
+/* Veonin — js/design-study.js — v0.128.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -62,7 +62,8 @@ export function supplyStudy(project, { spread = null } = {}) {
       findings: [{ code: 'study.loadIncomplete', severity: SEVERITY.NOT_PERMITTED, params: { rooms: load.blocked.join(', ') } }],
     };
   }
-  const wattsByRoom = new Map(load.rooms.map((r) => [r.room, r.load.emitterWatts ?? r.load.watts]));
+  // By id: two rooms may well have the same name.
+  const wattsByRoom = new Map(load.rooms.map((r) => [r.id, r.load.emitterWatts ?? r.load.watts]));
   // A room served by two groups divides its load between them. Without this
   // each group was handed the whole of it, so two radiators in one 832 W room
   // asked for 1665 W between them and nothing caught it: each group's own sum
@@ -70,7 +71,7 @@ export function supplyStudy(project, { spread = null } = {}) {
   // The split needs the room loads, because the floor's share is what it can
   // carry OF that load, not a fraction agreed in advance.
   const loadById = new Map((project.rooms ?? [])
-    .map((r) => [r.id, wattsByRoom.get(r.name) ?? null]));
+    .map((r) => [r.id, wattsByRoom.get(r.id) ?? null]));
   const { shares, findings: shareFindings } = roomShares(project, loadById);
   findings.push(...shareFindings);
   const roomById = new Map(project.rooms.map((r) => [r.id, r]));
@@ -87,7 +88,7 @@ export function supplyStudy(project, { spread = null } = {}) {
     // supply temperature feeds them all.
     const roomTemp = Math.max(...rooms.map((r) => r.indoorTemp ?? -Infinity));
     const groupLoad = rooms.reduce(
-      (s, r) => s + (wattsByRoom.get(r.name) ?? 0) * shareOf(shares, r.id, g.id), 0,
+      (s, r) => s + (wattsByRoom.get(r.id) ?? 0) * shareOf(shares, r.id, g.id), 0,
     );
 
     // A floor-heating group has no radiator rating and never will. Refusing
@@ -125,6 +126,7 @@ export function supplyStudy(project, { spread = null } = {}) {
       : null;
 
     groups.push({
+      id: g.id,
       group: who,
       rooms: rooms.map((r) => r.name ?? r.id),
       roomTemp,

@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.126.0
+/* Veonin — js/project-store.js — v0.128.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -312,6 +312,28 @@ export async function deleteProjectWithHistory(id) {
 }
 
 /**
+ * One id, one thing. Before v0.128.0 an import could leave two manifolds with
+ * the same number, and both were then drawn with the circuits of both. What
+ * hung on that number belongs to one manifold, so the second gives way. Two
+ * groups with one id are two circuits and both stay, under ids of their own.
+ */
+function singleIds(project) {
+  const nodes = new Map();
+  project.distributors = (project.distributors ?? []).filter((d) => {
+    const first = nodes.get(d.id);
+    if (!first) { nodes.set(d.id, d); return true; }
+    for (const [k, v] of Object.entries(d)) if (first[k] == null) first[k] = v;
+    return false;
+  });
+  const taken = new Set((project.groups ?? []).map((g) => g.id));
+  const seen = new Set();
+  for (const g of project.groups ?? []) {
+    if (seen.has(g.id)) { let n = 2; while (taken.has(`${g.id}-${n}`)) n += 1; g.id = `${g.id}-${n}`; taken.add(g.id); }
+    seen.add(g.id);
+  }
+}
+
+/**
  * Fills in every field the current model expects but an older save lacks.
  *
  * Fields were added to the model — storeys, roomShare, per-group flow
@@ -331,6 +353,7 @@ export async function deleteProjectWithHistory(id) {
 export function fillDefaults(project) {
   if (project == null) return { project, added: [] };
   const added = [];
+  singleIds(project);
 
   const fill = (target, template, where) => {
     for (const [key, value] of Object.entries(template)) {

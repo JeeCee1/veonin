@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-import.js — v0.102.0
+ * Veonin — js/danbasic-import.js — v0.128.0
  *
  * Reads a DanBasic project back out of its own PDF printout.
  *
@@ -617,7 +617,15 @@ export function importDanBasic(pages) {
       rooms = rooms.concat(build === DIALECT.UNIT ? parseRoomsDetailed(run.text) : parseRooms(run.text));
       outdoorDesignTemp ??= parseOutdoorDesignTemp(run.text);
     } else if (run.kind === PAGE_KIND.FLOOR) {
-      manifolds = manifolds.concat(parseFloorCircuits(run.text));
+      // The circuits of one manifold can be printed in two places. It is
+      // still one manifold: two with the same number would each be drawn with
+      // the circuits of both.
+      for (const m of parseFloorCircuits(run.text)) {
+        const seen = manifolds.find((x) => x.unit === m.unit);
+        if (!seen) { manifolds.push(m); continue; }
+        seen.circuits.push(...m.circuits.filter((c) => !seen.circuits.some((x) => x.room === c.room && x.number === c.number)));
+        for (const k of ['name', 'totalFlowLPerH', 'dpMbar', 'supplyC']) seen[k] = seen[k] ?? m[k];
+      }
     } else if (run.kind === PAGE_KIND.ELEMENTS) {
       for (const [k, v] of parseElements(run.text)) {
         elements.set(k, (elements.get(k) ?? []).concat(v));

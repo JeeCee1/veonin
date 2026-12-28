@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.127.0
+/* Veonin — js/balancing.js — v0.128.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -349,12 +349,13 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     const index = own.length ? own.reduce((a, b) => (b.floor > a.floor ? b : a)) : null;
     let head = index?.floor ?? null;
     let indexCircuit = index ? index.group.name ?? index.group.id : null;
+    let indexId = index?.group.id ?? null;
     for (const x of (network.pumped ?? []).filter((y) => y.domain === id)) {
       if (x.dp == null) networkFindings.push({ code: 'net.pumpBranchUnknown', severity: SEVERITY.NOT_RECOMMENDED, params: { name: x.name } });
-      else if (x.dp > (head ?? 0)) { head = x.dp; indexCircuit = x.name; }
+      else if (x.dp > (head ?? 0)) { head = x.dp; indexCircuit = x.name; indexId = x.id; }
     }
     const flow = id === GENERATOR ? network.flow ?? null : network.pumped.find((x) => x.id === id)?.flow ?? null;
-    domains.push({ id, name: id === GENERATOR ? null : network.pumped.find((x) => x.id === id)?.name ?? id, index, head, indexCircuit, flow });
+    domains.push({ id, name: id === GENERATOR ? null : network.pumped.find((x) => x.id === id)?.name ?? id, index, head, indexCircuit, indexId, flow });
   }
   const main = domains.find((d) => d.id === GENERATOR && d.head != null) ?? domains.find((d) => d.head != null);
 

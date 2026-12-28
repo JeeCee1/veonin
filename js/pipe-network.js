@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.126.0
+/* Veonin — js/pipe-network.js — v0.128.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -130,6 +130,7 @@ export function solveNetwork(project, flows) {
     const water = g.floorHeating != null ? (loop == null ? null : loop + 2 * (oneWay ?? 0)) : oneWay == null ? null : 2 * oneWay;
     push(measure({
       kind: 'group', id: g.id, name: nameOf(g), depth, parentId, flow: flows.get(g.id) ?? null, floor: g.floorHeating != null,
+      rooms: (g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => r.name ?? r.id),
       supply: level.supply, ret: level.ret, dp: null, findings: [], waterLength: water,
     }, g.pipeRun, level, water));
   };
@@ -191,6 +192,14 @@ export function solveNetwork(project, flows) {
     while (p != null && p.pump == null) p = p.parentId == null ? null : tree.byId.get(p.parentId);
     return { id: n.id, name: nameOf(n), domain: p?.id ?? GENERATOR, ...climb(n.id), flow: flowBelow.get(n.id) };
   });
+
+  // Who serves which room, where that does not add up.
+  const served = new Set((project.groups ?? []).flatMap((g) => g.rooms ?? []));
+  const cold = (project.rooms ?? []).filter((r) => !served.has(r.id));
+  if (cold.length && (project.groups ?? []).length) {
+    findings.push({ code: 'net.roomsWithoutGroup', severity: SEVERITY.NOT_RECOMMENDED, params: { rooms: cold.map((r) => r.name ?? r.id).join(', '), count: cold.length } });
+  }
+  for (const r of rows) if (r.kind === 'group' && !r.rooms.length) r.findings.push({ code: 'net.groupWithoutRoom', severity: SEVERITY.NOT_RECOMMENDED, params: { group: r.name } });
 
   findings.push(...rows.flatMap((r) => r.findings));
   return { rows, byId, flow, findings, lossOf, domainOf, pumped, usesPipes: rows.some((r) => r.dp != null) };

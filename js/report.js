@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.127.0
+/* Veonin — js/report.js — v0.128.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -354,7 +354,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         load.rooms.map((r) => ({
           room: r.room,
           watts: r.load?.watts ?? null,
-          area: project.rooms.find((x) => (x.name ?? x.id) === r.room)?.area ?? null,
+          area: project.rooms.find((x) => x.id === r.id)?.area ?? null,
         })).filter((r) => r.area != null && r.watts != null),
         { era, specificLoad: project.construction.specificLoad ?? null },
       ),
@@ -450,7 +450,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     optional.floorHeating = {
       groups: floorGroups.map((g) => {
         const room = rooms.get(g.rooms[0]);
-        const roomLoad = load.rooms.find((x) => x.room === (room?.name ?? room?.id));
+        const roomLoad = load.rooms.find((x) => x.id === room?.id);
         return {
           group: g.name ?? g.id,
           ...canCarryRoom({

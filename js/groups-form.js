@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.126.0
+/* Veonin — js/groups-form.js — v0.128.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -90,7 +90,7 @@ function circuitProxy(group) {
 }
 
 /** Which rooms this group serves, as checkboxes over the rooms that exist. */
-function roomPicker(project, group, redraw) {
+export function roomPicker(project, group, redraw) {
   const rooms = project.rooms ?? [];
   if (!rooms.length) {
     return el('p', { class: 'vv-empty', text: 'Nog geen ruimten om aan te koppelen.' });
@@ -255,7 +255,7 @@ function radiatorPanel(project, group, redraw) {
  */
 function sizingPanel(project, group, table = genericTable()) {
   const study = supplyStudy(project);
-  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  const mine = study.groups?.find((g) => g.id === group.id);
   if (mine?.load == null) {
     return el('p', { class: 'vf-hint', text: 'Benodigde maat verschijnt zodra de warmtevraag van de ruimten rond is.' });
   }
@@ -326,7 +326,7 @@ function boosterPanel(project, group, redraw) {
 
   const b = emitter.booster;
   const study = supplyStudy(project);
-  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  const mine = study.groups?.find((g) => g.id === group.id);
   const lines = [];
 
   if (mine?.outputAtDesign != null) {
@@ -496,7 +496,7 @@ function coveringLayerRows(fh, redraw) {
 function floorHeatingPanel(project, group, redraw) {
   const fh = group.floorHeating;
   const study = supplyStudy(project);
-  const mine = study.groups?.find((g) => (g.group ?? null) === (group.name ?? group.id));
+  const mine = study.groups?.find((g) => g.id === group.id);
   const roomArea = (group.rooms ?? [])
     .map((id) => project.rooms?.find((r) => r.id === id)?.area ?? null)
     .reduce((s, a) => (s == null || a == null ? null : s + a), 0);

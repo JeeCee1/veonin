@@ -1,4 +1,4 @@
-// Veonin — test/pipe-network.test.mjs — v0.126.0
+// Veonin — test/pipe-network.test.mjs — v0.128.0
 //
 // The strangschema: flow collected from below, loss per pipe, one head per
 // pump. The pipe losses were worked out separately, with a bisection on
@@ -116,6 +116,46 @@ console.log('\nmixing and pumps');
   Object.assign(g, { supplyDesign: 35, returnDesign: 30 });
   // The project runs 45/35, so half the spread is twice the water.
   check('a group on its own temperatures gets the flow that goes with them', near(solveProject(p).groups[0].flow / before, 2, 0.02), solveProject(p).groups[0].flow / before);
+}
+
+console.log('\nwhich room hangs where');
+{
+  const { fillDefaults } = await import('../js/project-store.js');
+  const p = demoProject();
+  // Two manifolds with one number, as an import could leave them.
+  p.distributors = [createDistributor({ id: 'm0', name: 'Verdeler' }), createDistributor({ id: 'm0', name: 'Verdeler', mixing: { supplyDesign: 35, returnDesign: 30 } })];
+  p.groups.slice(0, 2).forEach((g) => { g.distributorId = 'm0'; });
+  p.groups[3].id = p.groups[2].id;
+  fillDefaults(p);
+  const rows = solveProject(p).network.rows.filter((r) => r.kind === 'group');
+  check('a manifold drawn twice becomes one, and every group is drawn once', p.distributors.length === 1 && p.distributors[0].mixing.supplyDesign === 35
+    && rows.length === p.groups.length && new Set(rows.map((r) => r.id)).size === rows.length);
+}
+{
+  const p = demoProject();
+  // Same name, different rooms: 'Slaapkamer 2' renamed to 'Slaapkamer 1'.
+  p.rooms[5].name = p.rooms[4].name;
+  p.groups[5].name = p.groups[4].name;
+  const s = solveProject(p);
+  const plain = solveProject(demoProject());
+  check('rooms with the same name keep their own flow', near(s.groups[5].flow, plain.groups[5].flow, 1e-9) && s.groups[4].flow !== s.groups[5].flow);
+  const { supplyStudy } = await import('../js/design-study.js');
+  check('and their own load in the design', supplyStudy(p).groups.find((g) => g.id === p.groups[5].id).load === supplyStudy(demoProject()).groups.find((g) => g.id === p.groups[5].id).load);
+  const root = document.getElementById('root');
+  mountSchemaForm(p, root);
+  check('one circuit governs, not everything with its name', root.querySelectorAll('.vs-note').length === 1);
+}
+{
+  const p = demoProject();
+  p.groups[0].rooms = ['r1'];           // the living room's radiator, on the kitchen
+  const root = document.getElementById('root');
+  mountSchemaForm(p, root);
+  const first = [...root.querySelectorAll('.vs-row')][1];
+  check('a group on another room than its name says so', /^Keuken · /.test(first.querySelector('.vs-detail').textContent), first.textContent);
+  check('and the room nobody heats is named', /geen enkele groep verwarmd: Woonkamer/.test(root.textContent));
+  const box = [...root.querySelectorAll('.vf-check')].find((l) => l.textContent === 'Woonkamer').querySelector('input');
+  box.checked = true; box.dispatchEvent(new dom.window.Event('change'));
+  check('it can be put right on the spot', p.groups[0].rooms.join() === 'r1,r0' && !/geen enkele groep verwarmd/.test(root.textContent));
 }
 
 console.log('\nthe Schema tab');

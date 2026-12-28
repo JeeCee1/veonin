@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.113.0
+/* Veonin — js/project.js — v0.114.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -154,6 +154,10 @@ export const NL_VENTILATION_CAPACITY = Object.freeze({
     bathNoWindow: { fixed: 14 },
     wc: { fixed: 7 },
     hall: { perM2: 0.7, minimum: 7 },
+    // No Bbl capacity is stated for these two, and none is invented: the
+    // field refuses rather than borrowing the verkeersruimte figure.
+    technical: null,
+    atticOpen: null,
     storage: null,              // "geen eis"
   }),
 });
@@ -459,12 +463,24 @@ export const ROOM_TEMPERATURE = Object.freeze({
       kitchenLarge: 22,
       bathWithWindow: 22,
       bathNoWindow: 22,
-      wc: 20,
-      hall: 20,             // verkeersruimte
-      storage: 15,          // no ISSO figure found; the lowest German band
+      /**
+       * 18, not 20. Veonin carried 20 here and the 2023 table says 18 for a
+       * toiletruimte while a verkeersruimte is 20 — the two had been given
+       * the same figure because the 2017 edition moved both from 15 to 18
+       * together, and only the verkeersruimte went on to 20.
+       */
+      wc: 18,
+      hall: 20,             // verkeersruimte: hal, overloop, gang en trap
+      technical: 15,        // technische ruimte, niet zijnde een stookruimte
+      storage: 15,          // bergruimte
+      /**
+       * An attic open to the stairwell is 20, not the 15 of a bergruimte.
+       * Five degrees, on a surface that is usually the largest in the house.
+       */
+      atticOpen: 20,
     }),
     /** What the edition before 2023 used, so an older run can be reproduced. */
-    previousEdition: Object.freeze({ living: 20, bedroom: 20, office: 20, hall: 18 }),
+    previousEdition: Object.freeze({ living: 20, bedroom: 20, office: 20, hall: 18, wc: 18 }),
   }),
   DE: Object.freeze({
     source: {
@@ -923,6 +939,35 @@ export const USER_ROOM_TYPE = Object.freeze({
   wc: 'wc',
   hall: 'hall',
   storage: 'storage',
+  /**
+   * NETHERLANDS ONLY, because ISSO 51 names them and the German table does
+   * not. Offered per country by ROOM_TYPES_BY_COUNTRY below, so a German
+   * project never sees a type its own table cannot price.
+   *
+   * technical  — technische ruimte niet zijnde een stookruimte, 15 °C.
+   *              Distinct from bergruimte even though both land on 15: the
+   *              two separate in older editions and may separate again.
+   * atticOpen  — onbenoemde ruimte in open verbinding met een verkeersruimte,
+   *              typically an attic over an open stair, 20 °C. This is the
+   *              one that matters: it is five degrees above bergruimte, and
+   *              putting such an attic under "berging" understates it.
+   */
+  technical: 'technical',
+  atticOpen: 'atticOpen',
+});
+
+/**
+ * WHICH TYPES EACH COUNTRY OFFERS
+ *
+ * One shared list could not be right for both. ISSO 51 names a technical
+ * room and an attic in open connection with the stairs; the German table
+ * has neither, and has nothing to price them with. Offering a type whose
+ * temperature the country's own table does not carry would mean inventing
+ * the number, which is the thing this project does not do.
+ */
+export const ROOM_TYPES_BY_COUNTRY = Object.freeze({
+  NL: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'technical', 'storage', 'atticOpen']),
+  DE: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'storage']),
 });
 
 /** Where the split sits, and which rule decides it. */

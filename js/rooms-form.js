@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.113.0
+/* Veonin — js/rooms-form.js — v0.114.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -24,8 +24,7 @@ import { el, numberField, textField, selectField, fieldset, parseNumber, showNum
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
   N_MIN, normIndoorTemp, storeyBase, heightCorrectionFor,
-  resolveRoomType, userTypeOf, storeyOf, neededFields,
-} from './project.js';
+  resolveRoomType, userTypeOf, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { COVERING_R } from './floor-heating.js';
 import { groundSlabForStorey, SOIL } from './ground.js';
 
@@ -67,16 +66,32 @@ const ROOM_TYPE_NL = {
  * down. The list holds rooms; resolveRoomType applies the rule and the result
  * is shown underneath.
  */
-const USER_ROOM_TYPES = [
-  { value: 'living', label: 'Woonkamer' },
-  { value: 'bedroom', label: 'Slaapkamer' },
-  { value: 'office', label: 'Werkkamer' },
-  { value: 'kitchen', label: 'Keuken' },
-  { value: 'bath', label: 'Badkamer' },
-  { value: 'wc', label: 'Toilet' },
-  { value: 'hall', label: 'Hal of overloop' },
-  { value: 'storage', label: 'Berging of zolder' },
-];
+/**
+ * The labels, and which country offers which, from ROOM_TYPES_BY_COUNTRY.
+ *
+ * "Berging of zolder" used to cover both a bergruimte and an attic, which
+ * ISSO 51 prices five degrees apart — 15 against 20 for an attic in open
+ * connection with the stairs. Lumping them put every such attic 5 K too
+ * cold on what is usually the largest surface in the house, so the label
+ * no longer says "of zolder" and the attic has its own entry.
+ */
+export const ROOM_TYPE_LABELS = {
+  living: 'Woonkamer',
+  bedroom: 'Slaapkamer',
+  office: 'Werkkamer',
+  kitchen: 'Keuken',
+  bath: 'Badkamer',
+  wc: 'Toilet',
+  hall: 'Verkeersruimte — hal, overloop, gang of trap',
+  technical: 'Technische ruimte — geen stookruimte',
+  storage: 'Bergruimte',
+  atticOpen: 'Zolder in open verbinding met de trap',
+};
+
+export function userRoomTypes(project) {
+  const offered = ROOM_TYPES_BY_COUNTRY[project?.country] ?? ROOM_TYPES_BY_COUNTRY.DE;
+  return offered.map((value) => ({ value, label: ROOM_TYPE_LABELS[value] ?? value }));
+}
 
 /**
  * A view over room.type that reads and writes the USER key while the room
@@ -746,7 +761,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         confirming,
         fieldset('Ruimte', [
           textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
-          selectField(roomTypeProxy(room), 'userType', USER_ROOM_TYPES, {
+          selectField(roomTypeProxy(room), 'userType', userRoomTypes(project), {
             needed: needs.has(`room:${room.id}:type`),
             label: 'Soort',
             hint: 'Bepaalt het hygiënisch minimum luchtverversing, en vult een lege ontwerptemperatuur in. '

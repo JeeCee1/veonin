@@ -19,8 +19,11 @@
 import { readFileSync } from 'node:fs';
 import {
   resolveRoomType, userTypeOf, USER_ROOM_TYPE, KITCHEN_LARGE_FROM_M2, N_MIN, createRoom,
+  ROOM_TYPES_BY_COUNTRY, ROOM_TEMPERATURE,
 } from '../js/project.js';
 import { KNOWN_CODES } from '../js/text-nl.js';
+
+const { ROOM_TYPE_LABELS, userRoomTypes } = await import('../js/rooms-form.js');
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -87,17 +90,28 @@ console.log('\na stored normative key maps back to the choice that made it');
 console.log('\nthe dropdown no longer carries the regulation');
 {
   const form = readFileSync(new URL('../js/rooms-form.js', import.meta.url), 'utf8');
-  const block = form.match(/const USER_ROOM_TYPES = \[([\s\S]*?)\];/);
-  check('the form has a user-facing list', block != null);
-  const labels = [...(block?.[1] ?? '').matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
+  /**
+   * Read from the structures rather than parsed out of the source: the list
+   * is now per country, because ISSO 51 names types the German table does
+   * not have and cannot price.
+   */
+  const labels = Object.values(ROOM_TYPE_LABELS);
+  check('the form has a user-facing list', labels.length > 0);
   // The thing Jeroen objected to: a size or a window in the choice itself.
   check('no label mentions a size', !labels.some((l) => /m²|\d+\s*m2/.test(l)), labels.join(' | '));
   check('no label mentions a window', !labels.some((l) => /raam|venster/i.test(l)), labels.join(' | '));
-  const values = [...(block?.[1] ?? '').matchAll(/value: '([^']+)'/g)].map((m) => m[1]);
-  check('every offered value is a known user type',
-    values.every((v) => Object.values(USER_ROOM_TYPE).includes(v)), values.join(', '));
-  check('and every user type is offered',
-    Object.values(USER_ROOM_TYPE).every((v) => values.includes(v)));
+
+  for (const country of ['NL', 'DE']) {
+    const values = userRoomTypes({ country }).map((o) => o.value);
+    check(`every value offered in ${country} is a known user type`,
+      values.every((v) => Object.values(USER_ROOM_TYPE).includes(v)), values.join(', '));
+    check(`every type offered in ${country} has a label`,
+      values.every((v) => ROOM_TYPE_LABELS[v] != null), values.join(', '));
+  }
+  const offeredSomewhere = new Set([...userRoomTypes({ country: 'NL' }), ...userRoomTypes({ country: 'DE' })].map((o) => o.value));
+  check('and every user type is offered by at least one country',
+    Object.values(USER_ROOM_TYPE).every((v) => offeredSomewhere.has(v)),
+    Object.values(USER_ROOM_TYPE).filter((v) => !offeredSomewhere.has(v)).join(', '));
   // And the resolution must be shown, or the user cannot see what the rule did.
   check('the resolution is rendered under the control', /roomTypeNote\(room\)/.test(form));
 }
@@ -111,6 +125,51 @@ console.log('\nevery code emitted here has Dutch text');
   ]) for (const f of r.findings) codes.add(f.code);
   const missing = [...codes].filter((c) => !KNOWN_CODES.includes(c));
   check(`all ${codes.size} codes have text`, missing.length === 0, missing.join(', '));
+}
+
+
+console.log('\nthe Dutch list is not the German one');
+{
+  /**
+   * Jeroen asked whether room types differ per country and whether a wet
+   * room is missing. They do differ. The wet room turned out not to be a
+   * type at all: "Bijkeuken" appears in Dutch reports as a room NAME whose
+   * type is simply verblijfsruimte, and ISSO 51 names no wet-room category.
+   *
+   * What IS missing is elsewhere in the same table: a technische ruimte,
+   * and an attic in open connection with the stairs. That last one is the
+   * one that bites — ISSO prices it at 20 against 15 for a bergruimte, and
+   * it used to be offered as "Berging of zolder", putting such an attic
+   * 5 K too cold on what is usually the largest surface in the house.
+   */
+  const nl = ROOM_TYPES_BY_COUNTRY.NL;
+  const de = ROOM_TYPES_BY_COUNTRY.DE;
+  check('the Netherlands offers an attic in open connection with the stairs', nl.includes('atticOpen'));
+  check('and a technical room', nl.includes('technical'));
+  check('Germany offers neither, because its table cannot price them',
+    !de.includes('atticOpen') && !de.includes('technical'), de.join(', '));
+  check('no label still lumps the attic in with the storage room',
+    !/zolder/i.test(ROOM_TYPE_LABELS.storage ?? ''), ROOM_TYPE_LABELS.storage);
+
+  const nlTemps = ROOM_TEMPERATURE.NL.byRoomType;
+  check('an attic open to the stairs is 20, not the 15 of a storage room',
+    nlTemps.atticOpen === 20 && nlTemps.storage === 15, `${nlTemps.atticOpen} / ${nlTemps.storage}`);
+  check('a technical room is 15', nlTemps.technical === 15, String(nlTemps.technical));
+
+  /**
+   * Veonin carried 20 for a Dutch toilet. The 2023 table gives 18, and 20
+   * for a verkeersruimte: the two had been given one figure because the
+   * 2017 edition moved both from 15 to 18 together, and only the
+   * verkeersruimte went on to 20.
+   */
+  check('a Dutch toilet is 18, not the 20 it used to carry', nlTemps.wc === 18, String(nlTemps.wc));
+  check('while a verkeersruimte is 20', nlTemps.hall === 20, String(nlTemps.hall));
+  check('and the pre-2023 figures are still recorded for both',
+    ROOM_TEMPERATURE.NL.previousEdition.wc === 18 && ROOM_TEMPERATURE.NL.previousEdition.hall === 18,
+    JSON.stringify(ROOM_TEMPERATURE.NL.previousEdition));
+
+  check('the German toilet is untouched by a Dutch correction',
+    ROOM_TEMPERATURE.DE.byRoomType.wc === 20, String(ROOM_TEMPERATURE.DE.byRoomType.wc));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

@@ -19,6 +19,7 @@
  */
 
 import {
+  ROOM_TYPES_BY_COUNTRY,
   N_MIN, NL_VENTILATION_CAPACITY, DM3S_TO_M3H, COUNTRY,
   hygienicFlow, createRoom, createProject, VENTILATION_CONCEPT, nlInfiltrationFlow,
 } from '../js/project.js';
@@ -42,11 +43,31 @@ console.log('\neach table declares the country it describes');
   check('the air-change table is German', N_MIN.country === COUNTRY.DE);
   check('the flow table is Dutch', NL_VENTILATION_CAPACITY.country === COUNTRY.NL);
   check('and the German one is still marked as withdrawn', N_MIN.source.supersededBy != null);
-  // Every room type must appear in both, or one country silently has holes.
+  /**
+   * Each country must cover every type IT OFFERS, which is no longer the
+   * same set for both. ISSO 51 names a technische ruimte and an attic in
+   * open connection with the stairs; the German table names neither and
+   * has nothing to price them with, so they are offered only in NL.
+   *
+   * The original invariant was "both cover the same types". That was right
+   * while one list served both countries and would now force either an
+   * invented German figure or a missing Dutch one. What must still hold is
+   * that no country offers a type its own tables cannot answer for.
+   */
   const de = Object.keys(N_MIN.byRoomType);
   const nl = Object.keys(NL_VENTILATION_CAPACITY.byRoomType);
-  check('both cover the same room types', de.every((k) => nl.includes(k)) && nl.every((k) => de.includes(k)),
-    de.filter((k) => !nl.includes(k)).concat(nl.filter((k) => !de.includes(k))).join(', '));
+  const resolvedKeys = (country) => ROOM_TYPES_BY_COUNTRY[country].flatMap((u) => {
+    if (u === 'kitchen') return ['kitchenSmall', 'kitchenLarge'];
+    if (u === 'bath') return ['bathWithWindow', 'bathNoWindow'];
+    return [u];
+  });
+  const deMissing = resolvedKeys('DE').filter((k) => !de.includes(k));
+  const nlMissing = resolvedKeys('NL').filter((k) => !nl.includes(k));
+  check('Germany prices every type it offers', deMissing.length === 0, deMissing.join(', '));
+  check('the Netherlands prices every type it offers', nlMissing.length === 0, nlMissing.join(', '));
+  check('and neither country offers a type the other invented for it',
+    !ROOM_TYPES_BY_COUNTRY.DE.includes('atticOpen') && !ROOM_TYPES_BY_COUNTRY.DE.includes('technical'),
+    ROOM_TYPES_BY_COUNTRY.DE.join(', '));
 }
 
 console.log('\nthe two rules are different quantities, not different numbers');

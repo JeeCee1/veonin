@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.126.0
+/* Veonin — js/project-form.js — v0.140.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -750,6 +750,10 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       field(project.design, 'supplyDesign', { label: 'Aanvoer ontwerp', unit: '°C' }),
       field(project.design, 'returnDesign', { label: 'Retour ontwerp', unit: '°C' }),
+      numberField({ get cm() { return project.design.loopSpacingM == null ? null : Number((project.design.loopSpacingM * 100).toFixed(1)); }, set cm(v) { project.design.loopSpacingM = v > 0 ? v / 100 : null; } }, 'cm', {
+        label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '15', onChange: () => redraw({ keepFocus: true }),
+        hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 15 cm.',
+      }),
       /**
        * The spread, derived and shown — not a third field.
        *

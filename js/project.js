@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.129.0
+/* Veonin — js/project.js — v0.140.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -293,6 +293,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       topology: null,
       supplyDesign: null,        // °C
       returnDesign: null,        // °C
+      loopSpacingM: null,        // floor heating pipe, centre to centre; null reads as 0,15
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
       /**
        * ONE temperature standing in for every unheated space at once.
@@ -1116,7 +1117,7 @@ export function roomShares(project, roomLoadW = null) {
         const floorShare = covered / loadW;
         const entries = new Map();
         // Loops of a stated size each take the part they lie under.
-        const sizes = floors.map((g) => (g.rooms.length === 1 ? g.floorHeating.areaM2 : null));
+        const sizes = floors.map((g) => loopAreaIn(g, room.id));
         const laid = sizes.every((a) => a > 0) ? sizes.reduce((s, a) => s + a, 0) : null;
         floors.forEach((g, i) => entries.set(g.id, floorShare * (laid ? sizes[i] / laid : 1 / floors.length)));
         const rest = 1 - floorShare;
@@ -1164,6 +1165,9 @@ export function roomShares(project, roomLoadW = null) {
 
   return { shares, findings };
 }
+
+/** The floor a circuit covers in one room; null when nobody said. */
+export const loopAreaIn = (group, roomId) => group.floorHeating?.areaByRoom?.[roomId] ?? (group.rooms.length === 1 ? group.floorHeating?.areaM2 ?? null : null);
 
 /** A group's share of one room, or 1 when it is the only one serving it. */
 export function shareOf(shares, roomId, groupId) {

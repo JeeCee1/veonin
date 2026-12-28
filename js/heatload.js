@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.127.0
+/* Veonin — js/heatload.js — v0.140.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,7 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
-import { missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf } from './project.js';
+import { missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn } from './project.js';
 import { groundedEnvelope, kindOf } from './derived-geometry.js';
 import { downwardHeat, nlFloorLossFraction } from './floor-heating.js';
 import { RSE, RSI_FLOOR } from './ground.js';
@@ -330,8 +330,8 @@ const FACES_DOWN = ['ground', 'outdoor', 'unheated'];
 function heatedFloors(project, country, room) {
   const loops = (project.groups ?? []).filter((g) => g.floorHeating != null && (g.rooms ?? []).includes(room.id));
   if (!loops.length) return room;
-  const areas = loops.map((g) => g.floorHeating.areaM2);
-  const share = areas.every((a) => a > 0) && room.area > 0 && loops.every((g) => g.rooms.length === 1)
+  const areas = loops.map((g) => loopAreaIn(g, room.id));
+  const share = areas.every((a) => a > 0) && room.area > 0
     ? Math.min(1, areas.reduce((s, a) => s + a, 0) / room.area) : 1;
   return {
     ...room,

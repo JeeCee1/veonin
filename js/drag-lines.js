@@ -1,4 +1,4 @@
-/* Veonin — js/drag-lines.js — v0.136.0
+/* Veonin — js/drag-lines.js — v0.140.0
  * Lines and a marker that can be dragged over a drawing with a finger.
  *
  * `view` is the part of the drawing that is shown, in the drawing's own units.
@@ -62,8 +62,8 @@ export function dragLines(picture, view, rooms, lines, { text, moved }) {
 }
 
 /** A marker at one place; `moved` gets the new place when it is let go. */
-export function dragMarker(wrap, picture, view, { x, y, text, moved }) {
-  const node = el('div', { class: 'vp-marker-dot', role: 'button', tabindex: '0', text });
+export function dragMarker(wrap, picture, view, { x, y, text, moved, kind = '', label = null }) {
+  const node = el('div', { class: `vp-marker-dot ${kind}`.trim(), 'aria-label': label, role: 'button', tabindex: '0', text });
   const put = (px, py) => Object.assign(node.style, { left: `${100 * (px - view.x) / view.width}%`, top: `${100 * (py - view.y) / view.height}%` });
   put(x, y);
   node.addEventListener('pointerdown', (e) => {

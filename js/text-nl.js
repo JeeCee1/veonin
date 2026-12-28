@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.138.0
+// Veonin — js/text-nl.js — v0.140.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -737,6 +737,10 @@ const T = {
     `het opgegeven debiet van ${nf(p.free)} m\u00b3/h geldt bij n\u00fal tegendruk. Door lamellen heen blijft daar ongeveer ${nf(p.working)} m\u00b3/h van over, ${nf(p.percent)} %. Rekenen met het opgegeven debiet is de makkelijkste manier om een booster te overschatten`,
   'booster.beyondAnchorRange': (p) =>
     `${nf(p.airflow)} m\u00b3/h is ${nf(p.stretch, 1)}x het ankerpunt van ${nf(p.anchor)} m\u00b3/h. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
+  'loops.crossing': (p) => `De aanvoer van kring ${p.number} kruist een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
+  'loops.cutOff': (p) => `Een deel van kring ${p.number} is niet te bereiken, omdat er leidingen van andere kringen voor liggen. Sleep die leidingen langs de wand, of geef dat deel een eigen kring`,
+  'loops.noRoomLeft': (p) => `In kring ${p.number} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
+  'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,
   'usage.needAmount': () => 'Vul het verbruik in, dan volgt de vergelijking',
   'usage.needHotWater': () => 'Vul in hoeveel daarvan voor warm water en koken is, of 0',
   'usage.hotWaterTooMuch': () => 'Voor warm water en koken staat evenveel of meer dan het hele verbruik',

@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.129.0
+/* Veonin — js/app.js — v0.130.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -49,6 +49,8 @@ let project = demoProject();
 let projectId = null;
 let shell = null;
 let bar = null;
+/** The floor plan panel, which lists rooms that other tabs can change. */
+let planImport = null;
 
 const autosaver = createAutosaver({
   save: async (p) => {
@@ -233,7 +235,7 @@ function tabs() {
         const [plan, printout] = [document.createElement('div'), document.createElement('div')];
         panel.replaceChildren(plan, printout);
         // A plan adds to the open project; a printout replaces it.
-        mountPlanImport(project, plan, {
+        planImport = mountPlanImport(project, plan, {
           onAdded: () => { applyConstructions(project); changed(); if (shell) { shell.refresh('ruimten'); shell.select('ruimten'); } },
         });
         mountImportView(printout, {
@@ -273,7 +275,7 @@ function start() {
   }
 
   const root = document.getElementById('tabs');
-  if (root) shell = mountTabs(tabs(), root);
+  if (root) shell = mountTabs(tabs(), root, { onSelect: (id) => { if (id === 'importeren') planImport?.redraw(); } });
 
   refreshStrip();
   openMostRecent();

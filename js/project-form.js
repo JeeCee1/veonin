@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.110.0
+/* Veonin — js/project-form.js — v0.111.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm

@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.102.0
+/* Veonin — js/heatload.js — v0.111.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,6 +19,7 @@
  */
 
 import { PROVENANCE, SEVERITY } from './valves.js';
+import { resolveUnheatedSpaces } from './unheated.js';
 import { N_MIN, roomVolume, hygienicFlow, nlInfiltrationFlow, NL_AIRTIGHTNESS, COUNTRY, missingGeometry, effectiveHeight } from './project.js';
 
 /** ρ·c of air, Wh/(m³·K). The one constant in the ventilation term. */
@@ -502,19 +503,53 @@ export function buildingHeatLoad(project) {
    * visibly empty and the storey remains the single place to change it.
    * A room with its own height is untouched.
    */
+  /**
+   * UNHEATED SPACES ARE RESOLVED HERE, BEFORE ANY ROOM
+   *
+   * An attic is warmed by every room beneath it, so its balance spans
+   * rooms and no room can work it out alone. Resolved once, then handed to
+   * the elements that point at it, so a room calculation stays local.
+   *
+   * An element with no pointer is untouched and still falls back to
+   * design.unheatedTemp, which is the stated-by-hand route.
+   */
+  const spaceTemps = resolveUnheatedSpaces(project, design.outdoorDesignTemp);
+  const spaceFindings = [...spaceTemps.values()].flatMap((v) => v.findings ?? []);
+  const withSpaceTemps = (room) => {
+    if (!(room.envelope ?? []).some((el) => el.unheatedSpace != null)) return room;
+    return {
+      ...room,
+      envelope: room.envelope.map((el) => {
+        if (el.unheatedSpace == null) return el;
+        const r = spaceTemps.get(el.unheatedSpace);
+        // A space that refused leaves the element as it was: the refusal is
+        // already reported, and inventing a temperature here would bury it.
+        if (!r || r.temp == null) return el;
+        return { ...el, unheatedTemp: r.temp };
+      }),
+    };
+  };
+
   const rooms = project.rooms.map((room) => {
     const h = effectiveHeight(project, room);
-    const resolved = h === room.height ? room : { ...room, height: h };
+    const resolved = withSpaceTemps(h === room.height ? room : { ...room, height: h });
     return { room: room.name ?? room.id, load: roomHeatLoad(resolved, design) };
   });
   const blocked = rooms.filter((r) => r.load.watts == null);
   if (blocked.length) {
-    return { watts: null, rooms, blocked: blocked.map((b) => b.room), findings: blocked.flatMap((b) => b.load.findings) };
+    return {
+      watts: null,
+      rooms,
+      blocked: blocked.map((b) => b.room),
+      findings: [...spaceFindings, ...blocked.flatMap((b) => b.load.findings)],
+      unheatedSpaces: spaceTemps,
+    };
   }
   return {
     watts: rooms.reduce((s, r) => s + r.load.watts, 0),
     rooms,
     blocked: [],
-    findings: [],
+    findings: spaceFindings,
+    unheatedSpaces: spaceTemps,
   };
 }

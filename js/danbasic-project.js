@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.110.0
+ * Veonin — js/danbasic-project.js — v0.111.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -69,6 +69,45 @@ import { outputAt, MEAN_BASIS, EXPONENT } from './emitter.js';
  * ("Außenwand Nord"). Longer keys are tried first so "Fußboden an Keller"
  * never loses to "Fußboden".
  */
+/**
+ * Which unheated space a Bauteil name says it faces.
+ *
+ * A printout distinguishes an attic from a cellar from an unnamed
+ * unheated room, and Veonin used to throw all three into one bucket with
+ * one temperature. These are physically different spaces: a stairwell
+ * sits inside the building and runs warm, an attic may run either way
+ * depending on which plane carries the insulation, and a cellar sits in
+ * soil near the annual mean. Measured on a reference printout, the
+ * categories differ by roughly a factor 2,7 on the driving temperature
+ * difference, so one figure for all three is wrong for at least two.
+ *
+ * This maps a NAME to a space, nothing more. It deliberately carries no
+ * temperature: the name does not determine one, and the balance in
+ * unheated.js does -- once the user has described what the space loses
+ * heat through, which a printout never contains.
+ */
+export const BAUTEIL_UNHEATED_SPACE = Object.freeze({
+  'fußboden an keller': 'kelder',
+  'fussboden an keller': 'kelder',
+  'decke an keller': 'kelder',
+  'kellerdecke': 'kelder',
+  'dachraumdecke': 'zolder',
+  'decke an dachraum': 'zolder',
+  'wand gegen treppenhaus': 'trappenhuis',
+  'wand an treppenhaus': 'trappenhuis',
+  'wand gegen unbeheizt': 'onverwarmd',
+  'wand an unbeheizt': 'onverwarmd',
+  'decke gegen unbeheizt': 'onverwarmd',
+});
+
+/** What each space is called in the project, and what it is. */
+export const UNHEATED_SPACE_NAMES = Object.freeze({
+  kelder: 'Kelder',
+  zolder: 'Zolder',
+  trappenhuis: 'Trappenhuis',
+  onverwarmd: 'Onverwarmde ruimte',
+});
+
 export const BAUTEIL_ADJACENCY = Object.freeze({
   'fußboden an keller': ADJACENCY.UNHEATED,
   'fussboden an keller': ADJACENCY.UNHEATED,
@@ -352,7 +391,17 @@ export function adjacencyForBauteil(name) {
     if (lower.includes(key)) return { adjacency: null, reason: 'ground' };
   }
   for (const key of BAUTEIL_KEYS) {
-    if (lower.includes(key)) return { adjacency: BAUTEIL_ADJACENCY[key], reason: null };
+    if (lower.includes(key)) {
+      return {
+        adjacency: BAUTEIL_ADJACENCY[key],
+        // Which unheated space, where the name says so. Null for anything
+        // facing outdoors, and null is also the honest answer for an
+        // unheated name this map does not recognise: better one bucket
+        // than a space invented from a name nobody has read.
+        unheatedSpace: BAUTEIL_UNHEATED_SPACE[key] ?? null,
+        reason: null,
+      };
+    }
   }
   return { adjacency: null, reason: 'unknown' };
 }
@@ -505,6 +554,7 @@ export function toProject(imported, { country = null, name = null } = {}) {
   let noGeometry = 0;
   const byCode = new Map();
   const groundElements = [];
+  const unheatedSeen = new Set();
   for (const r of rooms) {
     const room = createRoom({
       id: r.number,
@@ -525,7 +575,8 @@ export function toProject(imported, { country = null, name = null } = {}) {
      */
     room.imported = { loadW: r.loadW, source: 'DanBasic', provenance: PROVENANCE.EXAMPLE };
     room.envelope = (elements.get(r.number) ?? []).map((el) => {
-      const { adjacency, reason } = adjacencyForBauteil(el.kind);
+      const { adjacency, unheatedSpace, reason } = adjacencyForBauteil(el.kind);
+      if (unheatedSpace != null) unheatedSeen.add(unheatedSpace);
       if (reason === 'ground') {
         // Collected, not emitted one by one: the same sentence per element
         // filled the list and said nothing the first copy had not.
@@ -570,6 +621,11 @@ export function toProject(imported, { country = null, name = null } = {}) {
         area: el.areaM2,
         u: el.u,
         adjacency,
+        // Which unheated space this faces, where the printout named it.
+        // The space itself is created below; its temperature is NOT set
+        // here, because a printout cannot supply what the space loses heat
+        // through and a name does not determine a temperature.
+        unheatedSpace: unheatedSpace ?? null,
         provenance: PROVENANCE.EXAMPLE,
       };
     });
@@ -578,6 +634,36 @@ export function toProject(imported, { country = null, name = null } = {}) {
   }
   // Inserted after the rooms, so an element that named an unknown Bauteil
   // and was refused above never leaves a construction behind for it.
+  /**
+   * THE SPACES THE PRINTOUT NAMED, CREATED EMPTY ON PURPOSE
+   *
+   * Each gets an entry so it is visible and fillable, and each is left
+   * without an outward envelope, without a volume and without an air
+   * change -- because a printout lists only what bounds HEATED rooms, so
+   * the attic's own roof is never in it. unheated.js refuses on exactly
+   * those three and names them, which is the honest state: the question
+   * the user is asked becomes "what is above the attic, how large and
+   * which build-up", which can be answered by looking, instead of "what
+   * temperature is the attic", which cannot.
+   */
+  for (const key of unheatedSeen) {
+    project.unheatedSpaces.push({
+      id: key,
+      name: UNHEATED_SPACE_NAMES[key] ?? key,
+      envelope: [],
+      volumeM3: null,
+      airChangePerHour: null,
+      temp: null,
+      provenance: PROVENANCE.EXAMPLE,
+    });
+  }
+  if (unheatedSeen.size) {
+    findings.push({
+      code: 'danbasic.unheatedSpacesFound',
+      severity: SEVERITY.NOT_RECOMMENDED,
+      params: { count: unheatedSeen.size, spaces: [...unheatedSeen].map((k) => UNHEATED_SPACE_NAMES[k] ?? k).join(', ') },
+    });
+  }
   if (groundElements.length) {
     findings.push({
       code: 'danbasic.groundElements',

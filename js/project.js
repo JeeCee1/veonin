@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.110.0
+/* Veonin — js/project.js — v0.111.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -570,6 +570,20 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       supplyDesign: null,        // °C
       returnDesign: null,        // °C
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
+      /**
+       * ONE temperature standing in for every unheated space at once.
+       *
+       * Kept as the stated-by-hand fallback, not as the method. An attic,
+       * a cellar and an unheated room have no business sharing a figure:
+       * measured on a reference printout, giving ceilings their own value
+       * already moved the per-room agreement, and the categories differ by
+       * a factor of roughly 2,7 on the driving temperature difference.
+       *
+       * The method is unheatedSpaces below, where each space is described
+       * and its temperature falls out of the balance. This field is what
+       * answers until a space has been described, and what a user who
+       * knows the figure can simply state.
+       */
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head
@@ -583,6 +597,33 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * them, so editing a construction updates every wall that names it
      * instead of leaving a hundred stale copies behind.
      */
+    /**
+     * The unheated spaces this building actually has: an attic, a cellar,
+     * an attached shed. One entry per real space, NOT per category.
+     *
+     * WHY NOT A CATEGORY WITH A DEFAULT TEMPERATURE
+     *
+     * Because the category does not carry one. An attic insulated in the
+     * roof plane sits inside the insulated envelope and runs warm; insulated
+     * in its floor it sits outside and runs cold. A building can carry
+     * insulation in both planes, which is the case where neither default
+     * applies at all. Checked rather than argued: textbook values of -7 C for
+     * a cold attic and 10 C for a cellar made the agreement with a reference
+     * printout worse, 5,6 % to 10,9 % per room, every attic room landing some
+     * 13 % too heavy. That error would have shipped labelled as physics.
+     *
+     * So a space is DESCRIBED -- what it loses heat through, and how much air
+     * it exchanges -- and unheated.js returns its temperature. An element in
+     * a heated room points at one of these by id; without a pointer it falls
+     * back to design.unheatedTemp.
+     *
+     * An import can create the spaces it sees named in a printout, but not
+     * their outward envelope: a printout lists only what bounds HEATED rooms,
+     * so the attic's own roof is never in it. That is a field the user fills,
+     * and the honest question to ask -- what is above the attic, how large and
+     * what build-up -- is one that can be answered by looking.
+     */
+    unheatedSpaces: [],
     constructions: [],
     /**
      * Internal walls and intermediate floors, for THERMAL MASS ONLY.

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.119.0
+/* Veonin — js/rooms-form.js — v0.120.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -46,7 +46,7 @@ import { ADJACENCY } from './heatload.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { startingConstructions } from './era-defaults.js';
 import { erasForYear, fabricLabel } from './era-from-year.js';
-import { t } from './text-nl.js';
+import { t, ROOM_TYPE_NL } from './text-nl.js';
 
 /**
  * Room types are enum keys, and the keys are English. The label shows the
@@ -54,14 +54,6 @@ import { t } from './text-nl.js';
  * the thing the choice actually decides — picking 'badkamer' over 'slaapkamer'
  * triples the hygienic minimum, and that is worth seeing before choosing.
  */
-const ROOM_TYPE_NL = {
-  living: 'Woonkamer', bedroom: 'Slaapkamer', office: 'Werkkamer',
-  kitchenSmall: 'Keuken, kleiner dan 20 m²', kitchenLarge: 'Keuken, 20 m² of groter',
-  bathWithWindow: 'Badkamer met raam', bathNoWindow: 'Badkamer zonder raam',
-  wc: 'Toilet', hall: 'Verkeersruimte', storage: 'Bergruimte',
-  technical: 'Technische ruimte', atticOpen: 'Zolder in open verbinding met de trap',
-  stairwellShared: 'Gemeenschappelijk trappenhuis',
-};
 
 /**
  * What the dropdown offers now: the room, not the rule.

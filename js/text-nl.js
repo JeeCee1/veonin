@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.118.0
+// Veonin — js/text-nl.js — v0.120.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1407,6 +1407,32 @@ export function t(code, params = {}) {
 
 /** Every code this file knows, for the coverage test. */
 /** Material names for LAMBDA_ORIENTATION, keyed on its `key`. */
+/**
+ * Dutch names for the room types.
+ *
+ * The keys are English because they are keys -- normIndoorTemp and N_MIN look
+ * their tables up by them -- but nothing on screen should ever show one. The
+ * Gegevens tab did: it printed the keys of ROOM_TEMPERATURE.byRoomType
+ * straight into the Ruimtesoort column, so a Dutch app showed "bathNoWindow".
+ * Jeroen spotted it there. The lookup lives here rather than in a form,
+ * because two screens now need it and a third copy would be the third place
+ * to forget a type.
+ *
+ * Covers the RESOLVED types, which are the ones in the tables: the kitchen
+ * and bathroom splits are a regulation applied by resolveRoomType, not a
+ * choice the user makes.
+ */
+export const ROOM_TYPE_NL = {
+  living: 'Woonkamer', bedroom: 'Slaapkamer', office: 'Werkkamer',
+  kitchenSmall: 'Keuken, kleiner dan 20 m²', kitchenLarge: 'Keuken, 20 m² of groter',
+  bathWithWindow: 'Badkamer met raam', bathNoWindow: 'Badkamer zonder raam',
+  wc: 'Toilet', hall: 'Verkeersruimte', storage: 'Bergruimte',
+  technical: 'Technische ruimte', atticOpen: 'Zolder in open verbinding met de trap',
+  stairwellShared: 'Gemeenschappelijk trappenhuis',
+  kitchen: 'Keuken', bath: 'Badkamer',
+};
+export const roomTypeNl = (t) => ROOM_TYPE_NL[t] ?? String(t ?? '');
+
 export const MATERIAL_NL = {
   concreteReinforced: 'Beton, gewapend',
   brick: 'Baksteen metselwerk',

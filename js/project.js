@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.108.0
+/* Veonin — js/project.js — v0.109.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:

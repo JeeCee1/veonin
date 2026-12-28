@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.108.0
+ * Veonin — js/danbasic-project.js — v0.109.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -181,12 +181,37 @@ export function bauteilKind(name) {
  * equivalent U belongs with the annual mean, and the printout does not
  * say which it used.
  *
- * Measured on a real file: treating the ground as if it faced outdoor air
- * puts the whole comparison 13 % out, and the DIN annual-variation factor
- * 1,45 makes it 18 %. Fitting the factor instead drives it to the bottom
- * of any plausible range, which is the fit absorbing an unknown rather
- * than finding one. So those rooms stay out, and a partial sum is never
- * compared against a complete printed figure.
+ * Jeroen asked whether that should read heating-season mean rather than
+ * annual mean. EN ISO 13370 computes a steady-state part that IS the
+ * annual average rate of heat flow, plus a part from the annual periodic
+ * variation, so annual mean names the quantity. But the standard's own
+ * introduction adds that this steady flow is often a good approximation
+ * to the average over the heating season, so his reading describes the
+ * same number in practice. Both phrasings are therefore fair.
+ *
+ * MEASUREMENT REDONE, BECAUSE THE FIRST ONE TESTED THE WRONG FORM
+ *
+ * An earlier version of this comment reported 13 % and 18 %. Both applied
+ * the ground factor to (theta_int - theta_e) with theta_e the design
+ * outdoor temperature. The norm does not: it uses f_g1 * (theta_int -
+ * theta_m,e) with theta_m,e the ANNUAL MEAN. Those two figures tested a
+ * model nobody uses and are withdrawn.
+ *
+ * Redone in the norm's own form, with the annual mean ASSUMED at 9,5 C
+ * (not measured; the climate dataset could supply it per station):
+ *
+ *   f_g1 1,45, as DIN gives it     8,2 %
+ *   f_g1 1,0                       6,6 %
+ *   best fit                       4,4 % at f_g1 0,50 and 14 C
+ *
+ * The best fit sits against both edges of the search range at once, which
+ * is a fit absorbing an unknown rather than locating one. What survives
+ * is narrower: DanBasic's ground loss comes out smaller than this form
+ * gives, and the 4,4 % left over matches the 3,7 % measured on rooms with
+ * no ground at all. So the ground is not where the gap lives, and adding
+ * these rooms in would import a disagreement bigger than the one being
+ * measured. They stay out, and a partial sum is never compared against a
+ * complete printed figure.
  *
  * THE UNHEATED TEMPERATURE MOVES THE ANSWER, AND BY HOW MUCH IS REPORTED
  *

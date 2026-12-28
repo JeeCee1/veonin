@@ -1,4 +1,4 @@
-/* Veonin — js/roof-geometry.js — v0.38.0
+/* Veonin — js/roof-geometry.js — v0.118.0
  * Rooms under a pitched roof: knee wall, slope, collar ceiling, and dormers.
  *
  * WHY THIS EXISTS SEPARATELY FROM THE FLOOR PLAN
@@ -243,5 +243,228 @@ export function slopedRoomWithDormers(room, dormers = []) {
         roof: built.reduce((s, d) => s + d.areas.roof, 0),
       },
     },
+  };
+}
+
+/**
+ * ROOF SHAPES: ONE CATALOGUE, IN ONE MODULE
+ *
+ * This used to live in unheated.js, which meant two roof models in one app:
+ * that module knew `flat` and `pitched`, this one knew gables and dormers,
+ * and nothing reconciled them. An attic's roof and a room's sloping ceiling
+ * are the same roof, so they are now described in the same place. Mixing two
+ * models of one thing is the failure class that the country tables already
+ * produced once, and once was enough.
+ *
+ * Three shapes have an area that follows from a footprint and an angle. The
+ * other three do not, and are not guessed: a hip, a half-hip and a mansard
+ * each need a measured area, marked as measured, exactly as the hips and
+ * valleys above are.
+ */
+export const ROOF_SHAPE = Object.freeze({
+  FLAT: 'flat',
+  GABLE: 'gable',
+  MONOPITCH: 'monopitch',
+  HIPPED: 'hipped',
+  HALF_HIPPED: 'halfHipped',
+  MANSARD: 'mansard',
+});
+
+/** Shapes whose sloped area follows from the footprint and the pitch. */
+export const DERIVABLE_SHAPES = Object.freeze([
+  ROOF_SHAPE.FLAT, ROOF_SHAPE.GABLE, ROOF_SHAPE.MONOPITCH,
+]);
+
+/**
+ * Before the catalogue there were two values, and `pitched` divided the
+ * footprint by the cosine. A gable does exactly that, so a stored `pitched`
+ * reads as a gable and no saved project changes its answer.
+ */
+const LEGACY_SHAPE = Object.freeze({ pitched: ROOF_SHAPE.GABLE });
+export const normaliseShape = (shape) => LEGACY_SHAPE[shape] ?? shape ?? null;
+
+/** A pitch at or past this is not a roof any more, it is a wall. */
+export const MAX_PITCH_DEG = 85;
+
+/**
+ * The roof area over a known footprint.
+ *
+ * For an attic the footprint is not typed: it is the sum of the ceilings
+ * below the space, which the project already holds. The only thing missing
+ * is how much bigger the roof is than the floor under it, and the pitch
+ * answers that from the area alone.
+ */
+export function roofAreaFromFootprint({ footprintM2 = null, shape = null, pitchDeg = null } = {}) {
+  const kind = normaliseShape(shape);
+  if (footprintM2 == null || !(footprintM2 > 0)) {
+    return { area: null, findings: [{ code: 'roof.needFootprint', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  if (kind === ROOF_SHAPE.FLAT) {
+    return {
+      area: footprintM2,
+      findings: [{ code: 'roof.flatEqualsFootprint', severity: SEVERITY.INFORMATIONAL, params: { area: Math.round(footprintM2 * 10) / 10 } }],
+    };
+  }
+  if (kind == null) {
+    return { area: null, findings: [{ code: 'roof.needShape', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  if (!DERIVABLE_SHAPES.includes(kind)) {
+    // A hip or a mansard over this footprint is not a cosine away from it.
+    return {
+      area: null,
+      findings: [{ code: 'roof.shapeNotDerivable', severity: SEVERITY.NOT_PERMITTED, params: { shape: kind } }],
+    };
+  }
+  if (pitchDeg == null) {
+    return { area: null, findings: [{ code: 'roof.needPitch', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+  }
+  if (!(pitchDeg >= 0) || pitchDeg >= MAX_PITCH_DEG) {
+    return {
+      area: null,
+      findings: [{ code: 'roof.pitchOutOfRange', severity: SEVERITY.NOT_PERMITTED, params: { pitchDeg, limit: MAX_PITCH_DEG } }],
+    };
+  }
+  const area = footprintM2 / Math.cos(rad(pitchDeg));
+  return {
+    area,
+    findings: [{
+      code: 'roof.pitchedFromFootprint',
+      severity: SEVERITY.INFORMATIONAL,
+      params: {
+        footprint: Math.round(footprintM2 * 10) / 10,
+        pitchDeg,
+        area: Math.round(area * 10) / 10,
+        extra: Math.round((area / footprintM2 - 1) * 100),
+      },
+    }],
+  };
+}
+
+/**
+ * ONE SLOPE, FOUR WAYS TO SAY IT
+ *
+ * Over a known horizontal run, these are one and the same fact:
+ *
+ *   rise = nokhoogte - kniewandhoogte
+ *   tan(hellingshoek) = rise / run
+ *   spantlengte = sqrt(run^2 + rise^2)
+ *
+ * So any ONE of the hellingshoek, the spantlengte, or both heights fixes the
+ * slope and the rest follow. Whatever else is supplied is CHECKED against it
+ * and never averaged with it: two numbers that disagree are two measurements
+ * of which one is wrong, and splitting the difference hides both.
+ *
+ * WHY A RUN AND NOT A SPAN
+ *
+ * A gable's run is half its span and a mono-pitch's run is all of it. The
+ * caller knows which; this function should not have to guess from a shape.
+ * And where a plan exists the run is not typed at all -- it is the distance
+ * from the eaves to the ridge, which the drawing already holds.
+ */
+export const LENGTH_TOLERANCE_M = 0.02;
+
+export function slopeFromRun({
+  run = null, kneeWallHeight = null, ridgeHeight = null, pitchDeg = null, rafterLength = null,
+} = {}) {
+  if (run == null || !(run > 0)) {
+    return { findings: [{ code: 'roof.needRun', severity: SEVERITY.NOT_PERMITTED, params: {} }], slope: null };
+  }
+  const bothHeights = kneeWallHeight != null && ridgeHeight != null;
+  const rise = bothHeights ? ridgeHeight - kneeWallHeight : null;
+
+  if (pitchDeg == null && rafterLength == null && rise == null) {
+    return { findings: [{ code: 'roof.needSlopeInput', severity: SEVERITY.NOT_PERMITTED, params: {} }], slope: null };
+  }
+  if (rafterLength != null && rafterLength - run <= LENGTH_TOLERANCE_M) {
+    // A rafter is the hypotenuse; it cannot be the short side.
+    return {
+      findings: [{ code: 'roof.rafterShorterThanRun', severity: SEVERITY.NOT_PERMITTED, params: { rafterLength, run } }],
+      slope: null,
+    };
+  }
+  if (rise != null && !(rise > 0)) {
+    return {
+      findings: [{ code: 'roof.ridgeNotAboveKneeWall', severity: SEVERITY.NOT_PERMITTED, params: { ridgeHeight, kneeWallHeight } }],
+      slope: null,
+    };
+  }
+
+  // The angle comes from the most explicit statement of it that was given.
+  let source, angle;
+  if (pitchDeg != null) { source = 'hellingshoek'; angle = rad(pitchDeg); }
+  else if (rafterLength != null) { source = 'spantlengte'; angle = Math.acos(run / rafterLength); }
+  else { source = 'hoogtematen'; angle = Math.atan(rise / run); }
+
+  const deg = (angle * 180) / Math.PI;
+  if (!(deg > 0) || deg >= MAX_PITCH_DEG) {
+    return {
+      findings: [{ code: 'roof.pitchOutOfRange', severity: SEVERITY.NOT_PERMITTED, params: { pitchDeg: Math.round(deg * 10) / 10, limit: MAX_PITCH_DEG } }],
+      slope: null,
+    };
+  }
+
+  const impliedRise = run * Math.tan(angle);
+  const impliedRafter = run / Math.cos(angle);
+  const findings = [];
+  const derived = [];
+
+  // Everything supplied beyond the source is a cross-check, in metres --
+  // a centimetre of reading error is normal on a roof, ten is another roof.
+  const disagree = (name, given, implied) => {
+    if (given == null) return false;
+    if (Math.abs(given - implied) <= LENGTH_TOLERANCE_M) return false;
+    findings.push({
+      code: 'roof.slopeDoesNotClose',
+      severity: SEVERITY.NOT_PERMITTED,
+      params: { which: name, given, implied: Math.round(implied * 1000) / 1000, source },
+    });
+    return true;
+  };
+  let broken = false;
+  if (source !== 'spantlengte') broken = disagree('spantlengte', rafterLength, impliedRafter) || broken;
+  if (source !== 'hoogtematen' && rise != null) broken = disagree('nokhoogte boven de kniewand', rise, impliedRise) || broken;
+  if (broken) return { findings, slope: null };
+
+  // A single height plus the angle gives the other height.
+  let knee = kneeWallHeight;
+  let ridge = ridgeHeight;
+  if (!bothHeights) {
+    if (knee != null && ridge == null) { ridge = knee + impliedRise; derived.push('nokhoogte'); }
+    else if (ridge != null && knee == null) { knee = ridge - impliedRise; derived.push('kniewandhoogte'); }
+  }
+  if (knee != null && knee < 0) {
+    return {
+      findings: [...findings, { code: 'roof.kneeWallBelowFloor', severity: SEVERITY.NOT_PERMITTED, params: { kneeWallHeight: Math.round(knee * 100) / 100 } }],
+      slope: null,
+    };
+  }
+  if (pitchDeg == null) derived.push('hellingshoek');
+  if (rafterLength == null) derived.push('spantlengte');
+
+  findings.push({
+    code: 'roof.slopeDerived',
+    severity: SEVERITY.INFORMATIONAL,
+    params: {
+      source,
+      which: derived.join(', '),
+      pitchDeg: Math.round(deg * 10) / 10,
+      rafterLength: Math.round(impliedRafter * 100) / 100,
+      run: Math.round(run * 100) / 100,
+    },
+  });
+
+  return {
+    findings,
+    derived,
+    slope: {
+      run,
+      pitchDeg: deg,
+      rise: impliedRise,
+      rafterLength: rafterLength ?? impliedRafter,
+      kneeWallHeight: knee,
+      ridgeHeight: ridge,
+      source,
+    },
+    basis: [{ provenance: source === 'hellingshoek' ? PROVENANCE.MANUAL : PROVENANCE.COMPUTED, inputs: [source, 'overspanning'] }],
   };
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.117.0
+/* Veonin — js/rooms-form.js — v0.118.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -27,7 +27,9 @@ import {
   resolveRoomType, userTypeOf, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { COVERING_R } from './floor-heating.js';
 import { groundSlabForStorey, SOIL } from './ground.js';
-import { resolveUnheatedSpaces, roofAreaFromFootprint, footprintOfSpace, ROOF_SHAPE } from './unheated.js';
+import { resolveUnheatedSpaces, footprintOfSpace } from './unheated.js';
+import { roofAreaFromFootprint, ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape } from './roof-geometry.js';
+import { resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
 
 /** The same list the group form offers, minus its own-build-up option. */
 const STOREY_COVERING_OPTIONS = [
@@ -455,6 +457,102 @@ function floorLevelText(proj, storey, base) {
   return `${m} = ${below.map((b) => showNumber(b.height)).join(' + ')}`;
 }
 
+/**
+ * THE ROOF OVER A STOREY, AS THREE LINES AND ONE HEIGHT
+ *
+ * Its own section rather than extra columns on the storeys table: that table
+ * already carries seven, and fourteen roof fields would have rebuilt a layout
+ * nobody asked to have rebuilt.
+ *
+ * The three positions are in the same frame as the rooms' plan rectangles, so
+ * once those are filled in every room's share of the roof falls out of the
+ * overlap -- and the storey total and the sum over the rooms are then one
+ * calculation rather than two that have to be reconciled.
+ */
+function storeyRoofPanel(project, redraw) {
+  const blocks = [];
+  for (const s of project.storeys ?? []) {
+    const kids = [
+      selectField(s, 'roofShape', [
+        { value: ROOF_SHAPE.FLAT, label: 'Plat dak' },
+        { value: ROOF_SHAPE.GABLE, label: 'Zadeldak' },
+        { value: ROOF_SHAPE.MONOPITCH, label: 'Lessenaarsdak' },
+        { value: ROOF_SHAPE.HIPPED, label: 'Schilddak' },
+        { value: ROOF_SHAPE.HALF_HIPPED, label: 'Wolfsdak' },
+        { value: ROOF_SHAPE.MANSARD, label: 'Mansardedak' },
+      ], { label: 'Dakvorm', emptyLabel: '— geen dak boven deze verdieping —', onChange: () => redraw() }),
+    ];
+    const kind = normaliseShape(s.roofShape);
+    if (kind != null && kind !== ROOF_SHAPE.FLAT && DERIVABLE_SHAPES.includes(kind)) {
+      kids.push(selectField(s, 'roofAxis', [
+        { value: 'y', label: 'de nok loopt in de x-richting' },
+        { value: 'x', label: 'de nok loopt in de y-richting' },
+      ], { label: 'Nokrichting', onChange: () => redraw() }));
+      kids.push(numberField(s, 'roofEavesA', { label: 'Eerste goot', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      kids.push(numberField(s, 'roofEavesB', { label: 'Tweede goot', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      if (kind === ROOF_SHAPE.GABLE) {
+        kids.push(numberField(s, 'roofRidgeAt', { label: 'Nok', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      }
+      kids.push(el('p', { class: 'vf-hint', text: 'Van de vier maten hieronder zijn er twee genoeg: de hellingshoek, de spantlengte, of kniewandhoogte en nokhoogte samen. Wat je er daarnaast bij zet wordt gecontroleerd, niet gemiddeld.' }));
+      kids.push(numberField(s, 'roofKneeWallHeight', { label: 'Kniewandhoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      kids.push(numberField(s, 'roofRidgeHeight', { label: 'Nokhoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      kids.push(numberField(s, 'roofPitchDeg', { label: 'Hellingshoek', unit: '°', onChange: () => redraw({ keepFocus: true }) }));
+      kids.push(numberField(s, 'roofRafterLength', { label: 'Spantlengte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+      kids.push(numberField(s, 'roofCollarHeight', { label: 'Hanenbalkhoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
+
+      const resolved = resolveStoreyRoof({
+        shape: s.roofShape, axis: s.roofAxis ?? 'y',
+        eavesA: s.roofEavesA, eavesB: s.roofEavesB, ridgeAt: s.roofRidgeAt,
+        alongFrom: s.roofAlongFrom, alongTo: s.roofAlongTo,
+        kneeWallHeight: s.roofKneeWallHeight, kneeWallHeightB: s.roofKneeWallHeightB,
+        ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,
+        rafterLength: s.roofRafterLength, collarHeight: s.roofCollarHeight,
+      });
+      for (const f of resolved.findings) {
+        kids.push(el('p', {
+          class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED || f.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
+          text: t(f.code, f.params ?? {}),
+        }));
+      }
+      if (resolved.roof != null) {
+        const plan = (project.rooms ?? [])
+          .filter((r) => r.storeyId === s.id && r.planWidth != null && r.planHeight != null
+            && r.planX != null && r.planY != null)
+          .map((r) => ({ id: r.id, name: r.name ?? r.id, x: r.planX, y: r.planY, width: r.planWidth, height: r.planHeight }));
+        if (plan.length === 0) {
+          kids.push(el('p', { class: 'vf-hint', text: 'Nog geen ruimte op deze verdieping heeft plattegrondmaten, dus er valt nog niets toe te delen. Zonder die maten vul je de dakvlakken per ruimte met de hand in.' }));
+        } else {
+          const { total, perRoom, findings } = storeyRoofTotal(plan, resolved.roof);
+          for (const f of findings) {
+            kids.push(el('p', {
+              class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`,
+              text: t(f.code, f.params ?? {}),
+            }));
+          }
+          if (total != null) {
+            kids.push(el('p', {
+              class: 'vf-hint',
+              text: `Over ${perRoom.length} ruimten: ${showNumber(Number(total.footprint.toFixed(1)))} m² grondvlak en ${showNumber(Number(total.area.toFixed(1)))} m² dakoppervlak. Dat getal komt uit dezelfde doorsnijding als de verdeling per ruimte, dus de twee kunnen niet van elkaar afwijken.`,
+            }));
+          }
+        }
+      }
+    } else if (kind != null && !DERIVABLE_SHAPES.includes(kind)) {
+      kids.push(el('p', { class: 'vf-hint', text: t('roof.shapeNotDerivable', { shape: kind }) }));
+      kids.push(numberField(s, 'roofMeasuredArea', { label: 'Gemeten dakoppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }));
+    }
+    blocks.push(fieldset(s.name ?? s.id, kids));
+  }
+
+  if (blocks.length === 0) {
+    blocks.push(el('p', { class: 'vf-hint', text: 'Nog geen verdiepingen, dus ook nog geen dak.' }));
+  }
+  return fieldset('Dak per verdieping', [
+    el('p', { class: 'vf-hint', text: 'De nok en de twee goten zijn plaatsen op de plattegrond van deze verdieping, in hetzelfde stelsel als de ruimtes. Een ruimte kan onder één schuinte liggen, over de nok heen, over een deel van de lengte of helemaal buiten het dak — dat volgt uit de doorsnijding en hoeft dus niet per ruimte te worden ingevuld. Alleen de hellingshoek komt van de rolmaat: geen plattegrond en geen scan bevat hem.' }),
+    ...blocks,
+  ]);
+}
+
 function storeysPanel(project, redraw) {
   const needs = neededFields(project);
   const rows = (project.storeys ?? []).map((s, index) => {
@@ -585,9 +683,15 @@ function unheatedSpacesPanel(project, redraw) {
       kids.push(el('p', { class: 'vf-hint', text: `Grondvlak uit de invoer: ${showNumber(Number(footprint.toFixed(1)))} m². Daarmee kan het dakoppervlak worden voorgesteld.` }));
       kids.push(selectField(space, 'roofShape', [
         { value: ROOF_SHAPE.FLAT, label: 'Plat dak' },
-        { value: ROOF_SHAPE.PITCHED, label: 'Schuin dak' },
+        { value: ROOF_SHAPE.GABLE, label: 'Zadeldak' },
+        { value: ROOF_SHAPE.MONOPITCH, label: 'Lessenaarsdak' },
+        { value: ROOF_SHAPE.HIPPED, label: 'Schilddak' },
+        { value: ROOF_SHAPE.HALF_HIPPED, label: 'Wolfsdak' },
+        { value: ROOF_SHAPE.MANSARD, label: 'Mansardedak' },
       ], { label: 'Dakvorm', onChange: () => redraw() }));
-      if (space.roofShape === ROOF_SHAPE.PITCHED) {
+      // Only the three derivable shapes have anything to do with a pitch; the
+      // rest take a measured area through the list of surfaces below.
+      if (DERIVABLE_SHAPES.includes(normaliseShape(space.roofShape)) && normaliseShape(space.roofShape) !== ROOF_SHAPE.FLAT) {
         kids.push(numberField(space, 'roofPitchDeg', {
           label: 'Hellingshoek', unit: '°',
           onChange: () => redraw({ keepFocus: true }),
@@ -981,6 +1085,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     root.replaceChildren(
       el('p', { class: 'vn-lead', text: 'Eerst de verdiepingen en constructies, dan per ruimte welke elementen eraan grenzen.' }),
       storeysPanel(project, redraw),
+      storeyRoofPanel(project, redraw),
       constructionsPanel(project, redraw),
       header,
       ...body,

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.117.0
+/* Veonin — js/project.js — v0.118.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -839,12 +839,41 @@ export function applyConstructions(project) {
   return { applied, findings };
 }
 
-export function createStorey({ id, name, height, heightCorrection, coveringR } = {}) {
+export function createStorey({ id, name, height, heightCorrection, coveringR, roof } = {}) {
   return {
     id: id ?? null,
     name: name ?? null,
     height: height ?? null,              // m, floor to floor
     heightCorrection: heightCorrection ?? null,  // epsilon, for this storey
+    /**
+     * The roof over this storey, as three lines on the plan plus one vertical
+     * measurement. Flat fields rather than a nested record, because that is
+     * how height and coveringR already sit here and because the form helpers
+     * bind straight to them.
+     *
+     * roofAxis is the coordinate running ACROSS the ridge, so the ridge is a
+     * line at one value of it. roofEavesA/B and roofRidgeAt are positions in
+     * the same frame as the rooms' plan rectangles; roofAlongFrom/To bound the
+     * roof along the ridge and are left null where it runs the full length.
+     *
+     * Of roofPitchDeg, roofRafterLength and the two heights, ANY ONE route
+     * fixes the slope -- see slopeFromRun in roof-geometry.js. The rest is
+     * cross-checked, never averaged.
+     */
+    roofShape: roof?.shape ?? null,
+    roofAxis: roof?.axis ?? null,
+    roofEavesA: roof?.eavesA ?? null,
+    roofEavesB: roof?.eavesB ?? null,
+    roofRidgeAt: roof?.ridgeAt ?? null,
+    roofAlongFrom: roof?.alongFrom ?? null,
+    roofAlongTo: roof?.alongTo ?? null,
+    roofKneeWallHeight: roof?.kneeWallHeight ?? null,
+    roofKneeWallHeightB: roof?.kneeWallHeightB ?? null,
+    roofRidgeHeight: roof?.ridgeHeight ?? null,
+    roofPitchDeg: roof?.pitchDeg ?? null,
+    roofRafterLength: roof?.rafterLength ?? null,
+    roofCollarHeight: roof?.collarHeight ?? null,
+    roofMeasuredArea: roof?.measuredArea ?? null,
     // One floor covering per storey, which a circuit overrides when it
     // differs. Tiles downstairs and something soft up is how a house is
     // actually finished; answering it per circuit is twenty-three times.
@@ -906,6 +935,23 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
   return {
     id: id ?? null,
     storeyId: storeyId ?? null,
+    /**
+     * Where this room sits on its storey's plan, in metres. Four numbers, not
+     * a drawing: floor-plan.js works in axis-aligned rectangles and says so
+     * in its own header. Filled in, the roof over the room follows from the
+     * storey's ridge and eaves instead of being measured room by room.
+     */
+    planX: null,
+    planY: null,
+    planWidth: null,
+    planHeight: null,
+    /**
+     * The hand path for a room with no plan rectangle: one line per roof
+     * surface, each with the run across the floor and the length along the
+     * ridge. Ignored once the four coordinates above are there, because then
+     * the drawing knows better.
+     */
+    roofSurfaces: [],
     /** Overrides the storey's epsilon when a single room needs its own. */
     heightCorrection: null,
     name: name ?? null,

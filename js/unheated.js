@@ -1,4 +1,4 @@
-// Veonin — v0.117.0
+// Veonin — v0.118.0
 //
 // The temperature of an unheated space, from its own heat balance.
 //
@@ -215,73 +215,6 @@ export function resolveUnheatedSpaces(project, outdoorDesignTemp = null) {
     });
   }
   return out;
-}
-
-/**
- * ROOF SHAPES, AND WHY THE QUESTION IS AN ANGLE AND NOT A LENGTH
- *
- * The roof over an attic is never in a printout -- a printout lists what
- * bounds HEATED rooms. But its FOOTPRINT is: it is the sum of the ceilings
- * below it, which the import already links to the space. So the one thing
- * missing is how much bigger the roof is than the floor under it.
- *
- * From a footprint AREA alone, a pitch angle answers that and a length does
- * not. Area over cos(pitch) needs no width; a ridge height or a rafter
- * length needs the span as well: one and the same footprint area can be a
- * long narrow plan or a squat one, and those take different lengths for the
- * same roof. So the angle is asked for, and anyone who knows the area
- * outright can type that instead.
- *
- * The same division over the cosine serves a gable and a mono-pitch: two
- * slopes at the same angle over half the span each come to exactly what one
- * slope over the whole span does.
- */
-export const ROOF_SHAPE = Object.freeze({
-  FLAT: 'flat',
-  PITCHED: 'pitched',
-});
-
-/** A pitch at or past this is not a roof any more, it is a wall. */
-export const MAX_PITCH_DEG = 85;
-
-export function roofAreaFromFootprint({ footprintM2 = null, shape = null, pitchDeg = null } = {}) {
-  const findings = [];
-  if (footprintM2 == null || !(footprintM2 > 0)) {
-    findings.push({ code: 'roof.needFootprint', severity: SEVERITY.NOT_PERMITTED, params: {} });
-    return { area: null, findings };
-  }
-  if (shape === ROOF_SHAPE.FLAT) {
-    return {
-      area: footprintM2,
-      findings: [{ code: 'roof.flatEqualsFootprint', severity: SEVERITY.INFORMATIONAL, params: { area: Math.round(footprintM2 * 10) / 10 } }],
-    };
-  }
-  if (shape !== ROOF_SHAPE.PITCHED) {
-    findings.push({ code: 'roof.needShape', severity: SEVERITY.NOT_PERMITTED, params: {} });
-    return { area: null, findings };
-  }
-  if (pitchDeg == null) {
-    findings.push({ code: 'roof.needPitch', severity: SEVERITY.NOT_PERMITTED, params: {} });
-    return { area: null, findings };
-  }
-  if (!(pitchDeg >= 0) || pitchDeg >= MAX_PITCH_DEG) {
-    findings.push({ code: 'roof.pitchOutOfRange', severity: SEVERITY.NOT_PERMITTED, params: { pitchDeg, limit: MAX_PITCH_DEG } });
-    return { area: null, findings };
-  }
-  const area = footprintM2 / Math.cos((pitchDeg * Math.PI) / 180);
-  return {
-    area,
-    findings: [{
-      code: 'roof.pitchedFromFootprint',
-      severity: SEVERITY.INFORMATIONAL,
-      params: {
-        footprint: Math.round(footprintM2 * 10) / 10,
-        pitchDeg,
-        area: Math.round(area * 10) / 10,
-        extra: Math.round((area / footprintM2 - 1) * 100),
-      },
-    }],
-  };
 }
 
 /**

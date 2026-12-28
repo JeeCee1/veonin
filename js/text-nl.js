@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.117.0
+// Veonin — js/text-nl.js — v0.118.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -84,6 +84,13 @@ const DIM = {
   frontHeight: 'voorhoogte', pitchDeg: 'dakhelling',
 };
 const dim = (n) => DIM[n] ?? String(n);
+
+const ROOF_NL = {
+  flat: 'plat dak', gable: 'zadeldak', monopitch: 'lessenaarsdak',
+  hipped: 'schilddak', halfHipped: 'wolfsdak', mansard: 'mansardedak',
+  pitched: 'zadeldak',
+};
+const roofNl = (s) => ROOF_NL[s] ?? String(s ?? 'dak');
 /** Compass sides, likewise: the modules name them in English. */
 const SIDE_NL = { north: 'noord', east: 'oost', south: 'zuid', west: 'west' };
 const side = (s) => SIDE_NL[s] ?? String(s);
@@ -930,10 +937,6 @@ const T = {
     'het grondvlak van deze onverwarmde ruimte is niet bekend: er grenst nog geen enkel vlak van een verwarmde ruimte aan',
   'roof.needShape': () =>
     'kies eerst of het dak boven deze ruimte plat of schuin is',
-  'roof.needPitch': () =>
-    'bij een schuin dak hoort een hellingshoek. Uit het grondvlak alléén volgt geen dakoppervlak: een hoek geeft het wel (grondvlak gedeeld door de cosinus), maar een lengtemaat niet \u2014 daarvoor zou de overspanning er ook bij moeten, want hetzelfde grondvlak kan lang en smal zijn of juist gedrongen, en dat vraagt bij hetzelfde dak een andere lengtemaat. Weet je het oppervlak gewoon, vul dat dan rechtstreeks in',
-  'roof.pitchOutOfRange': (p) =>
-    `een hellingshoek van ${nf(p.pitchDeg)}\u00b0 kan niet: bij ${nf(p.limit)}\u00b0 en meer is het geen dak meer maar een wand`,
   'roof.flatEqualsFootprint': (p) =>
     `een plat dak is even groot als het grondvlak eronder: ${nf(p.area)} m\u00b2`,
   'roof.pitchedFromFootprint': (p) =>
@@ -1289,10 +1292,61 @@ const T = {
   'plan.roomHasNoExteriorWall': (p) =>
     `${p.room} grenst nergens aan buiten; dat kan kloppen voor een inpandige ruimte, maar is meestal een tekenfout`,
 
+  // dakvlakken met de hand, zonder plattegrond
+  'roofhand.needBothMeasurements': (p) =>
+    `regel ${p.line} van het dak van \u201e${p.room}\u201d mist een maat: er horen er twee bij, de hellingmaat over de vloer en de nokmaat langs de nok${p.run == null ? ' (de hellingmaat ontbreekt)' : ''}${p.alongRidge == null ? ' (de nokmaat ontbreekt)' : ''}`,
+  'roofhand.needArea': (p) =>
+    `regel ${p.line} van het dak van \u201e${p.room}\u201d staat op gemeten oppervlak, maar er staat geen oppervlak bij`,
+  'roofhand.noPositionCheck': (p) =>
+    `de ${nf(p.count)} dakvlakken van \u201e${p.room}\u201d zijn met de hand ingevuld en hebben dus geen plaats op de plattegrond. Daardoor kan niets zien of twee ruimtes hetzelfde stuk schuinte allebei claimen; zet de ruimte op de plattegrond en die controle komt er gratis bij`,
+  // dakvlakken uit de plattegrond
+  'roofplan.axisUnknown': (p) =>
+    `de richting dwars op de nok moet x of y zijn, niet \u201e${p.axis}\u201d`,
+  'roofplan.needEaves': (p) =>
+    `de plaats van ${p.name === 'eavesA' ? 'de eerste goot' : 'de tweede goot'} op de plattegrond ontbreekt. Nok en goten zijn drie lijnen in hetzelfde stelsel als de ruimtes; daaruit volgt de hele verdeling`,
+  'roofplan.eavesNotApart': (p) =>
+    `de twee goten liggen op ${nf(p.eavesA)} en ${nf(p.eavesB)}, dus op dezelfde plaats of omgekeerd. Daartussen past geen dak`,
+  'roofplan.needRidge': () =>
+    'bij een zadeldak hoort de plaats van de nok op de plattegrond. Bij een lessenaarsdak is die niet nodig: daar valt de hoge zijde samen met de tweede goot',
+  'roofplan.ridgeOutsideEaves': (p) =>
+    `de nok op ${nf(p.ridgeAt)} ligt niet tussen de goten op ${nf(p.eavesA)} en ${nf(p.eavesB)}`,
+  'roofplan.asymmetricNeedsRidgeHeight': (p) =>
+    `de nok ligt niet in het midden: de ene schuinte haalt ${nf(p.runA)} m van goot tot nok en de andere ${nf(p.runB)} m. Beide komen op \u00e9\u00e9n nok uit, dus hun hellingshoeken verschillen en \u00e9\u00e9n hoek voor allebei kan niet. Vul de kniewandhoogte of de nokhoogte in, dan volgen beide hoeken`,
+  'roofplan.collarNeedsKneeWall': () =>
+    'een hanenbalk wordt op hoogte ingevuld, dus de kniewandhoogte is nodig om te weten hoeveel meter vloer de schuinte daaronder aflegt',
+  'roofplan.collarLeavesNoCeiling': (p) =>
+    `een hanenbalk op ${nf(p.collarHeight)} m laat geen vlak plafond over: de schuintes raken elkaar al voor die hoogte`,
+  'roofplan.noRoof': () =>
+    'er is nog geen dak op deze verdieping beschreven, dus er valt niets aan de ruimtes toe te delen',
+  'roofplan.roomOutsideRoof': (p) =>
+    `\u201e${p.room}\u201d ligt buiten het dak van deze verdieping: alle ${nf(p.area)} m\u00b2 heeft iets anders boven zich. Klopt dat niet, dan staat de ruimte verkeerd op de plattegrond of liggen de goten verkeerd`,
+  'roofplan.partWithoutRoof': (p) =>
+    `van \u201e${p.room}\u201d heeft ${nf(p.area)} m\u00b2 geen dak erboven maar iets anders \u2014 een warme ruimte, een dakkapel of een plat deel. Dat is geen fout; het plafond daarvan komt van de verdiepingskant`,
+  'roofplan.coverExceedsRoom': (p) =>
+    `er wordt ${nf(p.covered)} m\u00b2 dak aan \u201e${p.room}\u201d toegedeeld terwijl de ruimte ${nf(p.area)} m\u00b2 vloer heeft. Dan overlappen de dakvlakken elkaar`,
+  'roof.flatHasNoBands': () =>
+    'een plat dak heeft geen schuintes: het dakoppervlak is gelijk aan het grondvlak eronder',
   // roof geometry
-  'roof.needPitch': () => 'de dakhelling is nodig; zonder die hoek is het schuine oppervlak niet te bepalen',
+  'roof.shapeNotDerivable': (p) =>
+    `een ${roofNl(p.shape)} volgt niet uit grondvlak en hellingshoek: daar zitten vlakken in die onder een andere hoek liggen of elkaar schuin snijden, en dat is geen cosinus van het grondvlak. Vul het gemeten dakoppervlak rechtstreeks in; het blijft dan gemarkeerd als gemeten`,
+  'roof.needRun': () =>
+    'de maat van de goot tot de nok ontbreekt. Bij een zadeldak is dat de halve overspanning, bij een lessenaarsdak de hele',
+  'roof.needSlopeInput': () =>
+    'geef \u00e9\u00e9n van deze drie: de hellingshoek, de spantlengte, of kniewandhoogte \u00e9n nokhoogte samen. \u00c9\u00e9n ervan legt de schuinte vast en de rest volgt eruit',
+  'roof.rafterShorterThanRun': (p) =>
+    `een spantlengte van ${nf(p.rafterLength)} m past niet op een maat van ${nf(p.run)} m van goot tot nok: het spant is de schuine zijde en dus altijd de langste, nooit de kortste`,
+  'roof.ridgeNotAboveKneeWall': (p) =>
+    `de nok op ${nf(p.ridgeHeight)} m ligt niet boven de kniewand van ${nf(p.kneeWallHeight)} m`,
+  'roof.kneeWallBelowFloor': (p) =>
+    `hieruit volgt een kniewandhoogte van ${nf(p.kneeWallHeight)} m, dus onder de vloer. Dan klopt de nokhoogte niet, of de hellingshoek`,
+  'roof.slopeDoesNotClose': (p) =>
+    `de ${p.which} is ingevuld op ${nf(p.given)} m, maar uit de ${p.source} volgt ${nf(p.implied)} m. Die twee worden niet gemiddeld: het zijn twee maten waarvan er \u00e9\u00e9n verkeerd is. Haal er \u00e9\u00e9n weg, dan wordt hij afgeleid in plaats van gecontroleerd`,
+  'roof.slopeDerived': (p) =>
+    `uit de ${p.source} en een maat van ${nf(p.run)} m van goot tot nok volgt een hellingshoek van ${nf(p.pitchDeg)}\u00b0 en een spantlengte van ${nf(p.rafterLength)} m${p.which ? ` \u2014 afgeleid: ${p.which}` : ''}`,
+  'roof.needPitch': () =>
+    'bij een schuin dak hoort een hellingshoek. Die kun je rechtstreeks invullen, of laten volgen uit twee hoogtematen \u2014 kniewandhoogte en nokhoogte \u2014 of uit de spantlengte zodra de overspanning bekend is. Weet je het dakoppervlak gewoon, vul dat dan rechtstreeks in',
   'roof.pitchOutOfRange': (p) =>
-    `${nf(p.pitchDeg)}\u00b0 is geen dakhelling; een plat dak en een verticale wand hebben hier geen betekenis`,
+    `een hellingshoek van ${nf(p.pitchDeg)}\u00b0 kan niet${p.limit != null ? `: bij ${nf(p.limit)}\u00b0 en meer is het geen dak meer maar een wand` : '; een plat dak en een verticale wand hebben hier geen betekenis'}`,
   'roof.needDimension': (p) => `maat ontbreekt: ${dim(p.name)}`,
   'roof.dimensionNotPositive': (p) => `maat ${dim(p.name)} kan niet ${nf(p.value)} zijn`,
   'roof.noKneeWall': () => 'zonder kniewand loopt de schuinte vanaf de vloer',

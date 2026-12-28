@@ -35,10 +35,18 @@ console.log('\nno object literal declares the same key twice');
         if (ch === '{') stack.push(new Map());
         else if (ch === '}') stack.pop();
       }
+      // A bare identifier key, read from the sanitised line.
       const m = code.match(/^\s*([A-Za-z_$][\w$]*)\s*:/);
+      // A QUOTED key, which has to be read from the line before sanitising:
+      // the sanitiser turns 'roof.needPitch' into '' and the identifier match
+      // above can never see it. Two dead texts sat in text-nl.js for weeks
+      // because of exactly that blind spot -- the longer, better worded
+      // 'roof.needPitch' was overridden by a terser one 350 lines down, and
+      // the suite stayed green.
+      const q = line.replace(/\/\/.*$/, '').match(/^\s*'([^']+)'\s*:/);
       const top = stack[stack.length - 1];
-      if (m && top) {
-        const key = m[1];
+      for (const key of [m?.[1], q?.[1]]) {
+        if (key == null || top == null) continue;
         if (top.has(key)) offenders.push(`${file}:${i + 1} ${key} (also line ${top.get(key)})`);
         else top.set(key, i + 1);
       }

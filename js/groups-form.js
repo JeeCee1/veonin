@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.111.0
+/* Veonin — js/groups-form.js — v0.112.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -623,10 +623,10 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
 
     const picker = el('select', { class: 'vf-input', id: 'vf-group-picker' });
     for (const g of project.groups ?? []) {
-      const option = el('option', { value: g.id, text: g.name ?? g.id });
-      if (g.id === selected) option.setAttribute('selected', '');
-      picker.appendChild(option);
+      picker.appendChild(el('option', { value: g.id, text: g.name ?? g.id }));
     }
+    // Assigned, not set as an option attribute: see rooms-form's note.
+    if (selected != null) picker.value = selected;
     if (picker.addEventListener) {
       picker.addEventListener('change', () => { selected = picker.value; draw(); });
     }

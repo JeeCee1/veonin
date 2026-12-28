@@ -100,10 +100,10 @@ export function mountProjectBar(root, {
       ? projects
       : [{ id: id ?? 'nieuw', name: 'Niet opgeslagen', rooms: 0, groups: 0 }];
     for (const p of options) {
-      const option = el('option', { value: p.id, text: p.name ?? p.id });
-      if (p.id === id) option.setAttribute('selected', '');
-      picker.appendChild(option);
+      picker.appendChild(el('option', { value: p.id, text: p.name ?? p.id }));
     }
+    // Assigned, not set as an option attribute: see rooms-form's note.
+    if (id != null) picker.value = id;
     if (picker.addEventListener) {
       picker.addEventListener('change', async () => {
         const { project, findings } = await loadProject(picker.value, library);

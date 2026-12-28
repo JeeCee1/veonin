@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.111.0
+/* Veonin — js/project.js — v0.112.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -856,6 +856,21 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     heightCorrection: null,
     name: name ?? null,
     type: type ?? null,
+    /**
+     * WHAT THE USER PICKED, KEPT BESIDE WHAT THE RULE MADE OF IT
+     *
+     * type holds the normative key every national table is keyed on, and
+     * it is null until the rule can settle one: "badkamer" is not a
+     * normative type on its own, it becomes bathWithWindow or bathNoWindow
+     * once it is known whether the room has an exterior vent.
+     *
+     * Without this field the form read the choice back out of type, so
+     * picking Badkamer before stating the vent snapped the dropdown back
+     * to "nog niet gekozen" and the choice looked rejected. It was not --
+     * it simply had nowhere to live. It lives here, and it serialises, so
+     * a half-answered room survives a save.
+     */
+    userType: null,
     area: area ?? null,          // m²
     height: height ?? null,      // m
     indoorTemp: indoorTemp ?? null, // θi, °C — never defaulted

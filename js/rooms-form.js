@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.111.0
+/* Veonin — js/rooms-form.js — v0.112.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST
@@ -85,7 +85,10 @@ const USER_ROOM_TYPES = [
  */
 function roomTypeProxy(room) {
   return {
-    get userType() { return userTypeOf(room.type); },
+    // The choice first, the derived key second. A choice the rule cannot
+    // settle yet is still the user's answer and stays on screen; the note
+    // under the field says what is missing.
+    get userType() { return room.userType ?? userTypeOf(room.type); },
     set userType(value) {
       const got = resolveRoomType(value, room);
       // Null is kept rather than refused: the rule may need an area or a
@@ -123,12 +126,22 @@ const KINDS = [
   { value: 'roof', label: 'Dak' },
 ];
 
+/**
+ * The symbol f was in three of these labels, unexplained. Jeroen reads U, R
+ * and lambda and said so: a bare f in a dropdown is a letter the reader has
+ * to already know, and the full name says the same in words. The symbol
+ * still appears once on the Project tab, where it is defined on the spot.
+ *
+ * Kept: what the two fixed cases work out to, because "fully counted" and
+ * "not counted" is the useful thing to see while choosing, and both are
+ * stated as a share rather than as a letter.
+ */
 const ADJACENCIES = [
-  { value: ADJACENCY.OUTDOOR, label: 'Buiten (f = 1)' },
-  { value: ADJACENCY.SAME_TEMPERATURE, label: 'Even warme ruimte (f = 0)' },
+  { value: ADJACENCY.OUTDOOR, label: 'Buiten — telt volledig mee' },
+  { value: ADJACENCY.SAME_TEMPERATURE, label: 'Even warme ruimte — telt niet mee' },
   { value: ADJACENCY.UNHEATED, label: 'Onverwarmde ruimte' },
   { value: ADJACENCY.HEATED_NEIGHBOUR, label: 'Ruimte met andere temperatuur' },
-  { value: ADJACENCY.CUSTOM, label: 'Eigen f-factor' },
+  { value: ADJACENCY.CUSTOM, label: 'Eigen temperatuurcorrectiefactor' },
 ];
 
 /** An id that is not already taken, derived from the prefix and what exists. */
@@ -210,10 +223,9 @@ function constructionRows(project, redraw) {
     });
     const kindSelect = el('select', { class: 'vf-input vf-narrow' });
     for (const k of [{ value: '', label: '—' }, ...KINDS]) {
-      const option = el('option', { value: k.value, text: k.label });
-      if ((c.kind ?? '') === k.value) option.setAttribute('selected', '');
-      kindSelect.appendChild(option);
+      kindSelect.appendChild(el('option', { value: k.value, text: k.label }));
     }
+    kindSelect.value = c.kind ?? '';
 
     if (idInput.addEventListener) {
       // Renaming a construction must carry the elements that name it, or they
@@ -534,16 +546,28 @@ function envelopeTable(project, room, redraw) {
     const areaInput = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(element.area) });
     const conSelect = el('select', { class: 'vf-input' });
     for (const o of [{ value: '', label: '— kies —' }, ...options]) {
-      const option = el('option', { value: o.value, text: o.label });
-      if ((element.construction ?? '') === o.value) option.setAttribute('selected', '');
-      conSelect.appendChild(option);
+      conSelect.appendChild(el('option', { value: o.value, text: o.label }));
     }
+    /**
+     * SELECTEDNESS IS SET ON THE SELECT, NOT AS AN ATTRIBUTE ON THE OPTION
+     *
+     * The construction column came up empty on an iPhone while every
+     * element plainly held a construction that existed: 56 of 56 resolved,
+     * and a save-and-reload round trip kept all 15. It could not be
+     * reproduced under jsdom, where the attribute works, so the cause in
+     * WebKit is not established -- what is established is that the
+     * attribute route is the fragile one. setAttribute('selected') sets
+     * defaultSelected, and the browser is only obliged to turn that into
+     * selectedness while parsing markup; for options built in script and
+     * appended one by one, assigning select.value afterwards is the route
+     * that is specified to select them.
+     */
+    conSelect.value = element.construction ?? '';
     const adjSelect = el('select', { class: 'vf-input' });
     for (const a of [{ value: '', label: '— kies —' }, ...ADJACENCIES]) {
-      const option = el('option', { value: a.value, text: a.label });
-      if ((element.adjacency ?? '') === a.value) option.setAttribute('selected', '');
-      adjSelect.appendChild(option);
+      adjSelect.appendChild(el('option', { value: a.value, text: a.label }));
     }
+    adjSelect.value = element.adjacency ?? '';
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: element.name ?? '' });
 
     // A neighbour temperature is only meaningful for the two adjacencies that
@@ -682,10 +706,10 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
 
     const picker = el('select', { class: 'vf-input', id: 'vf-room-picker' });
     for (const r of project.rooms ?? []) {
-      const option = el('option', { value: r.id, text: r.name ?? r.id });
-      if (r.id === selected) option.setAttribute('selected', '');
-      picker.appendChild(option);
+      picker.appendChild(el('option', { value: r.id, text: r.name ?? r.id }));
     }
+    // Assigned, not set as an option attribute: see the note above.
+    if (selected != null) picker.value = selected;
     if (picker.addEventListener) {
       picker.addEventListener('change', () => { selected = picker.value; pendingDelete = null; draw(); });
     }
@@ -745,9 +769,6 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
             placeholder: room.height == null
               ? (storeyOf(project, room)?.height != null ? showNumber(storeyOf(project, room).height) : null)
               : null,
-            hint: room.height == null && storeyOf(project, room)?.height != null
-              ? `Volgt de verdieping: ${showNumber(storeyOf(project, room).height)} m. Vul alleen in als deze ruimte afwijkt.`
-              : null,
             onChange: () => redraw({ keepFocus: true }),
           }),
           numberField(room, 'indoorTemp', {
@@ -772,7 +793,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           normTempOffer(project, room, redraw),
         ]),
         fieldset('Schil', [
-          el('p', { class: 'vf-hint', text: 'Per element het oppervlak en de constructie. De U komt uit de constructie; de f-factor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.' }),
+          el('p', { class: 'vf-hint', text: 'Per element het oppervlak en de constructie. De U komt uit de constructie; de temperatuurcorrectiefactor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.' }),
           envelopeTable(project, room, redraw),
         ]),
       ];

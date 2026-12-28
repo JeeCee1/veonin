@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.111.0
+/* Veonin — js/form.js — v0.112.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -82,7 +82,7 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  * sensible supply temperature is a finding, not a form error, and belongs in
  * the calculation where it can be explained.
  */
-export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, onChange = null, needed = false } = {}) {
+export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   // A value nobody typed is shown in grey. The report already says where a
   // figure came from, but that is read afterwards; the colour says it while
@@ -92,6 +92,18 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
     id, type: 'text', inputmode: 'decimal',
     class: `vf-input${derived ? ' is-derived' : ''}`,
     value: showNumber(target?.[key]), step, min, max,
+    /**
+     * An inherited value, shown IN the box rather than described under it.
+     *
+     * rooms-form has been passing this for versions and numberField never
+     * accepted it, so it was dropped on the floor and a hint sentence did
+     * the job instead: "Volgt de verdieping: 2,6 m". Jeroen asked for the
+     * value in the field in light grey for every pre-filled value, and for
+     * the sentence to go. The box stays empty, which is what makes it
+     * still mean "follows the storey"; the grey only shows what that
+     * currently works out to.
+     */
+    placeholder: placeholder ?? null,
     // The id is renumbered on every rebuild, so it cannot find this field
     // again. This can: it is the same for the same field every time.
     'data-focus-key': `${key}|${label ?? ''}`,
@@ -360,10 +372,12 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
   const select = el('select', { id, class: 'vf-input' });
   const all = [{ value: '', label: emptyLabel }, ...options];
   for (const option of all) {
-    const node = el('option', { value: option.value, text: option.label });
-    if ((target?.[key] ?? '') === option.value) node.setAttribute('selected', '');
-    select.appendChild(node);
+    select.appendChild(el('option', { value: option.value, text: option.label }));
   }
+  // Assigned rather than set as an attribute on the option: see the note in
+  // rooms-form's construction column, where the attribute route left a
+  // dropdown blank on WebKit while the data behind it was sound.
+  select.value = target?.[key] ?? '';
   if (select.addEventListener) {
     select.addEventListener('change', () => {
       target[key] = select.value === '' ? null : select.value;

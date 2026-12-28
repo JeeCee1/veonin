@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.132.0
+// Veonin — js/text-nl.js — v0.133.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -743,11 +743,11 @@ const T = {
   'foil.needTemperatures': () => 'Wat folie scheelt volgt zodra de aanvoer, de retour, de ruimtetemperatuur en de temperatuur achter de muur bekend zijn',
   'foil.insideWall': () => 'Folie levert hier niets op: de warmte door deze muur komt in de verwarmde ruimte ernaast',
   'foil.gain': (p) =>
-    `Winst van folie: ongeveer ${nf(p.saved, 0)} W minder verlies door de muur bij ${nf(p.outdoor)} \u00b0C buiten (van ${nf(p.before, 0)} naar ${nf(p.after, 0)} W)`,
+    `Winst van folie: ongeveer ${nf(p.saved, 0)} W bij ${nf(p.outdoor)} \u00b0C buiten. Door de muur gaat dan ${nf(p.after, 0)} W in plaats van ${nf(p.before, 0)} W`,
   'foil.smallGain': (p) =>
     `Winst van folie: maar ${nf(p.saved, 1)} W bij ${nf(p.outdoor)} \u00b0C buiten. De muur is met een U van ${nf(p.u, 2)} al goed ge\u00efsoleerd`,
   'foil.lessOutput': (p) =>
-    `Daar staat tegenover dat de radiator bij dezelfde watertemperatuur ongeveer ${nf(p.watts, 0)} W (${nf(p.percent, 0)} %) minder aan de kamer geeft, omdat de muur erachter niet meer meewarmt. Om dat in te halen moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
+    `Zonder folie wordt de muur warm en geeft hij ook warmte terug aan de kamer, ongeveer ${nf(p.watts, 0)} W. Met folie valt dat weg. Heeft de radiator ruimte over, dan merk je daar niets van. Is hij krap, dan moet het water ongeveer ${nf(p.kelvin, 1)} \u00b0C warmer`,
   'booster.airflowScaledToDepth': (p) =>
     `type ${p.type} is ${nf(p.depth)} mm diep, dus er past een grotere ventilator onder dan onder een type ${p.reference}: ongeveer ${nf(p.airflow)} m\u00b3/h in plaats van het referentiedebiet`,
   'booster.needRadiatorHeight': () => 'de hoogte van de radiator',

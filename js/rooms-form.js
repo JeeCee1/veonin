@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.94.0
+/* Veonin — js/rooms-form.js — v0.95.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * WHY A DROPDOWN AND NOT A LIST

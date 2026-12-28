@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.50.0
+/* Veonin — js/project-bar.js — v0.95.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is
@@ -122,7 +122,15 @@ export function mountProjectBar(root, {
     const marker = describe(saveState);
     const failed = saveState.state === 'failed';
 
-    root.replaceChildren(
+    /**
+     * Filtered, because replaceChildren does NOT skip null the way el()
+     * does — it stringifies it. Two optional children that were both
+     * absent put the literal text "nullnull" on the page, under the
+     * project bar, on every load. It had been there a while: it reads as
+     * a styling oddity rather than an error, and no test looks at stray
+     * text nodes. Seeing it needed opening the actual page.
+     */
+    root.replaceChildren(...[
       el('div', { class: 'vp-bar' }, [
         el('label', { for: 'vp-project-picker', text: 'Project' }),
         picker,
@@ -147,7 +155,7 @@ export function mountProjectBar(root, {
       ]),
       notice ? el('p', { class: 'vn-hint vp-notice', text: notice }) : null,
       versionList(),
-    );
+    ].filter((n) => n != null));
   }
 
   draw();

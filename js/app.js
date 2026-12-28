@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.94.0
+/* Veonin — js/app.js — v0.95.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report

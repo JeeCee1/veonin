@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.94.0
+ * Veonin — js/data-view.js — v0.95.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -41,7 +41,22 @@ export const STANDING = Object.freeze({
   ABSENT: { key: 'absent', label: 'Niet in bezit', note: 'staat in een norm die Veonin niet heeft' },
 });
 
-const row = (cells, cls = null) => el('tr', cls ? { class: cls } : {}, cells.map((c) => el('td', { text: String(c) })));
+/**
+ * String(cell) turns an object into "[object Object]" and renders it as
+ * calmly as any other text. That is how the room-temperature table came to
+ * print its own `source` object on the page: the structure gained a field
+ * and this view went on iterating everything it found.
+ *
+ * So a non-primitive is a programming error and says so, loudly, instead of
+ * reaching the page looking like content.
+ */
+const cellText = (c) => {
+  if (c != null && typeof c === 'object') {
+    throw new Error(`data-view: een cel kreeg een object in plaats van een waarde: ${JSON.stringify(c).slice(0, 80)}`);
+  }
+  return String(c);
+};
+const row = (cells, cls = null) => el('tr', cls ? { class: cls } : {}, cells.map((c) => el('td', { text: cellText(c) })));
 const head = (cells) => el('thead', {}, [el('tr', {}, cells.map((c) => el('th', { text: c })))]);
 
 function section({ title, standing, source, limit, columns, rows }) {
@@ -226,9 +241,10 @@ export function dataSections() {
     standing: STANDING.PUBLISHED,
     source: 'DIN EN 12831 Beiblatt 1 — ingetrokken, maar in de praktijk nog in gebruik',
     columns: ['Land', 'Ruimtesoort', 'Temperatuur (°C)'],
-    rows: Object.entries(ROOM_TEMPERATURE).flatMap(([country, byRoom]) => Object.entries(byRoom)
-      .filter(([k]) => k !== 'supersededBy')
-      .map(([roomType, v]) => [country, roomType, v])),
+    // byRoomType, not the whole entry: the table also carries `source` and
+    // `previousEdition`, which are not temperatures.
+    rows: Object.entries(ROOM_TEMPERATURE).flatMap(([country, table]) =>
+      Object.entries(table.byRoomType ?? {}).map(([roomType, v]) => [country, roomType, v])),
     limit: 'Voor Nederland is geen eigen tabel in bezit. Eén bron van tweede hand noemt 22 °C voor alle verblijfsruimten, '
       + 'dus de Nederlandse waarden liggen vermoedelijk hóger en de Duitse zijn hier een ondergrens.',
   }));

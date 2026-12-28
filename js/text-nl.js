@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.90.0
+// Veonin — js/text-nl.js — v0.91.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -983,6 +983,25 @@ const T = {
     `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
   'vent.nlCapacityNotDesignFlow': () =>
     'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
+
+  // design outdoor temperature computed from a measured series
+  'climate.seriesTooShort': (p) => `${nf(p.days)} dagen is te weinig om tweedaagse gemiddelden uit te halen`,
+  'climate.needSeriesLength': () =>
+    'geef op hoeveel jaar de reeks beslaat; dat wordt niet uit de data afgeleid, want een reeks met gaten beslaat minder dan zijn spanne suggereert',
+  'climate.noUsablePairs': () => 'geen enkel aaneengesloten dagpaar in de reeks',
+  'climate.seriesTooShortForRate': (p) => `${nf(p.years)} jaar is te kort voor \u00e9\u00e9n voorval per twee jaar`,
+  'climate.fewerOccurrencesThanAsked': (p) =>
+    `slechts ${nf(p.found)} losse koudeperioden gevonden waar er ${nf(p.wanted)} verwacht werden; de uitkomst leunt dus op minder dan de regel vraagt`,
+  'climate.shorterThanTwentyYears': (p) =>
+    `de reeks beslaat ${nf(p.years)} jaar in plaats van twintig; het aantal voorvallen is evenredig meegeschaald, maar een kortere reeks vangt minder uitschieters`,
+  'climate.notTheNormFigure': (p) =>
+    `dit is berekend uit meetdata volgens de gepubliceerde definitie (telwijze: ${p.counting}), niet de Norm-Au\u00dfentemperatuur zelf. De norm hanteert eigen referentieperioden, stations en interpolatie. Voor een eigen ontwerp bruikbaar; voor een formulier dat de normwaarde vraagt niet`,
+  'climate.paddedWithMildWeather': (p) =>
+    `de koudste gevonden periode is ${nf(p.coldest, 1)} \u00b0C maar de uitkomst is ${nf(p.answer, 1)} \u00b0C: het vereiste aantal voorvallen wordt aangevuld met weer dat niet koud is. De uitkomst zegt dan vooral hoe z\u00e9ldzaam kou hier is, en dat is niet wat iemand bij 'ontwerpbuitentemperatuur' verwacht`,
+  'climate.countingMatters': (p) =>
+    `de twee telwijzen schelen ${nf(p.spread, 1)} K. De reeks wordt dus gedomineerd door enkele lange vorstperioden, en de keuze doet meer dan de data`,
+  'climate.countingBarelyMatters': (p) =>
+    `de twee telwijzen schelen ${nf(p.spread, 1)} K, dus de keuze maakt hier weinig uit`,
 
   // infiltration, EN 12831-1:2017 (envelope area, not volume)
   'vent.permeabilityUnknown': () => 'de luchtdoorlatendheid van de schil q_env,50 is niet ingevuld',

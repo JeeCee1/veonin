@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.115.0
+/* Veonin — js/project.js — v0.116.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -616,15 +616,28 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * temperature, and offered from the postcode, so the two figures a
        * project uses always come from one sample.
        *
-       * groundFactor is f_g1, for the annual swing. NOT defaulted, and
-       * deliberately so: the 1,45 that circulates comes from trade
-       * renderings of DIN/TS 12831-1 rather than the standard, and checked
-       * against a reference printout it made agreement worse than 1,0
-       * would. One unsourced number that fails the only available check is
-       * not a default, it is a guess with a decimal point.
+       * groundFactor is f_g1, for the annual swing, and it IS sourced --
+       * v0.115.0 said it was not and left the field empty on that reasoning.
+       * That was wrong. DIN EN 12831 Beiblatt 1, section 3.4.3, the German
+       * national annex, fixes it: "Korrekturfaktor für die jährliche
+       * Schwankung der Außentemperatur: fg1 = 1,45". Independently stated in
+       * the Recknagel/Sprenger manuscript by Jagnow and Wolff. It is
+       * defaulted now, for Germany, with its provenance recorded.
+       *
+       * The measurement that pushed me the other way still stands and is
+       * still reported: against one reference printout, 1,45 agreed worse
+       * than 1,0 did. With the value sourced, that reads differently -- it
+       * says the other tool is not applying the German ground method to
+       * those elements, not that the norm's figure is wrong.
+       *
+       * groundwaterFactor is G_W, from the same section. 1,00 where the
+       * water table is more than a metre below the slab, 1,15 where it is
+       * closer. Fifteen per cent on every ground surface, and not academic
+       * in a river delta -- so it is asked rather than assumed away.
        */
       annualMeanTemp: null,      // θm,e, °C — from the postcode, measured
-      groundFactor: null,        // f_g1 — annual variation, stated by the user
+      groundFactor: null,        // f_g1 — annual variation; 1,45 in DE, offered
+      groundwaterFactor: null,   // G_W — 1,00 or 1,15, depends on the water table
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head
@@ -1009,6 +1022,24 @@ export const ROOM_TYPES_BY_COUNTRY = Object.freeze({
 });
 
 /** Where the split sits, and which rule decides it. */
+/**
+ * The German ground factors, from DIN EN 12831 Beiblatt 1 section 3.4.3.
+ *
+ * Quoted there as: "Die Korrekturfaktoren fg1 und GW sind wie folgt
+ * einzusetzen. Korrekturfaktor für die jährliche Schwankung der
+ * Außentemperatur: fg1 = 1,45." Second-hand, from the published section
+ * text and the Recknagel/Sprenger manuscript -- the supplement itself is
+ * not held, which the source note says.
+ *
+ * Germany only. ISSO 51 reaches the ground differently and no Dutch
+ * counterpart is offered rather than borrowing the German one.
+ */
+export const GROUND_ANNUAL_VARIATION_DE = 1.45;
+export const GROUNDWATER_FACTOR = Object.freeze({
+  deep: 1.0,     // water table more than 1 m below the slab
+  shallow: 1.15, // closer than that
+});
+
 export const KITCHEN_LARGE_FROM_M2 = 20;
 
 export function resolveRoomType(userType, room = {}) {
@@ -1246,6 +1277,7 @@ export function missingInputs(project) {
   const touchesGround = (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === 'ground'));
   need(touchesGround && project.design.annualMeanTemp == null, 'need.annualMeanTemp', {}, { scope: 'project', field: 'annualMeanTemp' });
   need(touchesGround && project.design.groundFactor == null, 'need.groundFactor', {}, { scope: 'project', field: 'groundFactor' });
+  need(touchesGround && project.design.groundwaterFactor == null, 'need.groundwaterFactor', {}, { scope: 'project', field: 'groundwaterFactor' });
   need(project.rooms.length === 0, 'need.rooms');
 
   for (const r of project.rooms) {

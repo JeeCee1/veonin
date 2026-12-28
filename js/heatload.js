@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.115.0
+/* Veonin — js/heatload.js — v0.116.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -94,7 +94,7 @@ export const ADJACENCY = Object.freeze({
  * NOT have the same f. CUSTOM stays for the cases where a norm tabulates f
  * directly.
  */
-export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null } = {}) {
+export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null } = {}) {
   switch (element.adjacency) {
     case ADJACENCY.OUTDOOR: return 1;
     case ADJACENCY.SAME_TEMPERATURE: return 0;
@@ -103,7 +103,11 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
       if (annualMeanTemp == null || groundFactor == null) return null;
       if (indoorTemp == null || outdoorDesignTemp == null) return null;
       if (indoorTemp <= outdoorDesignTemp) return null;
-      return groundFactor * (indoorTemp - annualMeanTemp) / (indoorTemp - outdoorDesignTemp);
+      // f_g1 * f_g2 * G_W, where f_g2 is the annual-mean difference over the
+      // design difference. Groundwater defaults to nothing, not to 1: a
+      // shallow water table is 15 % on every ground surface.
+      if (groundwaterFactor == null) return null;
+      return groundFactor * groundwaterFactor * (indoorTemp - annualMeanTemp) / (indoorTemp - outdoorDesignTemp);
     }
     case ADJACENCY.HEATED_NEIGHBOUR:
     case ADJACENCY.UNHEATED: {
@@ -141,7 +145,7 @@ function basisOf(entries) {
  * separate lump, which is the simplified route; a project that has its bridges
  * calculated individually passes ΔU_WB = 0 and puts them in the elements.
  */
-export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null, annualMeanTemp = null, groundFactor = null }) {
+export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null }) {
   const findings = [];
   if (room.indoorTemp == null) findings.push({ code: 'need.roomIndoorTemp', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } });
   if (outdoorDesignTemp == null) findings.push({ code: 'need.outdoorDesignTemp', severity: SEVERITY.NOT_PERMITTED, params: {} });
@@ -161,6 +165,7 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
       unheatedTemp,
       annualMeanTemp,
       groundFactor,
+      groundwaterFactor,
     });
     if (el.area == null || el.u == null || f == null) {
       /**
@@ -169,7 +174,7 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
        * mean is offered from the postcode and the factor has to be typed.
        */
       const groundNeeds = el.adjacency === ADJACENCY.GROUND
-        ? (annualMeanTemp == null ? 'need.annualMeanTemp' : groundFactor == null ? 'need.groundFactor' : null)
+        ? (annualMeanTemp == null ? 'need.annualMeanTemp' : groundFactor == null ? 'need.groundFactor' : groundwaterFactor == null ? 'need.groundwaterFactor' : null)
         : null;
       findings.push({
         code: groundNeeds

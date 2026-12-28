@@ -17,7 +17,7 @@
 // than the standard, and measured against a reference printout it made
 // agreement worse than 1,0 would.
 import { ADJACENCY, adjacencyFactor, transmissionLoss } from '../js/heatload.js';
-import { createRoom, missingInputs, createProject } from '../js/project.js';
+import { createRoom, missingInputs, createProject, GROUNDWATER_FACTOR, GROUND_ANNUAL_VARIATION_DE } from '../js/project.js';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d) => {
@@ -30,7 +30,7 @@ console.log('\nsoil is not outdoor air');
 {
   const el = { adjacency: ADJACENCY.GROUND, area: 50, u: 0.3 };
   const f = adjacencyFactor(el, {
-    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundFactor: 1,
+    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundFactor: 1, groundwaterFactor: 1,
   });
   // (20 - 10) / (20 - -10) = 1/3
   check('the factor is the annual-mean difference over the design difference',
@@ -38,7 +38,7 @@ console.log('\nsoil is not outdoor air');
   check('and it is far below the 1 an outdoor surface takes', f < 0.5, String(f));
 
   const swung = adjacencyFactor(el, {
-    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundFactor: 1.45,
+    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundFactor: 1.45, groundwaterFactor: 1,
   });
   check('the annual-variation factor scales it', near(swung, 1.45 / 3), String(swung));
 }
@@ -47,13 +47,13 @@ console.log('\nneither ground input is invented');
 {
   const el = { adjacency: ADJACENCY.GROUND, area: 50, u: 0.3 };
   check('no annual mean refuses', adjacencyFactor(el, {
-    indoorTemp: 20, outdoorDesignTemp: -10, groundFactor: 1,
+    indoorTemp: 20, outdoorDesignTemp: -10, groundFactor: 1, groundwaterFactor: 1,
   }) === null);
   check('no factor refuses', adjacencyFactor(el, {
-    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10,
+    indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundwaterFactor: 1,
   }) === null);
   check('no outdoor design temperature refuses', adjacencyFactor(el, {
-    indoorTemp: 20, annualMeanTemp: 10, groundFactor: 1,
+    indoorTemp: 20, annualMeanTemp: 10, groundFactor: 1, groundwaterFactor: 1,
   }) === null);
 }
 
@@ -62,19 +62,19 @@ console.log('\nthe room says WHICH ground input is missing, not just that one is
   const room = createRoom({ id: 'R1', name: 'Kelder', area: 20, height: 2.5, indoorTemp: 20 });
   room.envelope.push({ name: 'Vloer op grond', adjacency: ADJACENCY.GROUND, area: 20, u: 0.3 });
 
-  const noMean = transmissionLoss(room, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, groundFactor: 1 });
+  const noMean = transmissionLoss(room, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, groundFactor: 1, groundwaterFactor: 1 });
   check('a missing annual mean is named as such', noMean.watts === null
     && noMean.findings.some((f) => f.code === 'need.annualMeanTemp'),
     noMean.findings.map((f) => f.code).join(', '));
 
-  const noFactor = transmissionLoss(room, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, annualMeanTemp: 10 });
+  const noFactor = transmissionLoss(room, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, annualMeanTemp: 10, groundwaterFactor: 1 });
   check('a missing factor is named as such', noFactor.watts === null
     && noFactor.findings.some((f) => f.code === 'need.groundFactor'),
     noFactor.findings.map((f) => f.code).join(', '));
 
   /** Both present: the room resolves, and the soil is priced below outdoor. */
   const ok = transmissionLoss(room, {
-    outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, annualMeanTemp: 10, groundFactor: 1,
+    outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, annualMeanTemp: 10, groundFactor: 1, groundwaterFactor: 1,
   });
   check('with both it resolves', ok.watts != null, JSON.stringify(ok.findings));
   // 20 m² * 0.3 * (1/3) * 30 = 60 W
@@ -104,6 +104,30 @@ console.log('\na project is only asked for these when something touches soil');
   check('one that touches soil is asked for both',
     wetCodes.includes('need.groundFactor') && wetCodes.includes('need.annualMeanTemp'),
     wetCodes.filter((c) => /ground|annual/i.test(c)).join(', '));
+}
+
+
+console.log('\ngroundwater is a third factor, worth fifteen per cent');
+{
+  /**
+   * DIN EN 12831 Beiblatt 1 section 3.4.3 gives G_W alongside f_g1: 1,00
+   * where the water table is more than a metre below the slab, 1,15 where
+   * it is closer. v0.115.0 did not have it at all.
+   *
+   * Not defaulted to 1,00: Veonin does not know the water table under a
+   * given plot, and assuming the dry case would run low everywhere it
+   * matters — which is exactly the places where it matters.
+   */
+  const el = { adjacency: ADJACENCY.GROUND, area: 50, u: 0.3 };
+  const base = { indoorTemp: 20, outdoorDesignTemp: -10, annualMeanTemp: 10, groundFactor: 1.45 };
+  const deep = adjacencyFactor(el, { ...base, groundwaterFactor: GROUNDWATER_FACTOR.deep });
+  const shallow = adjacencyFactor(el, { ...base, groundwaterFactor: GROUNDWATER_FACTOR.shallow });
+  check('a shallow water table is 15 % more than a deep one',
+    near(shallow / deep, 1.15, 1e-9), `${shallow} / ${deep}`);
+  check('and leaving it out refuses rather than assuming the dry case',
+    adjacencyFactor(el, base) === null);
+  check('the sourced German annual-variation factor is 1,45',
+    GROUND_ANNUAL_VARIATION_DE === 1.45, String(GROUND_ANNUAL_VARIATION_DE));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

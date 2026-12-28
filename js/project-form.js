@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.115.0
+/* Veonin — js/project-form.js — v0.116.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -15,7 +15,7 @@
 
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus } from './form.js';
 import { SEVERITY } from './valves.js';
-import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS } from './project.js';
+import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS, GROUND_ANNUAL_VARIATION_DE } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
@@ -347,12 +347,28 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       numberField(project.design, 'groundFactor', {
         label: 'Factor jaarschommeling grond', unit: '',
         needed: needs.has('project:groundFactor'),
-        hint: 'Geen standaardwaarde: zie waarom bij de (i).',
         tip: {
-          why: 'De grondtemperatuur schommelt over het jaar; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
-          source: 'NIET ingevuld door Veonin. De 1,45 die rondgaat komt uit vakweergaven van DIN/TS 12831-1, niet uit de norm zelf \u2014 die is hier niet in huis.',
-          consequence: 'Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45 (6,6 % tegen 8,2 %). '
-            + 'Dat bewijst niet welke goed is, het laat zien dat het getal niet vaststaat. Vandaar een leeg veld in plaats van een gok met een decimaal.',
+          why: 'De grond koelt in het voorjaar na; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
+          source: 'DIN EN 12831 Beiblatt 1, paragraaf 3.4.3 (nationale bijlage): fg1 = 1,45, vast. Tweedehands uit de gepubliceerde paragraaftekst en het Recknagel/Sprenger-manuscript \u2014 de bijlage zelf is hier niet in huis.',
+          consequence: 'Alleen voor Duitsland. Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45; '
+            + 'nu de normwaarde wél navolgbaar is, zegt dat eerder dat die afdruk deze methode niet toepast dan dat 1,45 fout is.',
+        },
+        onChange: () => redraw({ keepFocus: true }),
+      }),
+      project.country === 'DE' && project.design.groundFactor !== GROUND_ANNUAL_VARIATION_DE
+        ? button(`Neem ${showNumber(GROUND_ANNUAL_VARIATION_DE)} uit de norm over`, () => {
+          project.design.groundFactor = GROUND_ANNUAL_VARIATION_DE;
+          redraw();
+        })
+        : null,
+      numberField(project.design, 'groundwaterFactor', {
+        label: 'Grondwaterfactor', unit: '',
+        needed: needs.has('project:groundwaterFactor'),
+        tip: {
+          why: 'Grondwater vlak onder de vloer voert warmte af en verhoogt het verlies.',
+          source: 'DIN EN 12831 Beiblatt 1, paragraaf 3.4.3: 1,00 bij grondwater dieper dan 1 m onder de vloerplaat, 1,15 als het dichterbij staat.',
+          consequence: 'Vijftien procent op élk vlak dat aan grond grenst. Veonin vult niets in omdat het de grondwaterstand van jouw perceel niet kent, '
+            + 'en 1,00 aannemen zou juist te laag uitkomen op de plekken waar het uitmaakt.',
         },
         onChange: () => redraw({ keepFocus: true }),
       }),

@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.115.0
+/* Veonin — js/project-bar.js — v0.116.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is

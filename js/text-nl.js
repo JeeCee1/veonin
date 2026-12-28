@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.115.0
+// Veonin — js/text-nl.js — v0.116.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -622,6 +622,8 @@ const T = {
   'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
   'need.annualMeanTemp': () =>
     'de jaargemiddelde buitentemperatuur ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
+  'need.groundwaterFactor': () =>
+    'de grondwaterfactor ontbreekt. DIN EN 12831 Beiblatt 1 paragraaf 3.4.3 geeft 1,00 als het grondwater meer dan een meter onder de vloerplaat staat en 1,15 als het dichterbij komt \u2014 vijftien procent op élk vlak dat aan grond grenst. Veonin vult hier niets in omdat het de grondwaterstand van jouw perceel niet kent, en 1,00 aannemen zou in een rivierengebied stelselmatig te laag uitkomen',
   'need.groundFactor': () =>
     'de factor voor de jaarschommeling van de grond ontbreekt. Veonin vult hier niets in: de waarde 1,45 die rondgaat komt uit vakweergaven van DIN/TS 12831-1 en niet uit de norm zelf, en getoetst tegen een afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45. E\u00e9n onnavolgbaar getal dat de enige beschikbare toets niet doorstaat is geen standaardwaarde',
   'need.unheatedTemp': () =>

@@ -1,5 +1,5 @@
 /**
- * Veonin — test/room-type-resolution.test.mjs — v0.86.0
+ * Veonin — test/room-type-resolution.test.mjs — v0.123.0
  *
  * The dropdown holds the room; the regulation is applied, not asked.
  *
@@ -18,10 +18,11 @@
 
 import { readFileSync } from 'node:fs';
 import {
-  resolveRoomType, userTypeOf, USER_ROOM_TYPE, KITCHEN_LARGE_FROM_M2, N_MIN, createRoom,
+  canonicalRoomType, USER_ROOM_TYPE, normIndoorTemp,
   ROOM_TYPES_BY_COUNTRY, ROOM_TEMPERATURE,
 } from '../js/project.js';
-import { KNOWN_CODES } from '../js/text-nl.js';
+import { NL_AIR, DE_AIR } from '../js/ventilation.js';
+import { fillDefaults } from '../js/project-store.js';
 
 const { ROOM_TYPE_LABELS, userRoomTypes } = await import('../js/rooms-form.js');
 
@@ -30,73 +31,33 @@ const check = (n, ok, d = '') => {
   if (ok) { pass++; console.log(`  ok   ${n}`); }
   else { fails.push(n); console.log(`  FAIL ${n}${d ? ' — ' + d : ''}`); }
 };
-const has = (r, c) => r.findings.some((f) => f.code === c);
 
-console.log('\nthe rule is applied from figures already on the form');
+console.log('\na kitchen is a kitchen, whatever its size, and a bathroom whatever its window');
 {
-  const small = resolveRoomType('kitchen', { area: 12.5 });
-  const large = resolveRoomType('kitchen', { area: 25 });
-  check('a small kitchen resolves', small.type === 'kitchenSmall');
-  check('a large one resolves', large.type === 'kitchenLarge');
-  check('and the boundary is inclusive at 20 m²',
-    resolveRoomType('kitchen', { area: KITCHEN_LARGE_FROM_M2 }).type === 'kitchenLarge');
-  check('just under it is not', resolveRoomType('kitchen', { area: 19.99 }).type === 'kitchenSmall');
-  check('it says which side it landed on', has(small, 'roomtype.kitchenResolved'));
-
-  const withWindow = resolveRoomType('bath', { ventilation: { hasExteriorVent: true } });
-  const without = resolveRoomType('bath', { ventilation: { hasExteriorVent: false } });
-  check('a bathroom with an opening resolves', withWindow.type === 'bathWithWindow');
-  check('and one without resolves the other way', without.type === 'bathNoWindow');
-}
-
-console.log('\nwhat the rule needs is asked for, never guessed');
-{
-  // A kitchen with no area silently becoming the small variant would pick the
-  // HIGHER air change, which flatters nothing but is still an invented answer.
-  const noArea = resolveRoomType('kitchen', {});
-  check('a kitchen with no area resolves to nothing', noArea.type === null);
-  check('and says what it needs', has(noArea, 'roomtype.kitchenNeedsArea'));
   /**
-   * The bathroom USED to refuse here too, and that was wrong twice over:
-   * nothing in the app ever asked for the opening, so the type stayed null
-   * for ever; and when the question was added it turned out to change no
-   * figure in any table held here. See bath-split-immaterial.test.mjs, which
-   * fails the day that stops being true.
+   * Both used to be split: the kitchen on 20 m², the bathroom on its window.
+   * That came from an older German edition. DIN/TS 12831-1:2020 gives every
+   * kitchen one figure and the Dutch norm never split either, so the split
+   * keys survive only in projects saved before v0.123.0.
    */
-  const noWindow = resolveRoomType('bath', {});
-  check('a bathroom resolves without being asked about its opening', noWindow.type != null);
-  check('and says the split is immaterial', has(noWindow, 'roomtype.bathSplitImmaterial'));
-  check('no type at all is refused', has(resolveRoomType(null, {}), 'need.roomType'));
-}
+  check('kitchenSmall reads as kitchen', canonicalRoomType('kitchenSmall') === USER_ROOM_TYPE.kitchen);
+  check('kitchenLarge too', canonicalRoomType('kitchenLarge') === USER_ROOM_TYPE.kitchen);
+  check('bathWithWindow reads as bath', canonicalRoomType('bathWithWindow') === USER_ROOM_TYPE.bath);
+  check('bathNoWindow too', canonicalRoomType('bathNoWindow') === USER_ROOM_TYPE.bath);
+  check('nothing stays nothing', canonicalRoomType(null) === null);
+  for (const t of Object.values(USER_ROOM_TYPE)) check(`${t} is its own key`, canonicalRoomType(t) === t);
 
-console.log('\nevery other type maps straight through');
-{
-  for (const t of ['living', 'bedroom', 'office', 'wc', 'hall', 'storage']) {
-    check(`${t} is its own normative key`, resolveRoomType(t, {}).type === t);
-  }
-}
-
-console.log('\na stored normative key maps back to the choice that made it');
-{
-  check('kitchenSmall came from kitchen', userTypeOf('kitchenSmall') === USER_ROOM_TYPE.kitchen);
-  check('kitchenLarge too', userTypeOf('kitchenLarge') === USER_ROOM_TYPE.kitchen);
-  check('bathWithWindow came from bath', userTypeOf('bathWithWindow') === USER_ROOM_TYPE.bath);
-  check('bathNoWindow too', userTypeOf('bathNoWindow') === USER_ROOM_TYPE.bath);
-  check('and the rest are themselves', userTypeOf('living') === 'living');
-  check('nothing maps to nothing', userTypeOf(null) === null);
-  // Round trip: the control must be able to show what is stored.
-  for (const stored of Object.keys(N_MIN.byRoomType)) {
-    const back = userTypeOf(stored);
-    check(`${stored} round-trips`, back != null && resolveRoomType(back, {
-      area: stored === 'kitchenLarge' ? 25 : 12.5,
-      ventilation: { hasExteriorVent: stored === 'bathWithWindow' },
-    }).type === stored);
-  }
+  const { project } = fillDefaults({
+    id: 'p', name: 'oud', design: {}, groups: [], storeys: [],
+    rooms: [{ id: 'a', type: 'kitchenSmall' }, { id: 'b', type: null, userType: 'kitchen' }],
+  });
+  check('an older save is rewritten to the current key', project.rooms[0].type === 'kitchen');
+  // Picked, but never resolved because the area was still missing.
+  check('a choice that was waiting for an area is not lost', project.rooms[1].type === 'kitchen');
 }
 
 console.log('\nthe dropdown no longer carries the regulation');
 {
-  const form = readFileSync(new URL('../js/rooms-form.js', import.meta.url), 'utf8');
   /**
    * Read from the structures rather than parsed out of the source: the list
    * is now per country, because ISSO 51 names types the German table does
@@ -119,21 +80,7 @@ console.log('\nthe dropdown no longer carries the regulation');
   check('and every user type is offered by at least one country',
     Object.values(USER_ROOM_TYPE).every((v) => offeredSomewhere.has(v)),
     Object.values(USER_ROOM_TYPE).filter((v) => !offeredSomewhere.has(v)).join(', '));
-  // And the resolution must be shown, or the user cannot see what the rule did.
-  check('the resolution is rendered under the control', /roomTypeNote\(room\)/.test(form));
 }
-
-console.log('\nevery code emitted here has Dutch text');
-{
-  const codes = new Set();
-  for (const r of [
-    resolveRoomType(null, {}), resolveRoomType('kitchen', {}), resolveRoomType('kitchen', { area: 12 }),
-    resolveRoomType('bath', {}), resolveRoomType('bath', { ventilation: { hasExteriorVent: true } }),
-  ]) for (const f of r.findings) codes.add(f.code);
-  const missing = [...codes].filter((c) => !KNOWN_CODES.includes(c));
-  check(`all ${codes.size} codes have text`, missing.length === 0, missing.join(', '));
-}
-
 
 console.log('\nthe Dutch list is not the German one');
 {
@@ -179,29 +126,16 @@ console.log('\nthe Dutch list is not the German one');
     ROOM_TEMPERATURE.DE.byRoomType.wc === 20, String(ROOM_TEMPERATURE.DE.byRoomType.wc));
 }
 
-console.log('\nevery type the dropdown offers can actually be resolved from fields the form asks for');
+console.log('\nevery type the dropdown offers is priced by its own country');
 {
-  /**
-   * The regression this exists for: resolveRoomType split Badkamer on
-   * hasExteriorVent, and NOTHING in the app ever asked for it. So picking
-   * Badkamer returned type null for ever and the "nodig" marker could not be
-   * cleared -- a dead end rather than a slow form. A type added later with a
-   * new dependency would do it again, so the check is on the dropdown's own
-   * contents rather than on a list written out by hand.
-   *
-   * The room below carries exactly what the form asks: an area and an answer
-   * to the exterior-opening question.
-   */
-  for (const [country, types] of Object.entries(ROOM_TYPES_BY_COUNTRY)) {
-    for (const userType of types) {
-      for (const vent of [true, false]) {
-        const room = createRoom({ id: 'r1', name: 'Proef', area: 12 });
-        room.ventilation.hasExteriorVent = vent;
-        const got = resolveRoomType(userType, room);
-        check(`${country} ${userType} resolves with vent=${vent}`,
-          got.type != null, got.findings.map((f) => f.code).join(', '));
-      }
-    }
+  // A type without a temperature or a flow would be a dead end: picked, and
+  // then refused by a calculation the user cannot satisfy.
+  const nlKnown = (t) => NL_AIR.none.includes(t) || NL_AIR.fixed[t] != null || ['living', 'bedroom', 'office', 'kitchen'].includes(t);
+  for (const t of ROOM_TYPES_BY_COUNTRY.NL) {
+    check(`NL ${t} has a flow and a temperature`, nlKnown(t) && normIndoorTemp('NL', t).temp != null);
+  }
+  for (const t of ROOM_TYPES_BY_COUNTRY.DE) {
+    check(`DE ${t} has an air change and a temperature`, DE_AIR.airChange[t] != null && normIndoorTemp('DE', t).temp != null);
   }
 }
 

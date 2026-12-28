@@ -1,4 +1,4 @@
-/* Veonin — js/demo-project.js — v0.95.0
+/* Veonin — js/demo-project.js — v0.123.0
  * A worked example project, so the results view has something real to render
  * before any input screen exists.
  *
@@ -21,6 +21,7 @@ import {
   COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, BALANCING_METHOD,
 } from './project.js';
 import { ADJACENCY } from './heatload.js';
+import { DWELLING_TYPE, DWELLING_POSITION } from './ventilation.js';
 import { MEAN_BASIS } from './emitter.js';
 import { fromKPa } from './hydraulics.js';
 import { PROVENANCE, KVS } from './valves.js';
@@ -32,26 +33,22 @@ import { presetTrv } from './examples.js';
  * emitter nominal W at 75/65/20.
  *
  * The last column is the only one chosen rather than measured: it is what a
- * previous installer would have hung on the wall. Woonkamer is given 1500 W,
+ * previous installer would have hung on the wall. Woonkamer is given 2400 W,
  * which is ample at 75/65 and NOT ample at 45/35 — the case the report exists
  * to catch.
  *
- * THE RATINGS WERE SCALED UP 60 % IN v0.82.0 AND PUT BACK IN v0.83.0. That
- * scaling answered a Dutch load of 5128 W which turned out to be wrong: it
- * came from using the Bbl ventilation CAPACITY inside the heat load, where
- * ISSO 51 keeps ventilation air out of it entirely. With that corrected the
- * load is 2162 W plus a separate ventilation post, and the original ratings
- * are the right ones again.
+ * Raised in v0.123.0, when the ventilation air came back into the Dutch load:
+ * v0.83.0 had taken it out on a wrong assumption and lowered these with it.
  */
 const ROOMS = [
-  ['Woonkamer',    'living',  32.0, 2.6, 20, 18.0, 5.2, 1500],
-  ['Keuken',       'kitchenSmall', 12.5, 2.6, 20,  8.0, 1.8, 1800],
+  ['Woonkamer',    'living',  32.0, 2.6, 20, 18.0, 5.2, 2400],
+  ['Keuken',       'kitchen',      12.5, 2.6, 20,  8.0, 1.8, 3200],
   ['Hal',          'hall',     6.0, 2.6, 18,  4.5, 1.2, 700],
-  ['Badkamer',     'bathWithWindow', 7.5, 2.5, 24,  5.0, 0.9, 2100],
-  ['Slaapkamer 1', 'bedroom', 14.0, 2.5, 20, 10.0, 2.4, 1400],
-  ['Slaapkamer 2', 'bedroom', 11.0, 2.5, 20,  9.0, 1.8, 1200],
-  ['Werkkamer',    'office',   9.5, 2.5, 20,  7.5, 1.6, 1000],
-  ['Zolder',       'storage', 18.0, 2.3, 16, 13.0, 1.4, 1800],
+  ['Badkamer',     'bath',         7.5, 2.5, 24,  5.0, 0.9, 2100],
+  ['Slaapkamer 1', 'bedroom', 14.0, 2.5, 20, 10.0, 2.4, 2300],
+  ['Slaapkamer 2', 'bedroom', 11.0, 2.5, 20,  9.0, 1.8, 1900],
+  ['Werkkamer',    'office',   9.5, 2.5, 20,  7.5, 1.6, 1600],
+  ['Zolder',       'storage', 18.0, 2.3, 16, 13.0, 1.4, 2700],
 ];
 
 /** A fresh project on every call: the caller is free to mutate it. */
@@ -61,18 +58,10 @@ export function demoProject() {
   Object.assign(p.design, {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,
-    /**
-     * This house used to carry n50 = 2,4. Converting that is impossible in
-     * general — the two are normalised on different areas — but it is
-     * possible HERE, because this house's geometry is known: V = 277,7 m³
-     * over A_env = 119,3 m², so V/A_env = 2,33 m and q_env,50 = 2,4 × 2,33.
-     *
-     * That ratio is the whole argument for refusing the conversion anywhere
-     * else. It is a property of this shape, not a constant.
-     */
-    airtightness: { qEnv50: 5.6, provenance: PROVENANCE.EXAMPLE }, facadeVents: false,
-    shielding: 0.03,
-    heightCorrection: 1.0,
+    // A detached house with a pitched roof; its airtightness follows from
+    // that and the build year, because this house was never tested.
+    dwellingType: DWELLING_TYPE.PITCHED,
+    dwellingPosition: DWELLING_POSITION.DETACHED,
     reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.EXHAUST,
     topology: TOPOLOGY.TWO_PIPE,
@@ -84,7 +73,7 @@ export function demoProject() {
 
   // Era drives the simplified cross-check. The floor area is NOT entered here:
   // it is the sum of the rooms, and asking twice invites two answers.
-  p.construction = { era: 'after2009', provenance: PROVENANCE.MANUAL };
+  p.construction = { era: 'after2009', year: 2012, provenance: PROVENANCE.MANUAL };
 
   // Build-ups entered once and named per element, which is how the Ruimten
   // tab is meant to be used: editing AW1 here changes every wall at once.
@@ -97,7 +86,6 @@ export function demoProject() {
 
   ROOMS.forEach(([name, type, area, height, indoorTemp, wallArea, windowArea, emitterW], i) => {
     const room = createRoom({ id: `r${i}`, name, type, area, height, indoorTemp });
-    room.ventilation.hasExteriorVent = true;   // exhaust system: supply through vents
     room.envelope = [
       { name: 'Buitenmuur', construction: 'AW1', area: wallArea, adjacency: ADJACENCY.OUTDOOR },
       { name: 'Raam', construction: 'AF1', area: windowArea, adjacency: ADJACENCY.OUTDOOR },

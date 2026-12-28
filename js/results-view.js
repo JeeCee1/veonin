@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.76.0
+/* Veonin — js/results-view.js — v0.123.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -32,6 +32,7 @@
  */
 
 import { t, SEVERITY_LABEL } from './text-nl.js';
+import { attachTooltip } from './tooltip.js';
 import { SEVERITY } from './valves.js';
 
 const BAND_ORDER = [SEVERITY.NOT_PERMITTED, 'unclassified', SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORMATIONAL];
@@ -144,7 +145,76 @@ function verdictSection(report) {
   return section('Resultaat', kids, 'vr-resultaat');
 }
 
-/** One room's elements, its ventilation split, and its own findings. */
+const SOURCE_TEXT = { hall: 'uit de gang', neighbours: 'uit de kamers eromheen' };
+
+/** "van buiten", "uit de gang (Hal)" — where this room's air comes from. */
+function sourceText(v) {
+  if (v.source === 'outside') return v.warmed ? 'uit de WTW' : 'van buiten';
+  return v.sourceRoom ? `uit ${v.sourceRoom}` : (SOURCE_TEXT[v.source] ?? 'uit een andere ruimte');
+}
+
+/**
+ * The air loss in words, with every part that went into it.
+ *
+ * Where two flows compete only the larger is in the load, and the sentence
+ * says which one lost: a figure that is shown but not counted has to say so.
+ */
+export function airLines(room) {
+  const v = room.ventilationDetail;
+  if (!v) return [];
+  const out = [];
+  if (v.country === 'NL') {
+    const vent = `ventilatie ${num(v.flow, 1)} dm³/s ${sourceText(v)}, ${num(v.sourceTemp, 1)} °C: ${num(v.ventWatts)} W`;
+    const inf = `infiltratie ${num(v.infiltration, 1)} dm³/s: ${num(v.infWatts)} W`;
+    if (v.ventWatts < 0) out.push(`Luchtverlies ${num(room.ventilation)} W: ${inf}. De lucht ${sourceText(v)} is met ${num(v.sourceTemp, 1)} °C warmer dan de ruimte; ISSO 51 telt dat per ruimte als nul en alleen in het gebouwtotaal als winst.`);
+    else if (v.summed) out.push(`Luchtverlies ${num(room.ventilation)} W = ${vent}, plus ${inf}.`);
+    else if (v.flow === 0) out.push(`Luchtverlies ${num(room.ventilation)} W: ${inf}. Voor deze ruimte geldt geen ventilatie-eis.`);
+    else if (v.infWatts > v.ventWatts) out.push(`Luchtverlies ${num(room.ventilation)} W: de ${inf}. Die is groter dan de ${vent}, en bij natuurlijke toevoer telt alleen de grootste.`);
+    else out.push(`Luchtverlies ${num(room.ventilation)} W: ${vent}. De ${inf} zit daar bij natuurlijke toevoer al in.`);
+    out.push(`Infiltratie verdeeld naar buitenoppervlak (hiermee is gerekend): ${num(v.infiltration, 1)} dm³/s, ${num(v.infWatts)} W. `
+      + `Naar vloeroppervlak, zoals ISSO 51 het doet: ${num(v.infiltrationByFloor, 1)} dm³/s, ${num(v.infWattsByFloor)} W.`);
+    return out;
+  }
+  const parts = [`buitenlucht ${num(v.outdoorAir, 1)} m³/h: ${num(v.outdoorWatts)} W`];
+  if (v.supply > 0) parts.push(`toevoer ${num(v.supply, 1)} m³/h van ${num(v.supplyTemp, 1)} °C: ${num(v.supplyWatts)} W`);
+  if (v.transfer > 0) parts.push(`lucht ${sourceText(v)} ${num(v.transfer, 1)} m³/h van ${num(v.transferTemp, 1)} °C: ${num(v.transferWatts)} W`);
+  out.push(`Luchtverlies ${num(room.ventilation)} W = ${parts.join(' + ')}.`);
+  const left = Math.max(0, v.minimum - v.technical);
+  out.push(`Buitenlucht is de grootste van infiltratie ${num(v.envelope, 1)} m³/h en het minimum ${num(v.minimum, 1)} m³/h (${num(v.airChange, 1)} per uur)`
+    + (v.technical > 0 ? `, waarvan de ventilator ${num(v.technical, 1)} m³/h al verzorgt en ${num(left, 1)} overblijft` : '')
+    + (room.governedBy === 'extract' ? '. Hier telt de afgezogen lucht: die komt van buiten.' : '.'));
+  return out;
+}
+
+/** "ventilatie 648 W en opwarmtoeslag 200 W ... samen 678 W". */
+function simultaneityLine(q) {
+  if (!q || q.saved < 0.5) return null;
+  const parts = [
+    q.ventilation > 0 ? `ventilatie boven de infiltratie ${num(q.ventilation)} W` : null,
+    q.neighbour > 0 ? `verlies naar de buren ${num(q.neighbour)} W` : null,
+    q.reheat > 0 ? `opwarmtoeslag ${num(q.reheat)} W` : null,
+  ].filter(Boolean);
+  return `Niet tegelijk: ${parts.join(', ')}. ISSO 51 telt die kwadratisch op tot ${num(q.extra)} W, ${num(q.saved)} W minder dan een gewone som.`;
+}
+
+/** What the rooms were divided from. */
+function houseAirLines(hl) {
+  const a = hl.air;
+  if (!a) return [];
+  if (a.country === 'NL') {
+    return [`Lucht, hele woning: systeem ${a.system}, luchtdichtheid ${num(a.tightness, 2)} dm³/s per m² vloer bij 10 Pa `
+      + `(${a.tightnessSource === 'measured' ? 'gemeten' : 'afgeleid'}), infiltratie ${num(a.infiltration, 1)} dm³/s over ${num(a.outerArea, 1)} m² buitenoppervlak`
+      + `${a.supplyTemp != null ? `, toevoer uit de WTW ${num(a.supplyTemp, 1)} °C` : ''}.`];
+  }
+  return [
+    `Lucht, hele woning: lek van ${num(a.tightness, 1)} m³/h per m² schil bij 50 Pa (klasse ${a.tightnessClass}), schil ${num(a.envelopeArea, 1)} m², `
+      + `buitenlucht door de schil ${num(a.outside, 1)} m³/h, waarvan ${num(a.wind, 1)} door de wind (windfactor ${num(a.windFactor, 2)})`
+      + `${a.extractTotal > 0 ? `; afvoer ${num(a.extractTotal)} m³/h` : ''}${a.supplyTotal > 0 ? `, toevoer ${num(a.supplyTotal)} m³/h` : ''}`
+      + `${a.supplyTemp != null ? ` op ${num(a.supplyTemp, 1)} °C` : ''}.`,
+  ];
+}
+
+/** One room's elements, its air loss, and its own findings. */
 function roomDetail(report, room, columns) {
   const rows = [];
   for (const e of room.perElement ?? []) {
@@ -177,22 +247,44 @@ function roomDetail(report, room, columns) {
     ]));
   }
 
-  const v = room.ventilationDetail;
-  if (v) {
-    // Which of the two figures won is the thing to see: they are a maximum,
-    // never a sum, and the smaller one is simply not used.
-    kids.push(el('p', {
-      class: 'vn-hint',
-      text: `Ventilatie: infiltratie ${num(v.infiltration, 1)} m³/h, hygiënisch minimum ${num(v.hygienic, 1)} m³/h `
-        + `(n_min ${num(v.nMin, 1)}) — gerekend met ${v.governedBy === 'hygienic' ? 'het hygiënisch minimum' : 'de infiltratie'}, `
-        + `de grootste van de twee, bij Δθ ${num(v.dTheta)} K`,
-    }));
-  }
+  for (const line of airLines(room)) kids.push(el('p', { class: 'vn-hint', text: line }));
 
+  const together = simultaneityLine(room.simultaneity);
+  if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
   for (const f of findingsFor(report, room.room)) kids.push(findingNode(f, { showWhere: false }));
   if (!kids.length) kids.push(el('p', { class: 'vv-empty', text: 'Geen verdere gegevens voor deze ruimte.' }));
 
   return el('tr', { class: 'vr-detail', hidden: '' }, [el('td', { colspan: String(columns) }, kids)]);
+}
+
+/**
+ * The air total of the building, and why it is not the sum of the column.
+ *
+ * Under the table rather than in its cell: the explanation opens in place, and
+ * in a column a phone gives it four words a line.
+ */
+function houseAirTotal(hl) {
+  if (!hl.parts || hl.rooms.length < 2) return null;
+  const rooms = hl.rooms.reduce((s, r) => s + (r.ventilation ?? 0), 0);
+  if (rooms - hl.parts.ventilation < 1) return null;   // nothing to explain
+  const value = el('span', { text: `Lucht: gebouw ${num(hl.parts.ventilation)} W, ruimten samen ${num(rooms)} W` });
+  const line = el('div', { class: 'vn-hint' }, [value]);
+  if (typeof value.insertAdjacentElement === 'function') {
+    attachTooltip(value, {
+      title: 'Waarom het gebouw lager is dan de ruimten samen',
+      body: hl.air?.country === 'DE'
+        ? 'De wind staat nooit op alle gevels tegelijk. Elke radiator moet het halen als zijn kamer aan de windkant ligt, '
+          + 'maar de opwekker hoeft dat niet voor alle kamers tegelijk: koude lucht komt aan de windkant binnen en stroomt '
+          + 'voorverwarmd door naar de andere kant. Daarom telt voor het gebouw de helft van de infiltratie door wind, '
+          + 'en ook de helft van het minimum per ruimte.'
+        : 'Per ruimte telt bij natuurlijke toevoer de grootste van ventilatie en infiltratie. Voor het gebouw gebeurt die '
+          + 'vergelijking \u00e9\u00e9n keer: lucht die in de gang of op zolder naar binnen lekt is een deel van de lucht die de woonkamer '
+          + 'nodig heeft. Ook telt voor het gebouw mee dat lucht uit een warmere ruimte haar warmte meeneemt.',
+      source: hl.air?.country === 'DE' ? 'EN 12831-1:2017' : 'ISSO 51:2023 met erratum, formule 3.3 en 3.11',
+      consequence: 'Gebruik de ruimten voor de radiatoren en het gebouwtotaal voor de opwekker.',
+    });
+  }
+  return line;
 }
 
 function heatLoadSection(report) {
@@ -229,15 +321,16 @@ function heatLoadSection(report) {
     el('thead', {}, [el('tr', {}, [
       el('th', { class: 'vv-rowhead', text: 'Ruimte' }),
       el('th', { text: 'Transmissie' }),
-      el('th', { text: 'Ventilatie' }),
+      el('th', { text: 'Lucht' }),
       showReheat ? el('th', { text: 'Opwarm' }) : null,
       el('th', { text: 'Totaal' }),
     ])]),
     el('tbody', {}, body),
     el('tfoot', {}, [el('tr', {}, [
       el('th', { class: 'vv-rowhead', text: 'Gebouw' }),
-      el('td', { text: '' }), el('td', { text: '' }),
-      showReheat ? el('td', { text: '' }) : null,
+      el('td', { text: hl.parts ? `${num(hl.parts.transmission)} W` : '' }),
+      el('td', { text: hl.parts ? `${num(hl.parts.ventilation)} W` : '' }),
+      showReheat ? el('td', { text: hl.parts ? `${num(hl.parts.reheat)} W` : '' }) : null,
       el('td', { text: `${num(hl.watts)} W` }),
     ])]),
   ]);
@@ -246,6 +339,11 @@ function heatLoadSection(report) {
     el('p', { class: 'vn-hint vr-screen-only', text: 'Klik op een ruimte voor de elementen erachter. Bij afdrukken staat alles open.' }),
     table,
   ];
+  const airTotal = houseAirTotal(hl);
+  if (airTotal) kids.push(airTotal);
+  const together = simultaneityLine(hl.simultaneity);
+  if (together) kids.push(el('p', { class: 'vn-hint', text: `Gebouw. ${together}` }));
+  for (const line of houseAirLines(hl)) kids.push(el('p', { class: 'vn-hint', text: line }));
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));
   return section('Warmteverlies', kids, 'vr-warmteverlies');

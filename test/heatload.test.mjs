@@ -1,4 +1,4 @@
-// Veonin — test/heatload.test.mjs — v0.5.0
+// Veonin — test/heatload.test.mjs — v0.123.0
 // The expected watts below were worked out by hand first and are written out
 // in the comments, so a failure says which step disagrees rather than only
 // that two numbers differ.
@@ -7,7 +7,7 @@
 
 import {
   AIR_HEAT_CAPACITY, envelopeArea, ADJACENCY, adjacencyFactor,
-  transmissionLoss, ventilationFlow, ventilationLoss, reheatLoss,
+  transmissionLoss, ventilationLoss, reheatLoss,
   roomHeatLoad, buildingHeatLoad,
 } from '../js/heatload.js';
 import { createProject, createRoom, VENTILATION_CONCEPT, TOPOLOGY, COUNTRY } from '../js/project.js';
@@ -29,7 +29,6 @@ const codes = (l) => l.map((f) => f.code);
 //   ΔU_WB 0,10
 function referenceRoom() {
   const r = createRoom({ id: 'r1', name: 'Woonkamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
-  r.ventilation.hasExteriorVent = false;
   r.envelope = [
     { name: 'Buitenmuur', area: 10, u: 0.40, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
     { name: 'Raam', area: 8, u: 1.20, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL },
@@ -40,11 +39,10 @@ const design = {
   outdoorDesignTemp: -10,
   thermalBridgeSurcharge: 0.10,
   airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL }, facadeVents: false,
-  shielding: 0.03,
+  ventilationConcept: VENTILATION_CONCEPT.NATURAL,
   // The hygienic minima asserted below are the German air-change rates. The
   // Dutch rule is a flow, not a rate, and gives different numbers entirely.
   country: 'DE',
-  heightCorrection: 1.0,
   reheatFactor: 11,
 };
 
@@ -100,7 +98,6 @@ console.log('\nan unheated space is given by TEMPERATURE, so f follows per room'
     adjacencyFactor(cellar, { indoorTemp: 20, outdoorDesignTemp: -10 }) === null);
 
   const r = createRoom({ id: 'r9', name: 'Kelderkamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
-  r.ventilation.hasExteriorVent = false;
   r.envelope = [cellar];
   // 10 × 0,60 × 0,44 × 30 = 79,2 W
   const t = transmissionLoss(r, { outdoorDesignTemp: -10, thermalBridgeSurcharge: 0, unheatedTemp: 6.8 });
@@ -135,71 +132,35 @@ console.log('\ntransmission, against the hand figures');
   check('...naming the element', codes(transmissionLoss(noF, design).findings).includes('element.incomplete'));
 }
 
-console.log('\nventilation takes the LARGER flow, never the sum');
+console.log('\noutdoor air is the LARGER flow, never the sum');
 {
-  const f = ventilationFlow(referenceRoom(), design);
-  // 2017: V̇_inf = (q_env,50 × A_env + V̇_ATD) × f_qv × f_e
-  //              = (2,0 × 18     + 0)        × 0,03  × 1,0 = 1,08 m³/h
-  // 2003 read the same house as 2 × 50 × 2,4 × 0,03 = 7,2 m³/h. The drop is
-  // not a correction of the old number: the old one was a rate on 50 m³ of
-  // air, the new one a permeability over 18 m² of surface. Different
-  // quantities, so the ratio between them is this room's alone.
-  // V̇_min = 0,5 × 50 = 25 m³/h
-  check('infiltration is 1,08 m³/h on 18 m² of envelope', near(f.infiltration, 1.08, 1e-9), String(f.infiltration));
-  check('the hygienic minimum is 25 m³/h', near(f.hygienic, 25, 1e-9), String(f.hygienic));
-  check('the flow used is 25, the larger', near(f.flow, 25, 1e-9), String(f.flow));
-  check('...and it says which one governed', f.governedBy === 'hygienic');
-  check('the sum, 26,08, is NOT what was used', !near(f.flow, 26.08, 1e-6));
-
   const v = ventilationLoss(referenceRoom(), design);
-  // 0,34 × 25 × 30 = 255 W   (the sum would give 328,44 W, 29 % high)
-  check('the ventilation loss is 255 W', near(v.watts, 255, 1e-9), String(v.watts));
-  check('summing instead would have given 266,02 W', near(0.34 * 26.08 * 30, 266.016, 1e-6));
+  // One room, so one house: lek 2,0 × 18 m² × 0,05 = 1,8 m³/h.
+  // Minimum 0,5 × 50 = 25 m³/h. 0,34 × 25 × 30 = 255 W.
+  check('infiltration is 1,8 m³/h on 18 m² of envelope', near(v.detail.envelope, 1.8), String(v.detail.envelope));
+  check('the minimum is 25 m³/h', near(v.detail.minimum, 25), String(v.detail.minimum));
+  check('the larger one is used', near(v.detail.outdoorAir, 25) && v.governedBy === 'minimum');
+  check('the air loss is 255 W', near(v.watts, 255, 1e-9), String(v.watts));
 
-  // A leaky house, where infiltration governs instead.
-  // Reaching 25 m³/h through 18 m² now takes a genuinely leaky, exposed
-  // envelope: (8,0 × 18) × 0,2 × 1,0 = 28,8. Under the volume method a
-  // middling house already got there, which is the behavioural change worth
-  // pinning — infiltration governs less often than it used to appear to.
-  const leaky = { ...design, airtightness: { qEnv50: 8.0, provenance: PROVENANCE.MANUAL }, facadeVents: false, shielding: 0.2 };
-  const fl = ventilationFlow(referenceRoom(), leaky);
-  check('in a leaky, exposed house infiltration governs', near(fl.flow, 28.8, 1e-9), String(fl.flow));
-  check('...and it says so', fl.governedBy === 'infiltration');
-
-  const bath = referenceRoom();
-  bath.type = 'bathWithWindow';
-  // 1,5 × 50 = 75 m³/h
-  check('a bath takes its own higher minimum', near(ventilationFlow(bath, design).hygienic, 75, 1e-9));
-
-  check('n_min from the withdrawn sheet carries its caveat into the result',
-    f.notes.some((n) => n.code === 'source.withdrawnUnverified'));
+  // 12 m³/h per m² over an attic-sized 90 m²: 54 m³/h, more than the minimum.
+  const leaky = referenceRoom();
+  leaky.envelope[0].area = 82;
+  const f = ventilationLoss(leaky, { ...design, airtightness: null, airtightnessClass: 'D' });
+  check('in a leaky room under a big roof infiltration governs',
+    near(f.detail.outdoorAir, 54) && f.governedBy === 'infiltration', String(f.detail.outdoorAir));
 
   const own = referenceRoom();
   own.ventilation.airChangeOverride = 0.8;
-  const fo = ventilationFlow(own, design);
-  check('a user-supplied air change replaces it', near(fo.hygienic, 40, 1e-9), String(fo.hygienic));
-  check('...and drops the withdrawn-source caveat, because it is no longer the source',
-    fo.notes.length === 0);
+  const fo = ventilationLoss(own, design);
+  check('a user-supplied air change replaces the minimum', near(fo.detail.minimum, 40), String(fo.detail.minimum));
   check('...and is marked as the user\'s value, not generic',
-    fo.basis.some((b) => b.provenance === PROVENANCE.MANUAL && b.inputs.includes('n_min')));
+    fo.basis.some((b) => b.provenance === PROVENANCE.MANUAL && b.inputs.includes('luchtwisseling')));
 
-  const noAir = ventilationFlow(referenceRoom(), { ...design, airtightness: null });
-  check('an unknown permeability blocks the flow rather than assuming one',
-    noAir.flow === null && codes(noAir.findings).includes('vent.permeabilityUnknown'));
-  // A project saved before the 2017 method went in carries n50 and nothing
-  // else. It must not be read as a permeability, and must not be quietly
-  // converted: the two are normalised on different areas.
-  const oldUnits = ventilationFlow(referenceRoom(), { ...design, airtightness: { n50: 2.4 } });
-  check('an n50 left over from the 2003 method is refused, not reinterpreted',
-    oldUnits.flow === null && codes(oldUnits.findings).includes('vent.permeabilityWasN50'));
-  // Nothing to leak through: the hygienic minimum is all that remains.
-  const inner = referenceRoom();
-  inner.envelope = [{ name: 'Gangwand', area: 9, u: 1.5, adjacency: ADJACENCY.SAME_TEMPERATURE, provenance: PROVENANCE.MANUAL }];
-  check('an interior room gets no infiltration, only the hygienic minimum',
-    ventilationFlow(inner, design).infiltration === 0);
-  const noShield = ventilationFlow(referenceRoom(), { ...design, shielding: null });
-  check('an unsupplied shielding coefficient blocks it too — it is national, not universal',
-    noShield.flow === null && codes(noShield.findings).includes('need.shielding'));
+  const noSystem = ventilationLoss(referenceRoom(), { ...design, ventilationConcept: null });
+  check('no ventilation system refuses rather than assuming one',
+    noSystem.watts === null && codes(noSystem.findings).includes('need.ventilationConcept'));
+  const noVents = ventilationLoss(referenceRoom(), { ...design, facadeVents: null });
+  check('unanswered grilles refuse too', noVents.watts === null && codes(noVents.findings).includes('need.facadeVents'));
 }
 
 console.log('\nreheat and the total');
@@ -224,7 +185,7 @@ console.log('\nthe building total refuses while any room is blocked');
   // German, like the design fixture above: the sums asserted here were
   // derived from the German hygiene minima.
   const p = createProject({ country: COUNTRY.DE });
-  Object.assign(p.design, design, { ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE });
+  Object.assign(p.design, design, { topology: TOPOLOGY.TWO_PIPE });
   const a = referenceRoom();
   const b = referenceRoom(); b.id = 'r2'; b.name = 'Slaapkamer'; b.indoorTemp = null;
   p.rooms = [a, b];
@@ -236,10 +197,16 @@ console.log('\nthe building total refuses while any room is blocked');
     near(whole.rooms.find((r) => r.room === 'Woonkamer').load.watts, 937, 1e-9));
 
   b.indoorTemp = 18;
-  // Slaapkamer: Δθ 28 → transmission 462 × 28/30 = 431,2 ; vent 0,34 × 25 × 28 = 238 ; reheat 220
+  // Slaapkamer: Δθ 28 → transmission 462 × 28/30 = 431,2 ; air 0,34 × 25 × 28 = 238 ; reheat 220
   const done = buildingHeatLoad(p);
-  check('with both rooms in, the total is the sum',
-    near(done.watts, 937 + (462 * 28 / 30) + (0.34 * 25 * 28) + 220, 1e-9), String(done.watts));
+  check('with both rooms in, the rooms add up',
+    near(done.roomsWatts, 937 + (462 * 28 / 30) + (0.34 * 25 * 28) + 220, 1e-9), String(done.roomsWatts));
+  // The house takes half of each room's minimum: 12,5 m³/h against a leak
+  // share of 1,8. 462 + 431,2 + 0,34 × 12,5 × (30 + 28) + 440
+  check('and the German building load takes half the minimum air',
+    near(done.watts, 462 + 431.2 + 0.34 * 12.5 * 58 + 440, 1e-9), String(done.watts));
+  check('...and its posts add up to it',
+    near(done.parts.transmission + done.parts.ventilation + done.parts.reheat, done.watts, 1e-9));
   check('nothing is blocked', done.blocked.length === 0);
 }
 

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.83.0
+/* Veonin — js/report.js — v0.123.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -33,7 +33,7 @@ import { partyWallPairs } from './plan-to-rooms.js';
 import { storeyInterface } from './storeys.js';
 import { toMWS } from './hydraulics.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
-import { crossCheck, crossCheckRooms } from './simplified-load.js';
+import { crossCheck, crossCheckRooms, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
 import { erasForYear } from './era-from-year.js';
 import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
@@ -325,7 +325,11 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   // The cross-check runs on every report that can run it, because a sanity
   // check nobody asks for is the only kind that catches anything. The floor
   // area comes from the rooms rather than being entered again.
-  if (project.construction != null && load.watts != null) {
+  // Nor does a country the table does not describe: a Dutch project has to
+  // state its build year for the ventilation now, and being refused over a
+  // German rule of thumb would be the thanks it got for it.
+  const ruleApplies = project.country === SPECIFIC_LOAD_COUNTRY || project.construction?.specificLoad != null;
+  if (project.construction != null && load.watts != null && ruleApplies) {
     const floorAreaM2 = project.rooms.reduce((s, r) => s + (r.area ?? 0), 0);
     /**
      * The project stores a YEAR; the rule-of-thumb table is keyed on bands.
@@ -579,15 +583,6 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         reheat: r.load.reheat?.watts ?? null,
         governedBy: r.load.ventilation?.governedBy ?? null,
         /**
-         * The separate post ISSO 51 asks for, carried through so a Dutch
-         * reader sees it. Deliberately NOT added to `watts`: whether it lands
-         * on the emitters depends on the ventilation system, not the room.
-         * Null in Germany, where the flow is already inside the load.
-         */
-        ventilationAirHeating: r.load.ventilationAirHeating?.watts ?? null,
-        ventilationAirHeatingNote: r.load.ventilationAirHeating?.alreadyInLoad === true
-          ? 'alreadyInLoad' : null,
-        /**
          * The per-element breakdown, carried through rather than summarised.
          * This is what makes a room checkable: which wall, how big, at what U,
          * with which temperature factor, for how many watts. The report used
@@ -595,21 +590,19 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
          * check the totals against.
          */
         perElement: r.load.transmission?.perElement ?? [],
-        /** Infiltration against the hygienic minimum, and which one won. */
-        ventilationDetail: r.load.ventilation?.detail
-          ? {
-            flow: r.load.ventilation.detail.flow,
-            infiltration: r.load.ventilation.detail.infiltration,
-            hygienic: r.load.ventilation.detail.hygienic,
-            nMin: r.load.ventilation.detail.nMin,
-            governedBy: r.load.ventilation.detail.governedBy,
-            dTheta: r.load.ventilation.dTheta ?? null,
-          }
-          : null,
+        /** Where the air comes from, how much and what each part costs. */
+        ventilationDetail: r.load.ventilation?.detail ?? null,
+        simultaneity: r.load.simultaneity ?? null,
         basis: r.load.basis ?? [],
         notes: r.load.notes ?? [],
       })),
       blocked: load.blocked,
+      /** The house figures the rooms were divided from; null when refused. */
+      air: load.ventilation ?? null,
+      /** Higher than watts, in both countries: see buildingHeatLoad. */
+      roomsWatts: load.roomsWatts ?? null,
+      parts: load.parts ?? null,
+      simultaneity: load.simultaneity ?? null,
       worstProvenance: worstProvenance(load.rooms.map((r) => r.load.basis ?? [])),
     },
     balancing: {

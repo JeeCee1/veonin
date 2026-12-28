@@ -1,4 +1,4 @@
-// Veonin — test/severity-coverage.test.mjs — v0.14.0
+// Veonin — test/severity-coverage.test.mjs — v0.123.0
 // Severity belongs on the FINDING, because the finding is what the report
 // bands and what the user reads. Several refusals once carried it on the
 // result object instead, landed in the report's unclassified band, and an
@@ -38,12 +38,11 @@ function project({ emitterWatts = 1500, supply = 55, ret = 45 } = {}) {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
     airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
     facadeVents: false,
-    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+    reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: supply, returnDesign: ret,
   });
   const r = createRoom({ id: 'r1', name: 'Kamer', type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
-  r.ventilation.hasExteriorVent = false;
   r.envelope = [{ name: 'Muur', area: 10, u: 0.40, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL }];
   p.rooms.push(r);
   const g = createGroup({ id: 'g1', name: 'Groep 1', rooms: ['r1'], method: BALANCING_METHOD.PRESET });

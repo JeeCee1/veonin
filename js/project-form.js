@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.117.0
+/* Veonin — js/project-form.js — v0.123.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -15,23 +15,26 @@
 
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus } from './form.js';
 import { SEVERITY } from './valves.js';
-import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, Q_ENV_50_HIGH_TIGHTNESS, GROUND_ANNUAL_VARIATION_DE } from './project.js';
+import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, GROUND_ANNUAL_VARIATION_DE } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { missingInputs, neededFields } from './project.js';
+import {
+  NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
+  nlAirtightness, deWindFactor, supplyTemperature, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
+} from './ventilation.js';
 import { t } from './text-nl.js';
 import { designTempForPostcode, climateWindows } from './design-temp.js';
 
 /**
- * Where the building stands, which is what the shielding coefficient is
- * about. The SITUATIONS are describable and so are offered; the numbers
- * belong to a national annex Veonin does not hold, so they are not invented.
+ * Where the building stands. The descriptions are the norm's; the wind factor
+ * each of them leads to is in ventilation.js, never asked here.
  */
 const SHIELDING_SITUATIONS = [
-  { value: 'good', label: 'Goed afgeschermd \u2014 middelhoge bebouwing in een stadscentrum, bosrijk gebied' },
-  { value: 'moderate', label: 'Matig afgeschermd \u2014 vrij staand tussen bomen of andere gebouwen, buitenwijk' },
-  { value: 'none', label: 'Geen afscherming \u2014 winderig gebied, hoogbouw boven de omgeving' },
+  { value: SHIELDING.GOOD, label: 'Sterk \u2014 middelhoog gebouw in een stadscentrum, of huis in bosrijk gebied' },
+  { value: SHIELDING.MODERATE, label: 'Normaal \u2014 vrij gelegen, met bomen of gebouwen eromheen, buitenwijk' },
+  { value: SHIELDING.NONE, label: 'Geen \u2014 windrijke streek, of hoogbouw die boven de rest uitsteekt' },
 ];
 
 const COUNTRIES = [
@@ -39,11 +42,44 @@ const COUNTRIES = [
   { value: COUNTRY.DE, label: 'Duitsland' },
 ];
 
-const CONCEPTS = [
-  { value: VENTILATION_CONCEPT.NATURAL, label: 'Natuurlijk — infiltratie en ramen' },
-  { value: VENTILATION_CONCEPT.EXHAUST, label: 'Mechanische afzuiging, natuurlijke toevoer' },
-  { value: VENTILATION_CONCEPT.BALANCED, label: 'Gebalanceerd, zonder warmteterugwinning' },
-  { value: VENTILATION_CONCEPT.BALANCED_HR, label: 'Gebalanceerd met WTW' },
+/** One fan is one fan, but the two countries name and divide them differently. */
+const CONCEPT_LABELS = {
+  NL: {
+    [VENTILATION_CONCEPT.NATURAL]: 'A \u2014 natuurlijke toevoer en afvoer',
+    [VENTILATION_CONCEPT.SUPPLY]: 'B \u2014 mechanische toevoer, natuurlijke afvoer',
+    [VENTILATION_CONCEPT.EXHAUST]: 'C \u2014 natuurlijke toevoer, mechanische afvoer',
+    [VENTILATION_CONCEPT.BALANCED]: 'D \u2014 mechanische toevoer en afvoer',
+    [VENTILATION_CONCEPT.PER_ROOM]: 'E \u2014 per ruimte als C of D, met WTW',
+  },
+  DE: {
+    [VENTILATION_CONCEPT.NATURAL]: 'Vrije ventilatie \u2014 geen ventilator',
+    [VENTILATION_CONCEPT.EXHAUST]: 'Afzuiging \u2014 ventilator in de natte ruimten',
+    [VENTILATION_CONCEPT.BALANCED]: 'Toe- en afvoer (KWL) \u2014 ventilator voor allebei',
+  },
+};
+const conceptsFor = (country) => (CONCEPTS_BY_COUNTRY[country] ?? []).map((value) => ({ value, label: CONCEPT_LABELS[country][value] }));
+
+const DWELLING_TYPES = [
+  { value: DWELLING_TYPE.PITCHED, label: 'Eengezinswoning met schuin dak' },
+  { value: DWELLING_TYPE.FLAT_ROOF, label: 'Eengezinswoning met plat dak' },
+  { value: DWELLING_TYPE.APARTMENT, label: 'Appartement' },
+];
+const DWELLING_POSITIONS = [
+  { value: DWELLING_POSITION.MID, label: 'Tussenwoning' },
+  { value: DWELLING_POSITION.END, label: 'Hoek- of kopwoning, twee-onder-een-kap' },
+  { value: DWELLING_POSITION.DETACHED, label: 'Vrijstaand' },
+];
+const FROST_OPTIONS = [
+  { value: FROST.PREHEATER, label: 'Voorverwarmer \u2014 elektrisch element v\u00f3\u00f3r de wisselaar' },
+  { value: FROST.ENTHALPY, label: 'Enthalpiewisselaar \u2014 wint ook vocht terug' },
+  { value: FROST.UNBALANCE, label: 'Onbalans \u2014 minder toevoer bij vorst' },
+];
+const TIGHTNESS_CLASSES = [
+  { value: 'A', label: `A \u2014 getest, hoge luchtdichtheid (${DE_AIR.tightness.A})` },
+  { value: 'B', label: `B \u2014 getest, gemiddeld (${DE_AIR.tightness.B})` },
+  { value: 'C', label: `C \u2014 niet getest (${DE_AIR.tightness.C})` },
+  { value: 'D', label: `D \u2014 slecht (${DE_AIR.tightness.D})` },
+  { value: 'E', label: 'E \u2014 gemeten, waarde hieronder' },
 ];
 
 const TOPOLOGIES = [
@@ -60,27 +96,218 @@ const DELIVERABLES = [
 ];
 
 /**
- * Airtightness is stored as { qEnv50, provenance } but entered as one number,
- * so it needs a shim: a plain object the field can write to, which copies
- * back.
- *
- * A project saved before EN 12831-1:2017 was implemented carries n50 instead.
- * That value is NOT converted and NOT thrown away: it stays in the object so
- * the refusal can quote it back, and the field shows empty, because an n50
- * displayed in a q_env,50 box would be read as the answer.
+ * Airtightness is stored as one object with a provenance, but entered as
+ * separate numbers: qv10 for the Netherlands, qEnv50 for Germany. The shim
+ * copies back and keeps whatever else is there — including an n50 from before
+ * the 2017 method, which cannot be converted and is only quoted in the report.
  */
 function airtightnessProxy(project) {
+  const write = (key, value) => {
+    const next = { ...(project.design.airtightness ?? {}), [key]: value };
+    if (value != null) next.provenance = PROVENANCE.MANUAL;
+    const empty = next.qv10 == null && next.qEnv50 == null && next.n50 == null;
+    project.design.airtightness = empty ? null : next;
+  };
   return {
+    get qv10() { return project.design.airtightness?.qv10 ?? null; },
+    set qv10(value) { write('qv10', value); },
     get qEnv50() { return project.design.airtightness?.qEnv50 ?? null; },
-    set qEnv50(value) {
-      const old = project.design.airtightness ?? {};
-      if (value == null) {
-        project.design.airtightness = old.n50 == null ? null : { n50: old.n50 };
-        return;
-      }
-      project.design.airtightness = { qEnv50: value, provenance: PROVENANCE.MANUAL };
+    set qEnv50(value) { write('qEnv50', value); },
+    // A value entered before the classes existed was a measurement.
+    get cls() { return project.design.airtightnessClass ?? (this.qEnv50 != null ? 'E' : null); },
+    set cls(value) {
+      project.design.airtightnessClass = value;
+      // Choosing "not chosen" with a figure still stored would read as E again.
+      if (value == null) write('qEnv50', null);
     },
   };
+}
+
+/** Yes, no, or derive it: a select over true, false and null. */
+function threeState(target, key) {
+  return {
+    get [key]() { return target[key] == null ? null : String(target[key]); },
+    set [key](v) { target[key] = v == null ? null : v === 'true'; },
+  };
+}
+const YES_NO = [{ value: 'true', label: 'Ja' }, { value: 'false', label: 'Nee' }];
+
+/**
+ * The ventilation fields, and only the ones this country and system use.
+ *
+ * What a country does not ask is absent, not greyed out. What the app derives
+ * is shown as a sentence or as grey text in the box, so it can be checked
+ * without looking like an answer someone gave.
+ */
+function ventilationFields(project, { air, needs, redraw }) {
+  const d = project.design;
+  const { country } = project;
+  if (country == null) return [el('p', { class: 'vf-hint', text: 'Kies eerst het land: Nederland en Duitsland vragen verschillende gegevens.' })];
+  const nl = country === COUNTRY.NL;
+  const concept = conceptOf(project);
+  const said = (text) => el('p', { class: 'vf-hint', text });
+  const recovers = hasHeatRecovery(project) === true;
+
+  const fields = [
+    selectField({
+      get concept() { return concept; },
+      set concept(v) { d.ventilationConcept = v; },
+    }, 'concept', conceptsFor(country), {
+      needed: needs.has('project:ventilationConcept'),
+      label: 'Ventilatiesysteem',
+      hint: 'Bepaalt waar de lucht binnenkomt, en dus welke lucht de verwarming moet opwarmen.',
+      tip: {
+        title: nl ? 'Systeem A tot en met E' : 'Drie systemen',
+        body: nl
+          ? 'Natuurlijk is via roosters, ramen en kieren. Mechanisch is met een ventilator. Bij natuurlijke toevoer komt de lucht '
+            + 'op buitentemperatuur de kamer in; bij mechanische toevoer met warmteterugwinning is zij voorverwarmd.'
+          : 'Zonder ventilator komt alle lucht door kieren, ramen en roosters. Bij afzuiging trekt een ventilator lucht uit keuken, '
+            + 'badkamer en toilet, en komt er elders buitenlucht voor in de plaats. Bij toe- en afvoer regelt de installatie allebei.',
+        consequence: nl
+          ? 'Natuurlijke toevoer (A en C): infiltratie is een deel van de toevoer, dus de grootste van de twee telt. '
+            + 'Mechanische toevoer (B en D): infiltratie komt er bovenop.'
+          : 'Roosters en warmteterugwinning zijn eigenschappen van het systeem en worden hieronder apart gevraagd.',
+      },
+      onChange: redraw,
+    }),
+  ];
+
+  if (nl) {
+    const derived = nlAirtightness({ ...project, design: { ...d, airtightness: null } });
+    fields.push(
+      selectField(d, 'dwellingType', DWELLING_TYPES, {
+        needed: needs.has('project:dwellingType'), label: 'Woningtype', onChange: redraw,
+        hint: 'Bepaalt met de ligging en het bouwjaar de luchtdichtheid, zolang er niet gemeten is.',
+      }),
+      selectField(d, 'dwellingPosition', DWELLING_POSITIONS, {
+        needed: needs.has('project:dwellingPosition'), label: 'Ligging', onChange: redraw,
+        hint: 'Meer buitengevel betekent meer kieren.',
+      }),
+      numberField(air, 'qv10', {
+        label: 'Gemeten luchtdichtheid', unit: 'dm\u00b3/s per m\u00b2 vloer bij 10 Pa',
+        placeholder: derived.value == null ? null : showNumber(Number(derived.value.toFixed(2))),
+        hint: derived.value == null
+          ? 'Alleen invullen na een blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
+          : `Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
+            + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor bouwjaar ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))}. Een meting gaat voor.`,
+        tip: {
+          title: 'Luchtdichtheid',
+          body: 'Hoeveel lucht er door kieren gaat bij een drukverschil van 10 pascal, per vierkante meter vloer. In rapporten heet dit qv;10.',
+          source: 'Afgeleide waarde: basiswaarden en liggingsfactoren uit ISSO 51, tweedehands. De bouwjaarfactor komt uit ISSO 53; voor ISSO 51 zijn alleen de grenzen 0,7 en 4,3 bevestigd.',
+          consequence: 'Bepaalt de infiltratie: de lucht die de wind door kieren naar binnen drukt.',
+        },
+        onChange: () => redraw({ keepFocus: true }),
+      }),
+    );
+  } else {
+    const facades = severalFacades(project);
+    fields.push(
+      selectField(air, 'cls', TIGHTNESS_CLASSES, {
+        label: 'Luchtdichtheidsklasse', emptyLabel: '\u2014 niet gekozen: gerekend met C, niet getest \u2014', onChange: redraw,
+        hint: 'Tussen haakjes het lek in m\u00b3/h per m\u00b2 schil bij 50 Pa.',
+        tip: {
+          title: 'Luchtdichtheid van de schil',
+          body: 'Hoeveel lucht er bij een drukverschil van 50 pascal door elke vierkante meter schil lekt. De schil is alles wat aan buiten, grond of een onverwarmde ruimte grenst.',
+          source: 'DIN/TS 12831-1:2020, uit publicaties',
+          consequence: 'Zonder blowerdoortest geldt C, ook bij een nieuw huis. Een test levert vaak een lagere last op. Een oude n50-waarde is hier niet bruikbaar: die is per m\u00b3 volume, niet per m\u00b2 schil.',
+        },
+      }),
+      air.cls === 'E' ? numberField(air, 'qEnv50', {
+        needed: needs.has('project:qEnv50'),
+        label: 'Gemeten luchtdichtheid', unit: 'm\u00b3/h per m\u00b2 schil bij 50 Pa',
+        hint: 'Uit de blowerdoortest: gemeten debiet gedeeld door het schiloppervlak.',
+        onChange: () => redraw({ keepFocus: true }),
+      }) : null,
+      selectField(d, 'shieldingSituation', SHIELDING_SITUATIONS, {
+        label: 'Afscherming tegen wind', emptyLabel: '\u2014 niet gekozen: gerekend met normaal \u2014', onChange: redraw,
+        tip: {
+          title: 'Afscherming',
+          body: 'Hoeveel wind de gevels bereikt. Hieruit volgt de windfactor: welk deel van de lek bij 50 Pa er op een koude dag werkelijk door de wind binnenkomt.',
+          range: 'Tot 10 m hoog: 0,05 bij normaal, 0,07 zonder afscherming. Bij sterk of met \u00e9\u00e9n buitengevel 0,03 tot 5 m en 0,05 tot 10 m. Van 10 tot 20 m altijd 0,08.',
+          source: 'EN 12831-1:2017, tabel B.8',
+        },
+      }),
+      selectField(threeState(d, 'multipleFacades'), 'multipleFacades', YES_NO, {
+        label: 'Meer dan \u00e9\u00e9n buitengevel', emptyLabel: '\u2014 afleiden \u2014', onChange: redraw,
+        hint: [
+          facades.source === 'derived' ? `Afgeleid uit de schil: ${facades.several ? 'ja' : 'nee'}.` : null,
+          facades.source === 'assumed' ? 'Ja, aangenomen: uit de ingevoerde elementen is niet op te maken aan welke kant ze liggen.' : null,
+        ].filter(Boolean).join(' ') || null,
+      }),
+      selectField({
+        get bath() { return d.bathAirChange == null ? null : String(d.bathAirChange); },
+        set bath(v) { d.bathAirChange = v == null ? null : Number(v); },
+      }, 'bath', [{ value: '1', label: '1,0 per uur' }, { value: '0.5', label: '0,5 per uur' }], {
+        label: 'Minimum luchtwisseling badkamer', emptyLabel: '\u2014 niet gekozen: 1,0 per uur \u2014', onChange: redraw,
+        tip: {
+          title: 'Waarom dit een instelling is',
+          body: 'Publicaties over dezelfde norm spreken elkaar tegen: de ene noemt voor een badkamer 1,0 luchtwisseling per uur, de andere 0,5. De norm zelf is hier niet in huis.',
+          consequence: 'Telt vooral bij vrije ventilatie. Met een ventilator is de afvoer meestal al meer dan dit minimum. Per ruimte is het nog aan te passen.',
+        },
+      }),
+      concept !== VENTILATION_CONCEPT.BALANCED ? booleanField(d, 'facadeVents', {
+        needed: needs.has('project:facadeVents'),
+        label: 'Ventilatieroosters',
+        hint: d.facadeVents === true
+          ? 'Vul bij elke ruimte met een rooster het debiet in, op het tabblad Ruimten.'
+          : 'Vaste openingen naar buiten, boven een raam of in de muur. Een raam dat open kan telt niet.',
+        tip: {
+          title: 'Roosters',
+          body: 'Een rooster is een opening die altijd doorlaat, ook met de ramen dicht. De norm telt dat op bij de lek van de schil.',
+          consequence: 'Leeg telt niet als nee: een vergeten rooster zou de last te laag maken.',
+        },
+        onChange: redraw,
+      }) : null,
+    );
+  }
+
+  if (concept === VENTILATION_CONCEPT.BALANCED) {
+    fields.push(booleanField(d, 'heatRecovery', {
+      needed: needs.has('project:heatRecovery'),
+      label: 'Warmteterugwinning (WTW)',
+      hint: 'De afgevoerde lucht verwarmt de toevoerlucht voor.',
+      onChange: redraw,
+    }));
+  }
+  const unit = (concept === VENTILATION_CONCEPT.BALANCED && recovers) || (nl && concept === VENTILATION_CONCEPT.PER_ROOM);
+  if (unit) {
+    if (nl) {
+      fields.push(selectField(d, 'frostProtection', FROST_OPTIONS, {
+        label: 'Vorstbeveiliging', emptyLabel: '\u2014 onbekend: gerekend als onbalans \u2014', onChange: redraw,
+        hint: 'Staat in de handleiding van het toestel.',
+        tip: {
+          title: 'Waarom vorstbeveiliging uitmaakt',
+          body: 'Bij strenge vorst bevriest het condens in de wisselaar. Hoe het toestel dat voorkomt bepaalt hoe warm de lucht juist op de koudste dag nog binnenkomt.',
+          range: `Toevoerlucht zonder bekend rendement: voorverwarmer ${NL_AIR.supplyTemp.preheater} \u00b0C, enthalpiewisselaar ${NL_AIR.supplyTemp.enthalpy} \u00b0C, onbalans of onbekend ${NL_AIR.supplyTemp.unbalance} \u00b0C.`,
+          source: 'ISSO 51:2023, erratum van 1 september 2023, voor een centraal toestel',
+        },
+      }));
+    }
+    fields.push(numberField(d, 'recoveryEfficiency', {
+      label: 'Rendement van de WTW', unit: '%',
+      placeholder: nl ? null : showNumber(DE_AIR.defaultEfficiency),
+      hint: nl
+        ? 'Mag leeg: dan gelden de vaste temperaturen uit de norm. Invullen is vooral van belang bij een ouder toestel.'
+        : `Leeg is ${DE_AIR.defaultEfficiency} %, aangenomen. Controleer dit bij een ouder toestel.`,
+      onChange: () => redraw({ keepFocus: true }),
+    }));
+    const temp = supplyTemperature({
+      country, concept, heatRecovery: true, efficiency: d.recoveryEfficiency ?? null,
+      frost: d.frostProtection ?? null, outdoor: d.outdoorDesignTemp ?? null,
+    });
+    if (temp != null) fields.push(said(`Toevoerlucht op de ontwerpdag: ${showNumber(Number(temp.toFixed(1)))} \u00b0C, bij ${showNumber(d.outdoorDesignTemp)} \u00b0C buiten.`));
+  }
+
+  const height = buildingHeight(project);
+  const known = height == null
+    ? `Gebouwhoogte: nog niet bekend, want niet elke verdieping heeft een hoogte. Gerekend als tot ${nl ? NL_AIR.windFactorHeight : DE_AIR.assumedHeight} m.`
+    : `Gebouwhoogte: ${showNumber(Number(height.toFixed(2)))} m, afgeleid uit de verdiepingen.`;
+  const wind = nl
+    ? (height != null && height > NL_AIR.windFactorHeight
+      ? ` Boven ${NL_AIR.windFactorHeight} m is de windfactor niet bekend; Veonin weigert dan te rekenen.` : '')
+    : ` Windfactor: ${showNumber(deWindFactor({ several: severalFacades(project).several, shielding: d.shieldingSituation ?? null, height }))}.`;
+  fields.push(said(known + wind));
+  return fields;
 }
 
 /**
@@ -284,7 +511,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     status,
 
     fieldset('Woning', [
-      textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Huissen', onChange: changed }),
+      textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Angeren', onChange: changed }),
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country'),
         label: 'Land',
@@ -299,13 +526,15 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         onChange: changed,
       }),
       numberField(construction, 'year', {
+        needed: needs.has('project:year'),
         label: 'Bouwjaar', step: '1', min: 1800, max: 2100,
         // One year, both tables. The two period lists it replaces had no
         // boundaries in common, so a band could never be derived from a band;
         // a year can be looked up in either.
         hint: 'Het bouwjaar voedt twee dingen: de vuistregelcontrole naast de berekening, en de startwaarden '
           + 'voor de constructies. Die twee tabellen delen hun periodegrenzen niet, dus het jaar wordt per '
-          + 'tabel opgezocht in plaats van overgenomen.',
+          + 'tabel opgezocht in plaats van overgenomen.'
+          + (project.country === COUNTRY.NL ? ' Het bepaalt ook het ventilatiedebiet (0,7 tot en met 1992, daarna 0,9 dm\u00b3/s per m\u00b2) en de luchtdichtheid.' : ''),
         onChange: redraw,
       }),
       selectField(construction, 'qualifier', QUALIFIERS, {
@@ -386,8 +615,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
               + 'tot 8 199 gebieden zijn uitgewerkt, op één decimaal, met mildere waarden in stadscentra.',
             source: 'DIN/TS 12831-1:2020, nationale bijlage',
             range: 'Die tabel ís de norm, dus hij zit niet in deze app. Zoek de waarde op en vul hem hier in.',
-            consequence: 'Voor de hoogte van de locatie boven zeeniveau kent dezelfde norm een Höhenkorrektur. Die staat los '
-              + 'van de hoogtecorrectie ε verderop, die over de hoogte van de RUIMTE gaat.',
+            consequence: 'Voor de hoogte van de locatie boven zeeniveau kent dezelfde norm een Höhenkorrektur. Die zit '
+              + 'niet in deze app: verwerk hem in de waarde die je hier invult.',
           }
           : {
             title: 'Nederland: één landelijke basis',
@@ -455,97 +684,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
     ]),
 
-    fieldset('Ventilatie', [
-      selectField(project.design, 'ventilationConcept', CONCEPTS, {
-        needed: needs.has('project:ventilationConcept'),
-        label: 'Concept',
-        hint: 'Bepaalt of de vereenvoudigde ventilatieregel überhaupt mag. Met WTW mag die niet.',
-        onChange: changed,
-      }),
-      field(air, 'qEnv50', {
-        label: 'Luchtdoorlatendheid schil q_env,50', unit: 'm\u00b3/(m\u00b2\u00b7h)',
-        hint: `Uit een blowerdoortest, gedeeld door het schiloppervlak. Luchtdicht gebouwd is ongeveer ${showNumber(Q_ENV_50_HIGH_TIGHTNESS)}.`,
-        tip: {
-          title: 'Waarom niet meer n50?',
-          body: 'EN 12831-1:2017 heeft de grondslag veranderd. Tot 2003 rekende de norm met een luchtwisseling op het '
-            + 'VOLUME (n50, in 1/h); sinds 2017 met de doorlatendheid van de SCHIL (q_env,50, in m\u00b3 per m\u00b2 schil per uur). '
-            + 'Dat is geen andere waarde van hetzelfde getal maar een andere grootheid, genormeerd op een ander oppervlak. '
-            + 'Daarom kan Veonin een oude n50 niet voor je omrekenen: de verhouding volume/schiloppervlak verschilt per huis.',
-          source: 'Blowerdoortest volgens EN ISO 9972; grondslag EN 12831-1:2017',
-          range: `DIN/TS 12831-1:2020 tabel 11 geeft ${showNumber(Q_ENV_50_HIGH_TIGHTNESS)} voor "luchtdichtheid hoog". `
-            + 'Dat ene getal staat in de errata van DIN bij Markert, Praxis Heizlastberechnung. De rest van die tabel en '
-            + 'tabel B.6 uit EN 12831-1 heb ik niet, dus Veonin biedt geen klassenlijst aan: \u00e9\u00e9n getal met bron is beter '
-            + 'dan zeven verzonnen banden.',
-          consequence: 'De infiltratie en het hygi\u00ebnisch minimum zijn een MAXIMUM van de twee, nooit een som. '
-            + 'Nieuw sinds 2017: een ruimte zonder buitenoppervlak heeft geen infiltratie meer. Een binnengang kreeg onder de '
-            + 'volumemethode lekdebiet toebedeeld terwijl er niets te lekken valt.',
-        },
-      }),
-      booleanField({
-        get vents() { return project.design.facadeVents ?? null; },
-        set vents(v) { project.design.facadeVents = v; },
-      }, 'vents', {
-        label: 'Ventilatieroosters in de gevel',
-        hint: 'Roosters boven ramen of in de muur. Antwoord "nee" als die er niet zijn \u2014 leeg laten telt niet als nee.',
-        tip: {
-          title: 'Waarom dit apart gevraagd wordt',
-          body: 'EN 12831-1:2017 telt de lucht door roosters bij de lekkage op v\u00f3\u00f3r de factoren, in plaats van hem in de '
-            + 'hygi\u00ebnische post te laten. Nul is een prima antwoord, maar het moet gezegd worden: een leeg veld dat als nul '
-            + 'wordt gelezen is precies het soort stille aanname waar deze app niet aan wil.',
-          consequence: 'Met "nee" krijgt elke ruimte nul; met "ja" vraagt elke ruimte om een eigen debiet.',
-        },
-        onChange: redraw,
-      }),
-      selectField({
-        get situation() { return project.design.shieldingSituation ?? null; },
-        set situation(v) { project.design.shieldingSituation = v; },
-      }, 'situation', SHIELDING_SITUATIONS, {
-        label: 'Ligging van het gebouw',
-        hint: 'Bepaalt de afschermingsco\u00ebffici\u00ebnt. De situatie is te kiezen; het getal erbij staat in de nationale bijlage.',
-        onChange: redraw,
-      }),
-      field(project.design, 'shielding', {
-        label: 'Afschermingsco\u00ebffici\u00ebnt e', unit: '',
-        hint: 'Het getal dat bij de gekozen ligging hoort, uit de nationale bijlage. Veonin bezit die tabel niet en vult hier dus niets in.',
-        tip: {
-          title: 'Waar komt dit getal vandaan',
-          body: 'De afschermingsco\u00ebffici\u00ebnt zegt hoeveel wind er werkelijk op de schil staat, en dus hoeveel lucht er bij '
-            + 'dezelfde n50 naar binnen lekt. De klasse-indeling hierboven is de gepubliceerde indeling uit DIN/TS 12831-1, '
-            + 'mét de voorbeelden die daar staan. Boven de 50 meter geldt altijd "geen afscherming", hoe de omgeving er ook uitziet. '
-            + 'Hij hangt daarnaast af van het aantal aan wind blootgestelde gevels mét openingen.',
-          source: 'Klassen uit DIN/TS 12831-1; de getallenmatrix staat in de norm zelf en is niet vrij gepubliceerd',
-          range: 'Gevonden voorbeelden uit gepubliceerde berekeningen liggen rond 0,02 tot 0,05. Dat is een indicatie van de orde '
-            + 'van grootte, g\u00e9\u00e9n vervanging van de tabel: vul het getal in dat bij jouw klasse en gevelaantal hoort.',
-          consequence: 'LET OP voor Duitse projecten: DIN/TS 12831-1:2020 werkt niet meer met deze \u00e9\u00e9ne co\u00ebffici\u00ebnt e, '
-            + 'maar met f_qv,z en f_fac,z \u2014 een ventilatiezonefactor en een gevelaantalfactor apart. Dit veld volgt nog de oudere '
-            + 'EN 12831-opzet. Voor een VdZ-formulier dat de nieuwe methode vraagt klopt dat niet.',
-        },
-      }),
-      field(project.design, 'heightCorrection', {
-        label: 'Hoogtecorrectie ε (terugval)', unit: '',
-        hint: (() => {
-          const withOwn = (project.storeys ?? []).filter((s) => s.heightCorrection != null).length;
-          const total = (project.storeys ?? []).length;
-          if (!total) return 'Zodra je verdiepingen invoert, krijgt elke verdieping een eigen ε en wordt deze de terugval.';
-          return withOwn === total
-            ? `Alle ${total} verdiepingen hebben een eigen ε, dus deze waarde wordt nergens gebruikt.`
-            : `${total - withOwn} van de ${total} verdiepingen vallen op deze waarde terug.`;
-        })(),
-        tip: {
-          title: 'Hoogtecorrectie ε — en de andere hoogtecorrectie',
-          body: 'Deze ε corrigeert de infiltratie voor de hoogte van de RUIMTE boven maaiveld: hoger in het gebouw staat '
-            + 'meer wind, dus lekt er bij dezelfde n50 meer lucht naar binnen. Het is dus een waarde per verdieping, '
-            + 'en sinds de verdiepingen in het model zitten staat hij dáár. Deze waarde is nog slechts de terugval voor '
-            + 'verdiepingen die er zelf geen hebben, en voor ruimten buiten elke verdieping. '
-            + 'De volgorde is: ruimte, dan verdieping, dan deze.',
-          source: 'EN 12831-1, in de infiltratieformule samen met de afschermingscoëfficiënt e.',
-          range: 'Geen getallen van mij: de tabel staat in de nationale bijlage en die is niet in bezit.',
-          consequence: 'Let op de naamsverwarring. DIN/TS 12831-1:2020 kent óók een Höhenkorrektur, maar die corrigeert '
-            + 'de ontwerpBUITENtemperatuur voor de hoogte van de LOCATIE boven zeeniveau. Dat is een andere grootheid, '
-            + 'op een andere plek in de berekening, en die zit hier niet in.',
-        },
-      }),
-    ]),
+    fieldset('Ventilatie', ventilationFields(project, { air, needs, redraw })),
 
     fieldset('Installatie', [
       selectField({

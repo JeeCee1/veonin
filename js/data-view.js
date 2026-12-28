@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.120.0
+ * Veonin — js/data-view.js — v0.123.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -32,7 +32,8 @@ import { ROUGHNESS_MM, PIPE_SYSTEMS } from './pipes.js';
 import { MAX_LENGTH_BY_SIZE_M, MAX_CIRCUIT_LENGTH_M, DEFAULT_LEAD_M } from './floor-circuits.js';
 import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from './booster.js';
 import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
-import { ROOM_TEMPERATURE } from './project.js';
+import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
+import { NL_AIR, DE_AIR } from './ventilation.js';
 
 /** How sure a row is, which is the first thing worth knowing about it. */
 export const STANDING = Object.freeze({
@@ -95,28 +96,20 @@ export function dataSections() {
     source: 'Normen en nationale bijlagen die niet in bezit zijn',
     columns: ['Ontbrekend', 'Waar het staat', 'Wat Veonin doet'],
     rows: [
-      ['f_qv en f_e (afscherming, hoogte)', 'EN 12831-1:2017, tabel B.8 — ca. € 210',
-        'Vraagt ze, en meldt bij elke berekening dat ze niet uit B.8 komen'],
-      ['q_env,50 per luchtdichtheidsklasse', 'EN 12831-1:2017, tabel B.6 — ca. € 210',
-        'Eén waarde bekend: 2,0 voor "hoog", uit DIN/TS tabel 11. Geen klassenlijst'],
+      ['Windfactor boven 13 m (NL)', 'ISSO 51:2023', 'Weigert te rekenen'],
       ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage',
         'Stelt een eigen waarde voor uit DWD-metingen; niet de tabelwaarde'],
       ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
         'Stelt een eigen waarde voor uit KNMI-metingen; ISSO gaat uit van −10 °C met correcties'],
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
-        'Binnentemperaturen en qv;10 komen tweedehands uit editie 2017'],
-      ['qi;spec per m² gebruiksoppervlak', 'ISSO 51:2023 tabel 2.8 — betaald',
-        'Infiltratie loopt via de 2017-route, die op m² gevel normeert in plaats van vloer'],
-      ['Fractie z voor infiltratie', 'ISSO 51:2023 tabel 3.1 en 4.1 — door het erratum geschrapt',
-        'Niet te kopen: het erratum verwijdert beide tabellen en blijft er in §3.2.1 en formule 4.1 naar verwijzen'],
+        'Binnentemperaturen, luchtdichtheid en systeemfactoren komen uit tweede hand'],
+      ['Debiet per ruimte (NL)', 'ISSO 51:2023, tabel 2.9 — betaald', 'Rekent met de debieten uit het Bouwbesluit'],
       ['Opwarmtoeslag', 'Nationale bijlage bij EN 12831', 'Vraagt hem'],
       ['ψ per aansluitdetail (NL)', 'NTA 8800, bijlage I', 'Vraagt hem, of weigert'],
-      ['q_env,50 of n50 per bouwperiode', 'Geen citeerbare tabel gevonden',
-        'Laat het veld leeg; een verzonnen kental zou net zo stellig in het rapport staan'],
+      ['Luchtdichtheid per bouwperiode (DE)', 'Geen citeerbare tabel gevonden', 'Rekent zonder meting met klasse C, niet getest'],
     ],
     limit: 'Deze waarden vult Veonin niet in. Waar een gepubliceerd voorbeeld een orde van grootte geeft, staat die erbij — '
-      + 'als indicatie, nooit als vervanging van de tabel. De oude e en ε staan hier niet meer tussen: die horen bij '
-      + 'EN 12831:2003, dat in 2017 is vervangen, en zijn dus niet ontbrekend maar vervallen.',
+      + 'als indicatie, nooit als vervanging van de tabel.',
   }));
 
   out.push(section({
@@ -246,8 +239,52 @@ export function dataSections() {
     // `previousEdition`, which are not temperatures.
     rows: Object.entries(ROOM_TEMPERATURE).flatMap(([country, table]) =>
       Object.entries(table.byRoomType ?? {}).map(([roomType, v]) => [country, roomTypeNl(roomType), v])),
-    limit: 'Voor Nederland is geen eigen tabel in bezit. Eén bron van tweede hand noemt 22 °C voor alle verblijfsruimten, '
-      + 'dus de Nederlandse waarden liggen vermoedelijk hóger en de Duitse zijn hier een ondergrens.',
+    limit: 'De Nederlandse waarden komen uit tweede hand (Vabi-tabellenboek, ISSO 51:2023). Voor Duitsland zijn bergruimte en bijkeuken aangenomen op 20 °C.',
+  }));
+
+  const n = (x) => String(x).replace('.', ',');
+  const nlFlow = (type) => (NL_AIR.none.includes(type) ? 'geen eis'
+    : NL_AIR.fixed[type] != null ? `${n(NL_AIR.fixed[type])} dm³/s`
+      : `${n(NL_AIR.perM2Until1992)} per m² t/m 1992, ${n(NL_AIR.perM2From1993)} vanaf 1993, minimaal ${type === 'kitchen' ? NL_AIR.kitchenMinimum : NL_AIR.minimum} dm³/s`);
+  out.push(section({
+    title: 'Ventilatie per ruimte (Nederland)',
+    standing: STANDING.PUBLISHED,
+    source: 'Bouwbesluit; niet het debiet uit ISSO 51 zelf, dat is hier niet bekend',
+    columns: ['Ruimtesoort', 'Luchtdebiet', 'Temperatuur (°C)'],
+    rows: ROOM_TYPES_BY_COUNTRY.NL.map((type) => [roomTypeNl(type), nlFlow(type), ROOM_TEMPERATURE.NL.byRoomType[type]]),
+    limit: 'De lucht komt van buiten of uit de installatie; bij badkamer en toilet uit de gang. Per ruimte aan te passen.',
+  }));
+
+  out.push(section({
+    title: 'Ventilatie per ruimte (Duitsland)',
+    standing: STANDING.PUBLISHED,
+    source: DE_AIR.source.document,
+    columns: ['Ruimtesoort', 'Per uur', 'Afvoer', 'Toevoer', '°C'],
+    rows: ROOM_TYPES_BY_COUNTRY.DE.map((type) => [
+      roomTypeNl(type), n(DE_AIR.airChange[type]), DE_AIR.extract[type] ?? '—', n(DE_AIR.supplyShare[type] ?? '—'), ROOM_TEMPERATURE.DE.byRoomType[type],
+    ]),
+    limit: 'Per uur is de luchtwisseling, afvoer is in m³/h, toevoer in delen van het totaal. De luchtwisseling geldt altijd als minimum; afvoer alleen met een ventilator, toevoer alleen bij toe- en afvoer. '
+      + 'Voor de badkamer spreken publicaties elkaar tegen (1,0 en 0,5). Temperatuur van bergruimte en bijkeuken: aangenomen, niet uit de norm.',
+  }));
+
+  out.push(section({
+    title: 'Infiltratie',
+    standing: STANDING.GENERIC,
+    source: 'Publicaties en open rekenprogramma’s; ISSO 53 voor de bouwjaarfactor; EN 12831-1 tabel B.8 voor de Duitse windfactor',
+    columns: ['Grootheid', 'Waarde'],
+    rows: [
+      ['NL: van luchtdichtheid bij 10 Pa naar infiltratie', n(NL_AIR.infiltrationFactor)],
+      ['NL: factor systeem A / B / C / D / E', Object.values(NL_AIR.systemFactor).map(n).join(' / ')],
+      ['NL: basis schuin dak / plat dak / appartement', Object.values(NL_AIR.base).map(n).join(' / ')],
+      ['NL: ligging tussen / hoek / vrijstaand', Object.values(NL_AIR.position).map(n).join(' / ')],
+      ['NL: bouwjaarfactor', '0,4 + 0,033 × e^(0,05 × (2060 − bouwjaar)), tussen 0,7 en 4,3'],
+      ['DE: lek klasse A / B / C / D, m³/h per m² schil bij 50 Pa', Object.values(DE_AIR.tightness).map(n).join(' / ')],
+      ['DE: windfactor bij hoogte tot 5 / 10 / 20 / boven 20 m, één buitengevel', DE_AIR.windFactor.oneFacade.map(n).join(' / ')],
+      ['DE: idem, sterke afscherming', DE_AIR.windFactor.good.map(n).join(' / ')],
+      ['DE: idem, normale afscherming', DE_AIR.windFactor.moderate.map(n).join(' / ')],
+      ['DE: idem, geen afscherming', DE_AIR.windFactor.none.map(n).join(' / ')],
+    ],
+    limit: 'In Nederland wordt het huistotaal naar buitenoppervlak verdeeld in plaats van naar vloeroppervlak, zoals ISSO 51 doet. De resultaten tonen beide.',
   }));
 
   return out;

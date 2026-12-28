@@ -1,4 +1,4 @@
-// Veonin — test/text-coverage.test.mjs — v0.34.0
+// Veonin — test/text-coverage.test.mjs — v0.123.0
 // Every code the calculation modules can emit must have Dutch text.
 // This is the guard against the bug that prompted the split: a panel headed
 // in Dutch whose contents came out in English.
@@ -8,7 +8,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { KNOWN_CODES, t, ROOM_TYPE_NL, roomTypeNl } from '../js/text-nl.js';
-import { N_MIN } from '../js/project.js';
+import { ROOM_TYPES_BY_COUNTRY } from '../js/project.js';
 
 let pass = 0;
 const failures = [];
@@ -103,15 +103,15 @@ check('...while an actual sentence still counts as prose',
 
 console.log('\nenum keys the user picks from are labelled in Dutch');
 {
-  // The room-type select showed 'living — n_min 0,5 1/h': the enum key, in
-  // English, in a dropdown a Dutch user picks from. A key added to N_MIN
+  // The room-type select once showed 'living': the enum key, in
+  // English, in a dropdown a Dutch user picks from. A type a country offers
   // without a label here would do it again silently, so the two are checked
   // against each other rather than kept in step by hand.
   // Read the real lookup rather than scraping it out of a form's source: it
   // used to live in rooms-form.js and this test matched it with a regular
   // expression, so moving it to text-nl.js -- where a second screen could
   // reach it -- broke the test without anything being wrong.
-  const keys = Object.keys(N_MIN.byRoomType);
+  const keys = [...new Set(Object.values(ROOM_TYPES_BY_COUNTRY).flat())];
   check('there are room types to label', keys.length > 5, `${keys.length}`);
   const missing = keys.filter((k) => ROOM_TYPE_NL[k] == null);
   check('every room type has a Dutch label', missing.length === 0, missing.join(', '));

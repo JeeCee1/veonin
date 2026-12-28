@@ -1,4 +1,4 @@
-// Veonin — test/report.test.mjs — v0.11.0
+// Veonin — test/report.test.mjs — v0.123.0
 // The report's job is to be checkable and to not overclaim. Most of these
 // assert what it must NOT say.
 //
@@ -29,22 +29,21 @@ const bareSections = () =>
   buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') }).sectionsPresent;
 
 function completeProject() {
-  const p = createProject({ name: 'Angeren', country: COUNTRY.NL });
+  const p = createProject({ name: 'Testwoning', country: COUNTRY.NL });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
-    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
-    facadeVents: false,
-    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+    airtightness: { qv10: 0.625, provenance: PROVENANCE.MANUAL },
+    facadeVents: false, reheatFactor: 0,   // the first is read in Germany only
     ventilationConcept: VENTILATION_CONCEPT.NATURAL, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: 55, returnDesign: 45,
   });
+  p.construction = { year: 2000 };
   const emitter = {
-    watts: 1500, exponent: 1.30, basis: MEAN_BASIS.ARITHMETIC,
+    watts: 1800, exponent: 1.30, basis: MEAN_BASIS.ARITHMETIC,
     condition: { supply: 75, ret: 65, room: 20 }, provenance: PROVENANCE.MANUAL,
   };
   for (const [n, loss] of [[1, 8], [2, 3]]) {
     const r = createRoom({ id: `r${n}`, name: `Kamer ${n}`, type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
-    r.ventilation.hasExteriorVent = false;
     r.envelope = [{ name: 'Buitenmuur', area: 10, u: 0.40, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL }];
     p.rooms.push(r);
     const g = createGroup({ id: `g${n}`, name: `Groep ${n}`, rooms: [`r${n}`], method: BALANCING_METHOD.PRESET });
@@ -179,7 +178,7 @@ console.log('\na complete project produces a complete report');
   const r = buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') });
 
   check('it is stamped', typeof r.generatedAt === 'string' && r.generatedAt.includes('T'));
-  check('the project identity is carried', r.project.name === 'Angeren' && r.project.country === 'NL');
+  check('the project identity is carried', r.project.name === 'Testwoning' && r.project.country === 'NL');
 
   check('it does NOT claim conformity', r.conformity.claimsConformity === false);
   check('...and names the core it does follow', r.conformity.core === 'EN 12831-1:2017');
@@ -188,79 +187,46 @@ console.log('\na complete project produces a complete report');
     NATIONAL_ANNEX.NL.norm === 'ISSO 51:2023' && NATIONAL_ANNEX.DE.norm === 'DIN/TS 12831-1:2020');
 
   /**
-   * Angeren is a DUTCH house, and from v0.82.0 it is ventilated by the Dutch
-   * rule. Re-derived by hand rather than read off the output:
+   * By hand. Two Dutch rooms of 20 m², 20 °C against -10 °C, system A, built
+   * in 2000, airtightness measured at 0,625 dm³/s per m²:
    *
-   *   room 20 m², 2.5 m high, 50 m³, 20 °C against -10 °C
-   *   infiltration  2 * 50 * 2.4 * 0.03 * 1.0   =   7.2 m³/h  <- all of it
-   *   ventilation   0.34 * 7.2 * 30             =  73.44 W
-   *   transmission                               = 150 W
+   *   transmission   10 m² × (0,40 + 0,10) × 30          = 150 W
+   *   ventilation    0,9 × 20 = 18 dm³/s ; 1,2 × 18 × 30 = 648 W
+   *   infiltration   0,46 × 0,625 × 40 m² × 0,80 = 9,2 dm³/s for the house,
+   *                  half per room ; 1,2 × 4,6 × 30      = 165,6 W
    *
-   * ISSO 51 keeps ventilation AIR out of the load: transmission plus
-   * infiltration, with the air heating as a post of its own. So the hygienic
-   * flow contributes nothing here, and the Bbl capacity appears as that
-   * separate post instead.
+   * Supply is natural, so the infiltration is part of the ventilation air and
+   * the larger of the two counts: 150 + 648 = 798 W per room.
    *
-   * Two earlier figures this replaces: 405 W per room was the GERMAN reading
-   * (0.5 /h over 50 m³ inside the load), and 664 W was v0.82.0 putting the
-   * Dutch maximum CAPACITY inside the German structure, which double-counted.
+   * From v0.83.0 to v0.122.0 this read 150 W, transmission alone, because the
+   * app assumed ISSO 51 leaves ventilation air out of the load. It does not.
    */
-  /**
-   * A third figure this replaces: 7,2 m³/h was the 2003 infiltration,
-   * 2 × 50 m³ × n50 2,4 × e 0,03. v0.88.0 moved to EN 12831-1:2017, which
-   * multiplies the ENVELOPE AREA by a permeability instead of the volume by
-   * a rate: (q_env,50 2,0 × A_env 10 m² + 0) × 0,03 = 0,60 m³/h. The room's
-   * one outdoor wall is 10 m², so A_env is 10.
-   *
-   * The 30 % fall is not a correction of the old number. The two are
-   * normalised on different things, so there is no factor between them that
-   * holds for another house.
-   */
-  /**
-   * And a fourth: this project is DUTCH, and v0.89.0 stopped running the
-   * European infiltration formula on Dutch rooms. ISSO 51 reads infiltration
-   * from a table instead, and for ventilation systems A, B and C an ordinary
-   * heated room gets zero — the air through those cracks is the ventilation
-   * air, already counted in the separate post.
-   *
-   * The project's concept is NATURAL, which is system A. So the room load is
-   * its transmission and nothing else: 10 m² × (0,40 + 0,10) × 30 = 150 W.
-   */
-  const infiltrationM3H = 0;
-  const roomW = 150 + 0.34 * infiltrationM3H * 30;
-  check('the building load is 300 W over two Dutch rooms, transmission alone',
+  const roomW = 150 + 648;
+  check('the building load is the two Dutch rooms, air included',
     near(r.heatLoad.watts, 2 * roomW, 1e-9), String(r.heatLoad.watts));
-  check('...with the ventilation air as a separate post, not summed in',
-    r.heatLoad.rooms[0].ventilationAirHeating > 0);
   check('each room is broken into its three terms',
     near(r.heatLoad.rooms[0].transmission, 150, 1e-9)
-    && near(r.heatLoad.rooms[0].ventilation, 0.34 * infiltrationM3H * 30, 1e-9)
+    && near(r.heatLoad.rooms[0].ventilation, 648, 1e-9)
     && r.heatLoad.rooms[0].reheat === 0);
-  // Infiltration, now the hygienic flow contributes nothing to a Dutch load.
-  check('...and says which flow governed its ventilation',
-    r.heatLoad.rooms[0].governedBy === 'infiltration');
+  check('...and says which flow governed its air loss',
+    r.heatLoad.rooms[0].governedBy === 'ventilation');
+  check('...with the one that lost still visible',
+    near(r.heatLoad.rooms[0].ventilationDetail.infWatts, 165.6, 1e-9),
+    String(r.heatLoad.rooms[0].ventilationDetail.infWatts));
   check('the worst provenance in the load is reported as generic',
     r.heatLoad.worstProvenance === PROVENANCE.GENERIC);
-  /**
-   * A Dutch project no longer carries the German withdrawn-sheet caveat,
-   * because it no longer uses that sheet. It carries the Dutch one instead:
-   * the Bbl figure is a required CAPACITY and not the ISSO design air change.
-   * Both are caveats about where the number came from, which is the point —
-   * what changed is which number came from where.
-   */
-  check('the national ventilation caveat reaches the report',
-    r.heatLoad.rooms[0].notes.some((n) => n.code === 'vent.nlCapacityNotInLoad'));
-  check('...and the German one does not, since the German sheet is not used',
-    !r.heatLoad.rooms[0].notes.some((n) => n.code === 'source.withdrawnUnverified'));
+  const said = r.findings[SEVERITY.INFORMATIONAL].map((f) => f.code);
+  check('the report says the infiltration is divided differently from the norm',
+    said.includes('vent.nlInfiltrationByEnvelope'));
+  check('...and where the Dutch figures come from', said.includes('vent.nlSecondHand'));
+  check('...and nothing German', !said.includes('vent.deSecondHand'));
 
   check('the index circuit is named', r.balancing.indexCircuit === 'Groep 1');
   check('both groups got a setting',
     r.balancing.groups.every((g) => g.setting != null));
-  // Angeren is Dutch, so its ventilation flow and therefore its circuit flows
-  // went up in v0.82.0; the head follows. 8.165 was the German reading and
-  // 8.051 the Dutch one before v0.88.0 lowered the infiltration.
+  // A regression figure: it follows the load above through the circuit flows.
   check('the pump head is reported in kPa for a human',
-    near(r.balancing.headKPa, 8.025, 0.01), String(r.balancing.headKPa));
+    near(r.balancing.headKPa, 8.655, 0.01), String(r.balancing.headKPa));
   check('the valve snapshot rides along', r.balancing.snapshot.rows.length === 2);
 
   check('the heating curve was produced', r.heatingCurve.points.length > 0);
@@ -443,18 +409,20 @@ console.log('\nthe cross-check runs by itself when the era is known');
    */
   const p = completeProject();
   p.country = 'DE';
-  // Two rooms of 20 m² each carrying 405 W: 810 W over 40 m² is 20,25 W/m².
+  // Transmission 150 W per room. Air: half the minimum of 25 m³/h, as a German
+  // building load takes it, is 0,34 × 12,5 × 30 = 127,5 W per room. Together
+  // 555 W over 40 m² is 13,875 W/m².
   // A YEAR now, not a band: the project holds the year and the report looks
   // it up in each table, because the two tables split the decades differently.
   p.construction = { year: 2015 };                // -> after2009, 30 to 45 W/m²
   const r = buildReport(p, { now: new Date('2026-12-27T12:00:00Z') });
   check('the cross-check appears without being asked for',
     r.sectionsPresent.includes('crossCheck'));
-  check('20,25 W/m² against a 30 to 45 band does not agree', r.crossCheck.agree === false);
+  check('13,9 W/m² against a 30 to 45 band does not agree', r.crossCheck.agree === false);
   check('...flagged as the detailed figure being lower',
     allCodes(r.findings).includes('simp.detailedMuchLower'));
   check('...with the detailed W/m² computed from the rooms, not entered again',
-    near(r.crossCheck.detailedPerM2, 810 / 40, 1e-9));
+    near(r.crossCheck.detailedPerM2, 555 / 40, 1e-9));
 
   // The same building as pre-1977 construction would be absurd; as a passive
   // house the detailed figure is far too high. Either way the check fires.
@@ -469,7 +437,7 @@ console.log('\nthe cross-check runs by itself when the era is known');
   // A stated specific load that matches puts it inside the band.
   const agreeing = completeProject();
   agreeing.country = 'DE';
-  agreeing.construction = { specificLoad: 20.25 };
+  agreeing.construction = { specificLoad: 16.5 };   // between 13,9 for the house and 20,25 per room
   const ok = buildReport(agreeing, { now: new Date('2026-12-27T12:00:00Z') });
   check('a matching stated W/m² agrees', ok.crossCheck.agree === true);
   check('...and raises neither divergence finding',
@@ -485,9 +453,11 @@ console.log('\nthe cross-check runs by itself when the era is known');
   const dutchReport = buildReport(dutch, { now: new Date('2026-12-27T12:00:00Z') });
   check('a Dutch project gets NO cross-check, because the table is German',
     dutchReport.crossCheck?.agree == null);
+  check('...and is not refused for lacking one', !allCodes(dutchReport.findings).includes('simp.eraMissing'));
 
+  const noYear = { ...completeProject(), country: 'DE', construction: null };
   check('a project with no construction data gets no cross-check',
-    !buildReport(completeProject(), { now: new Date('2026-12-27T12:00:00Z') })
+    !buildReport(noYear, { now: new Date('2026-12-27T12:00:00Z') })
       .sectionsPresent.includes('crossCheck'));
 
   check('the per-room pass runs too', r.crossCheck.perRoom.rooms.length === 2);
@@ -560,11 +530,11 @@ console.log('\na project built from a drawing reports that it was');
     VL_bg: { u: 0.45 }, VL_tussen: { u: 1.20 }, VL_overstek: { u: 0.22 }, DA1: { u: 0.22 },
   };
   const base = {
-    storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1', hasExteriorVent: true,
+    storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1',
     interiorCeiling: 'VL_tussen', interiorFloor: 'VL_tussen', exposedFloor: 'VL_overstek', exposedCeiling: 'DA1',
   };
   const spec = Object.fromEntries(['wk', 'kk', 's1', 's2'].map((id) => [id, {
-    ...base, type: id === 'kk' ? 'kitchenSmall' : (id === 'wk' ? 'living' : 'bedroom'), indoorTemp: 20,
+    ...base, type: id === 'kk' ? 'kitchen' : (id === 'wk' ? 'living' : 'bedroom'), indoorTemp: 20,
     windows: [{ side: 'north', width: 1.6, height: 1.3, construction: 'AF1' }],
   }]));
   const storeys = [{ id: 'bg', name: 'Begane grond', rooms: ground }, { id: 'v1', name: 'Eerste', rooms: first }];
@@ -577,12 +547,12 @@ console.log('\na project built from a drawing reports that it was');
   const p = createProject({ name: 'Plattegrondwoning', country: COUNTRY.NL });
   Object.assign(p.design, {
     outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10,
-    airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL },
-    facadeVents: false,
-    shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0,
+    airtightness: { qv10: 0.625, provenance: PROVENANCE.MANUAL },
+    reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.EXHAUST, topology: TOPOLOGY.TWO_PIPE,
     supplyDesign: 45, returnDesign: 35, unheatedTemp: 8, maxSupply: 55,
   });
+  p.construction = { year: 2000 };
   p.rooms = built.rooms;
   p.plan = { storeys };
   built.rooms.forEach((r, i) => {

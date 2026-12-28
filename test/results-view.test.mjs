@@ -1,4 +1,4 @@
-// Veonin — test/results-view.test.mjs — v0.36.0
+// Veonin — test/results-view.test.mjs — v0.123.0
 // The view may format and band. It may not derive, and it may not turn an
 // absent number into a plausible one.
 //
@@ -112,14 +112,11 @@ console.log('\nthe strip agrees with the report it was given');
     s.blocking === complete.findings[SEVERITY.NOT_PERMITTED].length + complete.findings.unclassified.length,
     `${s.blocking}`);
   check('the strip renders five stats', root.children.length === 5, `${root.children.length}`);
-  // The example house is Dutch and was ventilated by German minima until
-  // v0.82.0; 3.538 was that reading, 5.128 is the Dutch one. 2.162 held
-  // until v0.88.0 moved infiltration onto the envelope area (1.956), and
-  // v0.89.0 took it to zero for this Dutch system-C house, leaving 1.760 —
-  // transmission and reheat only. The separator is what this line is really
-  // about, so it accepts either spelling of whatever the figure is.
+  // The separator is what this line is about, so the figure comes from the
+  // report instead of being pinned to one version of the example house.
+  const dutch = String(Math.round(complete.heatLoad.watts)).replace(/(\d)(?=\d{3}$)/, '$1.');
   check('the total appears with a Dutch thousands separator',
-    root.textContent.includes('1.760') || root.textContent.includes('1760'), root.textContent.slice(0, 80));
+    dutch.includes('.') && root.textContent.includes(dutch), root.textContent.slice(0, 80));
 }
 
 console.log('\nevery field the view reads exists on the report');

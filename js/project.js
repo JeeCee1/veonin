@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.122.0
+/* Veonin — js/project.js — v0.123.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -18,6 +18,7 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
 import { maximumOutput } from './floor-heating.js';
+import { missingVentilationInputs } from './ventilation.js';
 
 export const SCHEMA = 1;
 
@@ -27,12 +28,21 @@ export const COUNTRY = Object.freeze({
   DE: 'DE', // DIN/TS 12831-1:2020
 });
 
-/** How the building is ventilated. Decides which ventilation rule may apply. */
+/**
+ * How the building is ventilated.
+ *
+ * The Dutch systems A to E and the German concepts share these keys, because
+ * a fan is a fan on both sides of the border; ventilation.js says which of
+ * them each country distinguishes. Heat recovery is NOT a system of its own
+ * but a property of a balanced one, in design.heatRecovery.
+ */
 export const VENTILATION_CONCEPT = Object.freeze({
-  NATURAL: 'natural',           // infiltration and window airing only
-  EXHAUST: 'exhaust',           // mechanical extract, natural supply
-  BALANCED: 'balanced',         // mechanical supply and extract, no recovery
-  BALANCED_HR: 'balanced-hr',   // ... with heat recovery (WTW)
+  NATURAL: 'natural',           // A — no fan
+  SUPPLY: 'supply',             // B — mechanical supply, natural exhaust; NL only
+  EXHAUST: 'exhaust',           // C — mechanical extract, natural supply
+  BALANCED: 'balanced',         // D — mechanical supply and extract
+  PER_ROOM: 'per-room',         // E — per room like C or D; NL only
+  BALANCED_HR: 'balanced-hr',   // before v0.123.0; read as balanced with recovery
 });
 
 /** How a group's flow is set. Belongs to the group, not to the project. */
@@ -70,368 +80,21 @@ export const DELIVERABLE = Object.freeze({
 export const PROFILE = Object.freeze({ PRO: 'pro', DIY: 'diy' });
 
 // ---------------------------------------------------------------------------
-// Norm figures that carry their own history
-// ---------------------------------------------------------------------------
-
-/**
- * Minimum air change per room type.
- *
- * These are the values from DIN EN 12831 Beiblatt 1, which is WITHDRAWN. They
- * survive in practice and in every tool on the market, and DIN/TS 12831-1:2020
- * absorbed Beiblätter 1 to 3, but these particular figures are reproduced here
- * from the withdrawn sheet and not from a norm held in this project. The
- * report has to say so, which is what supersededBy is for.
- */
-export const N_MIN = Object.freeze({
-  /**
-   * GERMANY ONLY, and this was a real defect until v0.82.0: the table was not
-   * keyed by country and heatload.js read it for every project, so a Dutch
-   * house was ventilated to German hygiene minima.
-   *
-   * It is not a different NUMBER, it is a different QUANTITY — the same trap
-   * as the thermal bridges. Germany states an air change RATE in 1/h, which
-   * multiplies the room's volume. The Netherlands states a volumetric FLOW in
-   * dm³/s, fixed per room type or per square metre of FLOOR, with a floor
-   * under it that does not scale with volume at all. On an ordinary house the
-   * two are 1.8 to 4.5 times apart, worst in the small wet rooms: a Dutch
-   * toilet gets 7 dm³/s whatever its size, a German one 1.5 times a volume
-   * that is often under 4 m³.
-   *
-   * See NL_VENTILATION_CAPACITY below for what the Netherlands has instead,
-   * and why it is not simply dropped in here as a replacement.
-   */
-  country: COUNTRY.DE,
-  source: {
-    provenance: PROVENANCE.GENERIC,
-    document: 'DIN EN 12831 Beiblatt 1',
-    supersededBy: 'DIN/TS 12831-1:2020',
-    noteCode: 'source.withdrawnUnverified',
-  },
-  byRoomType: Object.freeze({
-    living: 0.5,
-    bedroom: 0.5,
-    office: 0.5,
-    // Same hygiene band as a Flur: the split is about temperature, not air.
-    stairwellShared: 0.5,
-    kitchenSmall: 1.0,   // < 20 m²
-    kitchenLarge: 0.5,
-    bathWithWindow: 1.5,
-    bathNoWindow: 1.5,
-    wc: 1.5,
-    hall: 0.5,
-    storage: 0.5,
-  }),
-});
-
-/**
- * What the Netherlands requires instead, in dm³/s.
- *
- * AND WHY IT IS NOT A DROP-IN FOR N_MIN. These are Bbl figures (formerly
- * Bouwbesluit), determined per NEN 1087/8087, and they state the CAPACITY the
- * ventilation provision must be able to deliver. They are not the design air
- * change a heat-load calculation runs on — that is ISSO 51's, and ISSO 51 is
- * not held here. So these are offered as a regulatory floor and a
- * cross-check, and the caller is told which of the two it is holding. Using a
- * required capacity as a design flow would overstate the loss as surely as
- * the German table understated it.
- *
- * `perM2` applies to the room's FLOOR area, not its volume, and `minimum` is
- * an absolute floor rather than something to interpolate towards. Where a
- * fixed figure is given it replaces both.
- */
-export const NL_VENTILATION_CAPACITY = Object.freeze({
-  country: COUNTRY.NL,
-  source: {
-    provenance: PROVENANCE.GENERIC,
-    document: 'Bbl, capaciteit bepaald volgens NEN 1087/8087',
-    noteCode: 'vent.nlCapacityNotDesignFlow',
-  },
-  byRoomType: Object.freeze({
-    living: { perM2: 0.7, minimum: 7 },
-    bedroom: { perM2: 0.7, minimum: 7 },
-    office: { perM2: 0.7, minimum: 7 },
-    kitchenSmall: { fixed: 21 },
-    kitchenLarge: { fixed: 21 },
-    bathWithWindow: { fixed: 14 },
-    bathNoWindow: { fixed: 14 },
-    wc: { fixed: 7 },
-    hall: { perM2: 0.7, minimum: 7 },
-    // No Bbl capacity is stated for these two, and none is invented: the
-    // field refuses rather than borrowing the verkeersruimte figure.
-    technical: null,
-    atticOpen: null,
-    storage: null,              // "geen eis"
-  }),
-});
-
-/**
- * The one q_env,50 figure Veonin can cite, and the ceiling it refuses above.
- *
- * DIN/TS 12831-1:2020 table 11 gives 2,0 m³/(m²·h) for "Luftdichtheit hoch";
- * that single value is quoted in DIN's own errata sheet for Markert, Praxis
- * Heizlastberechnung, which is where this comes from. The rest of that table
- * and EN 12831-1 table B.6 are NOT held, so no band structure is offered:
- * one sourced number and an empty field beats seven invented ones.
- *
- * The ceiling is the old n₅₀ > 3 refusal carried across in spirit, not in
- * arithmetic — the two are not convertible. It is set where a dwelling is
- * leaky enough that a design load stops meaning much, and it is a guard, not
- * a norm value.
- */
-export const Q_ENV_50_HIGH_TIGHTNESS = 2.0;
-export const Q_ENV_50_LIMIT = 9.0;
-
-/**
- * Dutch airtightness defaults, qv;10 in dm³/(s·m² Ag).
- *
- * ALSO SECOND-HAND, from Vabi's table book rather than ISSO 51 itself. Worth
- * having for the same reason as the temperatures: with nothing here the field
- * stays empty, and an empty airtightness field is the one that gets filled
- * with whatever number is nearest to hand.
- *
- * qv;10 IS NOT n50, and the two must not be swapped. qv;10 is a flow per
- * square metre of use area at 10 Pa; n50 is air changes per hour at 50 Pa.
- * Veonin's calculation takes n50, so a qv;10 cannot be dropped into it — the
- * conversion needs the building's volume and the pressure exponent, and
- * neither is a constant. These are held for the Dutch route and for checking
- * what was entered, not as n50 in disguise.
- *
- * `threshold` is the value ISSO's own method branches on: below or at 2.0 the
- * infiltration is determined one way, above it another.
- */
-/**
- * Dutch infiltration: a LOOKUP, not the European formula.
- *
- * THE FIFTH TIME THE SAME TRAP HAS BEEN SET HERE
- *
- * EN 12831-1 derives infiltration from the envelope's permeability. ISSO 51
- * does not derive it at all — it reads a design flow out of a table, keyed
- * on the ventilation system and the air-tightness qv;10;kar, per m² of
- * external surface. Another quantity reached another way, like the thermal
- * bridges, the hygienic flow, the two era tables and the 2003 formula.
- *
- * And the entry that matters most is a zero. For systems A, B and C an
- * ordinary heated room gets NO infiltration. Not a small number: none. The
- * air coming through those cracks is the ventilation air, and ISSO has
- * already counted it in the separate ventilation post, so counting it here
- * as well would be the double-count this project keeps finding.
- *
- * System D has no entry above qv;10 = 0,5. That is a refusal in the source,
- * not a gap to interpolate across: balanced ventilation on a leaky envelope
- * is outside what the table will answer for.
- *
- * SECOND-HAND, AND AN EDITION BEHIND — AND THAT IS THE BEST AVAILABLE
- *
- * Taken from Vabi Elements' published help, table 4.4, which cites ISSO 51
- * (2017) §4.7.1 and normalises on m² of external surface, which is why the
- * lookup below multiplies by the envelope area.
- *
- * WHY NOT THE 2023 EDITION, WHICH THIS APP OTHERWISE FOLLOWS
- *
- * Because it cannot be computed from anything public, and not merely for
- * want of a purchase. ISSO's own free erratum of 1 September 2023 gives the
- * structure first-hand:
- *
- *   Φi = zi · Hi · (θi − θe)        and   Hi = 1,2 · qi;spec · z · ΣAg
- *
- * with qi;spec in dm³/s per m² GEBRUIKSOPPERVLAK from table 2.8 and ΣAg the
- * summed floor area. Note the different normalisation from 2017: floor
- * area, not envelope. The two tables' numbers are therefore not
- * interchangeable, whatever edition a reader has to hand.
- *
- * Two things block it:
- *   - table 2.8 (qi;spec) is in the paid document;
- *   - tables 3.1 and 4.1, which supply z, are DELETED by that same erratum
- *     ("Verwijder tabel 3.1:", "Verwijder tabel 4.1:") with no replacement,
- *     while §3.2.1 and formula 4.1 go on referring to them.
- *
- * So the corrected 2023 text references two tables that the correction
- * itself removes. That is a defect in the source, not a gap in this app,
- * and no amount of buying fixes the second half of it. The 2017 route below
- * is internally consistent and has numbers, so it is what runs.
- */
-export const NL_INFILTRATION = Object.freeze({
-  country: COUNTRY.NL,
-  source: {
-    provenance: PROVENANCE.GENERIC,
-    document: 'ISSO 51:2017 §4.7.1, tabel 4.4 — niet in bezit; overgenomen uit de online help van Vabi Elements',
-    supersededBy: 'ISSO 51:2023',
-    noteCode: 'source.secondHandISSOInfiltration',
-  },
-  unit: 'm3/(s.m2 schil)',
-  scale: 1e-5,
-  /** The qv;10;kar columns, in dm³/(s·m² Ag). */
-  qv10: Object.freeze([0.3, 0.5, 1.0, 1.5, 2.0]),
-  /** null means the source declines to answer, never "interpolate on". */
-  heatedRoom: Object.freeze({
-    A: Object.freeze([0, 0, 0, 0, 0]),
-    B: Object.freeze([0, 0, 0, 0, 0]),
-    C: Object.freeze([0, 0, 0, 0, 0]),
-    D: Object.freeze([10, 12, null, null, null]),
-  }),
-  unheatedNoFacadeVent: Object.freeze([8, 10, 17, 26, 39]),
-});
-
-/** Veonin's ventilation concepts in the Dutch system letters. */
-export const NL_SYSTEM_FOR_CONCEPT = Object.freeze({
-  [VENTILATION_CONCEPT.NATURAL]: 'A',
-  [VENTILATION_CONCEPT.EXHAUST]: 'C',
-  [VENTILATION_CONCEPT.BALANCED]: 'D',
-  [VENTILATION_CONCEPT.BALANCED_HR]: 'D',
-});
-
-/**
- * The Dutch design infiltration for one room, in m³/h, or nothing.
- *
- * Interpolates linearly between columns, which the source permits, but
- * never past the last column it answers for and never across a null.
- */
-export function nlInfiltrationFlow({ qv10, concept, envelopeArea }) {
-  const findings = [{
-    code: NL_INFILTRATION.source.noteCode,
-    severity: SEVERITY.INFORMATIONAL,
-    params: { document: NL_INFILTRATION.source.document },
-  }];
-  const system = NL_SYSTEM_FOR_CONCEPT[concept] ?? null;
-  if (system == null) {
-    findings.push({ code: 'vent.nlSystemUnknown', severity: SEVERITY.NOT_PERMITTED, params: { concept } });
-    return { flowM3H: null, findings };
-  }
-  if (qv10 == null) {
-    findings.push({ code: 'vent.qv10Unknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
-    return { flowM3H: null, findings };
-  }
-  if (envelopeArea == null) {
-    findings.push({ code: 'vent.envelopeAreaUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
-    return { flowM3H: null, findings };
-  }
-  const xs = NL_INFILTRATION.qv10;
-  const ys = NL_INFILTRATION.heatedRoom[system];
-  const x = Math.min(Math.max(qv10, xs[0]), xs[xs.length - 1]);
-  let value = null;
-  for (let i = 0; i < xs.length - 1; i += 1) {
-    if (x < xs[i] || x > xs[i + 1]) continue;
-    const a = ys[i];
-    const b = ys[i + 1];
-    if (a == null || b == null) break;      // a null is a refusal, not a gap
-    const t = xs[i + 1] === xs[i] ? 0 : (x - xs[i]) / (xs[i + 1] - xs[i]);
-    value = a + t * (b - a);
-    break;
-  }
-  if (value == null && x <= xs[0] && ys[0] != null) value = ys[0];
-  if (value == null) {
-    findings.push({
-      code: 'vent.nlOutsideTable',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { system, qv10 },
-    });
-    return { flowM3H: null, findings };
-  }
-  const flowM3H = value * NL_INFILTRATION.scale * envelopeArea * 3600;
-  if (value === 0) {
-    findings.push({ code: 'vent.nlInfiltrationZero', severity: SEVERITY.INFORMATIONAL, params: { system } });
-  }
-  return { flowM3H, value, findings };
-}
-
-export const NL_AIRTIGHTNESS = Object.freeze({
-  country: COUNTRY.NL,
-  source: {
-    provenance: PROVENANCE.GENERIC,
-    document: 'ISSO 51 — niet in bezit; overgenomen uit het Vabi-tabellenboek',
-    noteCode: 'source.secondHandISSO',
-  },
-  unit: 'dm3/(s.m2 Ag)',
-  balancedVentilation: 0.625,
-  balancedWellSealed: 0.40,     // aantoonbaar zeer goede kierdichting
-  threshold: 2.0,
-});
-
-/** dm³/s to m³/h. */
-export const DM3S_TO_M3H = 3.6;
-
-/**
- * The hygienic flow for a room, in m³/h, from whichever national rule applies.
- *
- * Returns a flow rather than a rate, because only one of the two countries
- * expresses it as a rate and converting the other into one would invent a
- * dependence on volume that the Dutch rule does not have.
- */
-export function hygienicFlow(room, { country = null } = {}) {
-  if (room?.type == null) {
-    return { flowM3H: null, findings: [{ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: room?.name ?? room?.id ?? '?' } }] };
-  }
-  if (country === COUNTRY.DE) {
-    const n = N_MIN.byRoomType[room.type];
-    const volume = roomVolume(room);
-    if (n == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
-    if (volume == null) return { flowM3H: null, findings: [{ code: 'need.roomVolume', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, missing: missingGeometry(room) } }] };
-    return { flowM3H: n * volume, rate: n, basis: 'rate', findings: [{ code: N_MIN.source.noteCode, params: {} }] };
-  }
-  if (country === COUNTRY.NL) {
-    const rule = NL_VENTILATION_CAPACITY.byRoomType[room.type];
-    if (rule === null) return { flowM3H: 0, basis: 'none', findings: [{ code: 'vent.nlNoRequirement', severity: SEVERITY.INFORMATIONAL, params: { type: room.type } }] };
-    if (rule == null) return { flowM3H: null, findings: [{ code: 'vent.noMinimumForType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id, type: room.type } }] };
-    /**
-     * THE DUTCH CAPACITY DOES NOT ENTER THE HEAT LOAD, and getting that wrong
-     * in v0.82.0 produced a 45 % gap between a Dutch and a German reading of
-     * one house. Jeroen's objection was the right one: physics does not
-     * change at a border, so a gap that size is a method error, not a norm
-     * difference. It was two errors pointing the same way.
-     *
-     * First, these figures are the MAXIMUM the installation must be able to
-     * deliver, not the flow assumed during design conditions. Converted:
-     * 0.7 dm³/s per m² at 2.6 m is about 0.97 air changes an hour against the
-     * German design figure of 0.5 — roughly double, which is exactly what a
-     * system sized to purge looks like.
-     *
-     * Second, and bigger: ISSO 51 does not put ventilation air in the heat
-     * load at all. The load is transmission plus INFILTRATION, with a
-     * reduction factor, and the heat needed to warm ventilation air is a
-     * SEPARATE post. EN 12831 puts the hygienic flow inside the load. Using
-     * the German structure on a Dutch project double-counts by construction.
-     *
-     * So for the load the hygienic contribution is zero here and infiltration
-     * governs, which is what ISSO 51 does. The capacity is still returned, as
-     * `capacityM3H`, for the separate post and for checking an installation
-     * against the regulation — it is simply not added to the load.
-     */
-    const dm3s = rule.fixed != null
-      ? rule.fixed
-      : (room.area == null ? null : Math.max(rule.perM2 * room.area, rule.minimum));
-    if (dm3s == null) {
-      return { flowM3H: null, findings: [{ code: 'need.roomArea', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } }] };
-    }
-    return {
-      flowM3H: 0,
-      capacityM3H: dm3s * DM3S_TO_M3H,
-      dm3s,
-      basis: rule.fixed != null ? 'fixed' : (dm3s === rule.minimum ? 'minimum' : 'perArea'),
-      inLoad: false,
-      findings: [{ code: 'vent.nlCapacityNotInLoad', severity: SEVERITY.NOT_RECOMMENDED, params: { dm3s, capacity: Math.round(dm3s * DM3S_TO_M3H) } }],
-    };
-  }
-  return { flowM3H: null, findings: [{ code: 'vent.noCountry', severity: SEVERITY.NOT_PERMITTED, params: { country } }] };
-}
-
-// ---------------------------------------------------------------------------
 // Construction
 // ---------------------------------------------------------------------------
 
 /**
  * Design indoor temperature by room type, per country.
  *
- * The same shape as N_MIN above, and for the same reason: these are figures a
- * norm gives, not figures a user should have to know. They differ BY COUNTRY,
+ * These are figures a norm gives, not figures a user should have to know. They differ BY COUNTRY,
  * so the table is keyed by country first — a Dutch calculation and a German
  * one of the same house do not start from the same room temperatures.
  *
- * GERMANY carries the same provenance problem as N_MIN. The figures below are
- * the Norm-Innentemperaturen of DIN EN 12831 Beiblatt 1, which is WITHDRAWN:
+ * GERMANY has a provenance problem. The figures below are the Norm-Innentemperaturen of DIN EN 12831 Beiblatt 1, which is WITHDRAWN:
  * DIN/TS 12831-1:2020 replaced it and holds its own table, which this project
  * does not possess. They survive in practice and in published teaching
- * material, so they are offered — carrying supersededBy, exactly as N_MIN
- * does, so a report can never present them as current.
+ * material, so they are offered — carrying supersededBy, so a report can
+ * never present them as current.
  *
  * THE NETHERLANDS now has a table, and it is SECOND-HAND. It is not read off
  * ISSO 51, which this project does not hold; it comes from Vabi's published
@@ -461,10 +124,8 @@ export const ROOM_TEMPERATURE = Object.freeze({
       living: 22,
       bedroom: 22,          // ISSO 51 makes no exception for bedrooms
       office: 22,
-      kitchenSmall: 22,
-      kitchenLarge: 22,
-      bathWithWindow: 22,
-      bathNoWindow: 22,
+      kitchen: 22,
+      bath: 22,
       /**
        * 18, not 20. Veonin carried 20 here and the 2023 table says 18 for a
        * toiletruimte while a verkeersruimte is 20 — the two had been given
@@ -485,6 +146,8 @@ export const ROOM_TEMPERATURE = Object.freeze({
     previousEdition: Object.freeze({ living: 20, bedroom: 20, office: 20, hall: 18, wc: 18 }),
   }),
   DE: Object.freeze({
+    /** Not from the norm: chosen here, and said so wherever they are offered. */
+    assumed: Object.freeze(['utility', 'storage']),
     source: {
       provenance: PROVENANCE.GENERIC,
       document: 'DIN EN 12831 Beiblatt 1',
@@ -495,10 +158,8 @@ export const ROOM_TEMPERATURE = Object.freeze({
       living: 20,
       bedroom: 20,
       office: 20,
-      kitchenSmall: 20,
-      kitchenLarge: 20,
-      bathWithWindow: 24,
-      bathNoWindow: 24,
+      kitchen: 20,
+      bath: 24,
       wc: 20,
       /**
        * 20, not 15: a Flur or Treppe within the dwelling. The 15 that used
@@ -506,7 +167,13 @@ export const ROOM_TEMPERATURE = Object.freeze({
        */
       hall: 20,              // Flure und Treppen innerhalb der Wohnung
       stairwellShared: 15,   // beheizte Flure und Treppenhäuser außerhalb der Wohnung
-      storage: 10,           // unbeheizte Nebenräume
+      utility: 20,           // bijkeuken
+      /**
+       * 20, not the 10 that used to sit here. Ten is the row for unheated
+       * side rooms, and a room in this list is a heated one; an unheated
+       * space is described in unheatedSpaces instead.
+       */
+      storage: 20,
     }),
   }),
 });
@@ -532,17 +199,25 @@ export function normIndoorTemp(country, roomType) {
       findings: [{ code: 'temp.noTableForCountry', severity: SEVERITY.NOT_RECOMMENDED, params: { country: String(country) } }],
     };
   }
-  const temp = table.byRoomType[String(roomType)];
+  const temp = table.byRoomType[String(canonicalRoomType(roomType))];
   if (temp == null) {
     return {
       temp: null,
       findings: [{ code: 'temp.noFigureForRoomType', severity: SEVERITY.NOT_RECOMMENDED, params: { type: String(roomType) } }],
     };
   }
+  const assumed = (table.assumed ?? []).includes(canonicalRoomType(roomType));
+  if (assumed) {
+    return {
+      temp, borrowed, assumed, source: { provenance: PROVENANCE.GENERIC, document: null },
+      findings: [{ code: 'temp.assumedNotNorm', severity: SEVERITY.INFORMATIONAL, params: { temp } }],
+    };
+  }
   return {
     temp,
     source: table.source,
     borrowed,
+    assumed,
     findings: [
       ...(borrowed
         ? [{
@@ -569,11 +244,25 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
     deliverable: DELIVERABLE.OWN_USE,
     design: {
       outdoorDesignTemp: null,   // θe, °C — from the national annex by location
-      airtightness: null,        // { qEnv50, provenance } or null when unmeasured
-      // Three-state on purpose: false is "no vents in the facade", which
-      // makes every room's ATD flow zero as a stated answer. null is "not
-      // asked yet" and refuses. See ventilationFlow.
+      /**
+       * MEASURED airtightness only, or null. qv10 is dm³/s per m² floor at
+       * 10 Pa and is the Dutch figure; qEnv50 is m³/h per m² envelope at
+       * 50 Pa and is the German one. Neither can be turned into the other.
+       * Without a measurement ventilation.js derives one and says so.
+       */
+      airtightness: null,        // { qv10, qEnv50, provenance }
+      airtightnessClass: null,   // DE: A to E; null reads as C, not tested
+      // Three-state on purpose: null is "not asked yet" and refuses, because
+      // an empty answer must not read as "no grilles". Germany only.
       facadeVents: null,
+      shieldingSituation: null,  // DE: good, moderate, none; null reads as moderate
+      multipleFacades: null,     // DE: true, false, or null to derive it
+      bathAirChange: null,       // DE: 1/h, 1,0 or 0,5; null reads as 1,0
+      heatRecovery: null,        // true or false, asked for a balanced system
+      recoveryEfficiency: null,  // %, of the heat recovery unit
+      frostProtection: null,     // NL: preheater, enthalpy, unbalance
+      dwellingType: null,        // NL: pitched, flat-roof, apartment
+      dwellingPosition: null,    // NL: mid, end, detached
       /**
        * One balancing method for the whole installation, which a group
        * overrides when it differs. An import gave twenty-eight groups and
@@ -696,10 +385,9 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
     /**
      * Storeys, ordered from the bottom up.
      *
-     * They carry what varies BY STOREY rather than by project: the height
-     * correction epsilon, which rises with height because wind exposure does.
-     * Putting it on the project made every floor of a house equally exposed,
-     * which is not how wind works.
+     * They carry what varies BY STOREY rather than by project: the height and
+     * the floor covering. The height of the building follows from them too,
+     * which is what the wind factor for infiltration is chosen on.
      *
      * A room's height above ground is DERIVED from these, never typed — it is
      * the sum of the heights below it, and asking for it again would create a
@@ -839,12 +527,11 @@ export function applyConstructions(project) {
   return { applied, findings };
 }
 
-export function createStorey({ id, name, height, heightCorrection, coveringR, roof } = {}) {
+export function createStorey({ id, name, height, coveringR, roof } = {}) {
   return {
     id: id ?? null,
     name: name ?? null,
     height: height ?? null,              // m, floor to floor
-    heightCorrection: heightCorrection ?? null,  // epsilon, for this storey
     /**
      * The roof over this storey, as three lines on the plan plus one vertical
      * measurement. Flat fields rather than a nested record, because that is
@@ -927,9 +614,9 @@ export function planAreaOf(room) {
  *
  * Derived from the envelope rather than asked, because the envelope already
  * says it: a room with no element at ADJACENCY.OUTDOOR cannot have a window,
- * a vent, or an exposed perimeter. Three things lean on that answer -- the
- * exposed perimeter the ground term needs, the plan sanity check, and the
- * height correction -- so it is worth deriving once instead of three times.
+ * a grille, or an exposed perimeter. Three things lean on that answer -- the
+ * exposed perimeter the ground term needs, the plan sanity check, and the air
+ * supply -- so it is worth deriving once instead of three times.
  *
  * The catch is a half-entered envelope: before the first exterior element is
  * in, EVERY room looks internal. So an empty envelope returns unknown rather
@@ -952,27 +639,6 @@ export function roomIsInternal(room) {
 export function storeyOf(project, room) {
   if (room?.storeyId == null) return null;
   return (project.storeys ?? []).find((s) => s.id === room.storeyId) ?? null;
-}
-
-/**
- * The height correction that applies to a room.
- *
- * The room's own value wins, then its storey's, then the project's. Same
- * precedence as the unheated temperature on an element: the most specific
- * figure someone bothered to state is the one that counts.
- */
-export function heightCorrectionFor(project, room) {
-  if (room?.heightCorrection != null) {
-    return { value: room.heightCorrection, from: 'room' };
-  }
-  const storey = storeyOf(project, room);
-  if (storey?.heightCorrection != null) {
-    return { value: storey.heightCorrection, from: 'storey' };
-  }
-  if (project?.design?.heightCorrection != null) {
-    return { value: project.design.heightCorrection, from: 'project' };
-  }
-  return { value: null, from: null };
 }
 
 export function createRoom({ id, name, type, area, height, indoorTemp, storeyId } = {}) {
@@ -1004,29 +670,27 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
      * the drawing knows better.
      */
     roofSurfaces: [],
-    /** Overrides the storey's epsilon when a single room needs its own. */
-    heightCorrection: null,
     name: name ?? null,
     type: type ?? null,
-    /**
-     * WHAT THE USER PICKED, KEPT BESIDE WHAT THE RULE MADE OF IT
-     *
-     * type holds the normative key every national table is keyed on, and
-     * it is null until the rule can settle one: "badkamer" is not a
-     * normative type on its own, it becomes bathWithWindow or bathNoWindow
-     * once it is known whether the room has an exterior vent.
-     *
-     * Without this field the form read the choice back out of type, so
-     * picking Badkamer before stating the vent snapped the dropdown back
-     * to "nog niet gekozen" and the choice looked rejected. It was not --
-     * it simply had nowhere to live. It lives here, and it serialises, so
-     * a half-answered room survives a save.
-     */
-    userType: null,
     area: area ?? null,          // m²
     height: height ?? null,      // m
     indoorTemp: indoorTemp ?? null, // θi, °C — never defaulted
-    ventilation: { airChangeOverride: null, hasExteriorVent: null, atdFlow50: null },
+    /**
+     * Everything here is what the USER fixed; null follows the norm.
+     *
+     * One field per quantity rather than one field with a changing unit, so
+     * that switching a project from one country to the other can never turn
+     * 25 dm³/s into 25 m³/h.
+     */
+    ventilation: {
+      designFlow: null,          // NL: dm³/s
+      airChangeOverride: null,   // DE: 1/h, the minimum air change
+      supplyFlow: null,          // DE with a balanced system: m³/h
+      extractFlow: null,         // DE with a fan: m³/h
+      grilleFlow: null,          // DE with grilles: m³/h at 4 Pa
+      airSource: null,           // see AIR_SOURCE in ventilation.js
+      roomSystem: null,          // NL system E: 'C' or 'D'
+    },
     envelope: [],
   };
 }
@@ -1049,22 +713,12 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
 }
 
 /**
- * The room types a USER picks from, and the normative keys they resolve to.
+ * The room types a user picks from, which are also the keys of every table.
  *
- * Jeroen: "geen splitsing in dropdown n.a.v. grootte, dat kan uit vloer
- * oppervlak. Haal dus voorschriften uit de dropdown." Right — the split
- * between a kitchen under and over 20 m² is a RULE, not a choice, and asking
- * someone to apply it themselves puts the regulation in the dropdown and the
- * mistake in their hands. The area is already entered two fields up.
- *
- * The normative keys stay exactly as they are: they are what the national
- * tables are keyed on, and renaming them would mean rewriting every table to
- * win a nicer dropdown. What changes is that nobody has to type one.
- *
- * `kitchen` splits on floor area, `bath` on whether the room has an exterior
- * opening — which the room already records. Neither is guessed: a room with
- * no area resolves to nothing and says why, rather than quietly becoming the
- * small variant.
+ * Until v0.123.0 a kitchen was split on 20 m² and a bathroom on its window,
+ * because an older German edition priced them apart. The current one does not
+ * and the Dutch norm never did, so the split is gone. Projects saved before
+ * then still carry the split keys; canonicalRoomType reads those.
  */
 export const USER_ROOM_TYPE = Object.freeze({
   living: 'living',
@@ -1075,6 +729,8 @@ export const USER_ROOM_TYPE = Object.freeze({
   wc: 'wc',
   hall: 'hall',
   storage: 'storage',
+  /** GERMANY ONLY: a bijkeuken is a wet room there, with its own extract. */
+  utility: 'utility',
   /**
    * NETHERLANDS ONLY, because ISSO 51 names them and the German table does
    * not. Offered per country by ROOM_TYPES_BY_COUNTRY below, so a German
@@ -1116,10 +772,9 @@ export const USER_ROOM_TYPE = Object.freeze({
  */
 export const ROOM_TYPES_BY_COUNTRY = Object.freeze({
   NL: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'technical', 'storage', 'atticOpen']),
-  DE: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'hall', 'stairwellShared', 'storage']),
+  DE: Object.freeze(['living', 'bedroom', 'office', 'kitchen', 'bath', 'wc', 'utility', 'hall', 'stairwellShared', 'storage']),
 });
 
-/** Where the split sits, and which rule decides it. */
 /**
  * The German ground factors, from DIN EN 12831 Beiblatt 1 section 3.4.3.
  *
@@ -1138,63 +793,12 @@ export const GROUNDWATER_FACTOR = Object.freeze({
   shallow: 1.15, // closer than that
 });
 
-export const KITCHEN_LARGE_FROM_M2 = 20;
-
-export function resolveRoomType(userType, room = {}) {
-  if (userType == null) {
-    return { type: null, findings: [{ code: 'need.roomType', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id ?? '?' } }] };
-  }
-  if (userType === USER_ROOM_TYPE.kitchen) {
-    if (room.area == null) {
-      return { type: null, findings: [{ code: 'roomtype.kitchenNeedsArea', severity: SEVERITY.NOT_PERMITTED, params: { limit: KITCHEN_LARGE_FROM_M2 } }] };
-    }
-    const large = room.area >= KITCHEN_LARGE_FROM_M2;
-    return {
-      type: large ? 'kitchenLarge' : 'kitchenSmall',
-      findings: [{ code: 'roomtype.kitchenResolved', severity: SEVERITY.INFORMATIONAL, params: { area: room.area, limit: KITCHEN_LARGE_FROM_M2, large } }],
-    };
-  }
-  if (userType === USER_ROOM_TYPE.bath) {
-    const hasVent = room.ventilation?.hasExteriorVent ?? null;
-    if (hasVent == null) {
-      /**
-       * THE SPLIT THAT CHANGES NOTHING
-       *
-       * This used to refuse until the exterior opening was answered, and
-       * nothing in the app ever asked -- so picking Badkamer left the type
-       * null for ever. Worse, when the question was finally added it turned
-       * out to buy nothing: every table Veonin holds gives both branches the
-       * same value. N_MIN 1,5 against 1,5, the Dutch capacity 14 dm3/s
-       * against 14, and 22 C against 22 in the Netherlands and 24 against 24
-       * in Germany. The Bbl agrees in spirit: a bathroom's air has to be
-       * extracted directly outdoors whether or not there is a window, so a
-       * window does not change what the room needs.
-       *
-       * So an unanswered question resolves instead of blocking, and says so.
-       * The branch taken is arbitrary PRECISELY BECAUSE the tables agree, and
-       * bath-split-immaterial.test.mjs fails the day any of those four pairs
-       * stops agreeing -- at which point this has to start asking again.
-       */
-      return {
-        type: 'bathNoWindow',
-        findings: [{ code: 'roomtype.bathSplitImmaterial', severity: SEVERITY.INFORMATIONAL, params: {} }],
-      };
-    }
-    return {
-      type: hasVent ? 'bathWithWindow' : 'bathNoWindow',
-      findings: [{ code: 'roomtype.bathResolved', severity: SEVERITY.INFORMATIONAL, params: { hasVent } }],
-    };
-  }
-  // The rest map one to one; the user key IS the normative key.
-  return { type: userType, findings: [] };
-}
-
-/** Which user type a stored normative key came from, for redrawing the form. */
-export function userTypeOf(normType) {
-  if (normType == null) return null;
-  if (normType === 'kitchenSmall' || normType === 'kitchenLarge') return USER_ROOM_TYPE.kitchen;
-  if (normType === 'bathWithWindow' || normType === 'bathNoWindow') return USER_ROOM_TYPE.bath;
-  return normType;
+/** Any stored room type as one of the keys above, or null. */
+export function canonicalRoomType(type) {
+  if (type == null) return null;
+  if (type === 'kitchenSmall' || type === 'kitchenLarge') return USER_ROOM_TYPE.kitchen;
+  if (type === 'bathWithWindow' || type === 'bathNoWindow') return USER_ROOM_TYPE.bath;
+  return type;
 }
 
 /** Room volume, or null when either factor is missing. No assumed height. */
@@ -1267,70 +871,6 @@ export function missingGeometry(room, project = null) {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// The one normative gate worth enforcing in the model
-// ---------------------------------------------------------------------------
-
-/**
- * EN 12831-1 permits a simplified ventilation figure (0,5 /h per room,
- * 0,25 /h per building) only under four conditions at once. This answers
- * whether the project qualifies, and if not, exactly which condition failed.
- *
- * Angeren fails it on the heat recovery alone.
- */
-export function simplifiedVentilationAllowed(project) {
-  const d = project.design;
-  const blockers = [];
-
-  if (d.airtightness == null || (d.airtightness.qEnv50 == null && d.airtightness.n50 == null)) {
-    blockers.push({ code: 'vent.permeabilityUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  } else if (d.airtightness.qEnv50 == null) {
-    blockers.push({
-      code: 'vent.permeabilityWasN50',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { n50: d.airtightness.n50 },
-    });
-  } else if (d.airtightness.qEnv50 > Q_ENV_50_LIMIT) {
-    blockers.push({
-      code: 'vent.permeabilityTooHigh',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { qEnv50: d.airtightness.qEnv50, limit: Q_ENV_50_LIMIT },
-    });
-  }
-
-  if (d.ventilationConcept == null) {
-    blockers.push({ code: 'vent.conceptUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  } else if (d.ventilationConcept !== VENTILATION_CONCEPT.NATURAL) {
-    blockers.push({
-      code: 'vent.mechanical',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { concept: d.ventilationConcept },
-    });
-  }
-  if (d.ventilationConcept === VENTILATION_CONCEPT.BALANCED_HR) {
-    blockers.push({ code: 'vent.heatRecovery', severity: SEVERITY.NOT_PERMITTED, params: {} });
-  }
-
-  const vented = project.rooms.filter((r) => r.ventilation.hasExteriorVent === true);
-  if (vented.length) {
-    blockers.push({
-      code: 'vent.exteriorVents',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { rooms: vented.map((r) => r.name ?? r.id) },
-    });
-  }
-  const unknownVents = project.rooms.filter((r) => r.ventilation.hasExteriorVent == null);
-  if (unknownVents.length) {
-    blockers.push({
-      code: 'vent.ventsUnknown',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { count: unknownVents.length },
-    });
-  }
-
-  return { allowed: blockers.length === 0, blockers };
-}
-
 /**
  * The preset method cannot be applied to a constant-flow system. A single-pipe
  * circuit carries the same flow whatever the valve does, so a computed preset
@@ -1388,7 +928,12 @@ export function missingInputs(project) {
 
   need(project.country == null, 'need.country', {}, { scope: 'project', field: 'country' });
   need(project.design.outdoorDesignTemp == null, 'need.outdoorDesignTemp', {}, { scope: 'project', field: 'outdoorDesignTemp' });
-  need(project.design.ventilationConcept == null, 'need.ventilationConcept', {}, { scope: 'project', field: 'ventilationConcept' });
+  // Per country and per system: a field nobody uses there is never asked for.
+  if (project.country == null) {
+    need(project.design.ventilationConcept == null, 'need.ventilationConcept', {}, { scope: 'project', field: 'ventilationConcept' });
+  } else {
+    for (const f of missingVentilationInputs(project)) out.push({ code: f.code, params: f.params, target: f.target });
+  }
   need(project.design.topology == null, 'need.topology', {}, { scope: 'project', field: 'topology' });
   need(project.design.thermalBridgeSurcharge == null, 'need.thermalBridge', {}, { scope: 'project', field: 'thermalBridgeSurcharge' });
   // Only when something actually touches soil: a flat with no ground floor

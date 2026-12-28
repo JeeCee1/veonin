@@ -1,4 +1,4 @@
-// Veonin — test/balancing.test.mjs — v0.21.0
+// Veonin — test/balancing.test.mjs — v0.123.0
 // A three-circuit project built to make the index circuit obvious, so the
 // head and the presets can be checked by hand rather than against the solver.
 //
@@ -147,8 +147,6 @@ function threeCircuitProject() {
     outdoorDesignTemp: -10,
     thermalBridgeSurcharge: 0.10,
     airtightness: { qEnv50: 2.0, provenance: PROVENANCE.MANUAL }, facadeVents: false,
-    shielding: 0.03,
-    heightCorrection: 1.0,
     reheatFactor: 0,
     ventilationConcept: VENTILATION_CONCEPT.NATURAL,
     topology: TOPOLOGY.TWO_PIPE,
@@ -164,7 +162,6 @@ function threeCircuitProject() {
     void i;
     const n = loss[0];
     const r = createRoom({ id: `r${n}`, name: `Kamer ${n}`, type: 'living', area: 20, height: 2.5, indoorTemp: 20 });
-    r.ventilation.hasExteriorVent = false;
     r.envelope = [{ name: 'Buitenmuur', area: 10, u: 0.40, adjacency: ADJACENCY.OUTDOOR, provenance: PROVENANCE.MANUAL }];
     p.rooms.push(r);
     const g = createGroup({ id: `g${n}`, name: `Groep ${n}`, rooms: [`r${n}`], method: BALANCING_METHOD.PRESET });

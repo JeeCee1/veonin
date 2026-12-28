@@ -1,4 +1,4 @@
-/* Veonin — js/plan-to-rooms.js — v0.42.0
+/* Veonin — js/plan-to-rooms.js — v0.123.0
  * The seam: a floor plan becomes project rooms with envelopes.
  *
  * floor-plan.js knows geometry and nothing about temperatures. project.js
@@ -96,7 +96,6 @@ export function roomsFromPlan(plan, { spec = {}, constructions = {}, unheatedTem
       height: s.storeyHeight,
       indoorTemp: s.indoorTemp,
     });
-    room.ventilation.hasExteriorVent = s.hasExteriorVent ?? null;
 
     room.envelope = built.elements.map((el) => {
       const con = uOf(el.construction);

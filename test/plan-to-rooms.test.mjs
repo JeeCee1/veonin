@@ -1,4 +1,4 @@
-// Veonin — test/plan-to-rooms.test.mjs — v0.40.0
+// Veonin — test/plan-to-rooms.test.mjs — v0.123.0
 // The seam between geometry and temperatures. What it has to get right is
 // adjacency, because adjacency is the thing nobody should be choosing from a
 // dropdown: the drawing says which walls face out, and the room temperatures
@@ -31,15 +31,15 @@ const PLAN = [
 ];
 const CONSTRUCTIONS = { AW1: { u: 0.28 }, AF1: { u: 1.20 }, IW1: { u: 1.40 }, VL1: { u: 0.45 }, DA1: { u: 0.22 } };
 const COMMON = {
-  storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1', hasExteriorVent: true,
+  storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1',
   floor: { construction: 'VL1', adjacency: ADJACENCY.UNHEATED, unheatedTemp: 8 },
   ceiling: { construction: 'DA1', adjacency: ADJACENCY.OUTDOOR },
 };
 const SPEC = {
   wk: { ...COMMON, type: 'living', indoorTemp: 20, windows: [{ side: 'north', width: 3.0, height: 1.6, construction: 'AF1' }] },
-  kk: { ...COMMON, type: 'kitchenSmall', indoorTemp: 20, windows: [{ side: 'north', width: 1.4, height: 1.3, construction: 'AF1' }] },
+  kk: { ...COMMON, type: 'kitchen', indoorTemp: 20, windows: [{ side: 'north', width: 1.4, height: 1.3, construction: 'AF1' }] },
   hl: { ...COMMON, type: 'hall', indoorTemp: 18, windows: [{ side: 'south', width: 1.0, height: 2.1, construction: 'AF1' }] },
-  bk: { ...COMMON, type: 'bathWithWindow', indoorTemp: 24, windows: [{ side: 'south', width: 0.8, height: 0.9, construction: 'AF1' }] },
+  bk: { ...COMMON, type: 'bath', indoorTemp: 24, windows: [{ side: 'south', width: 0.8, height: 0.9, construction: 'AF1' }] },
 };
 const build = (over = {}) => roomsFromPlan(PLAN, { spec: { ...SPEC, ...over }, constructions: CONSTRUCTIONS, unheatedTemp: 8 });
 
@@ -158,13 +158,13 @@ console.log('\nthe whole way through to a heat load');
     rooms: out.rooms,
     design: {
       outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10, unheatedTemp: 8,
-      airtightness: { qEnv50: 2.0 }, facadeVents: false, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
+      airtightness: { qEnv50: 2.0 }, facadeVents: false, reheatFactor: 0, country: 'DE', ventilationConcept: 'natural',
     },
   };
   const load = buildingHeatLoad(project);
   check('every room computes from a plan alone', load.blocked.length === 0, load.blocked.join(','));
-  check('the total is the sum of the rooms',
-    near(load.watts, load.rooms.reduce((s, r) => s + r.load.watts, 0), 1e-9));
+  check('the building stays below the sum of its rooms, which are each the windward one',
+    load.watts <= load.roomsWatts && near(load.roomsWatts, load.rooms.reduce((s, r) => s + r.load.watts, 0), 1e-9));
   check('a house of this fabric lands in a plausible range',
     load.watts > 2000 && load.watts < 9000, `${Math.round(load.watts)} W`);
 
@@ -203,12 +203,12 @@ console.log('\na whole house: storeys drawn one over another');
     VL_bg: { u: 0.45 }, VL_tussen: { u: 1.20 }, VL_overstek: { u: 0.22 }, DA1: { u: 0.22 },
   };
   const base = {
-    storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1', hasExteriorVent: true,
+    storeyHeight: 2.6, exteriorConstruction: 'AW1', sharedConstruction: 'IW1',
     interiorCeiling: 'VL_tussen', interiorFloor: 'VL_tussen', exposedFloor: 'VL_overstek', exposedCeiling: 'DA1',
   };
   const spec = {
     wk: { ...base, type: 'living', indoorTemp: 20, windows: [{ side: 'north', width: 3, height: 1.6, construction: 'AF1' }] },
-    kk: { ...base, type: 'kitchenSmall', indoorTemp: 20, windows: [{ side: 'north', width: 1.4, height: 1.3, construction: 'AF1' }] },
+    kk: { ...base, type: 'kitchen', indoorTemp: 20, windows: [{ side: 'north', width: 1.4, height: 1.3, construction: 'AF1' }] },
     s1: { ...base, type: 'bedroom', indoorTemp: 20, windows: [{ side: 'north', width: 1.6, height: 1.3, construction: 'AF1' }] },
     s2: { ...base, type: 'bedroom', indoorTemp: 20, windows: [{ side: 'north', width: 1.6, height: 1.3, construction: 'AF1' }] },
   };
@@ -261,7 +261,7 @@ console.log('\na whole house: storeys drawn one over another');
     rooms: out.rooms,
     design: {
       outdoorDesignTemp: -10, thermalBridgeSurcharge: 0.10, unheatedTemp: 8,
-      airtightness: { qEnv50: 2.0 }, facadeVents: false, shielding: 0.03, heightCorrection: 1.0, reheatFactor: 0, country: 'DE',
+      airtightness: { qEnv50: 2.0 }, facadeVents: false, reheatFactor: 0, country: 'DE', ventilationConcept: 'natural',
     },
   });
   check('a two-storey house computes from plans alone', load.blocked.length === 0, load.blocked.join(','));

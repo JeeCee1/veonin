@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.122.0
+// Veonin — js/text-nl.js — v0.123.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -595,9 +595,6 @@ const T = {
     `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
-  'need.shielding': () =>
-    'afschermingsco\u00ebffici\u00ebnt e voor de infiltratie (hangt af van de ligging en komt uit de nationale bijlage)',
-  'need.heightCorrection': () => 'hoogtecorrectiefactor \u03b5 voor de infiltratie',
   'need.reheatFactor': () =>
     'opwarmtoeslag f_RH (W/m\u00b2, hangt af van de nachtverlaging en de massa van het gebouw)',
 
@@ -605,16 +602,6 @@ const T = {
   'source.withdrawnUnverified': () =>
     'ingetrokken bron; het getal is niet geverifieerd tegen een norm die voor dit project in bezit is',
 
-  // ventilation: why the simplified figure may not be used
-  'vent.conceptUnknown': () => 'het ventilatieconcept is nog niet vastgelegd',
-  'vent.mechanical': () =>
-    'het gebouw heeft mechanische ventilatie; de vereenvoudigde ventilatiewaarde geldt alleen bij natuurlijke ventilatie',
-  'vent.heatRecovery': () =>
-    'het gebouw heeft warmteterugwinning (WTW); de vereenvoudigde ventilatiewaarde is dan uitgesloten en de luchtvolumestroom moet per ruimte worden bepaald',
-  'vent.exteriorVents': (p) =>
-    `er zijn buitenluchtroosters in ${p.rooms.join(', ')}; de vereenvoudigde ventilatiewaarde vervalt daarmee`,
-  'vent.ventsUnknown': (p) =>
-    `bij ${p.count} ${p.count === 1 ? 'ruimte' : 'ruimten'} is niet vastgelegd of er een buitenluchtrooster zit. Niet ingevuld telt niet als nee.`,
 
   // group: which method the system actually permits
   'group.topologyUnknown': () => 'de systeemtopologie is nog niet vastgelegd',
@@ -625,7 +612,7 @@ const T = {
   // what the calculation still needs; none of these has a defensible default
   'need.country': () => 'land (bepaalt welke nationale bijlage geldt)',
   'need.outdoorDesignTemp': () => 'buitentemperatuur voor het ontwerp (\u03b8e)',
-  'need.ventilationConcept': () => 'ventilatieconcept',
+  'need.ventilationConcept': () => 'ventilatiesysteem',
   'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
   'need.annualMeanTemp': () =>
     'de jaargemiddelde buitentemperatuur ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
@@ -638,7 +625,7 @@ const T = {
   'need.thermalBridge': () => 'toeslag voor koudebruggen (\u0394U_WB)',
   'need.rooms': () => 'ten minste \u00e9\u00e9n ruimte',
   'need.roomIndoorTemp': (p) => `binnentemperatuur van ${p.room}`,
-  'need.roomType': (p) => `ruimtetype van ${p.room} (bepaalt de minimale luchtwisseling)`,
+  'need.roomType': (p) => `ruimtetype van ${p.room} (bepaalt het luchtdebiet)`,
   'need.roomVolume': (p) => {
     if (p.missing === 'area') return `oppervlakte van ${p.room}`;
     if (p.missing === 'height') return `hoogte van ${p.room}`;
@@ -725,6 +712,8 @@ const T = {
     `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
+  'heat.neighbourFactorAssumed': (p) => `verlies naar de buurwoning (${nf(p.temp)} \u00b0C) telt volledig mee. ISSO 51 heeft een factor naar het aantal buren die het lager kan maken; die tabel is niet in bezit`,
+  'temp.assumedNotNorm': (p) => `${nf(p.temp)} \u00b0C is aangenomen en komt niet uit een norm`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
 
   // radiator fans ("heat boosters")
@@ -1025,31 +1014,38 @@ const T = {
   'source.secondHandISSO': () =>
     'de Nederlandse ontwerpbinnentemperaturen komen hier uit tweede hand: niet van ISSO 51 zelf, maar uit het gepubliceerde Vabi-tabellenboek, naast een beschrijving van de uitgave 2023. Beide noemen 22 \u00b0C voor verblijfsruimten, waar dat v\u00f3\u00f3r 2023 20 \u00b0C was. Controleer ze tegen ISSO 51 als je die hebt \u2014 het verschil van 20 naar 22 \u00b0C is op een ontwerpdag van \u221210 \u00b0C ongeveer een tiende van de warmtevraag',
 
-  // room type: the rule, applied instead of asked
-  'roomtype.kitchenNeedsArea': (p) =>
-    `een keuken valt onder of boven ${nf(p.limit)} m\u00b2 en dat bepaalt het ventilatieminimum. Vul het vloeroppervlak in, dan volgt het daaruit`,
-  'roomtype.kitchenResolved': (p) =>
-    `${nf(p.area)} m\u00b2 is ${p.large ? 'vanaf' : 'onder'} ${nf(p.limit)} m\u00b2.`,
-  'roomtype.bathSplitImmaterial': () =>
-    'telt als badkamer. Of er een buitenluchtopening is, is niet gevraagd \u2014 het maakt in geen enkele tabel die Veonin bezit verschil: hetzelfde hygi\u00ebnisch minimum van 1,5 1/h, dezelfde 14 dm\u00b3/s Nederlandse capaciteit, en dezelfde norm-binnentemperatuur (22 \u00b0C in Nederland, 24 \u00b0C in Duitsland). Ook het Bbl vraagt afvoer rechtstreeks naar buiten, met of zonder raam. Gaan die waarden ooit uiteen, dan faalt de bewakingstest en wordt de vraag weer gesteld',
-  'roomtype.bathResolved': (p) => `${p.hasVent ? 'Met' : 'Zonder'} buitenluchtopening.`,
 
-  // ventilation, which is a national rule and not the same quantity twice
+  // ventilation: what is still needed
+  'need.constructionYear': () => 'bouwjaar (bepaalt het ventilatiedebiet en de luchtdichtheid)',
+  'need.dwellingType': () => 'woningtype (voor de luchtdichtheid; niet nodig als die gemeten is)',
+  'need.dwellingPosition': () => 'ligging van de woning (voor de luchtdichtheid; niet nodig als die gemeten is)',
+  'need.heatRecovery': () => 'of de installatie warmteterugwinning heeft',
+  'need.facadeVents': () => 'of er ventilatieroosters in de gevel zitten',
+  'need.grilleFlow': (p) => `debiet van de ventilatieroosters in ${p.room}; vul 0 in als er geen zijn`,
+  'need.roomSystem': (p) => `systeem C of D voor ${p.room}`,
+  'vent.permeabilityUnknown': () => 'de gemeten luchtdichtheid: klasse E is gekozen, maar de waarde ontbreekt',
+  'vent.noCountry': () => 'zonder land is er geen ventilatienorm te kiezen',
+  'vent.noExtractRoom': () => 'er is geen ruimte met afvoer. Een systeem met een ventilator heeft een keuken, badkamer, toilet of bijkeuken nodig waar de lucht wordt afgezogen',
+  'vent.noSupplyRoom': () => 'er is geen ruimte met toevoer. Bij toe- en afvoer blaast de installatie lucht in woon-, slaap- en werkkamers; geef minstens \u00e9\u00e9n ruimte die soort',
+  'vent.envelopeMissing': (p) => `van ${p.rooms.join(', ')} is de schil nog leeg. De infiltratie wordt over alle ruimten verdeeld, dus zonder deze klopt geen enkele. Zet Inpandig op ja als de ruimte nergens aan buiten grenst`,
+  'vent.noOuterArea': () => 'geen enkele ruimte grenst aan buiten, dus er is niets om de infiltratie over te verdelen',
+  'vent.sourceRoomUnknown': (p) => `de lucht van ${p.room} komt uit een ruimte die niet meer bestaat; kies een andere herkomst`,
+  'vent.nlWindFactorUnknown': (p) => `het gebouw is ${nf(p.height)} m hoog. Boven ${nf(p.limit)} m is de windfactor voor de infiltratie niet bekend, en die voor lagere gebouwen zou te weinig verlies geven`,
+
+  // ventilation: how it was worked out
+  'vent.nlSecondHand': () => 'ventilatie NL: toevoertemperaturen en systeem E komen uit het ISSO-erratum van 1 september 2023; de factoren voor systeem, woningtype en ligging komen uit tweede hand, en het debiet per ruimte uit het Bouwbesluit',
+  'vent.nlInfiltrationByEnvelope': (p) => `infiltratie: ${nf(p.total)} dm\u00b3/s voor de hele woning volgens de norm, maar per ruimte verdeeld naar buitenoppervlak. ISSO 51 verdeelt naar vloeroppervlak, waardoor ook een inpandige ruimte infiltratie krijgt. Per ruimte staan beide uitkomsten vermeld`,
+  'vent.nlFactor046': (p) => `omrekening van luchtdichtheid naar infiltratie met factor ${nf(p.factor)}: bevestigd door publicaties en rapporten, niet in de norm zelf gelezen`,
+  'vent.nlTightnessDerived': (p) => `luchtdichtheid ${nf(p.value)} dm\u00b3/s per m\u00b2 bij 10 Pa, afgeleid uit bouwjaar ${p.year}, woningtype en ligging en dus niet gemeten. De formule voor het bouwjaar komt uit ISSO 53`,
+  'vent.nlFrostUnknown': (p) => `de vorstbeveiliging van de WTW is niet ingevuld; gerekend als onbalans, met toevoerlucht van ${nf(p.temp)} \u00b0C op de ontwerpdag`,
+  'vent.heightUnknown': (p) => `de gebouwhoogte is niet bekend omdat verdiepingen of hun hoogten ontbreken; gerekend als tot ${nf(p.limit)} m`,
+  'vent.deSecondHand': () => 'ventilatie DE: formules en waarden uit publicaties over EN 12831-1:2017, DIN/TS 12831-1:2020 en DIN 1946-6:2019, niet in de normen zelf gelezen',
+  'vent.deTightnessAssumed': (p) => `luchtdichtheid klasse C (${nf(p.value)} m\u00b3/h per m\u00b2 schil bij 50 Pa), de waarde voor een woning die niet getest is`,
+  'vent.deFacadesAssumed': () => 'aangenomen dat de woning meer dan \u00e9\u00e9n buitengevel heeft',
+  'vent.deEfficiencyAssumed': (p) => `rendement van de WTW aangenomen op ${nf(p.percent)} %; controleer dit bij een ouder toestel`,
+  'vent.deBathUncertain': (p) => `badkamer: minimaal ${nf(p.used)} luchtwisseling per uur. Publicaties spreken elkaar tegen; 0,5 komt ook voor`,
+  'vent.permeabilityWasN50': (p) => `dit project bewaart nog n50 = ${nf(p.n50)} per uur. Die waarde is per m\u00b3 volume en niet om te rekenen naar m\u00b2 schil, dus zij telt niet mee`,
   'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,
-  'vent.noCountry': () =>
-    'zonder land is er geen hygi\u00ebnische ventilatie-eis te kiezen. Duitsland geeft een luchtwisseling per uur die het volume vermenigvuldigt, Nederland een volumestroom in dm\u00b3/s die dat grotendeels niet doet \u2014 dat zijn twee verschillende grootheden, geen twee getallen',
-  'vent.nlNoRequirement': (p) => `voor ruimtetype \u201c${p.type}\u201d stelt het Bbl geen ventilatie-eis`,
-  'vent.airHeatingNeedsTemperatures': () => 'voor de ventilatiepost zijn de binnen- en ontwerpbuitentemperatuur nodig',
-  'vent.airHeatingAlreadyInLoad': (p) =>
-    `in ${p.country === 'DE' ? 'Duitsland' : 'dit land'} zit het hygi\u00ebnische debiet al in de warmteverliesberekening zelf, dus een aparte ventilatiepost zou dubbel tellen`,
-  'vent.airHeatingComputed': (p) =>
-    `ventilatielucht opwarmen: ${nf(p.watts)} W bij ${nf(p.capacity)} m\u00b3/h en ${nf(p.recovery)} % warmteterugwinning. Aparte post, niet opgeteld bij het warmteverlies \u2014 of die op de afgifte-elementen landt hangt van het syst\u00e9\u00e9m af, niet van de ruimte`,
-  'vent.airHeatingNoRecoveryGiven': (p) =>
-    `ventilatielucht opwarmen: ${nf(p.watts)} W bij ${nf(p.capacity)} m\u00b3/h, gerekend z\u00f3nder warmteterugwinning omdat er geen rendement is opgegeven. Dat is het ongunstigste geval; met gebalanceerde ventilatie en WTW blijft er veel minder van over, en dat is juist waarom de norm deze post buiten de ruimtelast houdt`,
-  'vent.nlCapacityNotInLoad': (p) =>
-    `de Bbl-capaciteit is ${nf(p.dm3s)} dm\u00b3/s (${nf(p.capacity)} m\u00b3/h), maar die telt niet mee in het warmteverlies. ISSO 51 zet ventilatielucht niet in de last: die bestaat uit transmissie plus infiltratie, en het opwarmen van ventilatielucht is een aparte post. EN 12831 doet dat w\u00e9l binnen de last \u2014 de Duitse opzet hier gebruiken telt dubbel. De capaciteit blijft staan om de installatie aan de regelgeving te toetsen`,
-  'vent.nlCapacityNotDesignFlow': () =>
-    'dit is de Bbl-capaciteit, bepaald volgens NEN 1087/8087: wat de voorziening m\u00f3et kunnen leveren. Het is niet de ontwerpluchtwisseling waarmee een warmteverliesberekening rekent \u2014 die staat in ISSO 51 en die heeft Veonin niet. Gebruikt als ondergrens en als controle; een vereiste capaciteit als ontwerpdebiet nemen zou het verlies net zo hard overschatten als de Duitse tabel het onderschatte',
 
   // design outdoor temperature looked up for a postcode
   'climate.dataNotLoaded': () => 'de klimaatgegevens zijn nog niet geladen',
@@ -1087,20 +1083,7 @@ const T = {
     `de twee telwijzen schelen ${nf(p.spread, 1)} K, dus de keuze maakt hier weinig uit`,
 
   // infiltration, EN 12831-1:2017 (envelope area, not volume)
-  'vent.permeabilityUnknown': () => 'de luchtdoorlatendheid van de schil q_env,50 is niet ingevuld',
-  'vent.permeabilityWasN50': (p) =>
-    `dit project bewaart nog n\u2085\u2080 = ${nf(p.n50)} 1/h. EN 12831-1:2017 rekent niet meer met een luchtwisseling op het volume maar met de doorlatendheid van de schil q_env,50 in m\u00b3/(m\u00b2\u00b7h). Die twee zijn op een ander oppervlak genormeerd, dus omrekenen zou een factor nodig hebben die alleen voor dit huis geldt \u2014 vul q_env,50 opnieuw in`,
-  'vent.factorsNotFromB8': () =>
-    'de structuur van de infiltratie volgt EN 12831-1:2017, maar de beschuttings- en hoogtefactor niet: die horen in deze editie uit tabel B.8 te komen en die heb ik niet. De ingevulde waarden komen vermoedelijk uit de oude tabellen D.8 en D.9, die bij de vervangen formule horen \u2014 reken dit dus niet als normconform',
-  'source.secondHandISSOInfiltration': (p) => `infiltratie uit ${p.document}; tweedehands en een editie ouder dan de 51:2023 waar deze app verder naar verwijst`,
-  'vent.nlSystemUnknown': (p) => `het ventilatieconcept "${p.concept}" is niet in een Nederlands systeem A t/m E te plaatsen, dus de ISSO-infiltratietabel is niet te lezen`,
-  'vent.qv10Unknown': () => 'qv;10;kar is niet bekend, en dat is de ingang van de Nederlandse infiltratietabel',
-  'vent.envelopeAreaUnknown': () => 'het schiloppervlak is niet bekend, en de Nederlandse infiltratie wordt daarop gegeven',
-  'vent.nlOutsideTable': (p) => `systeem ${p.system} heeft bij qv;10 = ${nf(p.qv10)} geen tabelwaarde. Dat is een weigering in de bron, geen gat om doorheen te interpoleren \u2014 gebalanceerde ventilatie op een lekke schil valt buiten waar de tabel antwoord op geeft`,
-  'vent.nlInfiltrationZero': (p) => `systeem ${p.system}: een gewone verwarmde ruimte krijgt volgens ISSO 51 geen infiltratie. Dat is geen klein getal maar nul \u2014 die lucht is de ventilatielucht en die staat al in de aparte ventilatiepost`,
-  'vent.permeabilityTooHigh': (p) => `q_env,50 = ${nf(p.qEnv50)} m\u00b3/(m\u00b2\u00b7h) ligt boven de grens van ${nf(p.limit)} die Veonin aanhoudt; bij zo'n lekke schil zegt een ontwerplast weinig meer`,
   'vent.envelopeAreaMissing': (p) => `ruimte ${p.room}: van ${p.elements} is het oppervlak niet bekend, dus het schiloppervlak klopt niet`,
-  'need.atdFlow': (p) => `ruimte ${p.room}: het debiet door ventilatieroosters in de gevel is niet ingevuld. Vul 0 in als er geen roosters zijn \u2014 een leeg veld wordt niet als nul gelezen`,
 
   // floor covering resistance, worked out instead of picked
   'floor.coveringNoLayers': () => 'er zijn nog geen lagen opgegeven voor de vloerbedekking',
@@ -1410,22 +1393,15 @@ export function t(code, params = {}) {
 /**
  * Dutch names for the room types.
  *
- * The keys are English because they are keys -- normIndoorTemp and N_MIN look
+ * The keys are English because they are keys -- normIndoorTemp and ventilation.js look
  * their tables up by them -- but nothing on screen should ever show one. The
  * Gegevens tab did: it printed the keys of ROOM_TEMPERATURE.byRoomType
- * straight into the Ruimtesoort column, so a Dutch app showed "bathNoWindow".
- * Jeroen spotted it there. The lookup lives here rather than in a form,
- * because two screens now need it and a third copy would be the third place
- * to forget a type.
- *
- * Covers the RESOLVED types, which are the ones in the tables: the kitchen
- * and bathroom splits are a regulation applied by resolveRoomType, not a
- * choice the user makes.
+ * straight into the Ruimtesoort column. Jeroen spotted it there. The lookup
+ * lives here rather than in a form, because two screens need it.
  */
 export const ROOM_TYPE_NL = {
   living: 'Woonkamer', bedroom: 'Slaapkamer', office: 'Werkkamer',
-  kitchenSmall: 'Keuken, kleiner dan 20 m²', kitchenLarge: 'Keuken, 20 m² of groter',
-  bathWithWindow: 'Badkamer met raam', bathNoWindow: 'Badkamer zonder raam',
+  utility: 'Bijkeuken',
   wc: 'Toilet', hall: 'Verkeersruimte', storage: 'Bergruimte',
   technical: 'Technische ruimte', atticOpen: 'Zolder in open verbinding met de trap',
   stairwellShared: 'Gemeenschappelijk trappenhuis',

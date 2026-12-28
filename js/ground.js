@@ -1,5 +1,5 @@
 /**
- * Veonin — js/ground.js — v0.117.0
+ * Veonin — js/ground.js — v0.123.0
  *
  * Heat loss to the ground, which Veonin used to refuse outright.
  *
@@ -10,7 +10,7 @@
  * ground's conductivity, which has three values.
  *
  * It is also not country-specific. EN ISO 13370 is European and applies to
- * Huissen and Berlin alike. The message this replaces cited EN 12831, which
+ * Angeren and Berlin alike. The message this replaces cited EN 12831, which
  * is the heat-load standard and says nothing about the ground — my error, and
  * the reason it looked like yet another national assumption.
  *

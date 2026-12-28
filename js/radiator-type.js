@@ -1,4 +1,4 @@
-/* Veonin — js/radiator-type.js — v0.37.0
+/* Veonin — js/radiator-type.js — v0.123.0
  * Panel radiator type designations, and identifying one from a survey.
  *
  * The designation is two digits: the first is the number of water-carrying
@@ -58,7 +58,7 @@ export const RADIATOR_TYPES = Object.freeze({
 
 export const TYPE_SOURCE = Object.freeze({
   provenance: PROVENANCE.GENERIC,
-  // A code, not a sentence: Dutch lives in text-nl.js, the same way N_MIN
+  // A code, not a sentence: Dutch lives in text-nl.js, the same way every other table
   // carries noteCode rather than its own prose.
   noteCode: 'source.genericDepthBands',
 });

@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.82.0
+/* Veonin — js/balancing.js — v0.123.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -23,7 +23,7 @@
 import { SEVERITY, PROVENANCE, KVS, settingOrder, kvAt, isDiagramOnly, settingFloor, intermediateSettingsAllowed, fingerprint } from './valves.js';
 import { volumeFlow, outputAt } from './emitter.js';
 import { dpAt, solveKvRelation, authority, noiseRisk, MIN_AUTHORITY, toKPa } from './hydraulics.js';
-import { roomHeatLoad } from './heatload.js';
+import { buildingHeatLoad } from './heatload.js';
 
 /**
  * The setting whose kv is at least `required`, taking the smallest such.
@@ -199,25 +199,19 @@ export function presetForKv(valve, requiredKv, xp, { allowInterpolation = false,
   };
 }
 
-/** Design flow for one group, from the load of its rooms and its spread. */
-export function groupFlow(project, group) {
+/**
+ * Design flow for one group, from the load of its rooms and its spread.
+ *
+ * The load comes from the whole house, never from the room alone: a room's
+ * share of the infiltration depends on every other room. `house` lets a caller
+ * that walks all groups compute the house once.
+ */
+export function groupFlow(project, group, house = buildingHeatLoad(project)) {
   const rooms = project.rooms.filter((r) => group.rooms.includes(r.id));
   if (!rooms.length) {
     return { flow: null, findings: [{ code: 'need.groupRooms', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } }] };
   }
-  /**
-   * The country travels with the design, because the hygienic ventilation
-   * rule is national and project.design does not hold it. This call site was
-   * missed when that became true, and the whole balancing section went null
-   * with a vent.noCountry on every group — loudly, which is the point: the
-   * alternative was it quietly carrying on with German minima.
-   */
-  // The project's country wins, but a design that states one is not wiped:
-  // the first version of this merge overwrote design.country with null for
-  // any project literal that had no country of its own, which blocked every
-  // room rather than using the country that was sitting right there.
-  const design = { ...project.design, country: project.country ?? project.design?.country ?? null };
-  const loads = rooms.map((r) => roomHeatLoad(r, design));
+  const loads = rooms.map((r) => house.rooms[project.rooms.indexOf(r)].load);
   const blocked = loads.filter((l) => l.watts == null);
   if (blocked.length) return { flow: null, findings: blocked.flatMap((l) => l.findings) };
 
@@ -275,8 +269,9 @@ export function emitterAdequate(project, group, load) {
  * it could not be done.
  */
 export function solveProject(project, { allowInterpolation = false } = {}) {
+  const house = buildingHeatLoad(project);
   const prepared = project.groups.map((group) => {
-    const f = groupFlow(project, group);
+    const f = groupFlow(project, group, house);
     const findings = [...f.findings];
     let emitter = null;
     if (f.flow != null) {

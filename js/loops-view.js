@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.176.0
+/* Veonin — js/loops-view.js — v0.182.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -12,7 +12,7 @@
  */
 
 import { freshId, freshNumber } from './ids.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, about, remark, card as titled } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
 import { createDistributor, distributorName, portsOf } from './distributors.js';
@@ -159,7 +159,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
           el('td', { text: r.missing ? '—' : r.coil ? watt(r.coil) : 'geen' }), el('td', { text: r.missing ? '—' : watt(r.passing) }),
         ]))),
       ]),
-      el('p', { class: 'vf-hint', text: 'Doorgaand is wat aanvoer en retour onderweg afgeven, ook die van andere ruimten. Dit is bij de ontwerptemperaturen en met water in alle kringen. Die warmte is niet per ruimte te regelen, dus Veonin trekt haar nergens van af.' }),
+      about('Doorgaand is wat aanvoer en retour onderweg afgeven, ook die van andere ruimten. Dit is bij de ontwerptemperaturen en met water in alle kringen. Die warmte is niet per ruimte te regelen, dus Veonin trekt haar nergens van af.'),
       say(known.filter((r) => r.need > 0 && r.passing >= r.need), 'de doorgaande leidingen geven al genoeg of te veel. Een eigen kring is dan niet nodig; isoleer de leidingen als het er te warm wordt.'),
       say(known.filter((r) => r.need > 0 && r.passing < r.need && !r.coil && r.passing >= 0.5 * r.need), 'de doorgaande leidingen geven meer dan de helft van wat nodig is.'),
       say(known.filter((r) => r.hot > 0.5), 'waar de leidingen dicht op elkaar liggen kan de vloer warmer worden dan toegestaan. Isoleer daar een deel van de leidingen.'),
@@ -195,8 +195,8 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     return [
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
-      laid.manifold ? el('p', { class: 'vf-hint', text: c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.' }) : null,
-      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien laat de aansluiting waar hij is en laat de buis eerst langs de andere muur lopen. De hele vloer blijft vol.' }),
+      laid.manifold ? about(c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.') : null,
+      about(meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien laat de aansluiting waar hij is en laat de buis eerst langs de andere muur lopen. De hele vloer blijft vol.'),
       el('div', { class: 'vf-rowbar' }, [
         button('Draaien', turn),
         meander ? button('Aanvoer en retour omwisselen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : null,
@@ -220,7 +220,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         project.groups.push(createGroup({ id: freshId('g', project.groups), name: `Radiator${mine.length ? ` ${mine.length + 1}` : ''} — ${nameOf(room)}`, rooms: [room.id] }));
         again();
       }),
-      el('p', { class: 'vf-hint', text: 'Hij staat als R op de plattegrond. Vermogen en ventiel vul je in bij Groepen; heeft de ruimte ook vloerverwarming, dan levert de vloer eerst.' }),
+      about('Hij staat als R op de plattegrond. Vermogen en ventiel vul je in bij Groepen; heeft de ruimte ook vloerverwarming, dan levert de vloer eerst.'),
     ].filter(Boolean);
   }
 
@@ -228,7 +228,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
   function roomPart(storey, drawn, laid) {
     const { room } = drawn;
     if (!room.loops) {
-      return [el('p', { class: 'vf-hint', text: 'Teken hier een vloer in. Daarna kun je hem splitsen, en een deel bij een kring van een andere ruimte voegen. Heeft deze ruimte al kringen bij Groepen, dan neemt hij dat aantal over.' }),
+      return [about('Teken hier een vloer in. Daarna kun je hem splitsen, en een deel bij een kring van een andere ruimte voegen. Heeft deze ruimte al kringen bij Groepen, dan neemt hij dat aantal over.'),
         button('Kringen tekenen', () => { startLoops(project, room); again(); }), ...radiatorPart(room)];
     }
     const set = room.loops;
@@ -313,8 +313,11 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       }),
       el('table', { class: 'vv-table vf-table' }, [el('thead', {}, [el('tr', {}, ['Deel', 'Kring'].map((text) => el('th', { text })))]), el('tbody', {}, rows)]),
       numberField(spacing, 'cm', { label: 'Legafstand in deze ruimte', unit: 'cm', placeholder: one(projectSpacing(project) * 100), hint: 'Leeg volgt het project; dat stel je in op het tabblad Project.', onChange: typed }),
-      numberField(edgeWidth, 'cm', { label: 'Randzone langs de buitenmuur', unit: 'cm', placeholder: '0', onChange: typed, hint: edge ? `${edge.pipes} buizen langs de buitenmuur, samen ${one(edge.widthM * 100)} cm.${set.pattern === PATTERN.MEANDER ? ' Bij een meander alleen langs de muur waar de banen mee gelijk lopen.' : ''}${set.edgeWidthM > EDGE_MAX_M ? ' Breder dan 100 cm mag niet van de norm.' : ''}` : 'Een strook waarin de buizen dichter bij elkaar liggen, omdat het daar het koudst is. Leeg of 0: geen randzone.' }),
-      edge ? numberField(edgeSpacing, 'cm', { label: 'Legafstand in de randzone', unit: 'cm', placeholder: one(usualEdgeSpacing(roomSpacing(project, room)) * 100), onChange: typed, hint: edge.spacingM >= roomSpacing(project, room) ? 'Dit is niet dichter dan in de rest van de ruimte, dus de randzone doet niets.' : null }) : null,
+      numberField(edgeWidth, 'cm', { label: 'Randzone langs de buitenmuur', unit: 'cm', placeholder: '0', onChange: typed,
+        note: set.edgeWidthM > EDGE_MAX_M ? { warn: 'Breder dan 100 cm mag niet van de norm.' } : edge ? `${edge.pipes} buizen langs de buitenmuur, samen ${one(edge.widthM * 100)} cm.` : null,
+        hint: `Een strook waarin de buizen dichter bij elkaar liggen, omdat het daar het koudst is. Leeg of 0: geen randzone.${set.pattern === PATTERN.MEANDER ? ' Bij een meander alleen langs de muur waar de banen mee gelijk lopen.' : ''}`,
+      }),
+      edge ? numberField(edgeSpacing, 'cm', { label: 'Legafstand in de randzone', unit: 'cm', placeholder: one(usualEdgeSpacing(roomSpacing(project, room)) * 100), onChange: typed, note: edge.spacingM >= roomSpacing(project, room) ? 'Dit is niet dichter dan in de rest van de ruimte, dus de randzone doet niets.' : null }) : null,
       edge && !laid.circuits.some((c) => c.edgeByRoom[room.id] > 0) ? el('p', { class: 'vf-hint vf-warn', text: 'Deze ruimte heeft op de plattegrond geen rechte buitenmuur, of er zijn nog ruimten op deze verdieping zonder maten. De randzone telt nu niet mee.' }) : null,
       selectField(set, 'pattern', [{ value: PATTERN.SPIRAL, label: 'Spiraal (slakkenhuis)' }, { value: PATTERN.MEANDER, label: 'Meander (heen en weer)' }], {
         label: 'Patroon', onChange: again,
@@ -350,7 +353,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const size = (key) => ({ get m() { return Number((box[key] / 100).toFixed(2)); }, set m(v) { if (v >= 0.1) keepBlock(storey, back, box.id, { ...box, [key]: v * 100 }); } });
     return [
       el('p', { class: 'vv-sub', text: 'Geblokkeerd vlak' }),
-      el('p', { class: 'vf-hint', text: 'Hier komt geen buis en deze vloer telt niet mee. Versleep het vlak, of maak het groter en kleiner aan de hoeken.' }),
+      about('Hier komt geen buis en deze vloer telt niet mee. Versleep het vlak, of maak het groter en kleiner aan de hoeken.'),
       numberField(size('width'), 'm', { label: 'Breedte', unit: 'm', onChange: typed }),
       numberField(size('height'), 'm', { label: 'Diepte', unit: 'm', onChange: typed }),
       el('div', { class: 'vf-rowbar' }, [
@@ -369,8 +372,8 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const own = (storey.passages ?? []).find((d) => d.id === door.id);
     return [
       el('p', { class: 'vv-sub', text: 'Doorgang' }),
-      el('p', { class: 'vf-hint', text: own.from ? 'Uit de plattegrond gelezen. Hier mogen leidingen van de ene ruimte naar de andere.' : 'Hier mogen leidingen van de ene ruimte naar de andere.' }),
-      el('p', { class: 'vf-hint', text: 'Versleep hem in het midden, of maak hem groter en kleiner aan de hoeken. Hij moet door de hele muur heen lopen, van vloer tot vloer.' }),
+      about(own.from ? 'Uit de plattegrond gelezen. Hier mogen leidingen van de ene ruimte naar de andere.' : 'Hier mogen leidingen van de ene ruimte naar de andere.'),
+      about('Versleep hem in het midden, of maak hem groter en kleiner aan de hoeken. Hij moet door de hele muur heen lopen, van vloer tot vloer.'),
       numberField(size('width'), 'm', { label: 'Breedte', unit: 'm', onChange: typed }),
       numberField(size('height'), 'm', { label: 'Diepte', unit: 'm', onChange: typed }),
       el('div', { class: 'vf-rowbar' }, [
@@ -388,7 +391,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
 
   function draw() {
     const storeys = (project.storeys ?? []).filter((s) => drawnRooms(project, s).length);
-    const card = (kids) => root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [el('h2', { text: 'Vloerkringen op de plattegrond' }), ...kids]));
+    const card = (kids) => root.replaceChildren(titled('Vloerkringen op de plattegrond', kids));
     if (!storeys.length) {
       card([el('p', { class: 'vf-hint', text: 'Hier teken je waar de kringen van de vloerverwarming liggen, of stelt Veonin een verdeling voor. Daarvoor moet er een plattegrond zijn: lees er een in bij Importeren, of vul maten in bij Ruimten.' })]);
       return;
@@ -537,7 +540,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       const { used, ports, over } = portsOf(project, m.node);
       return [
         el('p', { class: 'vv-sub', text: `${hangs.length > 1 ? `V${i + 1}: ` : ''}${distributorName(project, m.node)}` }),
-        numberField(m.node, 'ports', { label: `Aantal groepen${hangs.length > 1 ? ` op V${i + 1}` : ''}`, unit: '', min: 1, onChange: typed, hint: `${used} in gebruik.` }),
+        numberField(m.node, 'ports', { label: `Aantal groepen${hangs.length > 1 ? ` op V${i + 1}` : ''}`, unit: '', min: 1, onChange: typed, note: `${used} in gebruik.` }),
         over ? el('p', { class: 'vf-hint vf-warn', text: `Er zitten ${used} kringen op en er passen er ${ports}. Geef een ruimte minder delen, of hang ruimten aan een andere verdeler.` }) : null,
         hangs.length > 1 ? button(`V${i + 1} weghalen`, () => { for (const g of project.groups) if (g.distributorId === m.id) g.distributorId = hangs.find((x) => x !== m).id; for (const d of nodes) if (d.parentId === m.id) d.parentId = m.node.parentId ?? null; nodes.splice(nodes.indexOf(m.node), 1); again(); }) : null,
       ].filter(Boolean);
@@ -556,17 +559,17 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         : [button('Splitsing tekenen', () => { at.drawing = 'line'; draw(); }), button('Doorgang tekenen', () => { at.drawing = 'door'; draw(); }), button('Vloer blokkeren', () => { at.drawing = 'block'; draw(); })]),
       hint ? el('p', { class: 'vf-hint', text: hint }) : null,
       guessed.length && !still && !active ? el('p', { class: 'vf-hint', text: `${guessed.join(', ')}. De lichte staan waar Veonin ze verwacht; sleep ze naar hun plek.` }) : null,
-      ...laid.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'informational' ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })),
+      ...laid.findings.map((f) => remark(f.severity, `${t(f.code, f.params)}.`)),
       ...(block ? blockPart(storey, back, block) : door ? doorPart(storey, back, door) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
         ...(() => {
           const todo = roomsToDraw(project, storey);
           const left = rooms.filter((r) => !r.room.loops && !todo.includes(r.room)).map((r) => nameOf(r.room));
           return todo.length ? [
             button(todo.length === rooms.length || !laid.circuits.length ? 'Hele verdieping tekenen' : `Ook de andere ruimten tekenen (${todo.length})`, () => { for (const room of todo) startLoops(project, room); again(); }),
-            el('p', { class: 'vf-hint', text: `Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.` }),
+            about(`Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.`),
           ] : [];
         })(),
-        laid.circuits.length ? el('p', { class: 'vf-hint', text: `${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.` }) : null,
+        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
           el('tbody', {}, laid.circuits.map((c) => el('tr', {}, [
@@ -581,7 +584,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         selectField(heatSource, 'on', storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet op de plattegrond', hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),
-        el('p', { class: 'vf-hint', text: `Legafstand: ${one(projectSpacing(project) * 100)} cm, uit het tabblad Project. Per ruimte of kring kan het hier anders.` }),
+        about(`Legafstand: ${one(projectSpacing(project) * 100)} cm, uit het tabblad Project. Per ruimte of kring kan het hier anders.`),
       ]),
     ].filter(Boolean));
   }

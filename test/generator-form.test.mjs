@@ -67,22 +67,35 @@ check('behind a header its own flow counts', codes().includes('gen.belowMinimumF
 mountGeneratorForm(p, root, { report });
 check('and what follows stands under the fields', /Wat daaruit volgt/.test(root.textContent) && /minstens/.test(root.textContent));
 
-console.log('\nthe Project tab, folded');
-const heads = () => Object.fromEntries([...root.querySelectorAll('fieldset')].map((f) => [f.querySelector('legend').textContent, f.querySelector('details')]).filter(([, d]) => d));
+console.log('\nthe Project tab, as a list');
+const rows = () => Object.fromEntries([...root.querySelectorAll('.vn-row')].map((r) => [r.children[0].textContent, r.children[1].textContent]));
+const seen = () => [...root.querySelectorAll('.vn-screen')].filter((x) => !x.hasAttribute('hidden')).map((x) => x.querySelector('legend').textContent);
+const press = (name) => root.querySelector(`.vn-row[data-row="${name}"]`).click();
+const back = () => [...root.querySelectorAll('.vn-back')].find((b) => !b.closest('[hidden]')).click();
 mountProjectForm(p, root);
-check('six sections', Object.keys(heads()).join('|') === 'Woning|Klimaat en grond|Toeslagen en onverwarmde ruimten|Ventilatie|Systeem en inregelen|Leidingen', Object.keys(heads()).join('|'));
+check('six parts', Object.keys(rows()).join('|') === 'Woning|Klimaat en grond|Toeslagen en onverwarmde ruimten|Ventilatie|Systeem en inregelen|Leidingen', Object.keys(rows()).join('|'));
 check('water is no longer asked here', !field('Aanvoer ontwerp') && !field('Wat zit ertussen'));
-check('complete is folded, with what it says', heads()['Systeem en inregelen'].open === false && heads()['Systeem en inregelen'].querySelector('summary').textContent === 'Tweepijps, Geen — constant debiet');
+check('a complete part says what is in it', rows()['Systeem en inregelen'] === 'Tweepijps, Geen \u2014 constant debiet' && seen().length === 0, rows()['Systeem en inregelen']);
 const q = createProject({ name: 'y', country: 'NL' }); mountProjectForm(q, root);
-check('missing is open, and says how many', Object.values(heads()).every((d) => d.open === d.querySelectorAll('.is-needed').length > 0) && /nodig/.test(heads().Woning.querySelector('summary').textContent));
+check('one that misses something says how many', /^\d+ nodig$/.test(rows().Woning), rows().Woning);
+press('Systeem en inregelen');
+check('it opens on a screen of its own', seen().join() === 'Systeem en inregelen' && root.querySelector('.vn-home').hasAttribute('hidden'));
 const system = field('Systeem').querySelector('select');
 check('a choice nobody made is grey', system.className.includes('is-derived') && system.value === 'two-pipe' && q.design.assumed.topology);
 system.value = 'one-pipe'; system.dispatchEvent(new window.Event('change'));
+check('it stays open through a rebuild', seen().join() === 'Systeem en inregelen');
 mountProjectForm(q, root);
 check('made, it is no longer', q.design.topology === 'one-pipe' && !q.design.assumed.topology && !field('Systeem').querySelector('select').className.includes('is-derived'));
-q.construction = { year: 1985, qualifier: null };
-mountProjectForm(q, root);
-check('it stays open once the last box is filled in', heads().Woning.open === true);
+back();
+check('and back brings the list, with the new value', seen().length === 0 && /^Eenpijps/.test(rows()['Systeem en inregelen']), rows()['Systeem en inregelen']);
+{
+  const { openAround, closeScreens } = await import('../js/sections.js');
+  openAround(field('Bouwjaar'), root);
+  check('a box on a closed screen can be brought in view', seen().join() === 'Woning');
+  closeScreens(root);
+  check('...and all of it closed again', seen().length === 0);
+}
+check('an explanation is behind the i, not on the page', !/startwaarden voor de constructies\. Die twee tabellen/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /voedt twee dingen/.test(field('Bouwjaar').textContent)));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.181.0
+/* Veonin — js/project-form.js — v0.182.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -15,7 +15,8 @@
 
 import { settle } from './pipe-system.js';
 import { pipeText, pipingFields } from './pipe-system-form.js';
-import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus } from './form.js';
+import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus, about, remark } from './form.js';
+import { sections } from './sections.js';
 import { SEVERITY } from './valves.js';
 import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
@@ -244,7 +245,7 @@ function ventilationFields(project, { air, needs, redraw }) {
       }),
       selectField(threeState(d, 'multipleFacades'), 'multipleFacades', YES_NO, {
         label: 'Meer dan \u00e9\u00e9n buitengevel', emptyLabel: '\u2014 afleiden \u2014', onChange: redraw,
-        hint: [
+        note: [
           facades.source === 'derived' ? `Afgeleid uit de schil: ${facades.several ? 'ja' : 'nee'}.` : null,
           facades.source === 'assumed' ? 'Ja, aangenomen: uit de ingevoerde elementen is niet op te maken aan welke kant ze liggen.' : null,
         ].filter(Boolean).join(' ') || null,
@@ -263,9 +264,8 @@ function ventilationFields(project, { air, needs, redraw }) {
       concept !== VENTILATION_CONCEPT.BALANCED ? booleanField(d, 'facadeVents', {
         needed: needs.has('project:facadeVents') && 'project:facadeVents',
         label: 'Ventilatieroosters',
-        hint: d.facadeVents === true
-          ? 'Vul bij elke ruimte met een rooster het debiet in, op het tabblad Ruimten.'
-          : 'Vaste openingen naar buiten, boven een raam of in de muur. Een raam dat open kan telt niet.',
+        note: d.facadeVents === true ? 'Vul bij elke ruimte met een rooster het debiet in, op het tabblad Ruimten.' : null,
+        hint: 'Vaste openingen naar buiten, boven een raam of in de muur. Een raam dat open kan telt niet.',
         tip: {
           title: 'Roosters',
           body: 'Een rooster is een opening die altijd doorlaat, ook met de ramen dicht. De norm telt dat op bij de lek van de schil.',
@@ -311,7 +311,7 @@ function ventilationFields(project, { air, needs, redraw }) {
       country, concept, heatRecovery: true, efficiency: d.recoveryEfficiency ?? null,
       frost: d.frostProtection ?? null, outdoor: d.outdoorDesignTemp ?? null,
     });
-    if (temp != null) fields.push(said(`Toevoerlucht op de ontwerpdag: ${showNumber(Number(temp.toFixed(1)))} \u00b0C, bij ${showNumber(d.outdoorDesignTemp)} \u00b0C buiten.`));
+    if (temp != null) fields.push(about(`Toevoerlucht op de ontwerpdag: ${showNumber(Number(temp.toFixed(1)))} \u00b0C, bij ${showNumber(d.outdoorDesignTemp)} \u00b0C buiten.`));
   }
 
   const height = buildingHeight(project);
@@ -322,7 +322,7 @@ function ventilationFields(project, { air, needs, redraw }) {
     ? (height != null && height > NL_AIR.windFactorHeight
       ? ` Boven ${NL_AIR.windFactorHeight} m is de windfactor niet bekend; Veonin weigert dan te rekenen.` : '')
     : ` Windfactor: ${showNumber(deWindFactor({ several: severalFacades(project).several, shielding: d.shieldingSituation ?? null, height }))}.`;
-  fields.push(said(known + wind));
+  fields.push(nl && height > NL_AIR.windFactorHeight ? remark(null, known + wind) : about(known + wind));
   return fields;
 }
 
@@ -353,7 +353,7 @@ function ventilationFields(project, { air, needs, redraw }) {
  * applies", and only the reader can make the first, so nothing here
  * disappears by itself.
  */
-function importNotesPanel(project, redraw) {
+function importNotesPart(project, redraw) {
   const notes = project.importNotes ?? [];
   if (!notes.length) return [];
   /**
@@ -364,7 +364,6 @@ function importNotesPanel(project, redraw) {
    */
   const liveCodes = new Set(missingInputs(project).map((f) => f.code));
   const open = openImportNotes(project, liveCodes);
-  const done = notes.length - open.length;
   const selfClosing = notes.filter((n) => noteClosesItself(n.code)).length;
 
   const rows = open.map((n) => el('div', { class: 'vn-note' }, [
@@ -381,10 +380,7 @@ function importNotesPanel(project, redraw) {
     rows.push(el('p', { class: 'vf-hint', text: 'Geen openstaande importnotities meer.' }));
   }
   if (open.length && selfClosing) {
-    rows.push(el('p', {
-      class: 'vf-hint',
-      text: 'Een notitie over iets dat ontbreekt verdwijnt ook vanzelf als je het invult. Weggeklikt blijft het bij Nog nodig staan, zolang het nodig is.',
-    }));
+    rows.push(about('Een notitie over iets dat ontbreekt verdwijnt ook vanzelf als je het invult. Weggeklikt blijft het bij Nog nodig staan, zolang het nodig is.'));
   }
   // Only notes actually ticked off can be brought back; one that closed
   // itself would reappear and vanish again on the next redraw.
@@ -395,7 +391,8 @@ function importNotesPanel(project, redraw) {
       redraw();
     }));
   }
-  return [fieldset(`Uit de import (${open.length} van ${notes.length} open)`, rows)];
+  if (open.length > 1) rows.unshift(button('Alles gelezen', () => { for (const n of open) n.dismissed = true; redraw(); }));
+  return [{ node: fieldset('Uit de import', rows), value: open.length ? `${open.length} te lezen` : 'gelezen' }];
 }
 
 function climateWindowField(project, redraw) {
@@ -422,17 +419,12 @@ function postcodeSuggestion(project, redraw) {
   if (!code || project.country !== COUNTRY.DE) return [];
   const r = designTempForPostcode(code, project.country, undefined, { window: windowOf(project) });
   const lines = [];
-  for (const f of r.findings) {
-    lines.push(el('p', {
-      class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED || f.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
-      text: t(f.code, f.params),
-    }));
-  }
+  for (const f of r.findings) lines.push(remark(f.severity, t(f.code, f.params)));
   if (r.temp == null) return lines;
   for (const f of windowAge(r.windowInfo)) {
-    lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.INFORMATIONAL ? '' : ' vf-warn'}`, text: t(f.code, f.params) }));
+    lines.push(remark(f.severity, t(f.code, f.params)));
   }
-  lines.push(el('p', { class: 'vf-hint', text: `Gemeten bij het dichtstbijzijnde station: ${showNumber(r.temp)} °C; de andere telwijze geeft ${showNumber(r.alternative)} °C. Die staat hieronder als grijze waarde.` }));
+  lines.push(about(`Gemeten bij het dichtstbijzijnde station: ${showNumber(r.temp)} °C; de andere telwijze geeft ${showNumber(r.alternative)} °C. Die staat hieronder als grijze waarde.`));
   return lines;
 }
 
@@ -449,15 +441,18 @@ function slowHouseFields(project, redraw) {
   const out = [selectField({ get on() { return d.slowHouse === true ? 'yes' : null; }, set on(v) { d.slowHouse = v === 'yes' ? true : null; } }, 'on', [{ value: 'yes', label: 'Ja, meerekenen' }], {
     label: 'Traag huis meerekenen', emptyLabel: 'Nee, gewoon \u221210 \u00b0C', onChange: redraw,
   })];
+  if (got.hours === 0) { out.push(said('De tijdconstante is nog niet te berekenen: geen enkele constructie heeft lagen. Vul die in bij Ruimten, Constructies.')); return out; }
   if (got.hours == null) {
     const rooms = [...new Set(got.missing.map((m) => m.room))];
     out.push(said(rooms.length ? `De tijdconstante is nog niet te berekenen. Bij ${rooms.slice(0, 4).join(', ')}${rooms.length > 4 ? ` en nog ${rooms.length - 4}` : ''} ontbreekt een temperatuur, oppervlak of U-waarde.` : 'De tijdconstante volgt zodra er ruimten met muren en vloeren zijn.'));
     return out;
   }
-  out.push(said(`Tijdconstante: ${n(got.storedWhPerK, 0)} Wh/K opgeslagen / ${n(got.lossWPerK, 0)} W/K verlies = ${n(got.hours, 0)} uur. Correctie: 0,016 \u00d7 ${n(got.hours, 0)} \u2212 0,8 = ${got.correctionK > 0 ? `${n(got.correctionK)} graden${got.correctionK >= 4 ? ', het maximum' : ''}` : 'minder dan 0, dus geen'}. Buiten ${d.slowHouse ? 'is' : 'zou'} dat ${n(NL_BASE_TEMP + got.correctionK)} \u00b0C${d.slowHouse ? '' : ' zijn'}.`.replace('Buiten is dat', 'Buiten wordt dat')));
+  const reached = `${n(NL_BASE_TEMP + got.correctionK)} \u00b0C`;
+  out.push(said(`Tijdconstante: ${n(got.hours, 0)} uur. Buiten ${d.slowHouse ? 'wordt' : 'zou'} dat ${reached}${d.slowHouse ? '' : ' zijn'}.`));
+  out.push(about(`Tijdconstante = ${n(got.storedWhPerK, 0)} Wh/K opgeslagen / ${n(got.lossWPerK, 0)} W/K verlies = ${n(got.hours, 0)} uur. Correctie: 0,016 \u00d7 ${n(got.hours, 0)} \u2212 0,8 = ${got.correctionK > 0 ? `${n(got.correctionK)} graden${got.correctionK >= 4 ? ', het maximum' : ''}` : 'minder dan 0, dus geen'}.`));
   if (got.without.length) {
     const names = got.without.map((w) => WITHOUT_NL[w.what](w.name));
-    out.push(said(`Telt niet mee, want zonder lagen: ${names.slice(0, 6).join('; ')}${names.length > 6 ? ` en nog ${names.length - 6}` : ''}. De correctie valt daardoor eerder te klein uit dan te groot.`));
+    out.push(about(`Telt niet mee, want zonder lagen: ${names.slice(0, 6).join('; ')}${names.length > 6 ? ` en nog ${names.length - 6}` : ''}. De correctie valt daardoor eerder te klein uit dan te groot.`));
   }
   if (d.slowHouse && !d.assumed?.outdoorDesignTemp) out.push(said('Je hebt zelf een buitentemperatuur ingevuld, dus die geldt. Maak dat vak leeg om de correctie te gebruiken.', true));
   return out;
@@ -483,7 +478,7 @@ const QUALIFIERS = [
   { value: QUALIFIER.PASSIVHAUS, label: 'Passiefhuis' },
 ];
 
-/** Folded sections per project. */
+/** What is open per project. */
 const OPEN = new WeakMap();
 export function mountProjectForm(project, root, { onChange = null, onName = null } = {}) {
   if (!project) throw new Error('mountProjectForm: geen project');
@@ -523,32 +518,17 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
     return box;
   };
 
-  /** What is folded, per section, as long as the app is open. */
-  const open = OPEN.get(project) ?? new Map();
-  OPEN.set(project, open);
-  /**
-   * A section that folds away under one line saying what is in it. Open where
-   * something is missing; once open it stays so until someone folds it, or
-   * filling in the last box would shut it under your fingers.
-   */
-  const fold = (title, says, kids) => {
-    const box = el('details', { class: 'vf-fold' }, kids);
-    const missing = box.querySelectorAll?.('.is-needed').length ?? 0;
-    if (missing && !open.has(title)) open.set(title, true);
-    box.open = open.get(title) === true;
-    const text = [says() || (missing ? null : 'nog niets ingevuld'), missing ? `${missing} nodig` : null].filter(Boolean).join(' \u00b7 ');
-    box.insertBefore(el('summary', { class: missing ? 'is-needed-text' : null, text }), box.firstChild);
-    box.addEventListener?.('toggle', () => open.set(title, box.open));
-    return fieldset(title, [box]);
-  };
+  /** Which part is open, as long as the app is. */
+  const state = OPEN.get(project) ?? {};
+  OPEN.set(project, state);
+  const part = (title, says, kids) => ({ node: fieldset(title, kids), value: says() || 'niet ingevuld' });
 
   const render = () => {
     fillAssumed(project);
     const needs = openFields(project);
-    return root.replaceChildren(
-    el('p', { class: 'vn-lead', text: 'Wat de hele woning deelt. Tik een onderdeel aan om het te openen; waar iets ontbreekt staat het al open. Temperaturen van het water en de opwekker staan op het tabblad Opwekker.' }),
+    root.replaceChildren(sections(state, [
 
-    fold('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
+    part('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
       nameField(),
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
@@ -583,12 +563,10 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
           + 'jaartal af te leiden: Veonin vult dan geen startwaarden in.',
         onChange: redraw,
       }),
-      eraPanel(project),
+      ...eraPanel(project),
     ]),
 
-    ...importNotesPanel(project, redraw),
-
-    fold('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
+    part('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
       // The Dutch norm has one figure for the country, so there it is asked where
       // it is used: with the consumption, on Ontwerp.
       ...(project.country === COUNTRY.DE ? [textField(project, 'location', {
@@ -649,9 +627,10 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
         label: 'Buitentemperatuur', unit: '°C',
         // Said per country, because the two work differently and an
         // unconditional note about the Netherlands is noise on a German job.
+        note: project.country !== COUNTRY.DE && project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? { warn: 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm.' } : null,
         hint: project.country === COUNTRY.DE
           ? 'Grijs volgt uit de postcode, uit openbare metingen. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.'
-          : `${project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm. ' : ''}Landelijk −10,0 °C${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
+          : `Landelijk −10,0 °C${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
         tip: project.country === COUNTRY.DE
           ? {
             title: 'Per postcodegebied',
@@ -673,7 +652,7 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
       }),
       ...(project.country === COUNTRY.NL ? slowHouseFields(project, redraw) : []),
     ]),
-    fold('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor == null ? null : `opwarmen ${showNumber(d.reheatFactor)} W/m²`, d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
+    part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor == null ? null : `opwarmen ${showNumber(d.reheatFactor)} W/m²`, d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
       field(project.design, 'setbackK', {
         label: 'Hoeveel graden koeler \u2019s nachts', unit: 'K', placeholder: '0',
         hint: 'Nachtverlaging. Leeg of 0: dag en nacht dezelfde temperatuur, dan is er geen opwarmtoeslag.',
@@ -738,9 +717,9 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
       }),
     ]),
 
-    fold('Ventilatie', () => (project.country == null ? '' : labelOf(conceptsFor(project.country), project.design.ventilationConcept) ?? ''), ventilationFields(project, { air, needs, redraw })),
+    part('Ventilatie', () => (project.country == null ? '' : labelOf(conceptsFor(project.country), project.design.ventilationConcept) ?? ''), ventilationFields(project, { air, needs, redraw })),
 
-    fold('Systeem en inregelen', () => [labelOf(TOPOLOGIES, project.design.topology), labelOf(METHODS, project.design.balancingMethod)].filter(Boolean).join(', '), [
+    part('Systeem en inregelen', () => [labelOf(TOPOLOGIES, project.design.topology), labelOf(METHODS, project.design.balancingMethod)].filter(Boolean).join(', '), [
       selectField({
         get method() { return project.design.balancingMethod ?? null; },
         set method(v) { project.design.balancingMethod = v; },
@@ -753,9 +732,7 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
       selectField(project.design, 'topology', TOPOLOGIES, {
         needed: needs.has('project:topology') && 'project:topology',
         label: 'Systeem',
-        hint: project.design?.topology === TOPOLOGY.ONE_PIPE
-          ? 'Eenpijps kan de voorinstelmethode niet gebruiken.'
-          : null,
+        note: project.design?.topology === TOPOLOGY.ONE_PIPE ? 'Eenpijps kan de voorinstelmethode niet gebruiken.' : null,
         derived: project.design.assumed?.topology === true,
         onChange: () => { typedDesign(project, 'topology'); redraw(); },
       }),
@@ -764,11 +741,12 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
         hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 15 cm.',
       }),
     ]),
-    fold('Leidingen', () => (project.design.piping ? pipeText(settle([{ name: 'Project', piping: project.design.piping }])) : ''), [
-      el('p', { class: 'vf-hint', text: 'Voor het hele huis. Een verdieping, een ruimte of één leiding kan afwijken; dat vul je alleen daar in, op Ruimten of Schema.' }),
+    part('Leidingen', () => (project.design.piping ? pipeText(settle([{ name: 'Project', piping: project.design.piping }])) : ''), [
+      about('Voor het hele huis. Een verdieping, een ruimte of één leiding kan afwijken; dat vul je alleen daar in, op Ruimten of Schema.'),
       ...pipingFields(project.design, [], { needs, redraw }),
     ]),
-    );
+    ...importNotesPart(project, redraw),
+    ]).node);
   };
 
   render();
@@ -788,11 +766,11 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
 function eraPanel(project) {
   const year = project.construction?.year ?? null;
   const qualifier = project.construction?.qualifier ?? null;
-  if (year == null && qualifier == null) return null;
+  if (year == null && qualifier == null) return [];
   const r = erasForYear(year, { qualifier, country: project.country });
   const lines = r.findings.map((f) => el('p', { class: 'vf-hint', text: t(f.code, f.params ?? {}) }));
   if (r.fabric) {
-    lines.push(el('p', { class: 'vf-hint', text: `Startwaarden voor de constructies komen uit ${fabricLabel(r.fabric)}.` }));
+    lines.push(about(`Startwaarden voor de constructies komen uit ${fabricLabel(r.fabric)}.`));
   }
-  return el('div', {}, lines);
+  return lines;
 }

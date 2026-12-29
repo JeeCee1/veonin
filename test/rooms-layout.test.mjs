@@ -31,6 +31,11 @@ const pick = (id, value) => {
   s.dispatchEvent(new dom.window.Event('change'));
 };
 const press = (text) => [...root.querySelectorAll('button')].find((b) => b.textContent === text).click();
+/** The rows in view, as „name: what it says”. */
+const rows = () => [...root.querySelectorAll('.vn-row')].filter((r) => !r.closest('[hidden]')).map((r) => [...r.children].map((c) => c.textContent).join(': '));
+const tap = (key) => root.querySelector(`.vn-row[data-row="${key}"]`).click();
+const back = () => [...root.querySelectorAll('.vn-back')].filter((b) => !b.closest('[hidden]')).at(-1).click();
+const roomRows = (p) => [...root.querySelectorAll('.vn-row')].filter((r) => p.rooms.some((x) => x.id === r.dataset.row)).map((r) => r.textContent);
 const field = (name, label) => [...section(name).querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent === label);
 
 /** Two storeys, 8 by 6 metres, each split in two. Invented. */
@@ -54,24 +59,30 @@ console.log('\nfrom the house, to a storey, to a room');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  check('the order is constructions, storey, roof, comparison, room',
-    legends().join('|') === 'Constructies|Verdieping|Dak|Ruimten op deze verdieping|Algemeen', legends().join('|'));
-  check('only the rooms of this storey are offered', options('vf-room-picker').length === 2, options('vf-room-picker').join());
+  check('the order is constructions, storey, roof, comparison',
+    legends().join('|') === 'Constructies|Verdieping|Dak|Ruimten op deze verdieping', legends().join('|'));
+  check('only the rooms of this storey are offered', roomRows(p).length === 2, roomRows(p).join());
+  tap('Dak');
+  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 6), rows().join('|'));
   pick('vf-storey-picker', 'v1');
-  check('another storey brings its own rooms', /Slaapkamer/.test(options('vf-room-picker')[0]) && form.selected === 'c');
-  pick('vf-room-picker', 'd');
-  check('and a room is one choice away', field('Algemeen', 'Naam').querySelector('input').value === 'Werkkamer');
+  check('another storey brings its own rooms', /Slaapkamer/.test(roomRows(p)[0]) && form.selected === null);
+  tap('d');
+  check('a room is a list of its settings', rows().join('|') === 'Algemeen: 22 °C|Plattegrond: 24 m²|Schil: 1 vlak|Ventilatie: |Afgifte: geen', rows().join('|'));
+  tap('general');
+  check('and each is one tap away', field('Algemeen', 'Naam').querySelector('input').value === 'Werkkamer');
+  back();
   for (const [value, legend] of [['plan', 'Plattegrond'], ['envelope', 'Schil'], ['air', 'Ventilatie'], ['emitter', 'Afgifte'], ['general', 'Algemeen']]) {
-    pick('vf-group-picker', value);
+    tap(value);
     check(`"${legend}" opens on its own`, legends().includes(legend)
       && ['Algemeen', 'Plattegrond', 'Schil', 'Ventilatie', 'Afgifte'].filter((l) => legends().includes(l)).length === 1);
+    back();
   }
-  pick('vf-group-picker', 'plan');
+  tap('plan');
   mountRoomsForm(p, root);
   check('coming back to the tab finds the same room and settings', form.selected === 'd' && legends().includes('Plattegrond'));
 }
 
-console.log('\nwhat a dropdown hides is marked on the dropdown');
+console.log('\nwhat a row hides is counted on the row');
 {
   const p = house();
   p.rooms[2].indoorTemp = null;
@@ -80,10 +91,11 @@ console.log('\nwhat a dropdown hides is marked on the dropdown');
   mountRoomsForm(p, root);
   check('the storey says so', options('vf-storey-picker').join('|') === 'Begane grond|Boven • nodig', options('vf-storey-picker').join('|'));
   pick('vf-storey-picker', 'v1');
-  check('the rooms say so', options('vf-room-picker').every((o) => / • nodig$/.test(o)));
-  check('the group of settings says so', options('vf-group-picker')[0] === 'Algemeen • nodig' && options('vf-group-picker')[2] === 'Schil');
-  pick('vf-room-picker', 'd');
-  check('...and it is another group for another room', options('vf-group-picker')[0] === 'Algemeen' && options('vf-group-picker')[2] === 'Schil • nodig');
+  check('the rooms say so', roomRows(p).length === 2 && roomRows(p).every((o) => /1 nodig$/.test(o)));
+  tap('c');
+  check('the settings say so', rows()[0] === 'Algemeen: 1 nodig' && !/nodig/.test(rows()[2]), rows().join('|'));
+  back(); tap('d');
+  check('...and it is another group for another room', rows()[0] === 'Algemeen: 22 °C' && rows()[2] === 'Schil: 1 nodig');
 }
 
 console.log('\nthe plan is typed under the room and compared under the storey');
@@ -133,16 +145,19 @@ console.log('\nediting never loses the reader');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
+  form.show({ room: 'a' });
   p.rooms[0].storeyId = 'v1';
   form.redraw();
+  const inRoom = form.selected; back();
   check('a room moved to another storey takes the view with it',
-    form.selected === 'a' && root.querySelector('#vf-storey-picker').value === 'v1');
-  press('Toevoegen');
+    inRoom === 'a' && root.querySelector('#vf-storey-picker').value === 'v1');
+  press('Verdieping toevoegen');
   check('a new storey is shown, empty', root.querySelector('#vf-storey-picker').value === p.storeys[2].id && form.selected === null);
-  const add = [...root.querySelectorAll('button')].filter((b) => b.textContent === 'Toevoegen');
-  add[add.length - 1].click();
+  press('Ruimte toevoegen');
   check('a room added there belongs there', p.rooms.at(-1).storeyId === p.storeys[2].id && form.selected === p.rooms.at(-1).id);
+  back();
   check('a storey in use cannot be removed', ![...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
+  tap(p.rooms.at(-1).id);
   press('Verwijderen');
   check('...and can once it is empty', [...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
   press('Verdieping verwijderen');
@@ -157,13 +172,13 @@ console.log('\nprojects without storeys, or with rooms on none');
   const p = house();
   p.storeys = [];
   const form = mountRoomsForm(p, root);
-  check('every room is still reachable', options('vf-room-picker').length === 4 && form.selected === 'a');
+  check('every room is still reachable', roomRows(p).length === 4 && form.selected === null);
   const q = house();
   q.rooms[1].storeyId = null;
   q.rooms[3].storeyId = 'weg';
   mountRoomsForm(q, root).show({ storey: '' });
-  check('loose rooms have an entry of their own', /^Zonder verdieping/.test(options('vf-storey-picker').at(-1)) && options('vf-room-picker').length === 2,
-    options('vf-room-picker').join());
+  check('loose rooms have an entry of their own', /^Zonder verdieping/.test(options('vf-storey-picker').at(-1)) && roomRows(q).length === 2,
+    roomRows(q).join());
   const empty = createProject({ name: 'leeg', country: 'NL' });
   mountRoomsForm(empty, root);
   check('an empty project mounts', /Nog geen ruimten/.test(root.textContent));

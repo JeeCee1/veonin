@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.170.0
+/* Veonin — js/form.js — v0.182.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -63,15 +63,16 @@ export function showNumber(value) {
 /**
  * Attach an 'i' to a label, when the field carries an explanation.
  *
- * A one-line hint under a field says what to type. A tooltip says what the
- * figure MEANS, where it comes from, what range is plausible and what getting
- * it wrong costs — which is too much to leave on screen permanently and too
- * important to leave out. Both exist, and they are not the same thing.
+ * A `hint` says what to type, a tip what the figure MEANS, where it comes
+ * from, what range is plausible and what getting it wrong costs. Until v0.182.0
+ * the hint stood under the box; on a page of boxes that was more grey than
+ * boxes, so both are behind the 'i' now. What stays in view is a `note`: what
+ * is so for this house, and not how the field works.
  */
-export function withTip(labelNode, own, label) {
+export function withTip(labelNode, own, label, hint = null) {
   const known = infoFor(label);
-  if (!own && !known) return labelNode;
-  const tip = { ...known, ...own };
+  if (!own && !known && !hint) return labelNode;
+  const tip = { title: label, ...known, ...(typeof own === 'string' ? { body: own } : own), hint };
   // attachTooltip inserts the button AFTER its anchor, which needs the anchor
   // to have a parent. A detached label has none, so wrapping comes first —
   // without it the insert throws and the explanation vanishes silently.
@@ -84,6 +85,56 @@ export function withTip(labelNode, own, label) {
   return wrap;
 }
 
+/** What is so for this house, under its box; `{ warn }` when it asks for something. */
+const noteLine = (note) => (note == null || note === '' ? null
+  : el('p', { class: `vf-hint${note.warn ? ' vf-warn' : ''}`, text: note.warn ?? note }));
+
+/**
+ * An explanation in full sentences, for the 'i' at the heading above it.
+ *
+ * It is written where it belongs in the code and moved by `gather` when the
+ * part is put together. One that no heading takes stays hidden.
+ */
+export const about = (text) => (text ? el('p', { class: 'vf-about', hidden: '', text }) : null);
+
+/** Finds the explanations in a part and puts them behind an 'i', at the small heading above each or else at the part's own. */
+export function gather(part, heading, title) {
+  const found = new Map();
+  for (const n of part.querySelectorAll?.('.vf-about') ?? []) {
+    let at = n.previousElementSibling;
+    while (at && !at.classList.contains('vv-sub')) at = at.previousElementSibling;
+    const own = at ?? heading;
+    found.set(own, [...(found.get(own) ?? []), n.textContent]);
+  }
+  for (const n of [...(part.querySelectorAll?.('.vf-about') ?? [])]) n.remove();
+  for (const [at, texts] of found) attachTooltip(at, { title: at === heading ? title : at.textContent, body: texts[0], more: texts.slice(1) }, { inside: at !== heading });
+  return part;
+}
+
+/** The heading each part was given. */
+const HEADINGS = new WeakMap();
+export const headingOf = (part) => HEADINGS.get(part) ?? null;
+
+/** A part with a heading of its own, outside a form. */
+export function card(title, kids) {
+  const heading = el('h2', { text: title });
+  const part = el('section', { class: 'vn-card vr-section' }, [heading, ...[].concat(kids)]);
+  HEADINGS.set(part, title);
+  return gather(part, heading, title);
+}
+
+/** A small heading between lists, with its explanation. */
+export function subheading(title, text = null) {
+  const heading = el('span', { text: title });
+  const line = el('div', { class: 'vv-sub vf-headline' }, [heading]);
+  if (text) attachTooltip(heading, { title, body: text });
+  return line;
+}
+
+/** A finding: in view when it asks for something, behind the 'i' when it only tells. */
+export const remark = (severity, text) => (severity === 'not-permitted' || severity === 'not-recommended' || severity == null
+  ? el('p', { class: 'vf-hint vf-warn', text }) : about(text));
+
 let seq = 0;
 const nextId = (name) => `vf-${name}-${++seq}`;
 
@@ -95,7 +146,7 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  * sensible supply temperature is a finding, not a form error, and belongs in
  * the calculation where it can be explained.
  */
-export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false } = {}) {
+export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, note = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   // A value nobody typed is shown in grey. The report already says where a
   // figure came from, but that is read afterwards; the colour says it while
@@ -130,9 +181,9 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   }
   // `needed` may be the key of the field, so that a remark can lead here.
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip, label),
+    withTip(el('label', { for: id, text: label }), tip, label, hint),
     el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
-    hint ? el('p', { class: 'vf-hint', text: hint }) : null,
+    noteLine(note),
   ]);
 }
 
@@ -276,7 +327,7 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
  * and a checkbox that starts unticked would silently mean "no". So this is a
  * select with an empty option, drawn as a field like the others.
  */
-export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', derived = false, onChange = null, needed = false } = {}) {
+export function booleanField(target, key, { label, hint = null, note = null, tip = null, yes = 'Ja', no = 'Nee', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
   const current = target?.[key];
@@ -292,9 +343,9 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip, label),
+    withTip(el('label', { for: id, text: label }), tip, label, hint),
     el('div', { class: 'vf-control' }, [select]),
-    hint ? el('p', { class: 'vf-hint', text: hint }) : null,
+    noteLine(note),
   ]);
 }
 
@@ -349,7 +400,7 @@ export function layerList(layers, { onChange = null } = {}) {
 }
 
 /** A labelled text field, same contract: empty is null. */
-export function textField(target, key, { label, hint = null, placeholder = null, tip = null, onChange = null, needed = false } = {}) {
+export function textField(target, key, { label, hint = null, note = null, placeholder = null, tip = null, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const input = el('input', {
     id, type: 'text', class: 'vf-input', value: target?.[key] ?? '', placeholder,
@@ -363,9 +414,9 @@ export function textField(target, key, { label, hint = null, placeholder = null,
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip, label),
+    withTip(el('label', { for: id, text: label }), tip, label, hint),
     el('div', { class: 'vf-control' }, [input]),
-    hint ? el('p', { class: 'vf-hint', text: hint }) : null,
+    noteLine(note),
   ]);
 }
 
@@ -376,7 +427,7 @@ export function textField(target, key, { label, hint = null, placeholder = null,
  * decided" is a real state that the project model represents as null. A
  * select that cannot express it would force a choice the user has not made.
  */
-export function selectField(target, key, options, { label, hint = null, tip = null, emptyLabel = '— nog niet gekozen —', derived = false, onChange = null, needed = false } = {}) {
+export function selectField(target, key, options, { label, hint = null, note = null, tip = null, emptyLabel = '— nog niet gekozen —', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
   const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
   const all = [{ value: '', label: emptyLabel }, ...options];
@@ -394,15 +445,18 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip, label),
+    withTip(el('label', { for: id, text: label }), tip, label, hint),
     el('div', { class: 'vf-control' }, [select]),
-    hint ? el('p', { class: 'vf-hint', text: hint }) : null,
+    noteLine(note),
   ]);
 }
 
 /** A group of fields under a heading. */
 export function fieldset(legend, kids) {
-  return el('fieldset', { class: 'vf-set' }, [el('legend', { text: legend }), ...[].concat(kids)]);
+  const heading = el('legend', { text: legend });
+  const part = el('fieldset', { class: 'vf-set' }, [heading, ...[].concat(kids)]);
+  HEADINGS.set(part, legend);
+  return gather(part, heading, legend);
 }
 
 /**

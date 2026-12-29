@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.177.0
+/* Veonin — js/datasheet-view.js — v0.182.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -9,7 +9,7 @@
  */
 
 import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from './datasheet-table.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip, about, card } from './form.js';
 import { isPicture, readDiagrams } from './diagram-file.js';
 import { kvText } from './diagram-read.js';
 import { drawnNote, pumpFields, readPumpSheet } from './heatpump-view.js';
@@ -219,7 +219,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
         el('td', {}, [button('Aanpassen', () => { r.edit(); notice = null; draw(); })]),
         el('td', {}, [button('×', async () => { await dropFromLibrary(r.id); onChange?.(); draw(); })]),
       ])))]),
-      hint('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een verdeler of warmtepomp houdt zijn gegevens in het project.'),
+      about('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een verdeler of warmtepomp houdt zijn gegevens in het project.'),
     ];
   }
 
@@ -228,9 +228,8 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     file.addEventListener?.('change', () => { const f = file.files?.[0]; if (f) open(f).catch(() => { notice = null; found = { tables: [], notes: [{ code: 'pdf.unreadable', params: {} }], file: null }; draw(); }); });
     // Boxes report every letter; what is being typed in stays put.
     const redraw = () => { notice = null; rebuildKeepingFocus(root, draw); };
-    root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
-      el('h2', { text: 'Datablad van een warmtepomp, ventiel, verdeler of fitting' }),
-      hint('Kies de PDF van de fabrikant, een foto of scan van de kv-grafiek, of vul de tabel zelf in. Van een foto leest Veonin alleen de grafiek. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten, en via Dropbox op al je apparaten als je die koppelt.'),
+    root.replaceChildren(card('Datablad van een warmtepomp, ventiel, verdeler of fitting', [
+      about('Kies de PDF van de fabrikant, een foto of scan van de kv-grafiek, of vul de tabel zelf in. Van een foto leest Veonin alleen de grafiek. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten, en via Dropbox op al je apparaten als je die koppelt.'),
       el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF of foto)' }), null, 'Datablad (PDF of foto)'), file]),
       notice ? el('p', { class: 'vf-hint', role: 'status', text: notice }) : null,
       found.file ? hint(`Gelezen: ${found.file}.`) : null,

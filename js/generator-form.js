@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.174.0
+/* Veonin — js/generator-form.js — v0.182.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -10,7 +10,8 @@
 
 import { openFields } from './blocking-fields.js';
 import { groupFindings } from './finding-groups.js';
-import { explain, button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { explain, button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, about } from './form.js';
+import { sections } from './sections.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
 import { hotWater, TANK_TEMP, USE_KWH } from './hot-water.js';
 import { heatPumpPart } from './heatpump-view.js';
@@ -37,12 +38,24 @@ const part = (project, key, factor = 1) => ({
   },
 });
 
+/** Which part is open, per project. */
+const OPEN = new WeakMap();
+const BETWEEN = Object.freeze([
+  { value: SEPARATION.NONE, label: 'Niets — één pomp voor alles' },
+  { value: SEPARATION.HEADER, label: 'Open verdeler' },
+  { value: SEPARATION.BUFFER, label: 'Buffervat parallel, als scheiding' },
+  { value: SEPARATION.SERIES, label: 'Buffervat in serie — scheidt niet' },
+  { value: SEPARATION.BYPASS, label: 'Overstortventiel — scheidt niet' },
+]);
+
 /** `report` gives the current report; it is asked again after every change. */
 export function mountGeneratorForm(project, root, { report = null, onChange = null, onGo = null } = {}) {
   if (!project) throw new Error('mountGeneratorForm: geen project');
   if (!root) throw new Error('mountGeneratorForm: geen doelelement');
   /** The sheet read and the graph open, as long as the tab stands. */
   const view = {};
+  const state = OPEN.get(project) ?? {};
+  OPEN.set(project, state);
   const redraw = () => { if (onChange) onChange(project); rebuildKeepingFocus(root, draw); };
 
   function draw() {
@@ -60,40 +73,38 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const vessel = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(design.separationKind);
 
     const remarks = groupFindings(Object.values(now?.findings ?? {}).flat().filter((f) => ['generator', 'separation', 'zoning'].includes(f.where)));
-    root.replaceChildren(
-      el('p', { class: 'vn-lead', text: 'Welk water de opwekker maakt, wat hij kan, en wat er tussen hem en de groepen zit. Alleen aanvoer en retour zijn nodig; elk ander getal zet een controle aan.' }),
-      fieldset('Temperatuur van het water', [
+    const { zones } = zonesOf(project);
+    const watts = project.generator?.ratedW ?? fromTable;
+    const level = design.supplyDesign == null ? 'niet ingevuld' : `${showNumber(design.supplyDesign)} / ${design.returnDesign == null ? '?' : showNumber(design.returnDesign)} \u00b0C`;
+    root.replaceChildren(sections(state, [
+      { value: level, node: fieldset('Temperatuur van het water', [
+        about('Alleen aanvoer en retour zijn nodig; elk ander getal op dit tabblad zet een controle aan.'),
         number(design, 'supplyDesign', { label: 'Aanvoer ontwerp', unit: '°C', needed: ask('supplyDesign') }),
         number(design, 'returnDesign', { label: 'Retour ontwerp', unit: '°C', tip: RETURN_TIP, needed: ask('returnDesign') }),
         spreadNote(project),
         number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '°C', hint: 'Wat de opwekker op de koudste dag kan leveren. Een warmtepomp haalt vaak niet meer dan 55 °C.' }),
-      ]),
-      fieldset('Opwekker', [
+      ]) },
+      { value: [KINDS.find((k) => k.value === project.generator?.kind)?.label ?? null, watts == null ? null : `${showNumber(Number((watts / 1000).toFixed(1)))} kW`].filter(Boolean).join(', ') || 'niet ingevuld', node: fieldset('Opwekker', [
         selectField(part(project, 'kind'), 'v', KINDS, { label: 'Soort', onChange: redraw }),
         number(part(project, 'ratedW', 1000), 'v', {
           label: 'Vermogen', unit: 'kW', placeholder: fromTable == null ? null : showNumber(Number((fromTable / 1000).toFixed(2))),
-          hint: `${fromTable != null ? `Grijs volgt uit de tabel hieronder, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de aanvoer hierboven, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, gebruik die dan hieronder.' : 'Voor verwarming, van het gegevensblad.'}${asked == null ? '' : ` Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`}`,
+          hint: `${fromTable != null ? `Grijs volgt uit Vermogen en COP bij temperaturen, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de ontwerpaanvoer, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, vul die dan in bij Vermogen en COP bij temperaturen.' : 'Voor verwarming, van het gegevensblad.'}`,
+          note: asked == null ? null : `Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`,
         }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit.' }),
         explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${showNumber(Number((mild / 1000).toFixed(2)))} kW, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
         number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
-      ]),
-      pump ? heatPumpPart(project, { view, redraw, report: now, loadW: asked }) : '',
-      pump ? hotWaterPart(project, { number, asked }) : '',
-      zonesPart(zonesOf(project).zones, onGo),
-      fieldset('Tussen opwekker en groepen', [
+      ]) },
+      pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
+      pump ? { node: hotWaterPart(project, { number, asked }), value: project.generator?.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,
+      zones.length < 2 ? null : { node: zonesPart(zones, onGo), value: String(zones.length) },
+      { value: BETWEEN.find((x) => x.value === design.separationKind)?.label.split(' \u2014 ')[0] ?? 'niet gekozen', node: fieldset('Tussen opwekker en groepen', [
         selectField({
           get kind() { return design.separationKind ?? null; },
           set kind(v) { design.separationKind = v; design.hydraulicSeparation = separates(v); },
-        }, 'kind', [
-          { value: SEPARATION.NONE, label: 'Niets — één pomp voor alles' },
-          { value: SEPARATION.HEADER, label: 'Open verdeler' },
-          { value: SEPARATION.BUFFER, label: 'Buffervat parallel, als scheiding' },
-          { value: SEPARATION.SERIES, label: 'Buffervat in serie — scheidt niet' },
-          { value: SEPARATION.BYPASS, label: 'Overstortventiel — scheidt niet' },
-        ], {
+        }, 'kind', BETWEEN, {
           label: 'Wat zit ertussen',
-          hint: design.separationKind == null && design.hydraulicSeparation === true ? 'Eerder ingevuld als "gescheiden". Kies nu waarmee.' : null,
+          note: design.separationKind == null && design.hydraulicSeparation === true ? 'Eerder ingevuld als "gescheiden". Kies nu waarmee.' : null,
           tip: {
             title: 'Hydraulische scheiding',
             body: 'Een open verdeler of een parallel buffervat verbindt twee kringen zonder weerstand. Elke kant heeft een eigen pomp en een eigen debiet. '
@@ -104,10 +115,10 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         }),
         apart ? number(design, 'sourceFlowLph', { label: 'Debiet van de opwekker', unit: 'l/h', hint: 'Van het gegevensblad. Nodig om te zien of de aanvoer in de scheiding wordt bijgemengd.' }) : null,
         vessel ? number(part(project, 'bufferL'), 'v', { label: 'Inhoud van het buffervat', unit: 'liter' }) : null,
-        el('p', { class: 'vf-hint', text: 'Of een groep gemengd water krijgt volgt uit het tabblad Schema: daar geef je bij een verdeler op naar welke temperatuur hij terugmengt.' }),
-      ]),
-      remarks.length ? fieldset('Wat daaruit volgt', remarks.map((g) => el('p', { class: `vf-hint${g.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: `${g.text.charAt(0).toUpperCase()}${g.text.slice(1).replace(/\.$/, '')}.` }))) : '',
-    );
+        about('Of een groep gemengd water krijgt volgt uit het tabblad Schema: daar geef je bij een verdeler op naar welke temperatuur hij terugmengt.'),
+      ]) },
+      remarks.length ? fieldset('Wat daaruit volgt', remarks.map((g) => el('p', { class: `vf-hint${g.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: `${g.text.charAt(0).toUpperCase()}${g.text.slice(1).replace(/\.$/, '')}.` }))) : null,
+    ]).node);
   }
 
   draw();
@@ -124,7 +135,7 @@ function hotWaterPart(project, { number, asked }) {
   const rated = ratedGenerator(project)?.ratedW ?? null;
   const total = w == null || asked == null ? null : asked + w.extraW;
   return fieldset('Warm water', [
-    el('p', { class: 'vf-hint', text: 'Alleen als deze warmtepomp ook het water voor douche en kraan maakt. Hij vult een vat en doet dat om de beurt met de verwarming.' }),
+    about('Alleen als deze warmtepomp ook het water voor douche en kraan maakt. Hij vult een vat en doet dat om de beurt met de verwarming.'),
     number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0 }),
     number(part(project, 'tankL'), 'v', { label: 'Inhoud van het vat', unit: 'liter', min: 0 }),
     w ? number(part(project, 'tankTemp'), 'v', { label: 'Temperatuur van het vat', unit: '°C', placeholder: showNumber(TANK_TEMP) }) : null,
@@ -138,18 +149,16 @@ function hotWaterPart(project, { number, asked }) {
       w.leastL == null ? null : row('Vat nodig, minstens', `${Math.round(w.leastL / 5) * 5} liter`, w.enough === false),
     ].filter(Boolean))]),
     w?.enough === false ? el('p', { class: 'vf-hint vf-warn', text: 'Het vat is te klein voor het verbruik van een dag. De warmtepomp moet het dan vaker per dag bijvullen.' }) : null,
-    w?.enough ? el('p', { class: 'vf-hint', text: 'Het vat is groot genoeg.' }) : null,
-    w?.short ? el('p', { class: 'vf-hint', text: `De tabel hierboven loopt maar tot ${showNumber(w.water)} °C water. Daarmee is gerekend; op ${showNumber(w.tankTemp)} °C in het vat levert hij iets minder.` }) : null,
-    w != null && w.water == null && w.powerW != null ? el('p', { class: 'vf-hint', text: 'Gerekend met het vermogen voor verwarming. Bij heet water levert een warmtepomp minder; met de tabel hierboven klopt de tijd beter.' }) : null,
+    w?.short ? about(`De tabel bij Vermogen en COP loopt maar tot ${showNumber(w.water)} °C water. Daarmee is gerekend; op ${showNumber(w.tankTemp)} °C in het vat levert hij iets minder.`) : null,
+    w != null && w.water == null && w.powerW != null ? about('Gerekend met het vermogen voor verwarming. Bij heet water levert een warmtepomp minder; met een tabel bij Vermogen en COP klopt de tijd beter.') : null,
   ].filter(Boolean));
 }
 
-const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project: 'Aanvoer ontwerp hierboven' };
+const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project: 'Aanvoer ontwerp, bij Temperatuur van het water' };
 /** Which groups run at which temperature, and where that was said. */
 function zonesPart(zones, go) {
-  if (zones.length < 2) return '';
-  return fieldset(`Temperatuurzones (${zones.length})`, [
-    el('p', { class: 'vf-hint', text: 'Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema heeft elke zone een eigen kleur.' }),
+  return fieldset('Temperatuurzones', [
+    about('Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema heeft elke zone een eigen kleur.'),
     ...zones.flatMap((z) => {
       const reasons = [...new Map(z.members.map((m) => [`${m.by}${m.from ?? ''}`, m])).values()];
       return [
@@ -167,10 +176,10 @@ function spreadNote(project) {
   const supply = project.design?.supplyDesign ?? null;
   const ret = project.design?.returnDesign ?? null;
   if (supply == null || ret == null) {
-    return el('p', { class: 'vf-hint', text: 'De spreiding volgt uit aanvoer min retour, zodra beide ingevuld zijn. Op het tabblad Ontwerp stel je dezelfde keuze in als aanvoer en spreiding.' });
+    return about('De spreiding volgt uit aanvoer min retour, zodra beide ingevuld zijn. Op het tabblad Ontwerp stel je dezelfde keuze in als aanvoer en spreiding.');
   }
   const spread = supply - ret;
-  return el('p', { class: 'vf-hint', text: spread > 0
-    ? `Spreiding: ${showNumber(spread)} K. Op het tabblad Ontwerp heet dezelfde keuze "aanvoer en spreiding" — dat is deze, anders opgeschreven.`
-    : `Retour is niet lager dan aanvoer, dus de spreiding is ${showNumber(spread)} K. Dat kan niet: water koelt af in een afgifte-element.` });
+  return spread > 0
+    ? el('div', {}, [el('p', { class: 'vf-hint', text: `Spreiding: ${showNumber(spread)} graden.` }), about('Op het tabblad Ontwerp heet dezelfde keuze "aanvoer en spreiding"; dat is deze, anders opgeschreven.')])
+    : el('p', { class: 'vf-hint vf-warn', text: `Retour is niet lager dan aanvoer, dus de spreiding is ${showNumber(spread)} graden. Dat kan niet: water koelt af in een afgifte-element.` });
 }

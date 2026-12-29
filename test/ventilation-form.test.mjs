@@ -116,13 +116,13 @@ console.log('\nno combination of country, system and room type throws');
 console.log('\ninpandig is shown with its reason');
 {
   const p = demoProject();
-  mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ group: 'general' });
   check('derived from the envelope: no', /Inpandig: nee, afgeleid/.test(root.textContent));
   p.rooms[0].envelope = [{ adjacency: 'same-temp', area: 10 }];
-  mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ group: 'general' });
   check('...yes, and why', /Inpandig: ja, afgeleid\. Geen wand, raam, dak of vloer grenst aan buiten\./.test(root.textContent));
   p.rooms[0].envelope = [];
-  mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ group: 'general' });
   check('...unknown while the envelope is empty', /Nog niet af te leiden/.test(root.textContent));
 }
 

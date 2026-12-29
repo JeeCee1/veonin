@@ -89,6 +89,7 @@ console.log('\nwhat the drawing cannot see');
   woon.planX = null; settle(p);
   check('undrawn, nothing is derived for the whole storey', p.rooms.every((r) => !r.envelope.some((e) => e.derived === 'plan')));
   mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ room: null });
   check('...and the missing room is named', /zodra ook woon maten heeft/.test(section('Muren en vloer').textContent));
   woon.planX = 0; settle(p);
   check('and the choice is still there after drawing it again', by(woon, 'out:west').adjacency === 'neighbour-dwelling');
@@ -152,13 +153,15 @@ console.log('\nroof surfaces by hand');
   type(field('Dakvlakken met de hand', 'Hellingshoek').querySelector('input'), '60');
   const roof = () => woon.envelope.find((e) => e.derived === 'roof');
   check('3 × 5 at 60° is 30 m², in the envelope with its build-up', near(roof()?.area, 30) && roof().construction === 'DA');
-  form.redraw();
+  form.show({ room: null });
   const cell = [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6].textContent;
   check('the table says it was typed', cell === '30 getypt', cell);
+  form.show({ room: 'woon', group: 'envelope' });
   [...root.querySelectorAll('button')].find((b) => b.textContent === 'Vlak 1 verwijderen').click();
   check('and it goes with the last surface', !roof());
   woon.envelope.push({ name: 'Dak', construction: 'DA', area: 12, adjacency: 'outdoor' });
   form.redraw();
+  form.show({ room: null });
   check('a roof typed as an element shows too', [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6].textContent === '12 getypt');
 }
 

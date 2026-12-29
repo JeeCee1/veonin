@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.173.0
+/* Veonin — js/schema-form.js — v0.182.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -10,7 +10,7 @@
 
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
-import { button, el, fieldset, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
+import { button, el, fieldset, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf } from './distributors.js';
 import { PIPE_SYSTEMS } from './pipes.js';
@@ -32,9 +32,7 @@ import { RETURN_TIP } from './return-tip.js';
 
 const VIEWS = new WeakMap();
 
-const warn = (f) => el('p', {
-  class: `vf-hint${f.severity === SEVERITY.INFORMATIONAL ? '' : ' vf-warn'}`, text: t(f.code, f.params ?? {}),
-});
+const warn = (f) => remark(f.severity, t(f.code, f.params ?? {}));
 
 /** What sits in the pipe, counted in supply and return together. */
 function partFields(pipe, redraw, whole = pipe, up = {}) {
@@ -62,9 +60,9 @@ function partFields(pipe, redraw, whole = pipe, up = {}) {
       ]))),
     ]) : null,
     el('div', { class: 'vf-control' }, [pick]),
-    el('p', { class: 'vf-hint', text: parts.length
+    about(parts.length
       ? 'Tel aanvoer en retour samen. Een T-stuk hoort in de aanvoer bij de leiding na de splitsing, in de retour bij de leiding vóór het samenkomen. Een grijze ζ is een richtwaarde; een waarde van het datablad gaat voor. Filters en afscheiders tellen dubbel, omdat ze vervuilen.'
-      : 'Bochten, T-stukken, filters en meters. Dan rekent Veonin per onderdeel, in plaats van met 45 %.' }),
+      : 'Bochten, T-stukken, filters en meters. Dan rekent Veonin per onderdeel, in plaats van met 45 %.'),
     textField(pipe, 'note', { label: 'Notitie', placeholder: 'Merk, type, plek', onChange: () => redraw() }),
   ];
 }
@@ -98,7 +96,7 @@ function pipeFields(pipe, { key = null,  floor = null, project = null, routeM = 
     floor ? numberField(loop, 'm', {
       label: 'Lengte van de kring', needed: ask('loopLength'), unit: 'm', onChange: typed,
       placeholder: drawn && !floor.lengthKnown && floor.lengthM != null ? showNumber(floor.lengthM) : null,
-      hint: drawn ? 'Volgt uit de tekening hieronder, met aanvoer en retour erbij. Een lengte die je hier invult telt daarboven.' : 'De hele buis in de vloer, heen en terug samen.',
+      hint: drawn ? 'Volgt uit de tekening bij Vloerkringen op de plattegrond, met aanvoer en retour erbij. Een lengte die je hier invult telt daarboven.' : 'De hele buis in de vloer, heen en terug samen.',
     }) : null,
     numberField(pipe, 'lengthM', {
       label: floor ? 'Aanvoerlengte naar de kring' : 'Lengte', needed: ask('pipeLength'), unit: 'm', onChange: typed, placeholder: routeM == null ? null : showNumber(routeM),
@@ -206,7 +204,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         get on() { return node.place?.storeyId ?? null; },
         set on(v) { node.place = v == null ? null : { storeyId: v, x: null, y: null }; const to = project.storeys.find((x) => x.id === v); if (to?.loops?.manifold === 'elsewhere') to.loops = { ...to.loops, manifold: null }; },
       }, 'on', drawnStoreys().map((x) => ({ value: x.id, label: x.name ?? x.id })), {
-        label: 'Op de plattegrond van', emptyLabel: 'Niet geplaatst', onChange: () => redraw(), hint: 'Hij staat dan als V in de plattegrond hieronder; sleep hem naar zijn plek.',
+        label: 'Op de plattegrond van', emptyLabel: 'Niet geplaatst', onChange: () => redraw(), hint: 'Hij staat dan als V bij Vloerkringen op de plattegrond; sleep hem naar zijn plek.',
       }),
       circuitSize(node),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
@@ -234,7 +232,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
           redraw();
         }) : null,
       ].filter(Boolean)),
-      el('p', { class: 'vf-hint', text: 'Verwijder je alleen dit onderdeel, dan schuift wat eraan hangt door naar het onderdeel erboven.' }),
+      about('Verwijder je alleen dit onderdeel, dan schuift wat eraan hangt door naar het onderdeel erboven.'),
     ];
   }
 
@@ -263,7 +261,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     return [
       el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
       roomPicker(project, group, redraw),
-      drawnOn(group) ? el('p', { class: 'vf-hint', text: `Hangt aan ${distributorName(project, project.distributors.find((d) => d.id === group.distributorId)) ?? 'de opwekker'}. Dat volgt uit de plattegrond hieronder; kies daar per ruimte een andere.` }) : hangsOn({ node: group, kind: 'group' }, 'distributorId'),
+      ...(drawnOn(group) ? [el('p', { class: 'vf-hint', text: `Hangt aan ${distributorName(project, project.distributors.find((d) => d.id === group.distributorId)) ?? 'de opwekker'}.` }), about('Dat volgt uit Vloerkringen op de plattegrond; kies daar per ruimte een andere verdeler.')] : [hangsOn({ node: group, kind: 'group' }, 'distributorId')]),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
       ...pipeFields(group.pipeRun, { key: `group:${group.id}`, floor: group.floorHeating, project, owner: group, redraw, routeM: group.routeM ?? null }),
       numberField({
@@ -302,8 +300,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const notes = [...(row?.findings ?? []), ...(part?.kind === 'group' ? solved.groups.find((g) => g.id === part.node.id)?.findings ?? [] : [])]
       .filter((f) => f.code.startsWith('net.'));
 
-    root.replaceChildren(...[
-      el('p', { class: 'vn-lead', text: 'Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen.' }),
+    root.replaceChildren(card('Leidingschema', [
+      about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen.'),
       zoneLegend(zonesOf(project).zones),
       all.length ? schemaSvg(net.rows, { zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Maak ze op het tabblad Groepen.' }),
@@ -323,7 +321,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,
         ...(part.kind === 'group' ? groupFields(part.node, solved) : nodeFields(part.node)),
       ]) : null,
-    ].filter(Boolean));
+    ].filter(Boolean)));
   }
 
   draw();

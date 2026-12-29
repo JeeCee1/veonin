@@ -1,4 +1,4 @@
-/* Veonin — js/tooltip.js — v0.167.0
+/* Veonin — js/tooltip.js — v0.182.0
  * Tap-to-open info affordance. Touch-first: never hover-only, because the
  * target device is a tablet in a meterkast.
  *
@@ -29,7 +29,7 @@ function closeOpen() {
   openPanel = null;
 }
 
-function buildPanel({ title, body, why, source, calc, range, consequence, inputs }) {
+function buildPanel({ title, hint, body, more, why, source, calc, range, consequence, inputs }) {
   const panel = document.createElement('div');
   panel.className = 'vn-tip';
   panel.setAttribute('role', 'dialog');
@@ -44,7 +44,10 @@ function buildPanel({ title, body, why, source, calc, range, consequence, inputs
   };
 
   add('vn-tip__title', title);
+  // What to fill in comes before what it means.
+  add('vn-tip__body', hint);
   add('vn-tip__body', body ?? why);
+  for (const text of more ?? []) add('vn-tip__body', text);
   add('vn-tip__calc', calc ? `Berekening: ${calc}` : null);
   add('vn-tip__source', source ? `Norm of herkomst: ${source}` : null);
   add('vn-tip__range', range ? `Bereik: ${range}` : null);

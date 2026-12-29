@@ -196,7 +196,7 @@ console.log('\nheated or not is one switch');
   check('the room moves, and stays on screen', p.rooms.length === 1 && p.unheatedSpaces[0] === b && form.selected === 'b');
   check('it is not asked what a heated room is asked', !field('Algemeen', 'Soort') && !field('Algemeen', 'Ontwerptemperatuur') && !!field('Algemeen', 'Temperatuur'));
   check('the group lets go of it and that is said', p.groups[0].rooms.join() === 'a' && /Niet meer bediend door Radiator/.test(section('Algemeen').textContent));
-  check('there is no emitter to look at', ![...root.querySelector('#vf-group-picker').options].some((o) => /Afgifte/.test(o.textContent)));
+  check('there is no emitter to look at', (form.show({ room: 'b', group: null }), root.querySelectorAll('.vn-row').length === 4 && !/Afgifte/.test(root.textContent)));
   check('its roof stays', roofsOf(b).length === 1 && near(roofsOf(b)[0].area, 33.94));
 
   // The wall between them came by itself, on the heated side. Knee wall 1 m and

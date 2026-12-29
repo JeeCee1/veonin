@@ -1,4 +1,4 @@
-/* Veonin — js/tabs.js — v0.181.0
+/* Veonin — js/tabs.js — v0.182.0
  * The tab shell. Knows nothing about heating.
  *
  * Tabs present their contents as peers, and these are not peers: groups
@@ -12,6 +12,9 @@
  * page began. The groups stand at the bottom, under the thumb, and only the
  * tabs of the open group stand above the page. A wide screen has room for all,
  * in a column beside it. Which of the two is a matter of the style sheet.
+ *
+ * A group brings back where you were in it; a tab tapped by name, or the group
+ * you are in already, brings its first page: `onAgain`.
  *
  * Only one panel is in the DOM's flow at a time. The others keep their nodes,
  * so a half-typed field is still there when you come back.
@@ -62,7 +65,7 @@ function el(tag, attrs = {}, kids = []) {
  * `printable` marks the one panel that paper is for. Exactly one should carry
  * it; if none does, nothing is hidden in print and the whole lot comes out.
  */
-export function mountTabs(tabs, root, { initial = null, onSelect = null, groups = null } = {}) {
+export function mountTabs(tabs, root, { initial = null, onSelect = null, onAgain = null, groups = null } = {}) {
   if (!Array.isArray(tabs) || !tabs.length) throw new Error('mountTabs: geen tabbladen');
   if (!root) throw new Error('mountTabs: geen doelelement');
 
@@ -80,7 +83,10 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null, groups 
 
   for (const g of groups ?? []) {
     const press = el('button', { type: 'button', class: 'vt-group' }, [g.icon ?? null, el('span', { text: g.label })]);
-    press.addEventListener?.('click', () => { select(lastIn.get(g.id) ?? g.tabs[0]); toTop(); });
+    press.addEventListener?.('click', () => {
+      if (g.tabs.includes(current)) onAgain?.(current); else select(lastIn.get(g.id) ?? g.tabs[0]);
+      toTop();
+    });
     mains.set(g.id, press);
     main.appendChild(press);
   }
@@ -168,7 +174,7 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null, groups 
   for (const tab of tabs) {
     const button = buttons.get(tab.id);
     if (!button.addEventListener) continue;
-    button.addEventListener('click', () => { select(tab.id); toTop(); });
+    button.addEventListener('click', () => { select(tab.id); onAgain?.(tab.id); toTop(); });
     button.addEventListener('keydown', (event) => {
       const order = tabs.map((t) => t.id);
       const at = order.indexOf(current);

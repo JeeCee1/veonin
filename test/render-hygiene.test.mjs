@@ -132,7 +132,7 @@ console.log('\nan empty field the calculation waits for is marked where you fill
     const root = document.createElement('div');
     document.body.appendChild(root);
     mount(root);
-    seen[name] = root.querySelectorAll('.is-needed, .is-needed-cell').length;
+    seen[name] = root.querySelectorAll('.is-needed, .is-needed-cell, .is-needed-text').length;
   }
   check('every tab marks something', Object.values(seen).every((n) => n > 0), JSON.stringify(seen));
 

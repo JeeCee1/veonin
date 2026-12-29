@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.176.0
+/* Veonin — js/groups-form.js — v0.182.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,8 @@
  */
 
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus } from './form.js';
+import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading } from './form.js';
+import { rowList, screen, sections } from './sections.js';
 import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
 import { MEAN_BASIS } from './emitter.js';
@@ -109,14 +110,11 @@ function emitterPanel(project, group, redraw) {
   // temperature allows; whatever is left goes to radiators in the same room,
   // so adding a radiator must stay available even when a floor is present.
   if (group.floorHeating != null) {
-    return el('div', {}, [
+    return [
       floorHeatingPanel(project, group, redraw),
       group.emitter == null
         ? fieldset('Radiator erbij', [
-          el('p', {
-            class: 'vf-hint',
-            text: 'Komt de vloer tekort, dan vult een radiator het restant aan. De oppervlaktetemperatuur begrenst de vloer, dus een hogere aanvoer helpt daar niet.',
-          }),
+          about('Komt de vloer tekort, dan vult een radiator het restant aan. De oppervlaktetemperatuur begrenst de vloer, dus een hogere aanvoer helpt daar niet.'),
           button('Radiator toevoegen', () => {
             group.emitter = {
               watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
@@ -127,11 +125,11 @@ function emitterPanel(project, group, redraw) {
           }),
         ])
         : radiatorPanel(project, group, redraw),
-    ]);
+    ];
   }
 
   if (group.emitter == null) {
-    return fieldset('Afgifte', [
+    return [fieldset('Afgifte', [
       neededBox(`group:${group.id}:emitter`, 'Radiator of vloerverwarming', [el('p', { class: 'vf-hint', text: 'Deze groep heeft nog geen afgifte-element.' })]),
       button('Radiator toevoegen', () => {
         group.emitter = {
@@ -145,10 +143,10 @@ function emitterPanel(project, group, redraw) {
         group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
         redraw();
       }),
-    ]);
+    ])];
   }
 
-  return radiatorPanel(project, group, redraw);
+  return [radiatorPanel(project, group, redraw)];
 }
 
 /** The radiator fields, reachable on their own or under a floor panel. */
@@ -211,12 +209,9 @@ function radiatorPanel(project, group, redraw) {
       onChange: () => redraw(),
     }),
     el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
-    el('p', {
-      class: 'vf-hint',
-      text: 'Dit is de testconditie waarbij het nominale vermogen hierboven is gemeten — 75/65/20 volgens EN 442 — níet je eigen ontwerpconditie. '
+    about('Dit is de testconditie waarbij het nominale vermogen hierboven is gemeten — 75/65/20 volgens EN 442 — níet je eigen ontwerpconditie. '
         + 'Die twee verwisselen laat de app rekenen alsof de radiator bij jouw aanvoertemperatuur zijn volle vermogen geeft, en dan valt hij te klein uit. '
-        + 'Alleen aanpassen als het blad van jouw radiator een andere testconditie noemt.',
-    }),
+        + 'Alleen aanpassen als het blad van jouw radiator een andere testconditie noemt.'),
     numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
@@ -313,7 +308,7 @@ function sizingPanel(project, group, table = genericTable()) {
 
   const lines = [el('p', { class: 'vv-sub', text: 'Benodigde maat' })];
   for (const f of need.findings) {
-    lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+    lines.push(remark(f.severity, t(f.code, f.params)));
   }
   if (need.watts != null) {
     const have = group.emitter?.watts ?? null;
@@ -326,7 +321,7 @@ function sizingPanel(project, group, table = genericTable()) {
       }));
     }
     const sized = proposals(need.watts, table, { nominalCondition: group.emitter?.condition ?? null });
-    for (const f of sized.findings) lines.push(el('p', { class: 'vf-hint', text: t(f.code, f.params) }));
+    for (const f of sized.findings) lines.push(remark(f.severity, t(f.code, f.params)));
     for (const o of (sized.options ?? []).slice(0, 3)) {
       lines.push(el('p', {
         class: 'vf-hint',
@@ -389,7 +384,7 @@ function boosterPanel(project, group, redraw) {
       placement: b.placement, wattsPerFan: b.wattsPerFan,
     });
     for (const f of out.findings) {
-      lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+      lines.push(remark(f.severity, t(f.code, f.params)));
     }
     if (out.watts != null) {
       lines.push(el('p', {
@@ -402,7 +397,7 @@ function boosterPanel(project, group, redraw) {
     const un = withoutFans({ loadW: mine.load, baseWatts: mine.outputAtDesign, boostedWatts: out.watts });
     for (const f of un.findings) lines.push(el('p', { class: 'vf-hint vf-warn', text: t(f.code, f.params) }));
     if (un.carriesUnpowered === true) {
-      lines.push(el('p', { class: 'vf-hint', text: 'Zonder stroom haalt deze ruimte het ook; de ventilatoren zijn een aanvulling, geen voorwaarde.' }));
+      lines.push(about('Zonder stroom haalt deze ruimte het ook; de ventilatoren zijn een aanvulling, geen voorwaarde.'));
     }
   }
 
@@ -451,11 +446,8 @@ function boosterPanel(project, group, redraw) {
     // The condition the fans work at is the design condition, which the
     // project already holds and the room already sets. Asking for it again
     // only creates a second figure that can disagree with the first.
-    el('p', {
-      class: 'vf-hint',
-      text: `Gerekend bij ${showNumber(project.design?.supplyDesign)}/${showNumber(project.design?.returnDesign)} `
-        + `in een ruimte van ${showNumber(mine?.roomTemp)} °C — uit het ontwerp en de ruimte, niet apart op te geven.`,
-    }),
+    about(`Gerekend bij ${showNumber(project.design?.supplyDesign)}/${showNumber(project.design?.returnDesign)} `
+        + `in een ruimte van ${showNumber(mine?.roomTemp)} °C — uit het ontwerp en de ruimte, niet apart op te geven.`),
     numberField(b, 'wattsPerFan', {
       label: 'Opgenomen vermogen', unit: 'W per unit',
       hint: 'Voorgevuld met 6 W, het maximum van een gangbare unit. Telt niet mee in de afgifte, wel in wat de installatie verbruikt.',
@@ -485,19 +477,16 @@ function boosterPanel(project, group, redraw) {
 function exchangePanel(group, b) {
   const type = group.emitter?.radiatorType ?? null;
   if (type == null || b.airflowM3PerH == null) {
-    return el('p', { class: 'vf-hint', text: 'Kies een radiatortype en vul het luchtdebiet in; dan volgt de temperatuurval uit het oppervlak dat de lucht passeert.' });
+    return about('Kies een radiatortype en vul het luchtdebiet in; dan volgt de temperatuurval uit het oppervlak dat de lucht passeert.');
   }
   const e = exchangeFromType({ type, airflowM3PerH: b.airflowM3PerH });
   const lines = [];
   for (const f of e.findings) {
-    lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+    lines.push(remark(f.severity, t(f.code, f.params)));
   }
   if (e.exchange != null) {
     b.exchange = e.exchange;
-    lines.push(el('p', {
-      class: 'vf-hint',
-      text: `Plafond: ${showNumber(Math.round(e.ceilingPerKelvin * 10) / 10)} W per kelvin verschil tussen water en ruimte, per ventilator. Meer lucht verplaatsen komt daar niet bovenuit.`,
-    }));
+    lines.push(about(`Plafond: ${showNumber(Math.round(e.ceilingPerKelvin * 10) / 10)} W per kelvin verschil tussen water en ruimte, per ventilator. Meer lucht verplaatsen komt daar niet bovenuit.`));
   }
   return el('div', {}, lines);
 }
@@ -526,10 +515,7 @@ function coveringLayerRows(fh, redraw) {
     },
   })];
   for (const f of fh.coveringFindings ?? []) {
-    rows.push(el('p', {
-      class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`,
-      text: t(f.code, f.params),
-    }));
+    rows.push(remark(f.severity, t(f.code, f.params)));
   }
   return rows;
 }
@@ -553,7 +539,7 @@ function floorHeatingPanel(project, group, redraw) {
       kh: fh.kh, spacingM: fh.spacingM, coveringR: fh.coveringR, edge: fh.edge ?? null,
     });
     for (const f of carry.findings ?? []) {
-      lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));
+      lines.push(remark(f.severity, t(f.code, f.params)));
     }
   } else {
     lines.push(el('p', { class: 'vf-hint', text: 'Vul de ruimten en hun oppervlak in; dan volgt wat de vloer kan dragen.' }));
@@ -642,7 +628,7 @@ function valvePanel(project, group, library, redraw) {
       hint: 'Uit je eigen lijst. Een ventiel toevoegen doe je op Importeren, met het datablad. Wat „Example” heet is een verzonnen voorbeeld.',
       onChange: () => redraw(),
     }),
-    free ? el('p', { class: 'vf-hint', text: 'Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.' }) : null,
+    free ? about('Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.') : null,
     group.valve
       ? numberField(proxy, 'xp', {
         label: 'Regeldifferentie xp', unit: 'K',
@@ -653,11 +639,19 @@ function valvePanel(project, group, library, redraw) {
   ]);
 }
 
+const VIEWS = new WeakMap();
+/** What a group is, in one line of a list. */
+const kindOfGroup = (g) => [g.floorHeating != null ? 'vloerverwarming' : null, g.emitter != null ? (g.emitter.watts == null ? 'radiator' : `radiator ${showNumber(g.emitter.watts)} W`) : null].filter(Boolean).join(' en ') || 'geen afgifte';
+
 export function mountGroupsForm(project, root, { library = [], onChange = null } = {}) {
   if (!project) throw new Error('mountGroupsForm: geen project');
   if (!root) throw new Error('mountGroupsForm: geen doelelement');
 
-  let selected = project.groups?.[0]?.id ?? null;
+  /** Which group is open, and which part of it, as long as the app is. */
+  const view = VIEWS.get(project) ?? { group: null, part: {} };
+  VIEWS.set(project, view);
+  const open = (id) => { if (id !== view.group) { view.part.open = null; if (id != null) view.top = globalThis.scrollY ?? 0; } view.group = id; };
+  const go = (id) => { open(id); draw(); try { globalThis.scrollTo?.({ top: id == null ? view.top ?? 0 : 0 }); } catch { /* no window */ } };
 
   /** Always deferred while a box is being typed in, never optional. See
    *  the note on the same function in rooms-form.js. */
@@ -668,118 +662,105 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
 
   function draw() {
     const needs = openFields(project);
-    const group = (project.groups ?? []).find((g) => g.id === selected) ?? null;
+    const group = (project.groups ?? []).find((g) => g.id === view.group) ?? null;
+    if (!group) view.group = null;
+    const waiting = (g) => [...needs].filter((k) => k.startsWith(`group:${g.id}:`) && !/:(pipe\w+|loopLength)$/.test(k)).length;
 
-    const picker = el('select', { class: 'vf-input', id: 'vf-group-picker' });
-    for (const g of project.groups ?? []) {
-      picker.appendChild(el('option', { value: g.id, text: [...needs].some((k) => k.startsWith(`group:${g.id}:`) && !/:(pipe\w+|loopLength)$/.test(k)) ? `${g.name ?? g.id} • nodig` : g.name ?? g.id }));
-    }
-    // Assigned, not set as an option attribute: see rooms-form's note.
-    if (selected != null) picker.value = selected;
-    if (picker.addEventListener) {
-      picker.addEventListener('change', () => { selected = picker.value; draw(); });
-    }
-
-    const bar = el('div', { class: 'vf-rowbar' }, [
-      el('label', { for: 'vf-group-picker', text: 'Groep' }),
-      picker,
-      button('Toevoegen', () => {
-        const g = createGroup({
-          id: freshId('g', project.groups),
-          name: `Groep ${(project.groups?.length ?? 0) + 1}`,
-        });
-        project.groups.push(g);
-        selected = g.id;
-        redraw();
-      }),
-      group ? button('Verwijderen', () => {
-        project.groups.splice(project.groups.indexOf(group), 1);
-        selected = project.groups?.[0]?.id ?? null;
-        redraw();
-      }) : null,
-    ]);
-
-    const body = group == null
-      ? [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]
-      : [
-        fieldset('Groep', [
-          textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
-          group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat op het tabblad Schema, bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
-            emptyLabel: (() => { const m = METHODS.find((x) => x.value === project.design?.balancingMethod); return m ? `Volgt Project: ${m.label.toLowerCase()}` : '\u2014 nog niet gekozen, ook niet op Project \u2014'; })(),
-            needed: needs.has(`group:${group.id}:method`) && `group:${group.id}:method`,
-            label: 'Inregelmethode',
-            // Only worth saying when it bites. On a two-pipe system this is a
-            // fact about a system the user does not have, and a hint that is
-            // always there is read as decoration and then not read at all.
-            hint: project.design?.topology === TOPOLOGY.ONE_PIPE
-              ? 'Eenpijps kan de voorinstelmethode niet gebruiken; het rapport zegt dat als het zo staat.'
-              : null,
-            onChange: () => redraw(),
-          }),
-          el('p', { class: 'vv-sub', text: 'Temperatuurniveau' }),
-          /**
-           * The explanation belongs ON the field, not in a paragraph above
-           * it. A hint sitting one element away is read once when the panel
-           * is new and never again, and this one carries the consequence —
-           * filling it in creates a ZONE, which is what the report then
-           * checks for separation and mixing. Jeroen asked for it here.
-           */
-          numberField(group, 'supplyDesign', {
-            label: 'Eigen aanvoer', unit: '°C',
-            hint: 'Leeg laten: deze groep volgt het tabblad Opwekker. Invullen: deze groep wordt een '
-              + 'eigen zone, op een eigen temperatuurniveau. Dat vraagt menging, want één opwekker levert één '
-              + 'temperatuur. Zit de groep achter een verdeler die terugmengt (tabblad Schema), dan hoef je hier niets in te vullen. '
-              + 'Vloerverwarming naast radiatoren is precies dit geval, maar het is er niet toe beperkt.',
-            onChange: () => redraw({ keepFocus: true }),
-          }),
-          numberField(group, 'returnDesign', {
-            label: 'Eigen retour', unit: '°C',
-            hint: 'Hoort bij de eigen aanvoer hierboven: samen bepalen ze de spreiding van deze zone. '
-              + 'Allebei leeg laten om de opwekker te volgen.',
-            onChange: () => redraw({ keepFocus: true }),
-          }),
-          el('p', {
-            class: 'vf-hint',
-            text: (() => {
-              const s = supplyFor(project, group);
-              const f = feeding(project).get(group.id);
-              const level = `${showNumber(s.supply)}/${showNumber(s.ret)} °C`;
-              if (f?.source === ZONE_SOURCE.NOT_MIXED) return `Vraagt ${level}, maar er komt ${showNumber(f.arrives)} °C aan: niets in het schema mengt terug.`;
-              if (f?.source === ZONE_SOURCE.TOO_COLD) return `Vraagt ${level}, maar ${f.from} mengt terug naar ${showNumber(f.arrives)} °C.`;
-              if (f?.source === ZONE_SOURCE.MIXED) return `Gemengd door ${f.from}: ${level}.`;
-              return s.inherited ? `Volgt de opwekker: ${level}.` : `Eigen temperatuur: ${level}, rechtstreeks van de opwekker.`;
-            })(),
-          }),
-          groupPipeComplete(group, project)
-            ? el('p', { class: 'vf-hint', text: (() => {
-              const loss = solveProject(project).groups.find((g) => g.id === group.id)?.circuitLoss ?? null;
-              return loss == null ? 'Circuitverlies: volgt uit het tabblad Schema, zodra daar alles tot de pomp is ingevuld.'
-                : `Circuitverlies: ${showNumber(Number(toKPa(loss).toFixed(1)))} kPa, uit de leidingen op het tabblad Schema.`;
-            })() })
-            : numberField(circuitProxy(group), 'kPa', {
-              label: 'Circuitverlies', unit: 'kPa',
-              hint: 'Het drukverlies van leiding en appendages tot de pomp, zonder het ventiel. Vul je de leidingen in op het tabblad Schema, dan volgt het vanzelf.',
-              onChange: () => redraw({ keepFocus: true }),
-            }),
-          needs.has(`group:${group.id}:rooms`) ? neededBox(`group:${group.id}:rooms`, 'Bedient welke ruimten') : el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
-          roomPicker(project, group, redraw),
-        ]),
-        emitterPanel(project, group, redraw),
-        valvePanel(project, group, library, redraw),
-      ];
-
-    root.replaceChildren(
-      el('p', {
-        class: 'vn-lead',
-        text: 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
+    if (group == null) {
+      root.replaceChildren(
+        subheading('Groepen', 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
-          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.',
-      }),
-      bar,
-      ...body.filter(Boolean),
-    );
+          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.'),
+        project.groups?.length ? rowList(project.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })))
+          : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' }),
+        el('div', { class: 'vf-rowbar' }, [button('Groep toevoegen', () => {
+          const g = createGroup({ id: freshId('g', project.groups), name: `Groep ${(project.groups?.length ?? 0) + 1}` });
+          project.groups.push(g);
+          open(g.id);
+          redraw();
+        })]),
+      );
+      return;
+    }
+
+    const level = supplyFor(project, group);
+    const parts = sections(view.part, [
+      { value: level.supply == null ? null : `${showNumber(level.supply)} / ${showNumber(level.ret)} \u00b0C`, node: fieldset('Groep', [
+        textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
+        group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat op het tabblad Schema, bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
+          emptyLabel: (() => { const m = METHODS.find((x) => x.value === project.design?.balancingMethod); return m ? `Volgt Project: ${m.label.toLowerCase()}` : '\u2014 nog niet gekozen, ook niet op Project \u2014'; })(),
+          needed: needs.has(`group:${group.id}:method`) && `group:${group.id}:method`,
+          label: 'Inregelmethode',
+          // Only worth saying when it bites. On a two-pipe system this is a
+          // fact about a system the user does not have, and a hint that is
+          // always there is read as decoration and then not read at all.
+          note: project.design?.topology === TOPOLOGY.ONE_PIPE
+            ? 'Eenpijps kan de voorinstelmethode niet gebruiken; het rapport zegt dat als het zo staat.'
+            : null,
+          onChange: () => redraw(),
+        }),
+        el('p', { class: 'vv-sub', text: 'Temperatuurniveau' }),
+        /**
+         * The explanation belongs ON the field, not in a paragraph above
+         * it. A hint sitting one element away is read once when the panel
+         * is new and never again, and this one carries the consequence —
+         * filling it in creates a ZONE, which is what the report then
+         * checks for separation and mixing. Jeroen asked for it here.
+         */
+        numberField(group, 'supplyDesign', {
+          label: 'Eigen aanvoer', unit: '°C',
+          hint: 'Leeg laten: deze groep volgt het tabblad Opwekker. Invullen: deze groep wordt een '
+            + 'eigen zone, op een eigen temperatuurniveau. Dat vraagt menging, want één opwekker levert één '
+            + 'temperatuur. Zit de groep achter een verdeler die terugmengt (tabblad Schema), dan hoef je hier niets in te vullen. '
+            + 'Vloerverwarming naast radiatoren is precies dit geval, maar het is er niet toe beperkt.',
+          onChange: () => redraw({ keepFocus: true }),
+        }),
+        numberField(group, 'returnDesign', {
+          label: 'Eigen retour', unit: '°C',
+          hint: 'Hoort bij de eigen aanvoer hierboven: samen bepalen ze de spreiding van deze zone. '
+            + 'Allebei leeg laten om de opwekker te volgen.',
+          onChange: () => redraw({ keepFocus: true }),
+        }),
+        el('p', {
+          class: 'vf-hint',
+          text: (() => {
+            const s = supplyFor(project, group);
+            const f = feeding(project).get(group.id);
+            const level = `${showNumber(s.supply)}/${showNumber(s.ret)} °C`;
+            if (f?.source === ZONE_SOURCE.NOT_MIXED) return `Vraagt ${level}, maar er komt ${showNumber(f.arrives)} °C aan: niets in het schema mengt terug.`;
+            if (f?.source === ZONE_SOURCE.TOO_COLD) return `Vraagt ${level}, maar ${f.from} mengt terug naar ${showNumber(f.arrives)} °C.`;
+            if (f?.source === ZONE_SOURCE.MIXED) return `Gemengd door ${f.from}: ${level}.`;
+            return s.inherited ? `Volgt de opwekker: ${level}.` : `Eigen temperatuur: ${level}, rechtstreeks van de opwekker.`;
+          })(),
+        }),
+        groupPipeComplete(group, project)
+          ? el('p', { class: 'vf-hint', text: (() => {
+            const loss = solveProject(project).groups.find((g) => g.id === group.id)?.circuitLoss ?? null;
+            return loss == null ? 'Circuitverlies: volgt uit het tabblad Schema, zodra daar alles tot de pomp is ingevuld.'
+              : `Circuitverlies: ${showNumber(Number(toKPa(loss).toFixed(1)))} kPa, uit de leidingen op het tabblad Schema.`;
+          })() })
+          : numberField(circuitProxy(group), 'kPa', {
+            label: 'Circuitverlies', unit: 'kPa',
+            hint: 'Het drukverlies van leiding en appendages tot de pomp, zonder het ventiel. Vul je de leidingen in op het tabblad Schema, dan volgt het vanzelf.',
+            onChange: () => redraw({ keepFocus: true }),
+          }),
+        needs.has(`group:${group.id}:rooms`) ? neededBox(`group:${group.id}:rooms`, 'Bedient welke ruimten') : el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
+        roomPicker(project, group, redraw),
+      ]) },
+      ...emitterPanel(project, group, redraw).map((node) => ({ node, value: group.floorHeating != null && node.querySelector?.('legend')?.textContent !== 'Afgifte' ? null : kindOfGroup({ emitter: group.emitter }) })),
+      { node: valvePanel(project, group, library, redraw), value: group.valve ? `${group.valve.definition.brand} ${group.valve.definition.model}` : 'geen' },
+    ], { to: group.name ?? group.id });
+
+    root.replaceChildren(screen([
+      el('div', { class: 'vn-home-head' }, [el('h2', { text: group.name ?? group.id }), button('Verwijderen', () => {
+        project.groups.splice(project.groups.indexOf(group), 1);
+        open(null);
+        redraw();
+      })]),
+      parts.node,
+    ], { to: 'Groepen', onBack: () => go(null) }));
   }
 
   draw();
-  return { redraw, show: (id = selected) => { selected = id; draw(); }, get selected() { return selected; } };
+  return { redraw, show: (id = view.group) => { open(id); draw(); }, get selected() { return view.group; } };
 }

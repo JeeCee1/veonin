@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.179.1
+ * Veonin — js/data-view.js — v0.182.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -25,7 +25,8 @@
 
 import { BRIDGES, REHEAT } from './assumed-design.js';
 import { roomTypeNl } from './text-nl.js';
-import { el } from './form.js';
+import { el, subheading } from './form.js';
+import { sections } from './sections.js';
 import { GENERIC_CONDITION, GENERIC_SPREAD, genericTable } from './radiator-table.js';
 import { BRIDGE_VALUES, BRIDGE_CASE } from './thermal-bridges.js';
 import { SURFACE_MAX_C, COVERING_R, NL_FLOOR_LOSS } from './floor-heating.js';
@@ -367,17 +368,18 @@ export function glossarySection() {
   ]);
 }
 
+/** Which part is open, as long as the app is. */
+const OPEN = {};
+
 /** Mounts the tab. */
 export function mountDataView(root) {
   if (!root) throw new Error('mountDataView: geen doelelement');
   root.replaceChildren(
-    el('p', {
-      class: 'vn-lead',
-      text: 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt. '
-        + 'Niets hiervan is geheim: als je een getal niet vertrouwt, hoor je te kunnen zien waar het vandaan komt.',
-    }),
-    glossarySection(),
-    ...dataSections(),
+    subheading('Waarmee Veonin rekent', 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt. '
+      + 'Niets hiervan is geheim: als je een getal niet vertrouwt, hoor je te kunnen zien waar het vandaan komt.'),
+    sections(OPEN, [glossarySection(), ...dataSections()].map((node) => ({
+      node, title: node.querySelector('.vd-title').textContent, value: node.querySelector('.vd-standing')?.textContent.split(' \u2014 ')[0].toLowerCase() ?? null,
+    }))).node,
   );
   return root;
 }

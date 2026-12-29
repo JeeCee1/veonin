@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.181.0
+/* Veonin — js/app.js — v0.182.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -27,6 +27,8 @@ import { mountSync } from './sync-view.js';
 import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
 import { icon } from './icons.js';
+import { closeScreens, sections } from './sections.js';
+import { showNumber } from './form.js';
 import { groupFindings } from './finding-groups.js';
 import { openRemarks, openTargets } from './blocking-fields.js';
 import { leadNode, leadTo } from './lead-to-field.js';
@@ -350,6 +352,11 @@ const GROUPS = [
   { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens'] },
 ];
 
+/** Which part of a tab is open, as long as the app is. */
+const PAGES = {};
+const pageOf = (tab) => (PAGES[tab] ??= {});
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 function tabs() {
   return [
     { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed, onName: ownName }) },
@@ -361,19 +368,28 @@ function tabs() {
     },
     { id: 'schema', label: 'Schema', render: (panel) => {
       const [scheme, loops, balance] = [1, 2, 3].map(() => document.createElement('div'));
-      panel.replaceChildren(scheme, loops, balance);
+      const page = sections(pageOf('schema'), [
+        { node: scheme, title: 'Leidingschema', value: () => count((project.groups ?? []).length, 'groep', 'groepen') },
+        { node: loops, title: 'Vloerkringen op de plattegrond', value: () => { const n = (project.groups ?? []).filter((g) => g.floorHeating != null).length; return n ? count(n, 'kring', 'kringen') : null; } },
+        { node: balance, title: 'Vloerkringen inregelen', shown: () => balance.childNodes.length > 0 },
+      ]);
+      panel.replaceChildren(page.node);
       let setting = null;
-      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); } }); };
+      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); page.look(); } }); };
       let circuits = null;
       drawScheme();
-      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); } });
-      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); } });
-      learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); changed(); } });
+      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); page.look(); } });
+      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); page.look(); } });
+      page.look();
+      learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); page.look(); changed(); } });
     } },
     { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed, onGo: toField }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];
-      panel.replaceChildren(design, usage);
+      panel.replaceChildren(sections(pageOf('ontwerp'), [
+        { node: design, title: 'Aanvoer en spreiding uitproberen', value: project.design?.supplyDesign == null ? null : `nu ${showNumber(project.design.supplyDesign)} °C` },
+        { node: usage, title: 'Klopt het met je verbruik?', value: project.usage?.amount == null ? 'niet ingevuld' : 'ingevuld' },
+      ]).node);
       // Moving a slider changes a trial; only adopting it changes the project.
       mountDesignView(project, design, { onChange: (_, which) => { if (which === project) changed(); } });
       mountUsageView(project, usage, { onChange: changed });
@@ -391,7 +407,11 @@ function tabs() {
       label: 'Importeren',
       render: (panel) => {
         const [plan, sheet, printout] = [1, 2, 3].map(() => document.createElement('div'));
-        panel.replaceChildren(plan, sheet, printout);
+        panel.replaceChildren(sections(pageOf('importeren'), [
+          { node: plan, title: 'Plattegrond', value: 'PDF of foto' },
+          { node: sheet, title: 'Datablad', value: 'warmtepomp, ventiel, verdeler, fitting' },
+          { node: printout, title: 'DanBasic-project', value: 'PDF-afdruk' },
+        ]).node);
         // Another valve may be what an opened project was missing.
         mountDatasheetView(sheet, {
           onPump: (chart) => { project.generator = { ...project.generator, kind: 'heat-pump', chart }; changed(); shell.refresh('opwekker'); },
@@ -437,7 +457,7 @@ function start() {
   }
 
   const root = document.getElementById('tabs');
-  if (root) shell = mountTabs(tabs(), root, { groups: GROUPS, onSelect: (id) => {
+  if (root) shell = mountTabs(tabs(), root, { groups: GROUPS, onAgain: (id) => closeScreens(shell.panel(id)), onSelect: (id) => {
     if (id === 'importeren') planImport?.redraw();
     // What another tab changed shows here too: what is followed, what is still needed.
     if (id === 'ruimten') forms.ruimten?.show();

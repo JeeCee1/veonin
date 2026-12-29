@@ -146,7 +146,9 @@ console.log('\nthe real forms go through it — the part no unit test could see'
   ]) {
     const panel = document.createElement('div');
     document.body.appendChild(panel);
-    mount(fresh(), panel, { onChange: () => {} });
+    const form = mount(fresh(), panel, { onChange: () => {} });
+    if (name === 'Ruimten') form.show({ room: 'r1', group: 'general' });
+    if (name === 'Groepen') form.show('g1');
     const box = panel.querySelector('input[type="number"], input[type="text"]');
     if (!box) { check(`${name}: has an input to type in`, false, 'none rendered'); continue; }
     box.focus();

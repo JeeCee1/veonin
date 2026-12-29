@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.178.0
+/* Veonin — js/plan-import-view.js — v0.182.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -27,7 +27,7 @@
 import { sameValue } from './merge.js';
 import { freshId } from './ids.js';
 import { polygonOf } from './plan-shape.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip, about, card, gather } from './form.js';
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
 import { planInMetres, recognisePlan, scaleFrom, passagesInMetres } from './plan-recognise.js';
@@ -631,19 +631,21 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
       const windows = plan.openings.filter((o) => o.kind === 'window').length;
       const doors = plan.openings.length - windows;
       const others = storeys.filter((s) => s.id !== state.storey && roomsOn(project, s).some((r) => planRoomOf(r) != null));
+      const checking = el('p', { class: 'vv-sub', text: 'Nakijken' });
       result.replaceChildren(...[
+        checking,
         nameField,
         el('div', { class: 'vf-rowbar' }, [button('Reset', () => { resetPlan(work, fresh()); again(); }), button('Sluiten', close)]),
-        el('p', { class: 'vf-hint', text: 'Alles wat je aanpast wordt bewaard. Reset maakt je aanpassingen ongedaan en houdt de plattegrond.' }),
+        about('Alles wat je aanpast wordt bewaard. Reset maakt je aanpassingen ongedaan en houdt de plattegrond.'),
         work.noPicture ? el('p', { class: 'vf-hint vf-warn', text: 'Het plaatje zelf is niet bewaard op dit apparaat. De ruimten en lijnen zijn er nog wel.' }) : null,
-        work.done ? el('p', { class: 'vf-hint', text: 'Deze plattegrond is overgenomen. Pas je hier iets aan, neem hem dan opnieuw over: de ruimten krijgen de nieuwe plaats en maat, en er komt niets dubbel bij. Heb je bij Ruimten zelf maten veranderd, dan staat dat onderaan, voordat je overneemt.' }) : null,
+        work.done ? about('Deze plattegrond is overgenomen. Pas je hier iets aan, neem hem dan opnieuw over: de ruimten krijgen de nieuwe plaats en maat, en er komt niets dubbel bij. Heb je bij Ruimten zelf maten veranderd, dan staat dat onderaan, voordat je overneemt.') : null,
         el('p', { class: 'vf-hint', text: `${plan.rooms.length} ruimten, ${windows} ramen (blauw) en ${doors} buitendeuren (oranje) herkend.` }),
         dragLines(overlay(canvas, plan, now.map((x) => x.to)), { x: 0, y: 0, width: canvas.width, height: canvas.height }, work.base.rooms, lines, {
           text: (line, at) => { const m = metresOf(line, at); return m == null ? '' : `${showNumber(m)} m`; },
           moved: (id, at) => { cutBy(id).at = at; again(); },
         }),
         lines.length ? el('p', { class: 'vv-sub', text: 'Splitslijnen' }) : null,
-        lines.length ? el('p', { class: 'vf-hint', text: 'Een open ruimte is hier verdeeld in twee. Sleep de lijn op de tekening, hij klikt vast op muurhoeken, of vul de afstand in. Zelf een ruimte verdelen kan met Splitsen in de tabel.' }) : null,
+        lines.length ? about('Een open ruimte is hier verdeeld in twee. Sleep de lijn op de tekening, hij klikt vast op muurhoeken, of vul de afstand in. Zelf een ruimte verdelen kan met Splitsen in de tabel.') : null,
         ...lineFields(),
         el('p', { class: 'vv-sub', text: work.read?.scale ? 'Hoe groot is het' : 'Eén maat die je kent' }),
         el('p', { class: 'vf-hint', text: work.read?.scale
@@ -660,28 +662,28 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         differs,
         selectField(state, 'storey', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: 'new', label: 'Nieuwe verdieping' }], { label: 'Op welke verdieping', onChange: draw }),
         el('p', { class: 'vv-sub', text: 'Welke ruimte is het' }),
-        el('p', { class: 'vf-hint', text: 'Kies per nummer de ruimte uit je project. Grijs is een voorstel, op naam of vloeroppervlak. Een bestaande ruimte houdt haar naam, temperatuur en alles wat je hebt ingevuld; alleen plaats, maat en vloeroppervlak volgen de tekening. Kies bij twee nummers dezelfde ruimte als ze samen één ruimte zijn, zoals een hal met trap.' }),
+        about('Kies per nummer de ruimte uit je project. Grijs is een voorstel, op naam of vloeroppervlak. Een bestaande ruimte houdt haar naam, temperatuur en alles wat je hebt ingevuld; alleen plaats, maat en vloeroppervlak volgen de tekening. Kies bij twee nummers dezelfde ruimte als ze samen één ruimte zijn, zoals een hal met trap.'),
         el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Nr', 'Wordt', 'Maat'].map((text) => el('th', { text })))]),
           el('tbody', {}, rows),
         ]),
         tally,
-        el('p', { class: 'vf-hint', text: 'Controleer een tweede maat die je kent. Klopt die niet, dan is de foto scheef of is er een muur gemist.' }),
+        about('Controleer een tweede maat die je kent. Klopt die niet, dan is de foto scheef of is er een muur gemist.'),
         windows ? numberField(state, 'windowHeight', { label: 'Hoogte van de ramen', unit: 'm', onChange: save, hint: 'Leeg: ramen niet overnemen. Een ruimte die al ramen heeft houdt die.' }) : null,
         doors ? numberField(state, 'doorHeight', { label: 'Hoogte van de buitendeuren', unit: 'm', onChange: save, hint: 'Leeg: deuren niet overnemen.' }) : null,
-        others.length ? el('p', { class: 'vf-hint', text: 'Ligt de hoek linksvoor van deze tekening niet recht boven of onder die van de andere verdiepingen? Geef dan op hoeveel hij verschoven is.' }) : null,
+        others.length ? about('Ligt de hoek linksvoor van deze tekening niet recht boven of onder die van de andere verdiepingen? Geef dan op hoeveel hij verschoven is.') : null,
         others.length ? numberField(state, 'right', { label: 'Verschoven naar rechts', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         loses,
         add,
       ].filter(Boolean));
+      gather(result, checking, 'Nakijken');
     };
     draw();
   }
 
-  root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
-    el('h2', { text: 'Plattegrond inlezen' }),
-    el('p', { class: 'vf-hint', text: 'Kies een foto, plaatje of PDF van één verdieping. Veonin herkent de ruimten, ramen en buitendeuren zelf, laat ze zien, en je koppelt ze aan de ruimten in je project. Lees er zoveel in als je wilt, voor elke verdieping een; ze blijven bij dit project bewaard en je kunt ze later weer openen. Het beste werkt een tekening met dikke, donkere muren, recht van boven.' }),
+  root.replaceChildren(card('Plattegrond inlezen', [
+    about('Kies een foto, plaatje of PDF van één verdieping. Veonin herkent de ruimten, ramen en buitendeuren zelf, laat ze zien, en je koppelt ze aan de ruimten in je project. Lees er zoveel in als je wilt, voor elke verdieping een; ze blijven bij dit project bewaard en je kunt ze later weer openen. Het beste werkt een tekening met dikke, donkere muren, recht van boven.'),
     el('label', { class: 'vf-field' }, [el('span', { text: 'Plattegrond toevoegen (PDF, SVG, plaatje of foto)' }), file]),
     shelf,
     result,

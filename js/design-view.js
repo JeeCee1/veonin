@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.181.0
+/* Veonin — js/design-view.js — v0.182.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -20,7 +20,7 @@
  */
 
 import { t } from './text-nl.js';
-import { button, explain, withTip } from './form.js';
+import { button, explain, subheading, withTip } from './form.js';
 import { supplyStudy, withChanges, designSpread } from './design-study.js';
 
 function num(v, decimals = 0) {
@@ -224,10 +224,10 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
 
   const controls = el('div', { class: 'vd-controls' }, [supplyField, spreadField, returnNote]);
   root.replaceChildren(
-    el('p', { class: 'vn-lead', text: 'Verander het ontwerp en zie wat het kost. Dit is geen rapport: hier wordt nog besloten.' }),
+    subheading('Uitproberen', 'Verander het ontwerp en zie wat het kost. Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Pas als je overneemt, verandert wat het rapport gebruikt.'),
     el('p', { class: 'vn-hint', text: projectSupply == null
-      ? 'Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Op het tabblad Opwekker staat nog geen ontwerpaanvoer.'
-      : `Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Het project staat op ${num(projectSupply, 1)} / ${num(projectReturn, 1)} °C \u2014 dat is wat het rapport gebruikt. Pas als je hieronder overneemt, verandert dat.` }),
+      ? 'Op het tabblad Opwekker staat nog geen ontwerpaanvoer.'
+      : `Het project staat op ${num(projectSupply, 1)} / ${num(projectReturn, 1)} °C.` }),
     controls,
     el('div', { class: 'vd-adopt' }, [adopt, adoptNote]),
     output,

@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.165.0
+/* Veonin — js/results-view.js — v0.166.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -186,8 +186,8 @@ export function airLines(room) {
     else if (v.flow === 0) out.push(`Luchtverlies ${num(room.ventilation)} W: ${inf}. Voor deze ruimte geldt geen ventilatie-eis.`);
     else if (v.infWatts > v.ventWatts) out.push(`Luchtverlies ${num(room.ventilation)} W: de ${inf}. Die is groter dan de ${vent}, en bij natuurlijke toevoer telt alleen de grootste.`);
     else out.push(`Luchtverlies ${num(room.ventilation)} W: ${vent}. De ${inf} zit daar bij natuurlijke toevoer al in.`);
-    out.push(`Infiltratie verdeeld naar buitenoppervlak (hiermee is gerekend): ${num(v.infiltration, 1)} dm³/s, ${num(v.infWatts)} W. `
-      + `Naar vloeroppervlak, zoals ISSO 51 het doet: ${num(v.infiltrationByFloor, 1)} dm³/s, ${num(v.infWattsByFloor)} W.`);
+    out.push(`Infiltratie verdeeld naar vloeroppervlak, zoals ISSO 51 (hiermee is gerekend): ${num(v.infiltration, 1)} dm³/s, ${num(v.infWatts)} W. `
+      + `Naar buitenoppervlak zou het ${num(v.infiltrationByShell, 1)} dm³/s zijn, ${num(v.infWattsByShell)} W.`);
     return out;
   }
   const parts = [`buitenlucht ${num(v.outdoorAir, 1)} m³/h: ${num(v.outdoorWatts)} W`];

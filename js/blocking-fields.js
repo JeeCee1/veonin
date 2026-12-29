@@ -1,4 +1,4 @@
-/* Veonin — js/blocking-fields.js — v0.161.0
+/* Veonin — js/blocking-fields.js — v0.166.0
  * Which box a remark is waiting for.
  *
  * A remark is read in the report and answered somewhere else. Every place is a
@@ -59,6 +59,19 @@ export function openTargets(project) {
   for (const g of project.groups ?? []) {
     if (valveOpen(project, g)) out.push(at('group', g.id, 'valve'));
     out.push(...groupGaps(project, g), ...gapsAbove(project, g));
+  }
+  return out;
+}
+
+/** Everything still open as remarks, one list for the summary and the sections. */
+export function openRemarks(project) {
+  const out = [...missingInputs(project)];
+  if (project.design?.reheatFactor == null && (project.rooms ?? []).length) out.push({ code: 'need.reheatFactor', params: {} });
+  if (waterGaps(project).length) out.push({ code: 'need.waterTemps', params: {} });
+  for (const g of project.groups ?? []) {
+    const params = { group: g.name ?? g.id };
+    if (valveOpen(project, g)) out.push({ code: 'bal.valveUnset', params });
+    if (groupGaps(project, g).length || gapsAbove(project, g).length) out.push({ code: 'need.pipe', params });
   }
   return out;
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.165.0
+/* Veonin — js/project-form.js — v0.166.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -21,7 +21,7 @@ import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, GROUND_ANNUAL_VARI
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
-import { openFields } from './blocking-fields.js';
+import { openFields, openRemarks } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
@@ -368,18 +368,18 @@ function importNotesPanel(project, redraw) {
       class: `vf-hint${n.severity === SEVERITY.NOT_PERMITTED || n.severity === SEVERITY.NOT_RECOMMENDED ? ' vf-warn' : ''}`,
       text: t(n.code, n.params ?? {}),
     }),
-    // A self-closing note needs no button: pressing Gelezen on something
-    // that is about to answer itself invites ticking off a real gap.
-    noteClosesItself(n.code) ? null : button('Gelezen', () => { n.dismissed = true; redraw(); }),
+    // Also on one that closes itself: the gap it speaks of stays in the list
+    // of what is needed, so ticking the note off hides nothing.
+    button('Gelezen', () => { n.dismissed = true; redraw(); }),
   ].filter((x) => x != null)));
 
   if (!open.length) {
     rows.push(el('p', { class: 'vf-hint', text: 'Geen openstaande importnotities meer.' }));
   }
-  if (selfClosing) {
+  if (open.length && selfClosing) {
     rows.push(el('p', {
       class: 'vf-hint',
-      text: `${selfClosing} van deze notities verdwijnen vanzelf zodra je het ontbrekende invult; de rest gaat over de import zelf en blijft staan tot je ze wegklikt.`,
+      text: 'Een notitie over iets dat ontbreekt verdwijnt ook vanzelf als je het invult. Weggeklikt blijft het bij Nog nodig staan, zolang het nodig is.',
     }));
   }
   // Only notes actually ticked off can be brought back; one that closed
@@ -478,9 +478,9 @@ const OPEN = new WeakMap();
 const LISTED = new WeakMap();
 
 function missingPanel(project) {
-  const missing = missingInputs(project);
+  const missing = openRemarks(project);
   if (!missing.length) {
-    return el('p', { class: 'vv-verdict is-ok', text: 'Alle projectgegevens zijn ingevuld' });
+    return el('p', { class: 'vv-verdict is-ok', text: 'Alles wat nodig is, is ingevuld' });
   }
   const groups = groupFindings(missing);
   const list = el('details', { class: 'vf-missing vf-fold' }, [

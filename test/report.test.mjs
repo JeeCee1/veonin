@@ -217,7 +217,7 @@ console.log('\na complete project produces a complete report');
     r.heatLoad.worstProvenance === PROVENANCE.GENERIC);
   const said = r.findings[SEVERITY.INFORMATIONAL].map((f) => f.code);
   check('the report says the infiltration is divided differently from the norm',
-    said.includes('vent.nlInfiltrationByEnvelope'));
+    said.includes('vent.nlInfiltrationByFloor'));
   check('...and where the Dutch figures come from', said.includes('vent.nlSecondHand'));
   check('...and nothing German', !said.includes('vent.deSecondHand'));
 

@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.165.0
+/* Veonin — js/ventilation.js — v0.166.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -536,9 +536,10 @@ function resolveNL(project, outdoor, refuse) {
       sourceTemp = got.temp; sourceRoom = got.from;
     }
 
-    const share = outer[i] / outerTotal;
-    const qInf = infiltration * share;
-    const qInfByFloor = infiltration * (room.area / floorArea);
+    // ISSO 51 divides over the floor. Over the outside surface is shown beside
+    // it: a corner room then gets more and a room inside nothing.
+    const qInf = infiltration * (room.area / floorArea);
+    const qInfByShell = infiltration * (outerTotal > 0 ? outer[i] / outerTotal : 0);
     // Negative when the air comes in warmer than the room. For the room ISSO 51
     // reads that as nought; for the house it counts, because the heat was paid
     // for where that air was warmed. See simultaneousNL in heatload.js.
@@ -560,14 +561,14 @@ function resolveNL(project, outdoor, refuse) {
         country: COUNTRY.NL, summed, flow: required.flow, flowBasis: required.basis,
         source, sourceRoom, sourceTemp, ventWatts, infWatts,
         warmed: source === AIR_SOURCE.OUTSIDE && sourceTemp !== outdoor,
-        infiltration: qInf, infiltrationByFloor: qInfByFloor,
-        infWattsByFloor: AIR_HEAT_CAPACITY_DM3S * qInfByFloor * (room.indoorTemp - outdoor),
+        infiltration: qInf, infiltrationByShell: qInfByShell,
+        infWattsByShell: AIR_HEAT_CAPACITY_DM3S * qInfByShell * (room.indoorTemp - outdoor),
       },
       findings: [],
       basisPairs: [
         ['luchtdebiet', own != null ? PROVENANCE.MANUAL : PROVENANCE.GENERIC],
         ['luchtdichtheid', tightness.source === 'measured' ? PROVENANCE.MANUAL : PROVENANCE.GENERIC],
-        ['buitenoppervlak', PROVENANCE.COMPUTED],
+        ['vloeroppervlak', PROVENANCE.MANUAL],
       ],
       notes: [],
     };
@@ -575,7 +576,7 @@ function resolveNL(project, outdoor, refuse) {
 
   const notes = [
     info(NL_AIR.source.noteCode),
-    info('vent.nlInfiltrationByEnvelope', { total: Number(infiltration.toFixed(1)) }),
+    info('vent.nlInfiltrationByFloor', { total: Number(infiltration.toFixed(1)) }),
     info('vent.nlFactor046', { factor: NL_AIR.infiltrationFactor }),
   ];
   if (tightness.source === 'derived') {

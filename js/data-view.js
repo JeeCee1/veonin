@@ -314,7 +314,7 @@ export function dataSections() {
       ['DE: idem, normale afscherming', DE_AIR.windFactor.moderate.map(n).join(' / ')],
       ['DE: idem, geen afscherming', DE_AIR.windFactor.none.map(n).join(' / ')],
     ],
-    limit: 'In Nederland wordt het huistotaal naar buitenoppervlak verdeeld in plaats van naar vloeroppervlak, zoals ISSO 51 doet. De resultaten tonen beide.',
+    limit: 'In Nederland wordt het huistotaal naar vloeroppervlak verdeeld, zoals ISSO 51 doet. De resultaten tonen ook de verdeling naar buitenoppervlak.',
   }));
 
   out.push(section({

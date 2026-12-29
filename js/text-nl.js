@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.165.0
+// Veonin — js/text-nl.js — v0.166.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -601,6 +601,8 @@ const T = {
     `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
+  'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
+  'need.pipe': (p) => `leiding naar ${p.group}: buissoort, maat of lengte`,
   'need.reheatFactor': () =>
     'opwarmtoeslag f_RH (W/m\u00b2, hangt af van de nachtverlaging en de massa van het gebouw)',
 
@@ -1109,7 +1111,7 @@ const T = {
 
   // ventilation: how it was worked out
   'vent.nlSecondHand': () => 'ventilatie NL: toevoertemperaturen en systeem E komen uit het ISSO-erratum van 1 september 2023; de factoren voor systeem, woningtype en ligging komen uit tweede hand, en het debiet per ruimte uit het Bouwbesluit',
-  'vent.nlInfiltrationByEnvelope': (p) => `infiltratie: ${nf(p.total)} dm\u00b3/s voor de hele woning volgens de norm, maar per ruimte verdeeld naar buitenoppervlak. ISSO 51 verdeelt naar vloeroppervlak, waardoor ook een inpandige ruimte infiltratie krijgt. Per ruimte staan beide uitkomsten vermeld`,
+  'vent.nlInfiltrationByFloor': (p) => `infiltratie: ${nf(p.total)} dm\u00b3/s voor de hele woning, verdeeld naar vloeroppervlak zoals ISSO 51 het doet. Daardoor krijgt ook een inpandige ruimte een deel. Per ruimte staat erbij wat een verdeling naar buitenoppervlak zou geven`,
   'vent.nlFactor046': (p) => `omrekening van luchtdichtheid naar infiltratie met factor ${nf(p.factor)}: bevestigd door publicaties en rapporten, niet in de norm zelf gelezen`,
   'vent.nlTightnessDerived': (p) => `luchtdichtheid ${nf(p.value)} dm\u00b3/s per m\u00b2 bij 10 Pa, afgeleid uit bouwjaar ${p.year}, woningtype en ligging en dus niet gemeten. De formule voor het bouwjaar komt uit ISSO 53`,
   'vent.nlFrostUnknown': (p) => `de vorstbeveiliging van de WTW is niet ingevuld; gerekend als onbalans, met toevoerlucht van ${nf(p.temp)} \u00b0C op de ontwerpdag`,

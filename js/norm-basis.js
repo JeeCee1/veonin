@@ -1,4 +1,4 @@
-/* Veonin — js/norm-basis.js — v0.165.0
+/* Veonin — js/norm-basis.js — v0.166.0
  * Which norm each step of the calculation rests on, per country.
  *
  * One norm per country is the goal. This list says how far that is, and it is
@@ -21,7 +21,7 @@ export const NORM_STEPS = Object.freeze({
     step('Luchtdebiet per ruimte', 'Bouwbesluit; tabel 2.9 van ISSO 51 ontbreekt', STATE.OTHER),
     step('Temperatuur na de WTW', 'ISSO 51:2023, erratum, tabel 2.14', STATE.READ),
     step('Infiltratie van het huis', 'ISSO 51:2023, factoren via publicaties', STATE.SECOND),
-    step('Infiltratie per ruimte', 'Naar buitenoppervlak; ISSO 51 deelt naar vloeroppervlak', STATE.OTHER),
+    step('Infiltratie per ruimte', 'ISSO 51:2023, naar vloeroppervlak', STATE.SECOND),
     step('Luchtdichtheid naar bouwjaar', 'Kromme van ISSO 53; alleen de grenzen zijn van ISSO 51', STATE.OTHER),
     step('Verliezen die niet samenvallen', 'ISSO 51:2023, formule 3.11', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'ISSO 51:2023, tabel 2.17', STATE.SECOND),

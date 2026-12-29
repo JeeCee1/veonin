@@ -120,21 +120,23 @@ console.log('\nNL: an internal bathroom');
 {
   const p = house('NL', { ...nlBase, ventilationConcept: SYSTEM.EXHAUST }, nlRooms(), 2000);
   const bad = at(resolve(p), p, 'bad');
-  check('gets no infiltration', bad.detail.infiltration === 0);
-  // ISSO divides over floor area: 27,6 × 6/60 = 2,76 dm³/s. Shown, not used.
-  check('...while the norm\'s own division would give 2,76 dm³/s', near(bad.detail.infiltrationByFloor, 2.76));
+  // ISSO divides over floor area: 27,6 × 6/60 = 2,76 dm³/s.
+  check('gets its share by floor area, 2,76 dm³/s', near(bad.detail.infiltration, 2.76));
+  check('...while it has no outside surface at all', bad.detail.infiltrationByShell === 0);
   // 1,2 × 14 × (22 − 20) = 33,6 W; from outside 1,2 × 14 × 32 = 537,6 W.
-  check('draws from the hall: 34 W', near(bad.watts, 33.6), String(bad.watts));
+  check('draws from the hall: 34 W', near(bad.detail.ventWatts, 33.6), String(bad.detail.ventWatts));
+  // 1,2 × 2,76 × 32 = 105,98: the larger of the two.
+  check('...and the infiltration is more: 106 W', near(bad.watts, 105.984) && bad.governedBy === 'infiltration');
   check('...from the hall that is actually there', bad.detail.sourceRoom === 'gang');
   p.rooms[2].ventilation.airSource = 'outside';
   check('from outside it would be 538 W', near(at(resolve(p), p, 'bad').watts, 537.6));
   p.rooms[2].ventilation.airSource = roomSource('woon');
-  check('air from an equally warm room costs nothing', at(resolve(p), p, 'bad').watts === 0);
+  check('air from an equally warm room costs nothing', at(resolve(p), p, 'bad').detail.ventWatts === 0);
   p.rooms[2].ventilation.airSource = roomSource('weg');
   check('a source that no longer exists refuses', codes(at(resolve(p), p, 'bad').findings).includes('vent.sourceRoomUnknown'));
   p.rooms[2].ventilation.airSource = null;
-  p.rooms[2].ventilation.designFlow = 25;
-  check('an entered flow replaces the requirement', near(at(resolve(p), p, 'bad').watts, 60));
+  p.rooms[2].ventilation.designFlow = 50;
+  check('an entered flow replaces the requirement', near(at(resolve(p), p, 'bad').watts, 120));
 
   // An internal bedroom, naturally supplied, has no outdoor air of its own.
   const q = house('NL', { ...nlBase, ventilationConcept: SYSTEM.EXHAUST }, nlRooms(), 2000);
@@ -347,7 +349,8 @@ console.log('\nNL: losses that do not coincide are added as squares');
    * the ventilation. Transmission 288 + 192 + 90 = 570.
    */
   check('the house compares ventilation and infiltration once', near(plain.watts, 570 + 1554.24, 1e-6), String(plain.watts));
-  check('...so the leak into the hall is not added on top', plain.watts < plain.roomsWatts && near(plain.roomsWatts - plain.watts, 165.6, 1e-6),
+  // Hall 165,6, and the bathroom 105,984 − 33,6 = 72,384.
+  check('...so the leak into the hall is not added on top', plain.watts < plain.roomsWatts && near(plain.roomsWatts - plain.watts, 237.984, 1e-6),
     String(plain.roomsWatts - plain.watts));
 
   // Neighbour: 10 m² at U 0,3 and 22 against 17 °C is 15 W.
@@ -367,7 +370,8 @@ console.log('\nair from a warmer room');
   const r = resolve(p);
   // 1,2 × 7 × (18 − 20) = −16,8 W
   check('NL: 17 W of gain in the toilet', near(at(r, p, 'wc').detail.ventWatts, -16.8));
-  check('...nought for the room', at(r, p, 'wc').watts === 0);
+  // 0,46 × 42 = 19,32 dm³/s, 2/42 of it, × 1,2 × 28 = 30,9 W.
+  check('...so only the infiltration counts for the room', near(at(r, p, 'wc').watts, 30.912));
   const load = buildingHeatLoad(p);
   check('...but counted for the house', near(load.parts.ventilation, 1.2 * 27 * 32 - 16.8, 1e-6), String(load.parts.ventilation));
   const d = house('DE', { ventilationConcept: SYSTEM.EXHAUST, facadeVents: false }, cold());

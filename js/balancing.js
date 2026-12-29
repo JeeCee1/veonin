@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.193.0
+/* Veonin — js/balancing.js — v0.194.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -260,6 +260,8 @@ export function emitterAdequate(project, group, load) {
   const level = supplyFor(project, group);
   const out = outputAt(group.emitter, { supply: level.supply, ret: level.ret, room });
   if (out.watts == null) return { adequate: null, findings: out.findings };
+  // What it falls short comes from elsewhere, and it was asked for no more than it gives.
+  if (rooms.every((r) => r.topUp === true)) return { adequate: true, output: out.watts, load, shortfall: 0, findings: [], severity: null };
   return {
     adequate: out.watts >= load,
     output: out.watts,

@@ -1,4 +1,4 @@
-/* Veonin — js/blocking-fields.js — v0.191.2
+/* Veonin — js/blocking-fields.js — v0.194.0
  * Which box a remark is waiting for.
  *
  * A remark is read in the report and answered somewhere else. Every place is a
@@ -107,6 +107,10 @@ export function targetsOf(project, finding) {
     return [].concat(same?.target ?? []);
   }
   if (['bal.nothingSolvable', 'report.curveDesignIncomplete', 'zone.groupWithoutSupply', 'zone.noZones'].includes(finding.code)) return waterGaps(project);
+  if (['bal.roomUndersized', 'floor.loadExceedsSurfaceLimit', 'share.floorCannotCoverRoom'].includes(finding.code)) {
+    const room = (project.rooms ?? []).find((r) => (r.name ?? r.id) === finding.params?.room);
+    return room ? [at('room', room.id, 'topUp')] : [];
+  }
   const name = finding.params?.group ?? null;
   const groups = name == null ? [] : (project.groups ?? []).filter((g) => (g.name ?? g.id) === name);
   if (finding.code === 'bal.valveUnset') return groups.map((g) => at('group', g.id, 'valve'));

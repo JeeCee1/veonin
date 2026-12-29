@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.193.1
+/* Veonin — js/results-view.js — v0.194.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -298,6 +298,7 @@ function roomDetail(report, room, columns) {
 
   const together = simultaneityLine(room.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
+  if (room.topUp > 0) kids.push(el('p', { class: 'vn-hint', text: `Extra verwarming, buiten de opwekker om: ${shown(num(room.topUp), 'power', 'W')}. De radiatoren en vloer geven alles wat ze bij deze watertemperatuur kunnen, ${shown(num(room.emitterWatts), 'power', 'W')}.` }));
   if (room.floorDown > 0) {
     const cold = (room.perElement ?? []).some((e) => e.heated && !(e.watts > 0));
     kids.push(el('p', { class: 'vn-hint', text: `Vloerverwarming: ${shown(num(room.emitterWatts), 'power', 'W')} naar de ruimte en ${shown(num(room.floorDown), 'power', 'W')} naar beneden`
@@ -397,8 +398,9 @@ function heatLoadSection(report) {
   const together = simultaneityLine(hl.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: `Gebouw. ${together}` }));
   for (const line of houseAirLines(hl)) kids.push(el('p', { class: 'vn-hint', text: line }));
-  if (hl.floorExtra >= 0.5) {
-    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}, met ${shown(num(hl.floorExtra), 'power', 'W')} dat de vloerverwarming naar beneden verliest.` }), 'Voor de opwekker'));
+  if (hl.floorExtra >= 0.5 || hl.topUp >= 0.5) {
+    const why = [hl.floorExtra >= 0.5 ? `plus ${shown(num(hl.floorExtra), 'power', 'W')} dat de vloerverwarming naar beneden verliest` : null, hl.topUp >= 0.5 ? `min ${shown(num(hl.topUp), 'power', 'W')} van extra verwarming` : null].filter(Boolean).join(' en ');
+    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}. Dat is het warmteverlies ${why}.` }), 'Voor de opwekker'));
   }
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));

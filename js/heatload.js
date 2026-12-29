@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.189.0
+/* Veonin — js/heatload.js — v0.194.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,8 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
-import { elementLacks, missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn } from './project.js';
+import { elementLacks, missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn, floorWatts, supplyFor } from './project.js';
+import { outputAt } from './emitter.js';
 import { groundedEnvelope, kindOf } from './derived-geometry.js';
 import { layersFor, shiftOf } from './air-layers.js';
 import { downwardHeat, nlFloorLossFraction } from './floor-heating.js';
@@ -347,6 +348,36 @@ function heatedFloors(project, country, room) {
 }
 
 /**
+ * What the emitters of a room give at the design water temperatures, W. Null
+ * while that is unknown. A group over more rooms gives each its part by area.
+ */
+function emittersGive(project, room) {
+  const groups = (project.groups ?? []).filter((g) => (g.rooms ?? []).includes(room.id));
+  const floors = groups.filter((g) => g.floorHeating != null);
+  const under = floors.map((g) => loopAreaIn(g, room.id));
+  const known = under.every((a) => a > 0);
+  let all = 0;
+  for (const g of groups) {
+    let watts = null;
+    if (g.floorHeating != null) {
+      const per = floorWatts(project, g, room);
+      const area = known ? under[floors.indexOf(g)] : room.area / floors.length;
+      watts = per == null || !(area > 0) ? null : per * area;
+    } else {
+      const { supply, ret } = supplyFor(project, g);
+      const rooms = g.rooms.map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean);
+      const total = rooms.reduce((s, r) => s + (r.area ?? 0), 0);
+      const part = rooms.length < 2 ? 1 : total > 0 ? (room.area ?? 0) / total : 1 / rooms.length;
+      watts = outputAt(g.emitter, { supply, ret, room: room.indoorTemp }).watts;
+      if (watts != null) watts *= part;
+    }
+    if (watts == null) return null;
+    all += watts;
+  }
+  return all;
+}
+
+/**
  * What each room's heated floor sends down, and what its emitters must give.
  *
  *   NL  ISSO 51: the floor's transmission is out of the room already. The
@@ -362,6 +393,19 @@ function floorLosses(project, country, resolved, rooms) {
     const own = r.load.transmission.perElement.filter((e) => e.heated).reduce((s, e) => s + e.watts * e.heated, 0);
     return [resolved[i].id, country === 'NL' ? r.load.watts : Math.max(0, r.load.watts - own)];
   }));
+  // A heater outside the system fills up what they fall short, so that is not asked of them.
+  let topUp = 0;
+  rooms.forEach((r, i) => {
+    if (resolved[i].topUp !== true) return;
+    const gives = emittersGive(project, resolved[i]);
+    const short = gives == null ? 0 : Math.max(0, loads.get(resolved[i].id) - gives);
+    if (gives == null) findings.push({ code: 'heat.topUpUnknown', severity: SEVERITY.INFORMATIONAL, params: { room: r.room } });
+    if (short < 1) return;
+    r.load.topUp = short;
+    topUp += short;
+    loads.set(resolved[i].id, gives);
+    findings.push({ code: 'heat.topUp', severity: SEVERITY.INFORMATIONAL, params: { room: r.room, watts: Math.round(short) } });
+  });
   const { shares } = roomShares(project, loads);
   rooms.forEach((r, i) => {
     const room = resolved[i];
@@ -379,7 +423,7 @@ function floorLosses(project, country, resolved, rooms) {
       if (heated.some((e) => e.adjacency === 'ground' && e.enteredU == null)) {
         findings.push({ code: 'heat.floorRcWithSoil', severity: SEVERITY.NOT_RECOMMENDED, params: { room: r.room } });
       }
-      r.load.floorDown = nlFloorLossFraction(rc) * r.load.watts;
+      r.load.floorDown = nlFloorLossFraction(rc) * (r.load.watts - (r.load.topUp ?? 0));
       r.load.floorFraction = nlFloorLossFraction(rc);
       extra += r.load.floorDown;
       return;
@@ -392,7 +436,7 @@ function floorLosses(project, country, resolved, rooms) {
     extra += r.load.floorDown - ownW;
   });
   if (extra > 0) findings.push({ code: country === 'NL' ? 'heat.floorLossNl' : 'heat.floorLossDe', severity: SEVERITY.INFORMATIONAL, params: { watts: Math.round(extra) } });
-  return { extra, findings };
+  return { extra, topUp, findings };
 }
 
 export function buildingHeatLoad(project) {
@@ -492,7 +536,9 @@ export function buildingHeatLoad(project) {
     watts,
     /** What heated floors lose downwards on top of that; the source pays it. */
     floorExtra: floors.extra,
-    generatorWatts: watts + floors.extra,
+    /** What heaters outside the system give; the source is spared it. */
+    topUp: floors.topUp,
+    generatorWatts: Math.max(0, watts + floors.extra - floors.topUp),
     simultaneity: nl,
     roomsWatts: rooms.reduce((s, r) => s + r.load.watts, 0),
     /** The building total by post; the air one is not the sum of the rooms. */

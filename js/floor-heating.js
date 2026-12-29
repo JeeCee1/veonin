@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.193.1
+/* Veonin — js/floor-heating.js — v0.194.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -381,4 +381,10 @@ export function downwardHeat({ upW, ownW, u, coveringR = null }) {
   const ro = ABOVE_PIPE_R + (coveringR ?? COVERING_R_MAX);
   const ru = Math.max(0.05, 1 / u - ro);
   return (upW + ownW) * (1 + ro / ru) - upW;
+}
+
+/** What a floor gives per m² with this water: what its build-up passes on, and never more than its surface may. Null when unknown. */
+export function floorGives(floor) {
+  const got = canCarryRoom({ ...floor, loadW: 1e-3, areaM2: 1 });
+  return got.actual == null || got.ceiling == null ? null : Math.min(got.ceiling, got.actual);
 }

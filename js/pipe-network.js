@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.191.2
+/* Veonin — js/pipe-network.js — v0.194.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -281,7 +281,7 @@ export function solveNetwork(project, flows, returns = new Map()) {
 
   // Who serves which room, where that does not add up.
   const served = new Set((project.groups ?? []).flatMap((g) => g.rooms ?? []));
-  const cold = (project.rooms ?? []).filter((r) => !served.has(r.id));
+  const cold = (project.rooms ?? []).filter((r) => !served.has(r.id) && r.topUp !== true);
   if (cold.length && (project.groups ?? []).length) {
     findings.push({ code: 'net.roomsWithoutGroup', severity: SEVERITY.NOT_RECOMMENDED, params: { rooms: cold.map((r) => r.name ?? r.id).join(', '), count: cold.length } });
   }

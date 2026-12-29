@@ -1,4 +1,4 @@
-/* Veonin — js/generator.js — v0.193.1
+/* Veonin — js/generator.js — v0.194.0
  * Fitting the heat generator to the system that was just balanced.
  *
  * Balancing and generator selection are usually done by different people at
@@ -55,7 +55,7 @@ export const MIN_RUN_HOURS = 10 / 60;
  * load is fine and at 2,5 times is not, while a boiler sized for hot water
  * reheat is routinely several times the heating load by design.
  */
-export function capacityCheck({ kind, ratedW, buildingLoadW, dhwAllowanceW = 0, floorW = 0 }) {
+export function capacityCheck({ kind, ratedW, buildingLoadW, dhwAllowanceW = 0, floorW = 0, topUpW = 0 }) {
   const findings = [];
   if (ratedW == null || buildingLoadW == null) {
     return { adequate: null, findings: [{ code: 'gen.capacityInputsMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
@@ -65,7 +65,7 @@ export function capacityCheck({ kind, ratedW, buildingLoadW, dhwAllowanceW = 0, 
     findings.push({
       code: 'gen.undersized',
       severity: SEVERITY.NOT_PERMITTED,
-      params: { ratedW: Math.round(ratedW), requiredW: Math.round(required), buildingLoadW: Math.round(buildingLoadW), dhwAllowanceW: Math.round(dhwAllowanceW), floorW: Math.round(floorW) },
+      params: { ratedW: Math.round(ratedW), requiredW: Math.round(required), buildingLoadW: Math.round(buildingLoadW), dhwAllowanceW: Math.round(dhwAllowanceW), floorW: Math.round(floorW), topUpW: Math.round(topUpW) },
     });
     return { adequate: false, ratio: ratedW / required, findings };
   }

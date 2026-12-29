@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.193.1
+/* Veonin — js/report.js — v0.194.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -440,7 +440,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
-      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, floorW: load.floorExtra ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
+      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, floorW: load.floorExtra ?? 0, topUpW: load.topUp ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
       minimumFlow: g.minFlowM3PerHour != null && flows?.some((x) => x.flow != null)
         ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
         : null,
@@ -484,7 +484,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
           ret: project.design.returnDesign,
           ...g.floorHeating,
         });
-        return { group: g.name ?? g.id, ...got, findings: got.findings.map((f) => ({ ...f, params: { ...f.params, room: room?.name ?? room?.id } })) };
+        return { group: g.name ?? g.id, ...got, findings: got.findings.filter((f) => room?.topUp !== true || !['floor.loadExceedsSurfaceLimit', 'floor.buildUpBelowRequired'].includes(f.code)).map((f) => ({ ...f, params: { ...f.params, room: room?.name ?? room?.id } })) };
       }),
     };
     optional.floorHeating.findings = optional.floorHeating.groups
@@ -629,12 +629,14 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       /** With what heated floors lose downwards: the figure for the source. */
       generatorWatts: load.generatorWatts ?? null,
       floorExtra: load.floorExtra ?? 0,
+      topUp: load.topUp ?? 0,
       rooms: load.rooms.map((r) => ({
         room: r.room,
         watts: r.load.watts,
         /** What radiators and floor give the room, and what a floor sends down. */
         emitterWatts: r.load.emitterWatts ?? null,
         floorDown: r.load.floorDown ?? 0,
+        topUp: r.load.topUp ?? 0,
         floorFraction: r.load.floorFraction ?? null,
         transmission: r.load.transmission?.watts ?? null,
         ventilation: r.load.ventilation?.watts ?? null,

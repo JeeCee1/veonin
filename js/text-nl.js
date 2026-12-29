@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.193.1
+// Veonin — js/text-nl.js — v0.194.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -42,7 +42,7 @@ export const STATE = {
   [VALIDATION_STATE.EDITED]: 'handmatig gewijzigd',
 };
 
-const MORE_HEAT = 'Dat lost inregelen niet op. Wel: warmer water, een grotere radiator of minder warmteverlies.';
+const MORE_HEAT = 'Dat lost inregelen niet op. Wel: warmer water, een grotere radiator, minder warmteverlies of extra verwarming. Dat laatste zet je aan bij de ruimte, onder Afgifte.';
 
 /** A refusal in one word: something is missing, falls short, or cannot be. */
 export const refusalWord = (code) => (/^need\.|Unset$|Unknown$|nothingSolvable$|\.need[A-Z]|Incomplete/.test(code ?? '') ? 'ontbreekt' : /Undersized$|cannotCarry|tooLittle/i.test(code ?? '') ? 'te weinig' : SEVERITY_LABEL[SEVERITY.NOT_PERMITTED]);
@@ -223,7 +223,7 @@ const T = {
   'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
-    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${p.floorW > 0 ? `${shown(p.buildingLoadW - p.floorW, 'power', 'W')} warmteverlies plus ${shown(p.floorW, 'power', 'W')} die de vloerverwarming naar beneden verliest` : `${shown(p.buildingLoadW, 'power', 'W')} verwarming`}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
+    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${p.floorW > 0 || p.topUpW > 0 ? `${shown(p.buildingLoadW - p.floorW + p.topUpW, 'power', 'W')} warmteverlies${p.floorW > 0 ? ` plus ${shown(p.floorW, 'power', 'W')} die de vloerverwarming naar beneden verliest` : ''}${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}` : `${shown(p.buildingLoadW, 'power', 'W')} verwarming`}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${shown(p.ratedW, 'power', 'W')} ${String(p.times).replace('.', ',')} keer zo groot als de ${shown(p.requiredW, 'power', 'W')} die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
@@ -262,7 +262,7 @@ const T = {
     `K_H is geschat op ${String(p.kh).replace('.', ',')} uit de leidingafstand (${p.spacingM} m) en de vloerafwerking (R ${String(p.coveringR).replace('.', ',')}). Een opgave van de systeemleverancier gaat hierv\u00f3\u00f3r; deze schatting is geen systeemcertificaat.`,
   'floor.loadOrAreaMissing': () => 'belasting of vloeroppervlak ontbreekt',
   'floor.loadExceedsSurfaceLimit': (p) =>
-    `${p.room ? `${p.room}: de` : 'de'} vloerverwarming kan hooguit ${shown(nf(p.canW), 'power', 'W')} geven en er is ${shown(nf(p.loadW), 'power', 'W')} nodig. Een vloer mag niet warmer worden dan ${nf(p.maxC)} \u00b0C, anders loop je er niet prettig op. Per m\u00b2 geeft hij dan ${shown(nf(p.limitPerM2, 1), 'power', 'W')}, terwijl ${shown(nf(p.requiredPerM2, 1), 'power', 'W')} nodig is. Warmer water of inregelen helpt dus niet. Wel: een radiator erbij, ${nf(p.shortfallM2, 1)} m\u00b2 meer verwarmde vloer of minder warmteverlies`,
+    `${p.room ? `${p.room}: de` : 'de'} vloerverwarming kan hooguit ${shown(nf(p.canW), 'power', 'W')} geven en er is ${shown(nf(p.loadW), 'power', 'W')} nodig. Een vloer mag niet warmer worden dan ${nf(p.maxC)} \u00b0C, anders loop je er niet prettig op. Per m\u00b2 geeft hij dan ${shown(nf(p.limitPerM2, 1), 'power', 'W')}, terwijl ${shown(nf(p.requiredPerM2, 1), 'power', 'W')} nodig is. Warmer water of inregelen helpt dus niet. Wel: een radiator erbij, ${nf(p.shortfallM2, 1)} m\u00b2 meer verwarmde vloer, minder warmteverlies of extra verwarming. Dat laatste zet je aan bij de ruimte, onder Afgifte`,
   'floor.buildUpBelowRequired': (p) =>
     `de vloeropbouw levert ${String(p.actualPerM2).replace('.', ',')} W/m\u00b2 en er is ${String(p.requiredPerM2).replace('.', ',')} nodig. Dit zit nog w\u00e9l onder wat een vloer op zijn warmst mag geven, ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2, dus het is op te lossen: hogere aanvoertemperatuur, kleinere leidingafstand, of een dunnere vloerafwerking.`,
   'floor.coveringChangesOutput': (p) =>
@@ -763,6 +763,8 @@ const T = {
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
   'heat.floorLossNl': (p) => `vloerverwarming verliest ${shown(nf(p.watts), 'power', 'W')} naar grond, kruipruimte of buiten. Volgens ISSO 51 telt dat niet voor de ruimte maar wel voor de opwekker; de vloer zelf staat daarom op nul in het warmteverlies van de ruimte. De percentages (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
+  'heat.topUp': (p) => `${p.room}: extra verwarming buiten de opwekker om vult op de koudste dag ${shown(nf(p.watts), 'power', 'W')} aan`,
+  'heat.topUpUnknown': (p) => `hoeveel extra verwarming ${p.room} nodig heeft volgt zodra de afgifte en de watertemperaturen bekend zijn`,
   'heat.floorLossDe': (p) => `vloerverwarming verliest ${shown(nf(p.watts), 'power', 'W')} extra naar beneden, omdat de vloer warmer is dan de ruimte. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis; dat komt bovenop de Norm-Heizlast en telt voor de opwekker en het debiet`,
   'heat.floorRcWithSoil': (p) => `${p.room}: de U van de vloer bevat de grond al, dus de eigen isolatie van de vloer is niet te zien en het verlies van de vloerverwarming komt eerder te laag uit. Vul de U van de vloer zelf in, zonder de grond`,
   'heat.neighbourTempAssumed': (p) => `voor de buurwoning is ${nf(p.temp)} \u00b0C aangehouden. Dat is een schatting, geen waarde uit DIN/TS 12831-1. Weet je het beter, vul de temperatuur dan in bij de muur`,

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.192.0
+/* Veonin — js/project.js — v0.194.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -20,7 +20,7 @@ import { levelFor } from './distributors.js';
 import { shapeArea } from './plan-shape.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
 import { guessedInsulation, resolveLayers } from './materials.js';
-import { floorLimit } from './floor-heating.js';
+import { floorGives, floorLimit } from './floor-heating.js';
 import { missingVentilationInputs } from './ventilation.js';
 
 export const SCHEMA = 1;
@@ -762,7 +762,8 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
       extractFlow: null,         // DE with a fan: m³/h
       grilleFlow: null,          // DE with grilles: m³/h at 4 Pa
       airSource: null,           // see AIR_SOURCE in ventilation.js
-      roomSystem: null,          // NL system E: 'C' or 'D'
+      topUp: null,               // true: what the emitters cannot give comes from a heater outside the system
+    roomSystem: null,          // NL system E: 'C' or 'D'
     },
     envelope: [],
   };
@@ -1177,7 +1178,9 @@ export function roomShares(project, roomLoadW = null) {
       const known = under.every((a) => a > 0);
       const capacity = floors.reduce((s, g, i) => {
         const max = floorLimit({ zone: g.floorHeating.zone, indoorTemp: room.indoorTemp, edge: g.floorHeating.edge });
-        return max.wattsPerM2 == null ? s : s + max.wattsPerM2 * (known ? under[i] : room.area / floors.length);
+        // Filled up from elsewhere, a floor is asked what it gives and not what it may.
+        const gives = room.topUp === true ? floorWatts(project, g, room) ?? max.wattsPerM2 : max.wattsPerM2;
+        return gives == null ? s : s + gives * (known ? under[i] : room.area / floors.length);
       }, 0);
       if (loadW != null && capacity > 0) {
         const covered = Math.min(capacity, loadW);
@@ -1241,6 +1244,12 @@ export function shareOf(shares, roomId, groupId) {
   return shares.get(roomId)?.get(groupId) ?? 1;
 }
 
+
+/** W/m² a circuit gives a room with the water it gets, or null. */
+export function floorWatts(project, group, room) {
+  const { supply, ret } = supplyFor(project, group);
+  return floorGives({ ...group.floorHeating, coveringR: effectiveCoveringR(project, group), indoorTemp: room.indoorTemp, supply, ret });
+}
 
 /**
  * The flow and return a group is designed at.

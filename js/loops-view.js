@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.146.0
+/* Veonin — js/loops-view.js — v0.148.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -16,6 +16,8 @@ import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.j
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
 import { blocksOn, divisionOffers, drawnRooms, manifoldOf, mirroredBegin, passagesOn, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
+import { floorHeat } from './passing-heat.js';
+import { buildingHeatLoad } from './heatload.js';
 import { MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
 import { t } from './text-nl.js';
 
@@ -130,6 +132,34 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
 
   const again = () => { syncLoops(project); if (onChange) onChange(); draw(); };
   const typed = () => { syncLoops(project); if (onChange) onChange(); rebuildKeepingFocus(root, draw); };
+
+  /** What the pipes give each room they lie in, against what it needs. */
+  function heatPart(storey, rooms, laid) {
+    const heat = floorHeat(project, storey, rooms, laid.circuits);
+    if (!heat.size) return [];
+    const load = buildingHeatLoad(project);
+    const needs = new Map(project.rooms.map((r, i) => [r.id, load.rooms?.[i]?.load?.emitterWatts ?? load.rooms?.[i]?.load?.watts ?? null]));
+    const watt = (x) => (x == null ? '—' : `${one(x, 0)} W`);
+    const rows = rooms.filter((r) => heat.has(r.id)).map((r) => ({ room: r.room, need: needs.get(r.id) ?? null, ...heat.get(r.id) }));
+    const say = (list, text) => (list.length ? el('p', { class: 'vf-hint vf-warn', text: `${list.map((r) => nameOf(r.room)).join(', ')}: ${text}` }) : null);
+    const known = rows.filter((r) => !r.missing);
+    return [
+      el('p', { class: 'vv-sub', text: 'Warmte van de vloer per ruimte' }),
+      el('table', { class: 'vv-table vf-table' }, [
+        el('thead', {}, [el('tr', {}, ['Ruimte', 'Nodig', 'Kringen', 'Doorgaand'].map((text) => el('th', { text })))]),
+        el('tbody', {}, rows.map((r) => el('tr', {}, [
+          el('td', { class: 'vf-wrap', text: nameOf(r.room) }), el('td', { text: watt(r.need) }),
+          el('td', { text: r.missing ? '—' : r.coil ? watt(r.coil) : 'geen' }), el('td', { text: r.missing ? '—' : watt(r.passing) }),
+        ]))),
+      ]),
+      el('p', { class: 'vf-hint', text: 'Doorgaand is wat aanvoer en retour onderweg afgeven, ook die van andere ruimten. Dit is bij de ontwerptemperaturen en met water in alle kringen. Die warmte is niet per ruimte te regelen, dus Veonin trekt haar nergens van af.' }),
+      say(known.filter((r) => r.need > 0 && r.passing >= r.need), 'de doorgaande leidingen geven al genoeg of te veel. Een eigen kring is dan niet nodig; isoleer de leidingen als het er te warm wordt.'),
+      say(known.filter((r) => r.need > 0 && r.passing < r.need && !r.coil && r.passing >= 0.5 * r.need), 'de doorgaande leidingen geven meer dan de helft van wat nodig is.'),
+      say(known.filter((r) => r.hot > 0.5), 'waar de leidingen dicht op elkaar liggen kan de vloer warmer worden dan toegestaan. Isoleer daar een deel van de leidingen.'),
+      say(rows.filter((r) => r.missing === 'covering'), 'de vloerbedekking ontbreekt nog. Vul die in bij Groepen, of bij de verdieping op Ruimten.'),
+      say(rows.filter((r) => r.missing === 'temperature'), 'de ruimtetemperatuur of de aanvoer- en retourtemperatuur ontbreekt nog, of het water is te koud.'),
+    ].filter(Boolean);
+  }
 
   // ---------------------------------------------------------------- one circuit
   function circuitPart(c, laid, back) {
@@ -458,6 +488,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
             el('td', { text: one(c.area) }), el('td', { class: c.length > laid.max ? 'vf-warn' : null, text: `${one(c.length, 0)} m${c.known ? ' (opgegeven)' : ''}` }),
           ]))),
         ]) : null,
+        ...heatPart(storey, rooms, laid),
         selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Door een muur gaan ze alleen als je de route zelf versleept.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),

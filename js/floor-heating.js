@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.176.0
+/* Veonin — js/floor-heating.js — v0.186.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -49,6 +49,7 @@ export const SURFACE_MAX_C = Object.freeze({
  * value and caps it at 0,15; beyond that the system is outside the standard.
  */
 export const COVERING_R = Object.freeze({
+  none:          0.00,
   tile:          0.00,
   thinVinyl:     0.05,
   laminate:      0.06,
@@ -58,6 +59,19 @@ export const COVERING_R = Object.freeze({
   thickCarpet:   0.15,
 });
 export const COVERING_R_MAX = 0.15;
+
+/**
+ * The covering of a storey or a circuit as a choice, for a list. What was
+ * chosen is kept beside its resistance: some have the same, so from the
+ * resistance alone carpet came back as solid wood.
+ */
+export const coveringOf = (holder) => (holder.coveringR == null ? null
+  : COVERING_R[holder.covering] === holder.coveringR ? holder.covering
+    : Object.keys(COVERING_R).find((k) => k !== 'none' && COVERING_R[k] === holder.coveringR) ?? null);
+export function setCovering(holder, key) {
+  holder.coveringR = key == null ? null : COVERING_R[key];
+  if (key == null) delete holder.covering; else holder.covering = key;
+}
 
 /**
  * The covering's resistance worked out from what it is MADE of.

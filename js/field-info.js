@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.185.0
+/* Veonin — js/field-info.js — v0.186.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -313,13 +313,6 @@ export const VALUES = Object.freeze({
   Gebruikt: ['Hoeveel vlakken deze constructie hebben.', null, 'Geteld over alle ruimten.'],
   'Grenst aan': ['Wat er aan de andere kant van dit vlak zit.', LOAD, 'Bepaalt het temperatuurverschil.'],
   'Temp °C': ['Temperatuur aan de andere kant.', LOAD, 'Leeg volgt uit Project of uit de ruimte ernaast.'],
-  'x m': ['Afstand vanaf de linkerkant van de tekening.', DRAWN, 'Bepaalt welke ruimten aan elkaar grenzen.'],
-  'y m': ['Afstand vanaf de voorkant van de tekening.', DRAWN, 'Bepaalt welke ruimten aan elkaar grenzen.'],
-  'Breedte m': ['Maat van links naar rechts, binnen de muren.', DRAWN, 'Breedte × lengte = vloer.'],
-  'Lengte m': ['Maat van voor naar achter, binnen de muren.', DRAWN, 'Breedte × lengte = vloer.'],
-  'Vloer m²': ['Vloeroppervlak uit de tekening.', per('NEN 2580 voor het meten.', null), 'Alle delen opgeteld, min schuine hoeken.'],
-  'Dak m²': ['Dakvlak boven deze ruimte.', DRAWN, ROOF],
-  'Hoogte m': ['Hoogte van de ruimte.', DRAWN, 'Volgt de verdieping, tenzij de ruimte een eigen hoogte heeft.'],
   'Laag, van binnen naar buiten': ['De lagen, te beginnen aan de warme kant.', 'EN ISO 6946.', 'De weerstanden worden opgeteld.'],
   'Dikte in mm': ['Hoe dik elke laag is.', 'EN ISO 6946.', SUM_R],
   R: ['Hoe goed een laag warmte tegenhoudt. Hoger is beter.', 'EN ISO 6946.', 'Dikte in meter / λ.'],

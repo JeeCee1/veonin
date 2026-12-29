@@ -118,8 +118,8 @@ console.log('\nthe plan is typed under the room and compared under the storey');
   const table = () => section('Ruimten op deze verdieping');
   check('the table takes no input', table().querySelectorAll('input, select').length === 0);
   check('its columns', [...table().querySelectorAll('th')].map((h) => h.childNodes[0].textContent).join('|')
-    === 'Ruimte|x m|y m|Breedte m|Lengte m|Vloer m²|Dak m²|Hoogte m');
-  check('the storey height stands in for the room', table().querySelector('tbody tr').lastChild.textContent === '2,6');
+    === 'Ruimte|x|y|Breedte|Lengte|Vloer|Dak|Hoogte');
+  check('the storey height stands in for the room', table().querySelector('tbody tr').lastChild.textContent === '2,60');
   form.show({ group: 'plan' });
   check('the plan fields', ['x', 'y', 'Breedte', 'Lengte'].every((l) => field('Plattegrond', l)));
   check('a typed area that gave way is named', /stond op 29 m²/.test(section('Plattegrond').textContent) && p.rooms[0].area === 30);
@@ -175,9 +175,13 @@ console.log('\nediting never loses the reader');
   check('...and can once it is empty', [...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
   press('Verdieping verwijderen');
   check('after which the view falls back on the list', p.storeys.length === 2 && rows().length === 3, rows().join('|'));
-  form.show({ storey: 'bg' });
-  press('↑ Hoger in het gebouw');
+  const grips = () => [...root.querySelectorAll('.vn-grip')];
+  const key = (at, k) => at.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true }));
+  check('every storey has a grip', grips().length === 2);
+  key(grips()[0], 'ArrowDown');
   check('storeys can change places', p.storeys.map((s) => s.id).join() === 'v1,bg');
+  key(grips()[0], 'ArrowUp');
+  check('and nothing goes above the first', p.storeys.map((s) => s.id).join() === 'v1,bg');
 }
 
 console.log('\nprojects without storeys, or with rooms on none');

@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.185.0
+/* Veonin — js/sections.js — v0.186.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -10,6 +10,7 @@
  */
 
 import { el, headingOf } from './form.js';
+import { dragOrder, grip } from './drag-order.js';
 
 /** What opens and what closes a screen, by the screen itself. */
 const OPEN = new WeakMap();
@@ -20,16 +21,27 @@ export const needText = (n) => `${n} nodig`;
 /** Boxes in a part that wait for something. */
 const waiting = (node) => node.querySelectorAll?.('.is-needed, .is-needed-cell').length ?? 0;
 
-/** Rows to tap: [{ title, value, needed, onOpen, key }]. */
-export function rowList(rows) {
-  return el('div', { class: 'vn-list' }, rows.map(({ title, value = null, needed = 0, onOpen, key = null }) => {
+/**
+ * Rows to tap: [{ title, value, needed, onOpen, key, fixed }]. With `onOrder`,
+ * which hears the keys in their new order, each gets a grip to drag it by.
+ */
+export function rowList(rows, { onOrder = null } = {}) {
+  const drag = onOrder && rows.filter((r) => !r.fixed).length > 1;
+  const lines = [];
+  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false }) => {
     const row = el('button', { type: 'button', class: 'vn-row', 'data-row': key ?? title }, [
       el('span', { class: 'vn-row-name', text: title }),
       el('span', { class: `vn-row-value${needed ? ' is-needed-text' : ''}`, text: needed ? needText(needed) : value == null ? '' : String(value) }),
     ]);
     row.addEventListener?.('click', onOpen);
-    return row;
+    if (!drag) return row;
+    const handle = fixed ? el('span', { class: 'vn-grip' }) : grip(title, key);
+    const line = el('div', { class: 'vn-line' }, [handle, row]);
+    if (!fixed) lines.push({ node: line, handle, key });
+    return line;
   }));
+  if (drag) dragOrder(lines, onOrder);
+  return node;
 }
 
 /**

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.185.0
+// Veonin — js/text-nl.js — v0.186.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1354,8 +1354,12 @@ const T = {
   'plan.duplicateRoomId': (p) => `het kenmerk ${p.id} komt meer dan eens voor`,
   'plan.needCoordinate': (p) => `${p.room}: ${dim(p.name)} ontbreekt op de plattegrond`,
   'plan.notPositive': (p) => `${p.room}: ${dim(p.name)} kan niet ${nf(p.value)} zijn`,
-  'plan.roomsOverlap': (p) =>
-    `${p.a} en ${p.b} overlappen elkaar op de plattegrond; ruimten mogen elkaar raken, niet overlappen`,
+  'plan.roomsOverlap': (p) => {
+    const size = p.width > 0 && p.depth > 0 ? ` (${nf(Number(p.width.toFixed(2)))} bij ${nf(Number(p.depth.toFixed(2)))} m)` : '';
+    return p.same
+      ? `twee delen van ${p.a} liggen over elkaar heen${size}. Dat stuk vloer telt dan dubbel. Pas de maten aan bij Ruimten, ${p.a}, Plattegrond`
+      : `${p.a} en ${p.b} liggen over elkaar heen${size}. Ruimten mogen elkaar raken, niet overlappen. Pas de maten van een van beide aan, bij Plattegrond`;
+  },
   'plan.needStoreyHeight': (p) =>
     `${p.room}: de verdiepingshoogte is nodig om muurlengte in oppervlak om te rekenen`,
   'plan.windowNotPositive': (p) => `${p.room}: een raam heeft een breedte en een hoogte groter dan nul nodig`,

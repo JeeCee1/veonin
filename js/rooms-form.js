@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.184.0
+/* Veonin — js/rooms-form.js — v0.186.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -43,10 +43,13 @@ import {
   AIR_SOURCE, DE_AIR, deAirChange, roomSource, conceptOf, nlSystem, nlRequiredFlow, deRoomFlows, defaultAirSource,
   airSourceTemperature, asksRoomSystem, needsGrilleFlow,
 } from './ventilation.js';
-import { COVERING_R } from './floor-heating.js';
+import { coveringOf, setCovering } from './floor-heating.js';
+import { clashCutout, planCutout } from './plan-cutout.js';
+import { reorder } from './drag-order.js';
 import {
   allRooms, ASSUMED_WALL_THICKNESS, deriveGeometry, floorsOnGround, forgetRoom, handRoof, isUnheated, kindOf, planRoomOf,
-  roofAreas, roofConstructionFor, roofExposure, roomsOn, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof, planRectsOf } from './derived-geometry.js';
+  roofAreas, roofConstructionFor, roofExposure, roomsOn, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof, planRectsOf, roomOfPart,
+} from './derived-geometry.js';
 import { openFields } from './blocking-fields.js';
 import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
 import { pipingPart } from './pipe-system-form.js';
@@ -59,6 +62,7 @@ import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape } from './roof-geometry.js
 
 /** The same list the group form offers, minus its own-build-up option. */
 const STOREY_COVERING_OPTIONS = [
+  { value: 'none', label: 'Geen' },
   { value: 'tile', label: 'Tegel of steen' },
   { value: 'thinVinyl', label: 'Dunne vinyl' },
   { value: 'laminate', label: 'Laminaat' },
@@ -576,40 +580,49 @@ function floorLevelText(proj, storey, base) {
 /**
  * THE PLAN OF ONE STOREY, TO COMPARE AND NOT TO TYPE IN
  *
- * Vloer and Dak are derived. A dash under Dak means no share could be worked
+ * Two decimals everywhere, so that figures stand under each other. Vloer and
+ * Dak are derived. A dash under Dak means no share could be worked
  * out, which is not the same as nought: nought is a room beside the roof.
  */
 function planTable(project, storey) {
   const rooms = roomsOn(project, storey);
   const roofOf = roofAreas(project);
-  const m = (x) => (x == null ? '—' : showNumber(Number(x.toFixed(2))));
+  let anyTyped = false;
+  const cell = (x, typed = false) => { anyTyped = anyTyped || (typed && x != null); return el('td', { class: `vf-num${typed && x != null ? ' is-typed' : ''}`, text: x == null ? '\u2014' : x.toFixed(2).replace('.', ',') }); };
   // Drawn and typed read differently: only the first follows the plan.
   const roofCell = (r) => {
-    if (roofOf.has(r.id)) return usesHandRoof(project, r) && roofOf.get(r.id) != null ? `${m(roofOf.get(r.id))} getypt` : m(roofOf.get(r.id));
+    if (roofOf.has(r.id)) return cell(roofOf.get(r.id), usesHandRoof(project, r));
     const typed = typedRoofs(project, r).filter((e) => e.area != null);
-    return typed.length ? `${m(typed.reduce((sum, e) => sum + e.area, 0))} getypt` : '—';
+    return typed.length ? cell(typed.reduce((sum, e) => sum + e.area, 0), true) : cell(null);
+  };
+  /** The box around all parts, for an L is as wide as its widest. */
+  const spanOf = (r) => {
+    const parts = planRectsOf(r);
+    if (!parts) return [r.planX, r.planY, r.planWidth, r.planLength];
+    const [x, y] = [Math.min(...parts.map((q) => q.x)), Math.min(...parts.map((q) => q.y))];
+    return [x, y, Math.max(...parts.map((q) => q.x + q.width)) - x, Math.max(...parts.map((q) => q.y + q.height)) - y];
   };
   const rows = rooms.map((r) => {
     const area = planAreaOf(r);
-    const height = effectiveHeight(project, r);
+    const under = [isUnheated(project, r) ? 'onverwarmd' : null, r.planParts?.length ? `${r.planParts.length + 1} delen` : null].filter(Boolean).join(', ');
     return el('tr', {}, [
-      el('td', { class: 'vv-rowhead' }, [r.name ?? r.id, isUnheated(project, r) ? el('div', { class: 'vf-used', text: 'onverwarmd' }) : null].filter(Boolean)),
-      ...[r.planX, r.planY, r.planWidth, r.planLength].map((x, i) => el('td', { class: 'vf-used', text: i === 3 && r.planParts?.length ? `${m(x)} + ${r.planParts.length}` : m(x) })),
-      el('td', { class: 'vf-used', text: area != null ? m(area) : (r.area != null ? `${m(r.area)} getypt` : '—') }),
-      el('td', { class: 'vf-used', text: roofCell(r) }),
-      el('td', { class: 'vf-used', text: m(height) }),
+      el('td', { class: 'vv-rowhead' }, [r.name ?? r.id, under ? el('div', { class: 'vf-used', text: under }) : null].filter(Boolean)),
+      ...spanOf(r).map((x) => cell(x)),
+      cell(area ?? r.area, area == null), roofCell(r), cell(effectiveHeight(project, r)),
     ]);
   });
   return fieldset('Ruimten op deze verdieping', rows.length ? [
     about('Om te vergelijken: een hoek die niet aansluit op die van de buurkamer zie je in een kolom. Invullen doe je bij de ruimte zelf, onder Plattegrond.'),
-    // Eight columns: on a phone this one slides, and not the whole page.
-    el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [
+    about('x en y: de hoek linksvoor, gemeten vanaf het vaste punt van de verdieping. Breedte en lengte: binnen de muren; bij meer delen over alles heen. Dak: het dakvlak boven de ruimte.'),
+    // On a phone this one slides, and not the whole page.
+    el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table vf-figures' }, [
       el('thead', {}, [el('tr', {}, [
-        el('th', { class: 'vv-rowhead', text: 'Ruimte' }),
-        ...['x m', 'y m', 'Breedte m', 'Lengte m', 'Vloer m²', 'Dak m²', 'Hoogte m'].map((text) => el('th', { text })),
+        el('th', { class: 'vv-rowhead' }, ['Ruimte']),
+        ...[['x', 'm'], ['y', 'm'], ['Breedte', 'm'], ['Lengte', 'm'], ['Vloer', 'm\u00b2'], ['Dak', 'm\u00b2'], ['Hoogte', 'm']].map(([name, unit]) => el('th', { class: 'vf-num' }, [name, el('small', { text: unit })])),
       ])]),
       el('tbody', {}, rows),
     ])]),
+    anyTyped ? el('p', { class: 'vf-hint', text: 'Schuin: zelf ingevuld, niet uit de plattegrond.' }) : null,
   ] : [el('p', { class: 'vf-hint', text: 'Nog geen ruimten op deze verdieping.' })]);
 }
 
@@ -662,7 +675,12 @@ function planFields(project, room, replaced, redraw) {
   });
   const area = planAreaOf(room);
   const was = replaced.get(room.id);
+  const storey = storeyOf(project, room);
+  // What lies over this room, or over a part of itself.
+  const clash = (storey ? planElements(project, storey).findings : []).find((f) => f.code === 'plan.roomsOverlap' && [f.params.partA, f.params.partB].some((id) => roomOfPart(id) === room.id)) ?? null;
   return [
+    clash ? el('p', { class: 'vf-hint vf-warn', text: `${sentence(t(clash.code, clash.params))}.` }) : null,
+    planCutout(project, storey, { about: [room.id], clash: clash ? [clash.params.partA, clash.params.partB] : null, label: `${room.name ?? room.id} op de plattegrond` }) ?? shapeSketch(room),
     about('Alles in \u00e9\u00e9n stelsel per verdieping, hetzelfde als de nok en de goten van het dak: kies een vast punt, bijvoorbeeld de hoek linksonder, en meet daarvandaan.'),
     cell('planX', 'x', 'Afstand van het vaste punt tot de ruimte, naar rechts.'),
     cell('planY', 'y', 'Afstand van het vaste punt tot de ruimte, naar achteren.'),
@@ -681,7 +699,6 @@ function planFields(project, room, replaced, redraw) {
     area != null
       ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m²${room.planParts?.length ? `, ${room.planParts.length + 1} delen samen` : room.planCorners ? ', zonder de schuine hoeken' : ', breedte maal lengte'}.` })
       : null,
-    shapeSketch(room),
     area != null ? addButton('room', 'Deel toevoegen', () => {
       room.planParts = room.planParts ?? [];
       room.planParts.push({ x: null, y: null, width: null, length: null });
@@ -777,6 +794,9 @@ function storeyRoofPanel(project, s, redraw) {
   return fieldset('Dak', kids);
 }
 
+/** A finding starts small, for it often follows a name. */
+const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * What the plan's own walls and floors are made of, once per storey.
  * Shown only where the plan supplies any, and each question only where one
@@ -786,7 +806,10 @@ function planPanel(project, storey, redraw) {
   const rooms = roomsOn(project, storey);
   if (!rooms.length) return null;
   const { elements, findings } = planElements(project, storey);
-  const kids = findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: t(f.code, f.params ?? {}) }));
+  const kids = findings.flatMap((f) => [
+    el('p', { class: 'vf-hint vf-warn', text: `${sentence(t(f.code, f.params ?? {}))}.` }),
+    f.code === 'plan.roomsOverlap' ? clashCutout(project, storey, f.params) : null,
+  ]).filter(Boolean);
   if (!elements) {
     const open = rooms.filter((r) => planRoomOf(r) == null);
     if (open.length && open.length < rooms.length) {
@@ -814,6 +837,7 @@ function planPanel(project, storey, redraw) {
   };
   const base = floorRestsOn(project, { ...storey, floorOn: null });
   kids.push(
+    planCutout(project, storey, { label: 'Plattegrond van deze verdieping' }),
     about('Alle ruimten hier zijn getekend, dus hun muren en vloeren staan vanzelf in de schil. Kies alleen waar ze van gemaakt zijn; per ruimte kan het anders.'),
     choose('outerWall', ['wall'], 'Buitenmuur'),
     choose('innerWall', ['wall'], 'Binnenmuur naar een andere temperatuur'),
@@ -836,11 +860,6 @@ function storeyPanel(project, storey, { redraw }) {
   const needs = openFields(project);
   const storeys = project.storeys ?? [];
   const at = storeys.indexOf(storey);
-  const move = (by) => {
-    storeys.splice(at, 1);
-    storeys.splice(at + by, 0, storey);
-    redraw();
-  };
   const kids = [];
 
   const used = roomsOn(project, storey).length;
@@ -858,11 +877,8 @@ function storeyPanel(project, storey, { redraw }) {
       : floorLevelText(project, storey, base)}.${depth > 0.005
       ? ` Van elke buitenmuur zit ${showNumber(Number(depth.toFixed(2)))} m in de grond; dat deel rekent met de grond, de rest met buiten.` : ''}` }),
     selectField({
-      get covering() {
-        const hit = Object.entries(COVERING_R).find(([, r]) => r === storey.coveringR);
-        return hit ? hit[0] : null;
-      },
-      set covering(v) { storey.coveringR = v == null ? null : COVERING_R[v]; },
+      get covering() { return coveringOf(storey); },
+      set covering(v) { setCovering(storey, v); },
     }, 'covering', STOREY_COVERING_OPTIONS, {
       needed: needs.has(`storey:${storey.id}:coveringR`) && `storey:${storey.id}:coveringR`,
       label: 'Vloerbedekking', onChange: redraw,
@@ -870,8 +886,6 @@ function storeyPanel(project, storey, { redraw }) {
     }),
     pipingPart(`storey:${storey.id}`, storey, storeyLevels(project, null), { redraw }),
     el('div', { class: 'vf-rowbar' }, [
-      at < storeys.length - 1 ? button('\u2191 Hoger in het gebouw', () => move(1)) : null,
-      at > 0 ? button('\u2193 Lager in het gebouw', () => move(-1)) : null,
       used === 0 ? button('Verdieping verwijderen', () => { storeys.splice(at, 1); redraw(); }) : null,
     ].filter(Boolean)),
     used === 0 ? null : about(`Verwijderen kan pas als hier geen ruimten meer op staan (nu ${used}).`),
@@ -1485,6 +1499,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       envelope: () => [
         needs.has(`room:${room.id}:envelope`) ? neededBox(`room:${room.id}:envelope`, 'Muren, ramen, vloer en dak') : null,
         about('Per element het oppervlak en de constructie. Een muur is wat overblijft zonder de ramen en deuren erin; die voer je apart in. De U komt uit de constructie; de temperatuurcorrectiefactor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.'),
+        planCutout(project, storeyOf(project, room), { about: [room.id], label: `${room.name ?? room.id} op de plattegrond` }),
         cold ? about('Voer hier alleen in wat aan buiten of aan de grond grenst. Een muur naar een verwarmde ruimte hoort bij die ruimte; dan telt hij aan beide kanten mee.') : null,
         ...(cold ? spaceRoofFields(project, room, redraw) : []),
         envelopeTable(project, room, redraw),
@@ -1528,7 +1543,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     const storeys = project.storeys ?? [];
     const roomList = (rooms) => rowList(rooms.map((r) => ({
       key: r.id, title: r.name ?? r.id, value: isUnheated(project, r) ? 'onverwarmd' : temperatureOf(r), needed: roomNeeds(r), onOpen: () => go({ room: r.id, group: null }),
-    })));
+    })), { onOrder: (keys) => { reorder(project.rooms ?? [], keys); reorder(project.unheatedSpaces ?? [], keys); redraw(); } });
 
     // One storey, or the rooms on none while there are storeys.
     if (view.storey != null && storeys.length) {
@@ -1558,11 +1573,11 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     });
     root.replaceChildren(sections(view.home, [
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
-      subheading('Verdiepingen', 'Van onder naar boven. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping.', [addStorey]),
+      subheading('Verdiepingen', 'Van onder naar boven. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       storeys.length ? rowList([
         ...storeys.map((x) => ({ key: x.id, title: x.name ?? x.id, value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), onOpen: () => go({ storey: x.id }) })),
-        ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), onOpen: () => go({ storey: '' }) }] : []),
-      ]) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven.' }),
+        ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), onOpen: () => go({ storey: '' }), fixed: true }] : []),
+      ], { onOrder: (keys) => { reorder(storeys, keys); redraw(); } }) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven.' }),
       storeys.length ? null : subheading('Ruimten', null, [addRoom]),
       !allRooms(project).length ? neededBox('rooms:add', storeys.length ? 'Nog geen ruimten. Kies een verdieping en voeg ze daar toe.' : 'Nog geen ruimten. Voeg er een toe.')
         : storeys.length ? null : roomList(loose),

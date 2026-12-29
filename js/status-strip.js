@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.185.0
+/* Veonin — js/status-strip.js — v0.186.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -165,7 +165,7 @@ export function mountBarLoss(chip, strip, { sign = null, onOpen = null } = {}) {
     if (watts == null || !figures || typeof globalThis.IntersectionObserver !== 'function') { chip.hidden = true; return; }
     // The card is drawn anew after every change, so what is watched is too.
     watch?.disconnect();
-    watch = new IntersectionObserver((seen) => show(seen.at(-1).isIntersecting), { rootMargin: '-56px 0px 0px 0px' });
+    watch = new IntersectionObserver((seen) => show(seen.at(-1).isIntersecting), { rootMargin: '-65px 0px 0px 0px' });
     watch.observe(figures);
   };
 }

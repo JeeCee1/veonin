@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.183.0
+/* Veonin — js/layers-form.js — v0.186.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is and fill in how thick it is. Everything else is in grey
@@ -9,6 +9,7 @@
  */
 
 import { button, el, fieldset, numberField, parseNumber, selectField, showNumber, textField, about, addButton } from './form.js';
+import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
 import { compareTypedU, layerResistance } from './construction-layers.js';
 import { layersOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, STUDS_PCT, usualLambda, whatIs } from './materials.js';
@@ -40,7 +41,9 @@ const titleOf = (layer) => {
 /** All layers under each other, with the one thing that has to be filled in. */
 function layerTable(construction, solved, change, toggle) {
   const open = OPEN.get(construction);
-  return el('table', { class: 'vv-table vf-table' }, [
+  const lines = [];
+  const many = construction.layers.length > 1;
+  const table = el('table', { class: 'vv-table vf-table' }, [
     el('thead', {}, [el('tr', {}, ['Laag, van binnen naar buiten', 'Dikte in mm', 'R'].map((text) => el('th', { text })))]),
     el('tbody', {}, construction.layers.map((layer, i) => {
       const missing = layer.thicknessMm == null && layer.usualMm == null;
@@ -52,13 +55,18 @@ function layerTable(construction, solved, change, toggle) {
       const { r } = layerResistance(solved[i]);
       const it = whatIs(layer);
       const sort = it && layer.type ? MATERIAL_TYPE_NL[layer.type] : null;
-      return el('tr', {}, [
-        el('td', { class: 'vf-wrap' }, [button(`${open === layer ? '▾' : '▸'} ${titleOf(layer)}`, () => toggle(layer)), sort ? el('p', { class: 'vf-hint', text: sort }) : null]),
+      const handle = many ? grip(titleOf(layer), `layer${i}`) : null;
+      const row = el('tr', {}, [
+        el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [handle, button(`${open === layer ? '▾' : '▸'} ${titleOf(layer)}`, () => toggle(layer)), sort ? el('p', { class: 'vf-hint', text: sort }) : null]),
         el('td', { class: missing ? 'is-needed-cell' : null }, [input]),
         el('td', { text: r == null ? '' : n(r, 2) }),
       ]);
+      if (many) lines.push({ node: row, handle, key: i });
+      return row;
     })),
   ]);
+  if (many) dragOrder(lines, (order) => { const was = [...construction.layers]; construction.layers.splice(0, was.length, ...order.map((k) => was[k])); change(); });
+  return table;
 }
 
 function layerFields(construction, solved, i, country, change) {
@@ -76,7 +84,6 @@ function layerFields(construction, solved, i, country, change) {
   const types = it ? Object.keys(it.material.types) : [];
   const declared = it?.material.declared;
   const usual = usualLambda(layers, i);
-  const move = (to) => { const [one] = layers.splice(i, 1); layers.splice(to, 0, one); change(); };
   return el('div', { class: 'vp-line-row' }, [
     el('p', { class: 'vv-sub', text: `Laag ${i + 1}: ${titleOf(layer).toLowerCase()}${i === 0 ? ', binnenkant' : i === layers.length - 1 ? ', buitenkant' : ''}` }),
     selectField(material, 'key', offered.map((k) => ({ value: k, label: FAMILY_NL[MATERIALS[k].family] })), { label: 'Materiaal', needed: it == null, onChange: change }),
@@ -94,8 +101,6 @@ function layerFields(construction, solved, i, country, change) {
     }), i) : null,
     solved[i].wood ? about('De R in de tabel is die van de isolatie zelf; in de U telt het hout mee.') : null,
     el('div', { class: 'vf-rowbar' }, [
-      i > 0 ? button('Naar binnen', () => move(i - 1)) : null,
-      i < layers.length - 1 ? button('Naar buiten', () => move(i + 1)) : null,
       button('Laag weghalen', () => { layers.splice(i, 1); change(); }),
     ].filter(Boolean)),
   ].filter(Boolean));
@@ -127,7 +132,7 @@ export function layersPanel(project, construction, { change, close }) {
     kids.push(layerTable(construction, solved, change, toggle));
     const open = layers.indexOf(OPEN.get(construction));
     if (open >= 0) kids.push(layerFields(construction, solved, open, country, change));
-    else kids.push(about('Raak een laag aan om de soort of de λ te kiezen, of om hem te verplaatsen.'));
+    else kids.push(about('Raak een laag aan om de soort of de λ te kiezen. Versleep hem aan de drie streepjes.'));
     kids.push(addButton('layers', 'Laag toevoegen', () => { const made = newLayer(); layers.push(made); OPEN.set(construction, made); change(); }));
     if (u.derived && u.u != null) {
       kids.push(el('p', { class: 'vv-kv', text: `U = ${n(u.u, 2)} W/m²K, Rc = ${n(u.rLayers, 2)} m²K/W` }));

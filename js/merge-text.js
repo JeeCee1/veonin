@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.185.0
+/* Veonin — js/merge-text.js — v0.186.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -44,7 +44,7 @@ export const FIELD = Object.freeze({
   storey: {
     name: ['naam'], height: ['hoogte', M], roof: ['dak', (r) => [of.roof[r.roofShape], r.roofPitchDeg == null ? null : `${showNumber(r.roofPitchDeg)}°`].filter(Boolean).join(', ')],
     roofConstruction: ['opbouw van het dak', plain], outerWall: ['buitenmuur', plain], innerWall: ['binnenmuur', plain], floorConstruction: ['opbouw van de vloer', plain], floorOn: ['wat onder de vloer ligt', words(of.floorOn)],
-    coveringR: ['vloerbedekking', unit('m²K/W')], piping: ['leidingsoort'], 'loops/size': ['maat van de buis', unit('mm')], 'loops/maxLengthM': ['langste kring', M], 'loops/manifold': ['plaats van de verdeler'],
+    coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], piping: ['leidingsoort'], 'loops/size': ['maat van de buis', unit('mm')], 'loops/maxLengthM': ['langste kring', M], 'loops/manifold': ['plaats van de verdeler'],
     loops: ['vloerverwarming'], 'loops/blocks': ['vakken zonder buis'], passages: ['doorgangen'],
   },
   room: {

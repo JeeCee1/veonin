@@ -153,15 +153,15 @@ console.log('\nroof surfaces by hand');
   const roof = () => woon.envelope.find((e) => e.derived === 'roof');
   check('3 × 5 at 60° is 30 m², in the envelope with its build-up', near(roof()?.area, 30) && roof().construction === 'DA');
   form.show({ room: null });
-  const cell = [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6].textContent;
-  check('the table says it was typed', cell === '30 getypt', cell);
+  const cell = [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6];
+  check('the table says it was typed', cell.textContent === '30,00' && cell.classList.contains('is-typed'), cell.outerHTML);
   form.show({ room: 'woon', group: 'envelope' });
   [...root.querySelectorAll('button')].find((b) => b.textContent === 'Vlak 1 verwijderen').click();
   check('and it goes with the last surface', !roof());
   woon.envelope.push({ name: 'Dak', construction: 'DA', area: 12, adjacency: 'outdoor' });
   form.redraw();
   form.show({ room: null });
-  check('a roof typed as an element shows too', [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6].textContent === '12 getypt');
+  check('a roof typed as an element shows too', [...section('Ruimten op deze verdieping').querySelectorAll('tbody tr')][0].children[6].textContent === '12,00');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

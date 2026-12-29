@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.185.0
+ * Veonin — js/data-view.js — v0.186.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -209,12 +209,13 @@ export function dataSections() {
     limit: 'Dit is een harde grens: legafstand, aanvoertemperatuur en inregelen veranderen er niets aan.',
   }));
 
+  const COVERING_NL = { none: 'Geen', tile: 'Tegel of steen', thinVinyl: 'Dunne vinyl', laminate: 'Laminaat', engineeredWood: 'Meerlaags hout', thickWood: 'Massief hout', carpet: 'Tapijt', thickCarpet: 'Dik tapijt' };
   out.push(section({
     title: 'Weerstand van de vloerbedekking Rλ',
     standing: STANDING.GENERIC,
     source: 'Gangbare waarden per soort afwerking',
     columns: ['Vloerbedekking', 'Rλ (m²K/W)'],
-    rows: Object.entries(COVERING_R).map(([k, v]) => [k, v]),
+    rows: Object.entries(COVERING_R).map(([k, v]) => [COVERING_NL[k], v]),
     limit: 'Staat er een Rλ op het blad van jouw vloerbedekking, neem die. Dik tapijt kan een vloer ontoereikend maken.',
   }));
 

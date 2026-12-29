@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.184.0
+/* Veonin — js/groups-form.js — v0.186.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -19,6 +19,7 @@
 import { freshId } from './ids.js';
 import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
+import { reorder } from './drag-order.js';
 import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
 import { MEAN_BASIS } from './emitter.js';
@@ -34,11 +35,12 @@ import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable, nominalFromDimensions } from './radiator-table.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
-import { COVERING_R, coveringRFromLayers } from './floor-heating.js';
+import { coveringOf, coveringRFromLayers, setCovering } from './floor-heating.js';
 import { layerResistance } from './construction-layers.js';
 
 const COVERING_OPTIONS = [
   { value: 'ownLayers', label: 'Eigen opbouw — laag voor laag' },
+  { value: 'none', label: 'Geen' },
   { value: 'tile', label: 'Tegel of steen' },
   { value: 'thinVinyl', label: 'Dunne vinyl' },
   { value: 'laminate', label: 'Laminaat' },
@@ -564,8 +566,7 @@ function floorHeatingPanel(project, group, redraw) {
     selectField({
       get covering() {
         if (fh.coveringLayers?.length) return 'ownLayers';
-        const hit = Object.entries(COVERING_R).find(([, r]) => r === fh.coveringR);
-        return hit ? hit[0] : null;
+        return coveringOf(fh);
       },
       set covering(v) {
         if (v === 'ownLayers') {
@@ -575,7 +576,7 @@ function floorHeatingPanel(project, group, redraw) {
           return;
         }
         fh.coveringLayers = null;
-        fh.coveringR = v == null ? null : COVERING_R[v];
+        setCovering(fh, v);
       },
     }, 'covering', COVERING_OPTIONS, {
       label: 'Vloerbedekking', needed: needs.has(`group:${group.id}:coveringR`) && `group:${group.id}:coveringR`,
@@ -693,7 +694,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
-          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) }))),
+          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } }),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
       );
       return;

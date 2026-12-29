@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.117.0
+/* Veonin — js/project-bar.js — v0.155.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is
@@ -29,6 +29,8 @@ import {
   listProjects, loadProject, listVersions, restoreVersion, deleteProjectWithHistory,
 } from './project-store.js';
 
+import { handOver, projectFile, takeIn } from './project-file.js';
+
 function button(label, onClick, { title = null } = {}) {
   const node = el('button', { type: 'button', class: 'vf-button', title }, [label]);
   if (node.addEventListener) node.addEventListener('click', onClick);
@@ -49,7 +51,7 @@ function when(iso) {
  * what a new project contains is not this module's business.
  */
 export function mountProjectBar(root, {
-  library = [], currentId = null, onOpen = null, onNew = null, onDuplicate = null, onDeleted = null,
+  library = [], currentId = null, onOpen = null, onNew = null, onDuplicate = null, onDeleted = null, flush = null,
 } = {}) {
   if (!root) throw new Error('mountProjectBar: geen doelelement');
 
@@ -92,6 +94,48 @@ export function mountProjectBar(root, {
         draw();
       }),
     ])));
+  }
+
+  async function toFile() {
+    try {
+      if (flush) id = (await flush()) ?? id;
+      const made = id == null ? null : await projectFile(id);
+      if (made == null) { notice = 'Dit project is nog niet opgeslagen. Wijzig iets en probeer het opnieuw.'; draw(); return; }
+      const how = await handOver(made.file);
+      if (how === 'stopped') return;
+      made.done();
+      notice = how === 'shared'
+        ? 'Kies „Bewaar in Bestanden” en dan iCloud Drive om er op je andere apparaten bij te kunnen. Staat het er al, vervang het dan.'
+        : `${made.file.name} staat bij je downloads. Zet het in iCloud Drive om er op je andere apparaten bij te kunnen.`;
+    } catch (err) { notice = `Opslaan als bestand lukte niet: ${err.message}`; }
+    draw();
+  }
+  async function fromFile(file) {
+    if (!file) return;
+    try {
+      if (flush) await flush();
+      const got = await takeIn(await file.text(), library);
+      if (got.done == null) notice = got.findings?.length ? got.findings.map((f) => t(f.code, f.params ?? {})).join(' ') : 'Dit is geen projectbestand van Veonin. Er is niets veranderd.';
+      else {
+        id = got.id;
+        const missing = (got.findings ?? []).filter((f) => f.code === 'store.valveNotInLibrary').map((f) => t(f.code, f.params ?? {}));
+        notice = [{
+          new: 'Project geopend.', same: 'Dit project was hier al gelijk.', replace: 'Project bijgewerkt uit het bestand. Wat hier stond staat bij Versies.',
+          older: 'Dit bestand is ouder dan wat hier staat. Het staat er nu naast, met „(uit bestand)” in de naam.',
+          both: 'Dit project is hier én in het bestand gewijzigd. Beide zijn bewaard: die uit het bestand heet „(uit bestand)”.',
+        }[got.done], ...missing].join(' ');
+        if (onOpen) onOpen(got.project, id);
+        await reload();
+        return;
+      }
+    } catch (err) { notice = `Openen lukte niet: ${err.message}`; }
+    draw();
+  }
+  function opener() {
+    const input = el('input', { type: 'file', accept: '.json,application/json', class: 'vp-file', 'aria-label': 'Bestand openen' });
+    input.style.display = 'none';
+    if (input.addEventListener) input.addEventListener('change', () => fromFile(input.files?.[0]));
+    return [button('Bestand openen', () => input.click()), input];
   }
 
   function draw() {
@@ -137,6 +181,8 @@ export function mountProjectBar(root, {
         onNew ? button('Nieuw', async () => { await onNew(); await reload(); }) : null,
         onDuplicate ? button('Dupliceren', async () => { await onDuplicate(); await reload(); },
           { title: 'Een kopie om in te experimenteren zonder dit project te raken' }) : null,
+        button('Opslaan als bestand', toFile, { title: 'Reservekopie, of om op een ander apparaat te openen' }),
+        ...opener(),
         button(showVersions ? 'Versies verbergen' : `Versies (${versions.length})`, () => {
           showVersions = !showVersions;
           draw();

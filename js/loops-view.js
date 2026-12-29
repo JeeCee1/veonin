@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.153.0
+/* Veonin — js/loops-view.js — v0.155.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -14,7 +14,7 @@
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
-import { blocksOn, divisionOffers, drawnRooms, manifoldOf, mirroredBegin, passagesOn, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
+import { asideOf, blocksOn, drawnRooms, manifoldOf, mirroredBegin, passagesOn, roomSpacing, projectSpacing, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { floorHeat } from './passing-heat.js';
 import { buildingHeatLoad } from './heatload.js';
@@ -33,7 +33,6 @@ const one = (x, d = 1) => showNumber(Number(x.toFixed(d)));
 /** What a door leaves for pipes, in cm. */
 const DOOR = 80;
 const nameOf = (room) => room.name ?? room.id;
-const DIVISION_NL = { compact: 'Zo vierkant mogelijk', upright: 'Staande stroken', lying: 'Liggende stroken', mixed: 'Gemengd' };
 const biggest = (rects) => [...rects].sort((a, b) => b.width * b.height - a.width * a.height)[0];
 const plural = (n) => `${n} ${n === 1 ? 'kring' : 'kringen'}`;
 
@@ -250,7 +249,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         ].filter(Boolean)),
       ]);
     });
-    const spare = spareGroups(project, room);
+    const printed = asideOf(room).filter((g) => g.imported);
     const lineBox = (line) => {
       const [lo, hi] = reach(line.rects, line.axis);
       const change = (more) => setCuts(storey, room, mine.cuts.map((c) => (c.id === line.id ? { ...c, ...more } : { ...c })));
@@ -269,22 +268,11 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         selectField(turn, 'way', [{ value: 'x', label: 'Links en rechts' }, { value: 'y', label: 'Voor en achter' }], { label: 'Verdeelt in', onChange: again }),
       ]);
     };
-    const offers = divisionOffers(project, storey, room);
-    const division = {
-      get kind() { return set.cuts ? 'own' : set.division ?? null; },
-      // Other parts: what hung on the old ones goes.
-      set kind(v) { if (v !== 'own') Object.assign(set, { division: v, cuts: null, joins: {}, lay: {} }); },
-    };
     const turned = turnedDivision(project, storey, room);
-    const says = (o) => `${DIVISION_NL[o.kind]}: ${one(o.total, 0)} m, langste ${one(o.longest, 0)} m${o.bare ? `, ${one(o.bare)} m² leeg` : ''}`;
     return [
       picked ? lineBox(picked) : null,
-      offers.length > 1 || set.cuts ? el('div', { class: 'vf-fit' }, [selectField(division, 'kind', [...(set.cuts ? [{ value: 'own', label: 'Met de hand verdeeld' }] : []), ...offers.map((o) => ({ value: o.kind, label: says(o) }))], {
-        label: 'Verdeling', emptyLabel: `Voorstel van Veonin: ${DIVISION_NL[offers[0].kind].toLowerCase()}`, onChange: again,
-        hint: 'Alle kringen lopen naar hetzelfde punt: de verdeler, of de deur waar de leidingen binnenkomen. Het voorstel houdt de vloer vol met de minste buis. De meters gelden voor deze ruimte alleen, zonder leidingen van andere ruimten.',
-      })]) : null,
       el('div', { class: 'vf-rowbar' }, [
-        turned ? button('Alle kringen draaien', () => { division.kind = turned; again(); }) : null,
+        turned ? button('Alle kringen draaien', () => { Object.assign(set, { division: turned, cuts: null, joins: {}, lay: {} }); again(); }) : null,
         button(set.pattern === PATTERN.MEANDER ? 'Banen een kwartslag' : 'Andersom wikkelen', () => {
           for (const c of laid.circuits) {
             if (c.lead.room !== room) continue;
@@ -306,9 +294,9 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         tip: 'In een spiraal liggen aanvoer en retour naast elkaar, dus de vloer is overal even warm. Een meander koelt van begin naar eind af; handig als het begin langs het raam ligt.',
       }),
       numberField(set, 'freeM2', { label: 'Niet belegd', unit: 'm²', placeholder: '0', hint: 'Als je de plek niet weet. Weet je die wel, teken hem dan met "Vloer blokkeren".', onChange: typed }),
-      set.cuts ? button('Opnieuw voorstellen', () => { Object.assign(set, { cuts: null, count: null, joins: {}, lay: {} }); again(); }) : null,
-      spare.length ? el('p', { class: 'vf-hint vf-warn', text: `${spare.map((g) => g.name ?? g.id).join(', ')} hoort nu bij geen kring. Verwijder die bij Groepen, of splits de vloer verder.` }) : null,
-      button('Kringen weghalen', () => { stopLoops(project, room); again(); }),
+      set.cuts || set.division ? button('Opnieuw voorstellen', () => { Object.assign(set, { division: null, cuts: null, count: null, joins: {}, lay: {} }); again(); }) : null,
+      printed.length ? el('p', { class: 'vf-hint', text: `De tekening telt. Uit de import: ${printed.length} ${printed.length === 1 ? 'kring' : 'kringen'}, ${one(printed.reduce((x, g) => x + (g.floorHeating.lengthM ?? 0), 0), 0)} m samen; die tellen nu niet mee.` }) : null,
+      button(printed.length ? 'Terug naar import' : 'Kringen weghalen', () => { stopLoops(project, room); again(); }),
     ].filter(Boolean);
   }
 

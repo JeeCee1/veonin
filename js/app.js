@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.151.0
+/* Veonin — js/app.js — v0.155.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -294,6 +294,7 @@ function start() {
         await autosaver.flush(project);
       },
       onDeleted: () => setProject(demoProject(), null),
+      flush: async () => { await autosaver.flush(project); return projectId; },
     });
   }
 

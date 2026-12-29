@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.153.0
+/* Veonin — js/floor-loops.js — v0.155.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -234,7 +234,7 @@ const LAST = new WeakMap();
 export function storeyLoops(project, storey) {
   const all = drawnRooms(project, storey);
   const looped = all.filter((r) => r.room.loops);
-  const key = JSON.stringify([storey.loops ?? null, storey.passages ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null } : null])]);
+  const key = JSON.stringify([storey.loops ?? null, storey.passages ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null, aside: null } : null])]);
   const last = LAST.get(storey);
   if (last?.key === key && last.rooms.every((r, i) => r === all[i].room)) return settled(project, last.value);
 
@@ -463,11 +463,39 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries, kinds
   return { rooms, circuits, manifold, max, blocks, kinds, laying: findings };
 }
 
+/**
+ * The drawing says what lies in the floor. Circuits from a printout are put
+ * aside as they came, and count for nothing while the room is drawn; what was
+ * filled in for them (a valve, a pipe) goes along to the drawn ones.
+ */
+function putAside(room, group) {
+  const kept = structuredClone(group);
+  const { valve } = kept;
+  if (valve?.definition) { valve.valveId = valve.definition.id; delete valve.definition; }
+  kept.rooms = [room.id];
+  if (kept.imported) delete kept.floorHeating.lengthKnown;
+  if (Object.values(room.loops.groups).includes(group.id)) { delete kept.floorHeating.areaByRoom; delete kept.floorHeating.pipeMm; }
+  room.loops.aside = [...(room.loops.aside ?? []).filter((g) => g.id !== kept.id), kept];
+}
+function drawnOverPrinted(project, room) {
+  const linked = new Set(Object.values(room.loops.groups));
+  for (const g of project.groups ?? []) {
+    if (!g.imported || g.floorHeating == null || !(linked.has(g.id) || (g.rooms.length === 1 && g.rooms[0] === room.id))) continue;
+    putAside(room, g);
+    delete g.imported;
+    delete g.floorHeating.lengthKnown;
+    Object.assign(g, { fromLoops: true, name: null });
+  }
+}
+/** What waits in a room for its drawing to go. */
+export const asideOf = (room) => room.loops?.aside ?? [];
+
 /** Start with circuits in a room. An existing manifold's count is kept. */
 export function startLoops(project, room) {
   const groups = floorGroups(project, room);
   const laid = groups.length > 1 || groups.some((g) => g.floorHeating.lengthM > 0);
-  for (const g of groups) if (g.floorHeating.lengthM > 0) g.floorHeating.lengthKnown = true;
+  for (const g of groups) if (g.floorHeating.lengthM > 0 && !g.imported) g.floorHeating.lengthKnown = true;
+  if (room.loopsWas) { room.loops = room.loopsWas; delete room.loopsWas; return; }
   room.loops = {
     count: laid ? groups.length : null, pattern: PATTERN.SPIRAL, division: null, cuts: null, freeM2: null,
     spacingM: groups[0]?.floorHeating.spacingM ?? null,
@@ -477,11 +505,23 @@ export function startLoops(project, room) {
   };
 }
 
-/** Take the circuits away, with the groups that were only made for them. */
+/** Take the circuits away, with the groups that were only made for them, and
+ * bring back what they stood for. The drawing itself waits for a next start. */
 export function stopLoops(project, room) {
   const mine = new Set(Object.values(room.loops?.groups ?? {}));
   project.groups = project.groups.filter((g) => !(g.fromLoops && mine.has(g.id)));
   for (const g of project.groups) if (mine.has(g.id)) { g.rooms = [room.id]; delete g.floorHeating.areaByRoom; delete g.floorHeating.pipeMm; if (!g.floorHeating.lengthKnown) g.floorHeating.lengthM = null; }
+  const ids = new Set(project.groups.map((g) => g.id));
+  const { aside = [], ...drawing } = room.loops ?? {};
+  for (const g of aside) {
+    let n = 2;
+    const { id } = g;
+    while (ids.has(g.id)) g.id = `${id}-${n++}`;
+    ids.add(g.id);
+    if (g.distributorId != null && !(project.distributors ?? []).some((d) => d.id === g.distributorId)) g.distributorId = null;
+    project.groups.push(g);
+  }
+  if (room.loops) room.loopsWas = { ...drawing, groups: {} };
   delete room.loops;
   for (const other of project.rooms) for (const [id, to] of Object.entries(other.loops?.joins ?? {})) if (to.startsWith(`${room.id}|`)) delete other.loops.joins[id];
 }
@@ -500,7 +540,7 @@ export function syncLoops(project) {
   for (const storey of project.storeys ?? []) {
     const looped = drawnRooms(project, storey).map((r) => r.room).filter((r) => r.loops);
     if (!looped.length) continue;
-    for (const room of looped) upgrade(project, room);
+    for (const room of looped) { upgrade(project, room); drawnOverPrinted(project, room); }
     const { circuits } = storeyLoops(project, storey);
     const mine = new Map(looped.map((room) => [room.id, floorGroups(project, room)]));
     const linked = new Set();
@@ -513,6 +553,11 @@ export function syncLoops(project) {
       const { room } = c.lead;
       const own = mine.get(room.id);
       let group = project.groups.find((g) => g.id === room.loops.groups[c.id]) ?? own.find((g) => !linked.has(g.id));
+      if (!group) {
+        // One made by hand that was put aside for want of a circuit.
+        const back = asideOf(room).find((g) => !g.imported && !project.groups.some((x) => x.id === g.id));
+        if (back) { room.loops.aside = room.loops.aside.filter((g) => g !== back); project.groups.push(back); group = back; }
+      }
       if (!group) {
         const like = own[0];
         const ids = new Set(project.groups.map((g) => g.id));
@@ -537,7 +582,9 @@ export function syncLoops(project) {
       if (!fh.lengthKnown) fh.lengthM = Number(c.estimate.toFixed(1));
     }
     const here = new Set(looped.map((r) => r.id));
-    project.groups = project.groups.filter((g) => !(g.fromLoops && here.has(g.rooms[0]) && !linked.has(g.id)));
+    for (const room of looped) for (const g of spareGroups(project, room)) putAside(room, g);
+    const waiting = new Set(looped.flatMap((room) => asideOf(room).filter((g) => !g.imported).map((g) => g.id)));
+    project.groups = project.groups.filter((g) => !((g.fromLoops || waiting.has(g.id)) && here.has(g.rooms[0]) && !linked.has(g.id)));
   }
 }
 

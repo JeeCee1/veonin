@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.165.0
+/* Veonin — js/project.js — v0.167.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -346,6 +346,11 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       annualMeanTemp: null,      // θm,e, °C — from the postcode, measured
       groundFactor: null,        // f_g1 — annual variation; 1,45 in DE, offered
       groundwaterFactor: null,   // G_W — 1,00 or 1,15, depends on the water table
+      /** Which of these figures nobody typed, see assumed-design.js. */
+      assumed: null,
+      setbackK: null,            // how far the house cools in a setback, K; null reads as none
+      reheatHours: null,         // hours to be warm again; null reads as 2
+      buildingMass: null,        // 'light', or null for heavy
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head

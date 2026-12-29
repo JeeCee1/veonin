@@ -1,4 +1,4 @@
-/* Veonin — js/norm-basis.js — v0.166.0
+/* Veonin — js/norm-basis.js — v0.167.0
  * Which norm each step of the calculation rests on, per country.
  *
  * One norm per country is the goal. This list says how far that is, and it is
@@ -25,7 +25,9 @@ export const NORM_STEPS = Object.freeze({
     step('Luchtdichtheid naar bouwjaar', 'Kromme van ISSO 53; alleen de grenzen zijn van ISSO 51', STATE.OTHER),
     step('Verliezen die niet samenvallen', 'ISSO 51:2023, formule 3.11', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'ISSO 51:2023, tabel 2.17', STATE.SECOND),
-    step('Opwarmtoeslag', 'Vul je zelf in', STATE.OTHER),
+    step('Koudebruggentoeslag', 'ISSO 51:2017, via een vakartikel; de uitgave van 2023 niet nagegaan', STATE.SECOND),
+    step('Buitentemperatuur', 'ISSO 51: \u221210 \u00b0C; de correctie voor een zwaar gebouw ontbreekt', STATE.SECOND),
+    step('Opwarmtoeslag', 'ISSO 51:2017, via een vakartikel; de uitgave van 2023 niet nagegaan', STATE.SECOND),
   ]),
   DE: Object.freeze([
     step('Verlies door muren, dak en vloer', 'EN 12831-1:2017', STATE.SECOND),
@@ -37,7 +39,7 @@ export const NORM_STEPS = Object.freeze({
     step('Minimale luchtwisseling', 'DIN/TS 12831-1:2020, via publicaties; over de badkamer spreken die elkaar tegen', STATE.SECOND),
     step('Luchtdebieten van een installatie', 'DIN 1946-6:2019', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'EN 1264-3', STATE.SECOND),
-    step('Opwarmtoeslag', 'Vul je zelf in', STATE.OTHER),
+    step('Opwarmtoeslag', 'Geschat met de tabel van ISSO 51:2017', STATE.OTHER),
   ]),
 });
 

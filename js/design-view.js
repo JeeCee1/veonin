@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.161.0
+/* Veonin — js/design-view.js — v0.167.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -20,7 +20,7 @@
  */
 
 import { t } from './text-nl.js';
-import { button } from './form.js';
+import { button, explain, withTip } from './form.js';
 import { supplyStudy, withChanges, designSpread } from './design-study.js';
 
 function num(v, decimals = 0) {
@@ -40,12 +40,13 @@ function el(tag, attrs = {}, kids = []) {
     if (kid == null) continue;
     node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
   }
+  if (tag === 'th') explain(node, attrs.text);
   return node;
 }
 
 function field(id, label, value, { step = '1', min = null, max = null, unit = '' } = {}) {
   return el('div', { class: 'vd-field' }, [
-    el('label', { for: id, text: label }),
+    withTip(el('label', { for: id, text: label }), null, label),
     el('input', { id, type: 'number', value: String(value), step, min, max, class: 'vd-input' }),
     unit ? el('span', { class: 'vd-unit', text: unit }) : null,
   ]);

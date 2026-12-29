@@ -93,7 +93,7 @@ console.log('\nthe plan is typed under the room and compared under the storey');
   const form = mountRoomsForm(p, root);
   const table = () => section('Ruimten op deze verdieping');
   check('the table takes no input', table().querySelectorAll('input, select').length === 0);
-  check('its columns', [...table().querySelectorAll('th')].map((h) => h.textContent).join('|')
+  check('its columns', [...table().querySelectorAll('th')].map((h) => h.childNodes[0].textContent).join('|')
     === 'Ruimte|x m|y m|Breedte m|Lengte m|Vloer m²|Dak m²|Hoogte m');
   check('the storey height stands in for the room', table().querySelector('tbody tr').lastChild.textContent === '2,6');
   form.show({ group: 'plan' });

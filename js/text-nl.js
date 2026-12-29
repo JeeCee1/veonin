@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.166.0
+// Veonin — js/text-nl.js — v0.167.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -601,6 +601,7 @@ const T = {
     `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
+  'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${nf(f.value)}`).join(', ')}`,
   'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
   'need.pipe': (p) => `leiding naar ${p.group}: buissoort, maat of lengte`,
   'need.reheatFactor': () =>
@@ -1455,6 +1456,11 @@ const T = {
 };
 
 /** Render a code with its parameters into Dutch. Unknown codes surface, never silently vanish. */
+const ASSUMED_NL = {
+  outdoorDesignTemp: 'buitentemperatuur', annualMeanTemp: 'jaargemiddelde buiten', groundFactor: 'factor jaarschommeling grond',
+  groundwaterFactor: 'grondwaterfactor', reheatFactor: 'opwarmtoeslag', unheatedTemp: 'onverwarmde ruimte', thermalBridgeSurcharge: 'koudebruggentoeslag',
+};
+
 export function t(code, params = {}) {
   const fn = T[code];
   if (!fn) return `[ontbrekende tekst: ${code}]`;

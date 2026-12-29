@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.166.0
+/* Veonin — js/project-form.js — v0.167.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -17,15 +17,16 @@ import { settle } from './pipe-system.js';
 import { pipeText, pipingFields } from './pipe-system-form.js';
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus } from './form.js';
 import { SEVERITY } from './valves.js';
-import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, GROUND_ANNUAL_VARIATION_DE } from './project.js';
+import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
+import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS } from './assumed-design.js';
 import { openFields, openRemarks } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
-  nlAirtightness, deWindFactor, supplyTemperature, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
+  nlAirtightness, deWindFactor, supplyTemperature, impliedEfficiency, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
 } from './ventilation.js';
 import { groupFindings } from './finding-groups.js';
 import { t } from './text-nl.js';
@@ -295,11 +296,12 @@ function ventilationFields(project, { air, needs, redraw }) {
         },
       }));
     }
+    const equals = impliedEfficiency({ country, concept, frost: d.frostProtection ?? null, outdoor: d.outdoorDesignTemp ?? null });
     fields.push(numberField(d, 'recoveryEfficiency', {
       label: 'Rendement van de WTW', unit: '%',
-      placeholder: nl ? null : showNumber(DE_AIR.defaultEfficiency),
+      placeholder: equals == null ? null : showNumber(equals),
       hint: nl
-        ? 'Mag leeg: dan gelden de vaste temperaturen uit de norm. Invullen is vooral van belang bij een ouder toestel.'
+        ? 'Grijs is het rendement dat bij de vaste temperatuur uit de norm hoort. Bij een ouder toestel: vul het echte rendement in.'
         : `Leeg is ${DE_AIR.defaultEfficiency} %, aangenomen. Controleer dit bij een ouder toestel.`,
       onChange: () => redraw({ keepFocus: true }),
     }));
@@ -426,28 +428,24 @@ function postcodeSuggestion(project, redraw) {
   for (const f of windowAge(r.windowInfo)) {
     lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.INFORMATIONAL ? '' : ' vf-warn'}`, text: t(f.code, f.params) }));
   }
-  const already = project.design.outdoorDesignTemp;
-  lines.push(el('p', { class: 'vf-hint', text: `Voorstel: ${showNumber(r.temp)} °C. De andere telwijze zou ${showNumber(r.alternative)} °C geven.` }));
-  if (already !== r.temp) {
-    lines.push(button(`Neem ${showNumber(r.temp)} °C over`, () => {
-      project.design.outdoorDesignTemp = r.temp;
+  const d = project.design;
+  const nl = project.country === COUNTRY.NL;
+  lines.push(el('p', { class: 'vf-hint', text: `Gemeten bij het dichtstbijzijnde station: ${showNumber(r.temp)} °C; de andere telwijze geeft ${showNumber(r.alternative)} °C. `
+    + (nl ? `ISSO 51 rekent voor heel Nederland vanaf ${showNumber(NL_BASE_TEMP)} °C, dus dat staat hieronder als grijze waarde.` : 'Die staat hieronder als grijze waarde.') }));
+  // The Dutch norm goes by one figure; the measured one stays a choice.
+  if (nl && d.outdoorDesignTemp !== r.temp) {
+    lines.push(button(`Reken met ${showNumber(r.temp)} °C`, () => {
+      typedDesign(project, 'outdoorDesignTemp');
+      d.outdoorDesignTemp = r.temp;
       redraw();
     }));
   }
-  /**
-   * The annual mean comes from the same station, window and days, so it is
-   * offered here rather than left to be looked up somewhere else. Offered
-   * separately rather than taken along with the design temperature: these
-   * are two inputs and a reader should see which one they accepted.
-   */
-  if (r.annualMean != null) {
-    lines.push(el('p', { class: 'vf-hint', text: `Jaargemiddelde op dezelfde plek en in hetzelfde venster: ${showNumber(r.annualMean)} °C. Dat is waar een vloer op grond aan rekent.` }));
-    if (project.design.annualMeanTemp !== r.annualMean) {
-      lines.push(button(`Neem ${showNumber(r.annualMean)} °C jaargemiddelde over`, () => {
-        project.design.annualMeanTemp = r.annualMean;
-        redraw();
-      }));
-    }
+  if (nl && d.outdoorDesignTemp !== NL_BASE_TEMP) {
+    lines.push(button(`Reken met ${showNumber(NL_BASE_TEMP)} °C, zoals de norm`, () => {
+      typedDesign(project, 'outdoorDesignTemp');
+      d.outdoorDesignTemp = null;
+      redraw();
+    }));
   }
   return lines;
 }
@@ -522,8 +520,13 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
    * up the moment the box is left. A stale hint for a few seconds beats a
    * keyboard that shuts on every character.
    */
-  const redraw = () => { changed(); rebuildKeepingFocus(root, render); };
+  const redraw = () => { fillAssumed(project); changed(); rebuildKeepingFocus(root, render); };
 
+  /** A field of the design that may follow from something else: grey until typed. */
+  const design = (key, opts) => numberField(project.design, key, {
+    ...opts, derived: project.design.assumed?.[key] === true,
+    onChange: () => { typedDesign(project, key); redraw({ keepFocus: true }); },
+  });
   const field = (target, key, opts) => numberField(target, key, { ...opts, onChange: () => redraw() });
 
   /** What is folded, per section, as long as the app is open. */
@@ -546,6 +549,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
   };
 
   const render = () => {
+    fillAssumed(project);
     const needs = openFields(project);
     return root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Wat de hele woning deelt. Tik een onderdeel aan om het te openen; waar iets ontbreekt staat het al open. Temperaturen van het water en de opwekker staan op het tabblad Opwekker.' }),
@@ -604,7 +608,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
-      numberField(project.design, 'annualMeanTemp', {
+      design('annualMeanTemp', {
         label: 'Jaargemiddelde buitentemperatuur', unit: '\u00b0C',
         needed: needs.has('project:annualMeanTemp') && 'project:annualMeanTemp',
         tip: {
@@ -624,9 +628,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           source: 'EN ISO 13370 voor het deel onder maaiveld.',
           consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte.',
         },
-        onChange: () => redraw({ keepFocus: true }),
       }),
-      numberField(project.design, 'groundFactor', {
+      design('groundFactor', {
         label: 'Factor jaarschommeling grond', unit: '',
         needed: needs.has('project:groundFactor') && 'project:groundFactor',
         tip: {
@@ -637,31 +640,24 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         },
         onChange: () => redraw({ keepFocus: true }),
       }),
-      project.country != null && project.design.groundFactor !== GROUND_ANNUAL_VARIATION_DE
-        ? button(`Neem ${showNumber(GROUND_ANNUAL_VARIATION_DE)} uit de norm over`, () => {
-          project.design.groundFactor = GROUND_ANNUAL_VARIATION_DE;
-          redraw();
-        })
-        : null,
-      numberField(project.design, 'groundwaterFactor', {
+      design('groundwaterFactor', {
         label: 'Grondwaterfactor', unit: '',
         needed: needs.has('project:groundwaterFactor') && 'project:groundwaterFactor',
         tip: {
           why: 'Grondwater vlak onder de vloer voert warmte af en verhoogt het verlies.',
           source: 'EN 12831-1:2017, formule 8: 1,00 bij grondwater dieper dan 1 m onder de vloerplaat, 1,15 als het dichterbij staat.',
-          consequence: 'Vijftien procent op élk vlak dat aan grond grenst. Veonin vult niets in omdat het de grondwaterstand van jouw perceel niet kent, '
-            + 'en 1,00 aannemen zou juist te laag uitkomen op de plekken waar het uitmaakt.',
+          consequence: 'Vijftien procent op élk vlak dat aan grond grenst. Grijs is 1,15, de veilige kant, omdat Veonin de grondwaterstand van jouw perceel niet kent. '
+            + 'Weet je dat het water dieper dan een meter onder de vloer staat, vul dan 1 in.',
         },
-        onChange: () => redraw({ keepFocus: true }),
       }),
-      field(project.design, 'outdoorDesignTemp', {
+      design('outdoorDesignTemp', {
         needed: needs.has('project:outdoorDesignTemp') && 'project:outdoorDesignTemp',
         label: 'Buitentemperatuur', unit: '°C',
         // Said per country, because the two work differently and an
         // unconditional note about the Netherlands is noise on a German job.
         hint: project.country === COUNTRY.DE
-          ? 'Zoek de waarde op bij de postcode. In Duitsland hoort bij elk postcodegebied een eigen getal.'
-          : 'Landelijk −10,0 °C, gecorrigeerd met de tijdconstante van het gebouw.',
+          ? 'Grijs volgt uit de postcode, uit openbare metingen. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.'
+          : 'Landelijk −10,0 °C. Een zwaar gebouw mag van de norm een paar graden milder rekenen; die correctie zit niet in Veonin.',
         tip: project.country === COUNTRY.DE
           ? {
             title: 'Duitsland: per postcodegebied',
@@ -683,23 +679,33 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       }),
     ]),
     fold('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor == null ? null : `opwarmen ${showNumber(d.reheatFactor)} W/m²`, d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
-      field(project.design, 'reheatFactor', {
+      field(project.design, 'setbackK', {
+        label: 'Hoeveel graden koeler \u2019s nachts', unit: 'K', placeholder: '0',
+        hint: 'Nachtverlaging. Leeg of 0: dag en nacht dezelfde temperatuur, dan is er geen opwarmtoeslag.',
+      }),
+      ...(project.design.setbackK > 0 ? [
+        field(project.design, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', placeholder: showNumber(REHEAT_HOURS) }),
+        selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht \u2014 houten vloeren en binnenwanden' }], {
+          label: 'Bouwmassa', emptyLabel: 'Zwaar \u2014 beton of steen', onChange: redraw,
+        }),
+      ] : []),
+      design('reheatFactor', {
         needed: needs.has('project:reheatFactor') && 'project:reheatFactor',
         label: 'Opwarmtoeslag', unit: 'W/m²',
-        hint: 'Nul is een geldig antwoord; leeg betekent nog niet besloten.',
+        hint: 'Grijs volgt uit de nachtverlaging hierboven.',
         tip: {
           title: 'Opwarmtoeslag',
           body: 'Extra vermogen per m² vloeroppervlak om de woning na een periode van verlaagde temperatuur binnen een '
             + 'afgesproken tijd weer op temperatuur te krijgen.',
-          source: 'EN 12831-1; de hoogte hangt af van de afgesproken opwarmtijd en de massa van het gebouw. De tabel staat in de nationale bijlage, die voor dit project niet in bezit is.',
-          range: 'Nul bij continu stoken — dat is een besluit, geen tabelwaarde. Voor de toeslag bij nachtverlaging noem ik geen getal: dat hangt af van de afgesproken opwarmtijd en de bouwmassa, en ik heb de tabel niet.',
+          source: 'Tabel voor woningen uit ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan; voor Duitsland is het een schatting.',
+          range: `Nul bij continu stoken. Bij 2 graden koeler en 2 uur opwarmen ${showNumber(reheatFor({ cooledK: 2, light: true }))} W/m² in een licht en ${showNumber(reheatFor({ cooledK: 2 }))} W/m² in een zwaar gebouw.`,
           consequence: 'Telt op bij elke ruimte en dus bij elk afgifte-element. Bij een warmtepomp met lage aanvoertemperatuur '
             + 'is een forse opwarmtoeslag vaak de reden dat radiatoren niet meer passen — terwijl continu stoken bij zo’n systeem meestal zuiniger is.',
         },
       }),
-      field(project.design, 'unheatedTemp', {
+      design('unheatedTemp', {
         label: 'Onverwarmde ruimte', unit: '°C',
-        hint: 'Van kruipruimte, garage of zolder.',
+        hint: 'Van kruipruimte, garage of zolder. Grijs is een schatting: halverwege binnen en buiten. Een onverwarmde ruimte die je bij Ruimten beschrijft rekent met haar eigen temperatuur.',
         tip: {
           title: 'Temperatuur van onverwarmde ruimten',
           body: 'De ontwerptemperatuur van ruimten die niet verwarmd worden maar wel binnen de schil liggen. '
@@ -710,10 +716,12 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
             + 'θu 8 een f van 0,40 en θu 15 een f van 0,17 — ruim twee keer zo weinig verlies over dezelfde vloer.',
         },
       }),
-      field(project.design, 'thermalBridgeSurcharge', {
+      design('thermalBridgeSurcharge', {
         needed: needs.has('project:thermalBridgeSurcharge') && 'project:thermalBridgeSurcharge',
         label: 'Koudebruggentoeslag ΔU', unit: 'W/m²K',
-        hint: 'Opgeteld bij de U van elk element.',
+        hint: project.country === COUNTRY.NL
+          ? 'Opgeteld bij de U van elk element. Grijs is de waarde zonder onderbouwing. Nieuwbouw: 0,05; nieuwbouw met extra zorg voor de aansluitingen: 0,02; isolatie aan de binnenkant: 0,15.'
+          : 'Opgeteld bij de U van elk element. Grijs is de waarde zonder onderbouwing.',
         tip: {
           title: 'Koudebruggentoeslag ΔU_WB',
           body: 'Een opslag op de U-waarde van elk schil-element, als vereenvoudigde manier om koudebruggen mee te nemen: '

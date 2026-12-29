@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.163.0
+/* Veonin — js/app.js — v0.167.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -50,6 +50,7 @@ import { applyConstructions, createProject } from './project.js';
 import { demoProject } from './demo-project.js';
 import { deriveGeometry } from './derived-geometry.js';
 import { buildReport } from './report.js';
+import { fillAssumed } from './assumed-design.js';
 
 const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
 
@@ -256,6 +257,7 @@ function refreshStrip() {
  */
 function changed() {
   // A room that changed size changes its circuits, before anything reads them.
+  fillAssumed(project);
   syncLoops(project);
   refreshStrip();
   autosaver.schedule(project);
@@ -270,6 +272,7 @@ function setProject(next, id = null) {
   // An older save may hold a roof or a ground level that nothing had applied.
   deriveGeometry(next);
   applyConstructions(next);
+  fillAssumed(next);
   project = next;
   projectId = id;
   refreshStrip();
@@ -401,7 +404,7 @@ function start() {
    * then the postcode simply offers nothing, which is what it did for the
    * app's whole life before this.
    */
-  loadClimateData().then(() => { if (shell) refreshStrip(); }).catch(() => {});
+  loadClimateData().then(() => { fillAssumed(project); if (shell) refreshStrip(); }).catch(() => {});
 }
 
 /**

@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.166.0
+/* Veonin — js/ventilation.js — v0.167.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -179,6 +179,14 @@ export function supplyTemperature({ country, concept, heatRecovery, efficiency, 
 // ---------------------------------------------------------------------------
 // Germany
 // ---------------------------------------------------------------------------
+
+/** The efficiency that gives the same air as the norm's fixed figure, %. */
+export function impliedEfficiency({ country, concept, frost = null, outdoor = null }) {
+  if (country === COUNTRY.DE) return DE_AIR.defaultEfficiency;
+  if (outdoor == null || outdoor >= EXTRACT_TEMP) return null;
+  const temp = supplyTemperature({ country, concept, heatRecovery: true, efficiency: null, frost, outdoor });
+  return Math.round((temp - outdoor) / (NL_AIR.frostShare[frost ?? FROST.UNBALANCE] * (EXTRACT_TEMP - outdoor)) * 100);
+}
 
 export const DE_AIR = Object.freeze({
   country: 'DE',

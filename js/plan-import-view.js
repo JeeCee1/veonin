@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.164.0
+/* Veonin — js/plan-import-view.js — v0.167.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -25,7 +25,7 @@
  */
 
 import { polygonOf } from './plan-shape.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip } from './form.js';
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
 import { planInMetres, recognisePlan, scaleFrom, passagesInMetres } from './plan-recognise.js';
@@ -586,7 +586,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
 
       const named = el('input', { type: 'text', class: 'vf-input', value: work.name, 'aria-label': 'Naam van de plattegrond' });
       named.addEventListener('input', () => { work.name = named.value.trim() || 'Plattegrond'; save(); drawShelf(); });
-      const nameField = el('div', { class: 'vf-field' }, [el('label', { text: 'Naam' }), named]);
+      const nameField = el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Naam' }), null, 'Naam'), named]);
       const windows = plan.openings.filter((o) => o.kind === 'window').length;
       const doors = plan.openings.length - windows;
       const others = storeys.filter((s) => s.id !== state.storey && roomsOn(project, s).some((r) => planRoomOf(r) != null));

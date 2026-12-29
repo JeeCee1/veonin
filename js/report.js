@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.165.0
+/* Veonin — js/report.js — v0.167.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -583,6 +583,10 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   const allFindings = [
     ...missing.map((f) => ({ ...f, severity: SEVERITY.NOT_PERMITTED, where: 'inputs' })),
     ...projectWindowAge(project, now).filter((f) => f.severity !== SEVERITY.INFORMATIONAL).map((f) => ({ ...f, where: 'inputs' })),
+    ...(Object.keys(project.design.assumed ?? {}).length ? [{
+      code: 'design.assumed', severity: SEVERITY.INFORMATIONAL, where: 'inputs',
+      params: { fields: Object.keys(project.design.assumed).map((key) => ({ key, value: project.design[key] })) },
+    }] : []),
     ...load.findings.map((f) => ({ ...f, where: 'heatLoad' })),
     ...solved.findings.map((f) => ({ ...f, where: 'balancing' })),
     ...solved.groups.flatMap((g) => g.findings.map((f) => ({ ...f, where: g.group }))),

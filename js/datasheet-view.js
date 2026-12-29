@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.163.0
+/* Veonin — js/datasheet-view.js — v0.167.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -9,7 +9,7 @@
  */
 
 import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from './datasheet-table.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, textField } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip } from './form.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
 import { validateValve } from './valves.js';
@@ -77,7 +77,7 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
       textField(form, 'size', { label: 'Maat', placeholder: 'DN 15', onChange: redraw }),
       textField(form, 'settings', { label: 'Standen op de kop', placeholder: '1; 2; 3; N', onChange: redraw, hint: 'In de volgorde van de kv-waarden hieronder.' }),
       el('div', { class: 'vf-field' }, [
-        el('label', { for: 'vf-kv-rows', text: 'Kv per stand' }), area,
+        withTip(el('label', { for: 'vf-kv-rows', text: 'Kv per stand' }), null, 'Kv per stand'), area,
         hint('Eén regel per rij: de regeldifferentie in K, een dubbele punt, en de kv-waarden. „open” is de rij met de kop er helemaal af (kvs).'),
       ]),
       ...(typed ? said(table.problems) : []),
@@ -145,7 +145,7 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
     root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
       el('h2', { text: 'Datablad van een ventiel of verdeler' }),
       hint('Kies de PDF van de fabrikant, of vul de tabel zelf in. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten en blijft op dit apparaat.'),
-      el('div', { class: 'vf-field' }, [el('label', { text: 'Datablad (PDF)' }), file]),
+      el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF)' }), null, 'Datablad (PDF)'), file]),
       notice ? el('p', { class: 'vf-hint', role: 'status', text: notice }) : null,
       found.file ? hint(`Gelezen: ${found.file}.`) : null,
       ...said(found.notes),

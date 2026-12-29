@@ -1,4 +1,4 @@
-/* Veonin — js/tooltip.js — v0.51.0
+/* Veonin — js/tooltip.js — v0.167.0
  * Tap-to-open info affordance. Touch-first: never hover-only, because the
  * target device is a tablet in a meterkast.
  *
@@ -29,7 +29,7 @@ function closeOpen() {
   openPanel = null;
 }
 
-function buildPanel({ title, body, source, range, consequence, inputs }) {
+function buildPanel({ title, body, why, source, calc, range, consequence, inputs }) {
   const panel = document.createElement('div');
   panel.className = 'vn-tip';
   panel.setAttribute('role', 'dialog');
@@ -44,8 +44,9 @@ function buildPanel({ title, body, source, range, consequence, inputs }) {
   };
 
   add('vn-tip__title', title);
-  add('vn-tip__body', body);
-  add('vn-tip__source', source ? `Herkomst: ${source}` : null);
+  add('vn-tip__body', body ?? why);
+  add('vn-tip__calc', calc ? `Berekening: ${calc}` : null);
+  add('vn-tip__source', source ? `Norm of herkomst: ${source}` : null);
   add('vn-tip__range', range ? `Bereik: ${range}` : null);
   add('vn-tip__consequence', consequence);
 
@@ -73,10 +74,11 @@ function buildPanel({ title, body, source, range, consequence, inputs }) {
 /**
  * Attach an info affordance next to `anchor`.
  * @param {HTMLElement} anchor element the tooltip explains
- * @param {object} content {title, body, source, range, consequence, inputs}
+ * @param {object} content {title, body, calc, source, range, consequence, inputs}
+ * @param {object} options inside: the button goes in the anchor, not behind it
  * @returns {HTMLButtonElement} the trigger button, already inserted
  */
-export function attachTooltip(anchor, content) {
+export function attachTooltip(anchor, content, { inside = false } = {}) {
   if (!anchor) throw new Error('attachTooltip: anchor is required');
 
   const button = document.createElement('button');
@@ -92,12 +94,14 @@ export function attachTooltip(anchor, content) {
     closeOpen();
     if (wasOpen) return;
     const panel = buildPanel(content);
-    button.insertAdjacentElement('afterend', panel);
+    // Inside a table or a strip the text would push the columns apart.
+    const wide = button.closest?.('table, .vr-strip');
+    if (wide) wide.insertAdjacentElement('beforebegin', panel); else button.insertAdjacentElement('afterend', panel);
     button.setAttribute('aria-expanded', 'true');
     openPanel = { button, panel };
   });
 
-  anchor.insertAdjacentElement('afterend', button);
+  if (inside) anchor.appendChild(button); else anchor.insertAdjacentElement('afterend', button);
   return button;
 }
 

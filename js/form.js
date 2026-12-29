@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.163.0
+/* Veonin — js/form.js — v0.167.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -18,6 +18,7 @@
  */
 
 import { attachTooltip } from './tooltip.js';
+import { infoFor, valueInfo } from './field-info.js';
 
 export function el(tag, attrs = {}, kids = []) {
   const node = document.createElement(tag);
@@ -31,6 +32,16 @@ export function el(tag, attrs = {}, kids = []) {
     if (kid == null) continue;
     node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
   }
+  // A column head explains itself; anything else when it says what it is.
+  if (tag === 'th') explain(node, attrs.text);
+  return node;
+}
+
+/** Puts an 'i' behind a calculated figure or its heading. Returns the node. */
+export function explain(node, what) {
+  const info = valueInfo(what);
+  if (!info) return node;
+  try { attachTooltip(node, info, { inside: true }); } catch { /* a figure goes before its explanation */ }
   return node;
 }
 
@@ -57,8 +68,10 @@ export function showNumber(value) {
  * it wrong costs — which is too much to leave on screen permanently and too
  * important to leave out. Both exist, and they are not the same thing.
  */
-function withTip(labelNode, tip) {
-  if (!tip) return labelNode;
+export function withTip(labelNode, own, label) {
+  const known = infoFor(label);
+  if (!own && !known) return labelNode;
+  const tip = { ...known, ...own };
   // attachTooltip inserts the button AFTER its anchor, which needs the anchor
   // to have a parent. A detached label has none, so wrapping comes first —
   // without it the insert throws and the explanation vanishes silently.
@@ -117,7 +130,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   }
   // `needed` may be the key of the field, so that a remark can lead here.
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip),
+    withTip(el('label', { for: id, text: label }), tip, label),
     el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
   ]);
@@ -279,7 +292,7 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip),
+    withTip(el('label', { for: id, text: label }), tip, label),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
   ]);
@@ -350,7 +363,7 @@ export function textField(target, key, { label, hint = null, placeholder = null,
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip),
+    withTip(el('label', { for: id, text: label }), tip, label),
     el('div', { class: 'vf-control' }, [input]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
   ]);
@@ -381,7 +394,7 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
     });
   }
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
-    withTip(el('label', { for: id, text: label }), tip),
+    withTip(el('label', { for: id, text: label }), tip, label),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
   ]);

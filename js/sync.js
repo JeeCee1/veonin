@@ -1,4 +1,4 @@
-/* Veonin — js/sync.js — v0.173.0
+/* Veonin — js/sync.js — v0.178.0
  * Keeping projects equal between devices, through a folder both can reach.
  *
  * Of every project this device remembers what stood there when it was last
@@ -23,6 +23,7 @@
  */
 
 import { mergeProjects, sameValue } from './merge.js';
+import { filesOf } from './plan-library.js';
 import { printOf } from './project-file.js';
 import { fromStorable, onDeletion } from './project-store.js';
 
@@ -40,7 +41,7 @@ onDeletion(markGone);
 const safe = (id) => encodeURIComponent(id).replace(/%/g, '_').toLowerCase();
 const pathOf = (id) => `/projecten/${safe(id)}.json`;
 const pictureOf = (id) => `/plattegronden/${safe(id)}`;
-const picturesIn = (record) => (record.project?.plans ?? []).map((p) => p.picture).filter(Boolean);
+const picturesIn = (record) => (record.project?.plans ?? []).flatMap(filesOf);
 const text = async (blob) => (typeof blob === 'string' ? blob : blob.text());
 
 const equal = (a, b) => sameValue({ ...a, id: 0, savedAt: 0 }, { ...b, id: 0, savedAt: 0 });

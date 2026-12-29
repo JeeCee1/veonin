@@ -1,4 +1,4 @@
-/* Veonin — js/plan-library.js — v0.139.0
+/* Veonin — js/plan-library.js — v0.178.0
  * The floor plans that were read in, kept with the project.
  *
  * TWO PLACES, ON PURPOSE. What was recognised and everything changed since is
@@ -9,6 +9,10 @@
  *
  * A picture nothing names any more is cleared away at a later start, not when
  * a plan is removed: an earlier version may still want it.
+ *
+ * THE FILE ITSELF is kept too, under a name made of its contents. The same file
+ * chosen again is then known, on any device, and it can be read once more when
+ * Veonin has learned to read better.
  *
  * The pictures have a database of their own. Adding a store to the existing
  * one means an upgrade, and that waits for every other open tab to close.
@@ -44,10 +48,32 @@ async function run(mode, act) {
 export const putPicture = (id, blob, now = Date.now()) => run('readwrite', (s) => s.put({ id, blob, at: now }));
 export const getPicture = async (id) => (await run('readonly', (s) => s.get(id)))?.blob ?? null;
 
+/** Everything stored beside the projects that a plan names. */
+export const filesOf = (plan) => [plan.picture, plan.source?.id].filter(Boolean);
+/** The name a file gets from its contents, or null where the browser cannot tell. */
+export async function fingerprint(blob) {
+  try {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+    return `file-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  } catch { return null; }
+}
+/** Keep the file as it was chosen; the plan names it. False when there was no place. */
+export async function keepSource(plan, file, id) {
+  if (id == null) return false;
+  try { await putPicture(id, file); } catch { return false; }
+  plan.source = { id, name: file.name, type: file.type || null };
+  return true;
+}
+/** The file of a plan as it was chosen, or null. Coming from elsewhere it has lost its name and kind. */
+export async function sourceOf(plan) {
+  const blob = plan.source ? await getPicture(plan.source.id).catch(() => null) : null;
+  return blob ? new File([blob], plan.source.name, { type: plan.source.type ?? blob.type }) : null;
+}
+
 const plansOf = (project) => project?.plans ?? [];
 /** Which of these pictures may go: named by no project or version, and not new. */
 export function strayPictures(pictures, projects, now = Date.now()) {
-  const named = new Set(projects.flatMap((p) => plansOf(p).map((x) => x.picture)));
+  const named = new Set(projects.flatMap((p) => plansOf(p).flatMap(filesOf)));
   return pictures.filter((x) => !named.has(x.id) && now - x.at > LEAST_AGE_MS).map((x) => x.id);
 }
 export async function sweepPictures(projects) {
@@ -73,6 +99,12 @@ export function createPlan(project, { name, size, base, written = [], cuts = [],
 /** Everything someone changed undone; which storey it is on stays. */
 export function resetPlan(plan, state) {
   Object.assign(plan, { cuts: plan.found.map((c) => ({ ...c })), order: [], picked: {}, state: { ...state, storey: plan.state.storey } });
+}
+
+/** Read once more: what was recognised is new, so what was changed on the old goes. */
+export function rereadPlan(plan, { base, written, cuts, read, size }, state) {
+  Object.assign(plan, { base, written, read, size, found: cuts.map((c) => ({ ...c })), cuts });
+  resetPlan(plan, state);
 }
 
 export function removePlan(project, plan) {

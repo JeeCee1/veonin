@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.175.0
+/* Veonin — js/project-form.js — v0.178.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -419,12 +419,8 @@ function climateWindowField(project, redraw) {
 
 function postcodeSuggestion(project, redraw) {
   const code = String(project.location ?? '').trim();
-  if (!code || !project.country) return [];
+  if (!code || project.country !== COUNTRY.DE) return [];
   const r = designTempForPostcode(code, project.country, undefined, { window: windowOf(project) });
-  if (project.country === COUNTRY.NL) {
-    // One figure for the whole country; of a station only the annual mean counts.
-    return r.temp == null ? r.findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: t(f.code, f.params) })) : [];
-  }
   const lines = [];
   for (const f of r.findings) {
     lines.push(el('p', {
@@ -586,18 +582,15 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     ...importNotesPanel(project, redraw),
 
     fold('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
-      textField(project, 'location', {
+      // The Dutch norm has one figure for the country, so there it is asked where
+      // it is used: with the consumption, on Ontwerp.
+      ...(project.country === COUNTRY.DE ? [textField(project, 'location', {
         label: 'Locatie',
-        // This field recorded and did nothing for a long time, and said so,
-        // because the postcode tables are sold. It acts now: the RULE those
-        // tables apply is published and so are the measurements, so Veonin
-        // applies it to open station data. What comes out is not the
-        // table's figure and the offer below says so.
-        hint: project.country === COUNTRY.DE
-          ? 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.'
-          : 'Postcode. Het warmteverlies gebruikt hem in Nederland niet: de norm heeft vaste temperaturen voor het hele land. Wel nodig om op het tabblad Ontwerp je verbruik te vergelijken.',
+        // The tables of the norm are sold. The rule they apply is published and so
+        // are the measurements, so Veonin applies it to open station data.
+        hint: 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.',
         onChange: redraw,
-      }),
+      })] : []),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
       design('annualMeanTemp', {

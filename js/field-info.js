@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.177.0
+/* Veonin — js/field-info.js — v0.178.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -42,7 +42,7 @@ export const FIELDS = Object.freeze({
   Waarvoor: ['Waar je het rapport voor gebruikt.', 'De formulieren vragen elk hun eigen gegevens.', 'Verandert alleen welke onderdelen in het rapport moeten staan.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Zet de startwaarden uit het bouwjaar uit.'],
-  Locatie: ['De postcode van de woning.', per(null, 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.'), per('Telt niet mee in het warmteverlies. Nodig om je verbruik te vergelijken met de berekening.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde.')],
+  Locatie: ['De postcode van de woning.', 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
   'Jaargemiddelde buitentemperatuur': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
   'Hoogte van het maaiveld': ['Hoe hoog de grond buiten boven de onderste vloer ligt.', 'EN ISO 13370.', 'Een muur wordt op deze hoogte gesplitst in een deel in de grond en een deel erboven.'],
@@ -249,6 +249,7 @@ export const FIELDS = Object.freeze({
   // Usage and sync
   'Temperatuur daar': ['Hoe warm het in deze niet verwarmde ruimte was.', null, 'Leeg volgt uit de balans met de ruimten ernaast.'],
   'Wat heb je gemeten': ['Welke meterstand je hebt.', null, 'Bepaalt hoe het verbruik in warmte wordt omgerekend.'],
+  Postcode: ['De postcode van de woning.', null, 'Hiermee haalt Veonin de buitentemperatuur van elke dag in de periode op, bij Open-Meteo.com.'],
   Van: ['Eerste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Tot en met': ['Laatste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Verbruik in die periode': ['Eindstand min beginstand van de meter.', null, 'Warmte = (verbruik − warm water) × rendement.'],

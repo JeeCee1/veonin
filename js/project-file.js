@@ -1,4 +1,4 @@
-/* Veonin — js/project-file.js — v0.155.0
+/* Veonin — js/project-file.js — v0.178.0
  * A project as one file: to keep, and to take to another device.
  *
  * Everything lives in this browser, so another device sees nothing of it and a
@@ -15,7 +15,7 @@
 
 import { get, put } from './storage.js';
 import { fromStorable, HISTORY_STORE, STORE } from './project-store.js';
-import { getPicture, putPicture } from './plan-library.js';
+import { filesOf, getPicture, putPicture } from './plan-library.js';
 import { APP_VERSION } from './version.js';
 
 export const FORMAT = 'veonin-project';
@@ -73,9 +73,9 @@ export async function projectFile(id) {
   const record = await get(STORE, id);
   if (record == null) return null;
   const pictures = {};
-  for (const { picture } of record.project.plans ?? []) {
-    const blob = picture == null ? null : await getPicture(picture);
-    if (blob) pictures[picture] = await toText(blob);
+  for (const id of (record.project.plans ?? []).flatMap(filesOf)) {
+    const blob = await getPicture(id);
+    if (blob) pictures[id] = await toText(blob);
   }
   return { file: new File([pack(record, pictures)], fileName(record.project.name), { type: 'application/json' }), done: () => remember(id, record) };
 }

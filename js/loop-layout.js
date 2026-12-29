@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.144.0
+/* Veonin — js/loop-layout.js — v0.146.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -156,7 +156,7 @@ export function feeder(grid, manifold, me, owner, { via = [], begin = null } = {
     if (grid.taken[i] && !grid.near[i] && Math.hypot(x - start[0], y - start[1]) >= FAN) crossing = true;
     grid.taken[i] = 1;
   }
-  return { lanes: lanes.map((i) => grid.at(i)), points: corners([start, ...lanes.slice(1).map((i) => grid.at(i))]), crossing, blocked };
+  return { lanes: lanes.map((i) => grid.at(i)), points: corners(lanes.map((i) => grid.at(i))), crossing, blocked };
 }
 
 /** What a crossing is worth in metres of detour, and a square metre cut off. */
@@ -411,11 +411,43 @@ export function coil(pieces, spacing, { arrive, meander = false, side = null, mi
   };
 }
 
-/** Both pipes of a feeder, tied to the ends of its coil without crossing. */
+/** Whether two straight pieces cross or lie over each other. */
+function clash([a, b], [c, d]) {
+  const over = (p, q, r, t) => Math.min(Math.max(p, q), Math.max(r, t)) - Math.max(Math.min(p, q), Math.min(r, t));
+  // All pieces run level or upright, so their boxes say it.
+  return over(a[0], b[0], c[0], d[0]) > -1 && over(a[1], b[1], c[1], d[1]) > -1;
+}
+const runs = (list) => list.slice(1).map((p, i) => [list[i], p]).filter(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 1);
+
+/**
+ * Both pipes of a feeder, tied to the ends of its coil: square corners only,
+ * and of the ways to do that the one where nothing crosses.
+ */
 export function tie(points, { supply, ret }) {
-  const [a, b] = [beside(points, -LANE / 4), beside(points, LANE / 4)];
-  const [s, r] = [supply[0], ret.at(-1)];
-  const d = (p, q) => Math.hypot(p.at(-1)[0] - q[0], p.at(-1)[1] - q[1]);
-  const [one, two] = d(a, s) + d(b, r) <= d(b, s) + d(a, r) ? [a, b] : [b, a];
-  return { supply: [...one, s], ret: [...two, r] };
+  const sides = [beside(points, -LANE / 4), beside(points, LANE / 4)];
+  const goals = [supply[0], ret.at(-1)];
+  /** Ways from the end of a pipe to its goal. */
+  const ways = (line, goal) => {
+    if (line.length < 2) return [[...line, [goal[0], line[0][1]], goal], [...line, [line[0][0], goal[1]], goal]];
+    const [from, end] = line.slice(-2);
+    const level = Math.abs(end[0] - from[0]) > Math.abs(end[1] - from[1]);
+    // On along the last piece, or back on it, and then across; or across at once.
+    const turn = level ? [goal[0], end[1]] : [end[0], goal[1]];
+    const other = level ? [end[0], goal[1]] : [goal[0], end[1]];
+    const ahead = level ? (turn[0] - from[0]) * (end[0] - from[0]) > 0 : (turn[1] - from[1]) * (end[1] - from[1]) > 0;
+    return [...(ahead ? [[...line.slice(0, -1), turn, goal]] : []), [...line, other, goal]];
+  };
+  const coil = [...runs(supply).slice(0, 6), ...runs(ret).slice(-6)];
+  let best = null;
+  for (const [one, two] of [sides, [...sides].reverse()]) {
+    for (const a of ways(one, goals[0])) for (const b of ways(two, goals[1])) {
+      const [ra, rb] = [runs(a).slice(-4), runs(b).slice(-4)];
+      let score = (lengthOf(a) + lengthOf(b)) / 1000;
+      for (const x of ra) for (const y of rb) if (clash(x, y)) score += 10;
+      // The last piece meets its own coil at the goal; the rest should not.
+      for (const x of [...ra.slice(0, -1), ...rb.slice(0, -1)]) for (const y of coil) if (clash(x, y)) score += 3;
+      if (!best || score < best.score) best = { score, supply: corners(a), ret: corners(b) };
+    }
+  }
+  return { supply: best.supply, ret: best.ret };
 }

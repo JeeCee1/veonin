@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.145.1
+/* Veonin — js/floor-loops.js — v0.146.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -6,6 +6,11 @@
  * room into as few equal parts as the longest allowed circuit permits. For one
  * that is there already, the count is given and the lines are moved to where
  * the circuits lie. A line someone moved stays where it was put.
+ *
+ * FOUR WAYS TO DIVIDE a room: upright strips, lying ones, as square as can be,
+ * and one strip with the others across it. All pipes go to one place, so which
+ * is best depends on where that is: each is laid out, and the one that covers
+ * the floor with the least pipe is proposed.
  *
  * A CIRCUIT IS ONE OR MORE PARTS. Every part starts as a circuit of its own; it
  * can be joined to a part that lies against it, in the same room or the next.
@@ -110,6 +115,40 @@ export function equalParts(room, count) {
   return cuts;
 }
 
+export const DIVISION = Object.freeze({ COMPACT: 'compact', UPRIGHT: 'upright', LYING: 'lying', MIXED: 'mixed' });
+
+/** Strips of equal area next to each other. */
+function strips(id, rects, axis, n, cuts) {
+  for (let k = n; k > 1; k--) {
+    const at = lineAt(rects, axis, 1 / k);
+    const next = cut(rects, axis, at)[1];
+    if (!next.length || !cut(rects, axis, at)[0].length) return null;
+    const made = { id: cuts.length + 1, room: id, axis, at };
+    cuts.push(made);
+    id = `c${made.id}`; rects = next;
+  }
+  return cuts;
+}
+
+/** The lines of a division in `count` parts, or null where it does not exist. */
+export function divisionCuts(kind, room, count, manifold = null) {
+  if (count < 2) return [];
+  if (kind === DIVISION.UPRIGHT) return strips(room.id, room.rects, 'x', count, []);
+  if (kind === DIVISION.LYING) return strips(room.id, room.rects, 'y', count, []);
+  if (kind !== DIVISION.MIXED) return equalParts(room, count);
+  if (count < 3) return null;
+  // One strip along the long wall that is farthest from the manifold.
+  const [x0, x1] = reach(room.rects, 'x');
+  const [y0, y1] = reach(room.rects, 'y');
+  const [axis, across, from, middle] = x1 - x0 >= y1 - y0 ? ['y', 'x', manifold?.y, (y0 + y1) / 2] : ['x', 'y', manifold?.x, (x0 + x1) / 2];
+  const first = from == null || from > middle;
+  const at = lineAt(room.rects, axis, first ? 1 / count : 1 - 1 / count);
+  const sides = cut(room.rects, axis, at);
+  if (sides.some((q) => !q.length)) return null;
+  const cuts = [{ id: 1, room: room.id, axis, at }];
+  return strips(first ? 'c1' : room.id, sides[first ? 1 : 0], across, count - 1, cuts);
+}
+
 /** Metres of pipe from the manifold to a part and back. */
 export function leadOf(rects, manifold) {
   if (!manifold) return DEFAULT_LEAD_M;
@@ -160,7 +199,7 @@ export function touching(a, b) {
 const longestOf = (storey) => storey.loops?.maxLengthM ?? MAX_LENGTH_BY_SIZE_M[storey.loops?.size ?? 16];
 
 /** One room divided into parts: { parts, lines, cuts }. */
-function partsOf(project, drawn, max, manifold, extra, blocks) {
+function partsOf(project, drawn, max, manifold, extra, blocks, kind = DIVISION.COMPACT) {
   const set = drawn.room.loops;
   const measure = (cuts) => {
     const { plan, lines } = applyCuts({ rooms: [{ id: drawn.id, rects: drawn.rects }], openings: [] }, [], cuts);
@@ -168,6 +207,7 @@ function partsOf(project, drawn, max, manifold, extra, blocks) {
   };
   const open = { id: drawn.id, rects: minus(drawn.rects, blocks) };
   if (set.cuts) return measure(set.cuts);
+  const lines = (n) => divisionCuts(kind, open, n, manifold) ?? equalParts(open, n);
   const spacing = roomSpacing(project, drawn.room);
   const area = areaOf(open.rects) / 1e4;
   if (area * 1e4 < LEAST) return measure([]);
@@ -175,11 +215,11 @@ function partsOf(project, drawn, max, manifold, extra, blocks) {
   let { count } = set;
   if (count == null) {
     for (count = 1; count < MOST; count++) {
-      if (measure(equalParts(open, count)).parts.every((z) => areaOf(z.floor) / 1e4 * share / spacing + (z.floor.length ? leadOf(z.floor, manifold) : 0) <= max)) break;
+      if (measure(lines(count)).parts.every((z) => areaOf(z.floor) / 1e4 * share / spacing + (z.floor.length ? leadOf(z.floor, manifold) : 0) <= max)) break;
     }
     count = Math.min(MOST, count + extra);
   }
-  return measure(equalParts(open, count));
+  return measure(lines(count));
 }
 
 const LAST = new WeakMap();
@@ -201,6 +241,8 @@ export function storeyLoops(project, storey) {
   const max = longestOf(storey);
   const manifold = looped.length ? manifoldOf(storey, all) : manifoldOf(storey, all);
   const extra = new Map(looped.map((r) => [r.id, 0]));
+  const kinds = new Map();
+  for (const d of looped) if (d.room.loops.cuts == null && d.room.loops.division == null) kinds.set(d.id, offersFor(project, storey, all, d, manifold, max)[0].kind);
   let value = null;
   // The feeders are only known afterwards. If they make a circuit too long, the
   // rooms it is in get one more, unless someone gave the number, or unless the
@@ -208,8 +250,8 @@ export function storeyLoops(project, storey) {
   const wrong = (v) => v.laying.filter((f) => f.code !== 'loops.noWay').length;
   const faults = (v) => 2 * wrong(v) + v.circuits.filter((c) => c.estimate > max).length;
   for (let turn = 0; turn < 3; turn++) {
-    let next = layOut(project, storey, all, looped, manifold, max, extra, 1);
-    if (wrong(next)) next = layOut(project, storey, all, looped, manifold, max, extra, TRIES);
+    let next = layOut(project, storey, all, looped, manifold, max, extra, 1, kinds);
+    if (wrong(next)) next = layOut(project, storey, all, looped, manifold, max, extra, TRIES, kinds);
     if (value && faults(next) >= faults(value)) break;
     value = next;
     const more = new Set(value.circuits.filter((c) => c.estimate > max).flatMap((c) => c.rooms).filter((room) => room.loops.cuts == null && room.loops.count == null));
@@ -231,9 +273,45 @@ function settled(project, value) {
   return { ...value, findings: [...value.laying, ...findings] };
 }
 
-function layOut(project, storey, all, looped, manifold, max, extra, tries) {
+/** What a division comes to, with only this room on the floor. */
+function tried(project, storey, all, drawn, manifold, max, kind) {
+  const v = layOut(project, storey, all, [drawn], manifold, max, new Map(), 1, new Map([[drawn.id, kind]]));
+  const at = v.circuits.map((c) => c.estimate);
+  const bare = v.circuits.reduce((s, c) => s + (c.coil ? c.coil.cut : areaOf(c.lead.floor)), 0) / 1e4;
+  return {
+    kind, count: v.circuits.length, total: at.reduce((s, m) => s + m, 0), longest: Math.max(0, ...at),
+    bare: bare > 0.3 ? bare : 0, crossing: v.circuits.some((c) => c.feed?.crossing),
+    lines: v.rooms.get(drawn.id).cuts.map((c) => `${c.axis}${Math.round(c.at / 5)}`).sort().join(),
+  };
+}
+
+/** Every way to divide a room that differs from the others, the best first. */
+function offersFor(project, storey, all, drawn, manifold, max) {
+  const out = [];
+  for (const kind of Object.values(DIVISION)) {
+    const one = tried(project, storey, all, drawn, manifold, max, kind);
+    if (kind !== DIVISION.COMPACT && divisionCuts(kind, { id: drawn.id, rects: drawn.rects }, one.count, manifold) == null) continue;
+    if (!out.some((o) => o.lines === one.lines)) out.push(one);
+  }
+  // Floor without pipe weighs most, then pipes that cross, then their length.
+  // The first, as square as can be, stands unless another is really shorter.
+  const cost = (o, i) => o.total + 40 * o.bare + 60 * (o.crossing ? 1 : 0) + 50 * Math.max(0, o.longest / max - 1) * o.count - (i ? 0 : 2);
+  const costs = new Map(out.map((o, i) => [o, cost(o, i)]));
+  return out.sort((a, b) => costs.get(a) - costs.get(b));
+}
+
+/** The divisions to choose from in a room, for the screen. */
+export function divisionOffers(project, storey, room) {
+  const all = drawnRooms(project, storey);
+  const drawn = all.find((r) => r.id === room.id);
+  // As it would be without the lines and joins it has now.
+  const plain = { ...drawn, room: { ...room, loops: { ...room.loops, division: null, cuts: null, joins: {}, lay: {} } } };
+  return offersFor(project, storey, all, plain, manifoldOf(storey, all), longestOf(storey));
+}
+
+function layOut(project, storey, all, looped, manifold, max, extra, tries, kinds = new Map()) {
   const blocks = blocksOn(storey, all);
-  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, manifold, extra.get(d.id), blocks), own: d.room.loops.cuts != null, drawn: d }]));
+  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, manifold, extra.get(d.id) ?? 0, blocks, d.room.loops.division ?? kinds.get(d.id)), own: d.room.loops.cuts != null, drawn: d }]));
   const parts = [...rooms.values()].flatMap((r) => r.parts).filter((p) => areaOf(p.floor) >= LEAST);
   const byKey = new Map(parts.map((p) => [p.key, p]));
   const joins = (p) => byKey.get(p.room.loops.joins?.[p.id]) ?? null;
@@ -310,7 +388,7 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
   });
   const noWay = manifold ? circuits.filter((c) => !c.feed).map((c) => c.number) : [];
   if (noWay.length) findings.unshift({ code: 'loops.noWay', severity: 'not-recommended', params: { numbers: noWay } });
-  return { rooms, circuits, manifold, max, blocks, laying: findings };
+  return { rooms, circuits, manifold, max, blocks, kinds, laying: findings };
 }
 
 /** Start with circuits in a room. An existing manifold's count is kept. */
@@ -319,7 +397,7 @@ export function startLoops(project, room) {
   const laid = groups.length > 1 || groups.some((g) => g.floorHeating.lengthM > 0);
   for (const g of groups) if (g.floorHeating.lengthM > 0) g.floorHeating.lengthKnown = true;
   room.loops = {
-    count: laid ? groups.length : null, pattern: PATTERN.SPIRAL, cuts: null, freeM2: null,
+    count: laid ? groups.length : null, pattern: PATTERN.SPIRAL, division: null, cuts: null, freeM2: null,
     spacingM: groups[0]?.floorHeating.spacingM ?? null,
     // Per part: a spacing of its own, the circuit it is joined to, how its pipe
     // is led ({ via, begin, side, mirror }), and the group it became.

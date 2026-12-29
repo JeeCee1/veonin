@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cuts.js — v0.136.0
+/* Veonin — js/plan-cuts.js — v0.141.0
  * Rooms divided by straight lines: open spaces in a plan that is read in, and
  * floors divided into circuits. One way of doing it for both.
  *
@@ -25,6 +25,23 @@ export function cut(rects, axis, at) {
     if (q[lo] + q[size] - at > 3) { const from = Math.max(q[lo], at); above.push({ ...q, [lo]: from, [size]: q[lo] + q[size] - from }); }
   }
   return [below, above];
+}
+
+/** What is left of these rectangles without the `holes`. */
+export function minus(rects, holes) {
+  let left = rects;
+  for (const h of holes) {
+    left = left.flatMap((q) => {
+      const [x0, x1] = [Math.max(q.x, h.x), Math.min(q.x + q.width, h.x + h.width)];
+      const [y0, y1] = [Math.max(q.y, h.y), Math.min(q.y + q.height, h.y + h.height)];
+      if (x1 - x0 < 1 || y1 - y0 < 1) return [q];
+      return [
+        { ...q, width: x0 - q.x }, { ...q, x: x1, width: q.x + q.width - x1 },
+        { ...q, x: x0, width: x1 - x0, height: y0 - q.y }, { ...q, x: x0, width: x1 - x0, y: y1, height: q.y + q.height - y1 },
+      ].filter((r) => r.width >= 1 && r.height >= 1);
+    });
+  }
+  return left;
 }
 
 /** How far a room reaches along an axis. */

@@ -1,5 +1,5 @@
-/* Veonin — js/drag-lines.js — v0.140.0
- * Lines and a marker that can be dragged over a drawing with a finger.
+/* Veonin — js/drag-lines.js — v0.141.0
+ * Lines, markers and rectangles that can be dragged over a drawing with a finger.
  *
  * `view` is the part of the drawing that is shown, in the drawing's own units.
  *
@@ -83,4 +83,88 @@ export function dragMarker(wrap, picture, view, { x, y, text, moved, kind = '', 
   });
   node.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   wrap.append(node);
+}
+
+const placeOf = (picture, view, e) => {
+  const area = picture.getBoundingClientRect();
+  return [view.x + (e.clientX - area.left) / area.width * view.width, view.y + (e.clientY - area.top) / area.height * view.height];
+};
+const sit = (node, view, b) => Object.assign(node.style, { left: `${100 * (b.x - view.x) / view.width}%`, top: `${100 * (b.y - view.y) / view.height}%`, width: `${100 * b.width / view.width}%`, height: `${100 * b.height / view.height}%` });
+const held = (node, down, move, end) => {
+  node.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  node.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    node.setPointerCapture(e.pointerId);
+    down(e);
+    const stop = () => { node.removeEventListener('pointermove', move); end(); };
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerup', stop, { once: true });
+    node.addEventListener('pointercancel', stop, { once: true });
+  });
+};
+/** To a wall when it is close to one. */
+const snapper = (view, walls) => (v, axis) => {
+  const near = walls[axis].filter((w) => Math.abs(w - v) < 0.015 * Math.max(view.width, view.height)).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0];
+  return near ?? v;
+};
+/** Rectangles smaller than this, in cm, are a slip of the finger. */
+const SMALL = 15;
+
+/**
+ * A rectangle to move by its middle and to size by its corners. The grips lie
+ * outside it, so that a small one can still be taken hold of.
+ * `walls` is { x: [], y: [] }; `text(box)` is what it says meanwhile.
+ */
+export function dragBox(wrap, picture, view, box, { walls, text, moved, label }) {
+  const snap = snapper(view, walls);
+  const tag = el('span', { class: 'vp-line-tag' });
+  const node = el('div', { class: 'vp-box', role: 'button', tabindex: '0', 'aria-label': label }, [tag]);
+  let now = { ...box };
+  const put = () => { sit(node, view, now); tag.textContent = text(now); };
+  let from = null;
+  const done = () => { if (['x', 'y', 'width', 'height'].some((k) => now[k] !== box[k])) moved(now); };
+  held(node, (e) => { from = placeOf(picture, view, e); }, (e) => {
+    const [x, y] = placeOf(picture, view, e);
+    const shift = (axis, size, by) => {
+      const lo = box[axis] + by;
+      const [a, b] = [snap(lo, axis), snap(lo + box[size], axis)];
+      return a !== lo ? a : b - box[size];
+    };
+    now = { ...box, x: shift('x', 'width', x - from[0]), y: shift('y', 'height', y - from[1]) };
+    put();
+  }, done);
+  for (const [right, low] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+    const grip = el('div', { class: `vp-grip ${low ? 'is-low' : 'is-high'} ${right ? 'is-right' : 'is-left'}`, 'aria-label': 'Hoek verslepen' });
+    held(grip, () => {}, (e) => {
+      const [x, y] = placeOf(picture, view, e);
+      const [x1, y1] = [box.x + box.width, box.y + box.height];
+      const a = right ? box.x : Math.min(x1 - SMALL, snap(x, 'x'));
+      const b = right ? Math.max(box.x + SMALL, snap(x, 'x')) : x1;
+      const c = low ? box.y : Math.min(y1 - SMALL, snap(y, 'y'));
+      const d = low ? Math.max(box.y + SMALL, snap(y, 'y')) : y1;
+      now = { ...box, x: a, width: b - a, y: c, height: d - c };
+      put();
+    }, done);
+    node.append(grip);
+  }
+  put();
+  wrap.append(node);
+}
+
+/** Lets a rectangle be drawn anywhere on the picture, once. */
+export function drawBox(wrap, picture, view, { walls, text, made }) {
+  const snap = snapper(view, walls);
+  const sheet = el('div', { class: 'vp-sheet', 'aria-label': 'Vlak tekenen' });
+  const tag = el('span', { class: 'vp-line-tag' });
+  const node = el('div', { class: 'vp-box' }, [tag]);
+  let from; let now = null;
+  held(sheet, (e) => { const [x, y] = placeOf(picture, view, e); from = [snap(x, 'x'), snap(y, 'y')]; now = null; }, (e) => {
+    const within = (v, lo, size) => Math.min(lo + size, Math.max(lo, v));
+    let [x, y] = placeOf(picture, view, e);
+    x = snap(within(x, view.x, view.width), 'x'); y = snap(within(y, view.y, view.height), 'y');
+    now = { x: Math.min(x, from[0]), y: Math.min(y, from[1]), width: Math.abs(x - from[0]), height: Math.abs(y - from[1]) };
+    sit(node, view, now); tag.textContent = text(now);
+    if (!node.isConnected) sheet.append(node);
+  }, () => { if (now && now.width >= SMALL && now.height >= SMALL) made(now); else node.remove(); });
+  wrap.append(sheet);
 }

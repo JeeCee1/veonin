@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.140.0
+/* Veonin — js/loop-layout.js — v0.141.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -13,6 +13,9 @@
  * pipes pass all the others. They keep to the walls, and the coils then lie
  * around them. Where the doors are is not known: a route through a wall is a
  * guess, made dear but not impossible, and someone can drag it.
+ *
+ * BLOCKED FLOOR (under a kitchen, a hearth) gets no pipe, and no feeder unless
+ * there is no other way; then that is said.
  *
  * Centimetres, y downwards, as in floor-loops.js. Draws and measures only.
  *
@@ -32,18 +35,22 @@ const inside = (rects, x, y) => rects.some((q) => x >= q.x - 0.5 && x <= q.x + q
 // ---------------------------------------------------------------- feeders
 
 /** The storey as lanes: which room each lies in, and what walls lie between. */
-export function laneGrid(rooms) {
+export function laneGrid(rooms, blocks = []) {
   const all = rooms.flatMap((r) => r.rects);
   const [x0, x1] = reach(all, 'x');
   const [y0, y1] = reach(all, 'y');
   const [ox, oy] = [x0 - 2 * LANE, y0 - 2 * LANE];
   const [w, h] = [Math.ceil((x1 - ox) / LANE) + 2, Math.ceil((y1 - oy) / LANE) + 2];
-  const kind = new Uint8Array(w * h);       // 0 outside, 1 floor, 2 floor along a wall, 3 wall between rooms
+  const kind = new Uint8Array(w * h);       // 0 outside, 1 floor, 2 floor along a wall, 3 wall between rooms, 4 blocked
   const at = (i) => [ox + (i % w + 0.5) * LANE, oy + (Math.floor(i / w) + 0.5) * LANE];
   const home = new Int16Array(w * h).fill(-1);
+  // Both pipes of a lane stay clear of it.
+  const m = LANE / 4 + 2;
+  const shut = blocks.map((b) => ({ x: b.x - m, y: b.y - m, width: b.width + 2 * m, height: b.height + 2 * m }));
   for (let i = 0; i < kind.length; i++) {
     const [x, y] = at(i);
     home[i] = rooms.findIndex((r) => inside(r.rects, x, y));
+    if (home[i] >= 0 && inside(shut, x, y)) { kind[i] = 4; home[i] = -2; continue; }
     if (home[i] >= 0) { kind[i] = 1; continue; }
     const near = rooms.filter((r) => r.rects.some((q) => Math.max(q.x - x, x - q.x - q.width, 0) + Math.max(q.y - y, y - q.y - q.height, 0) <= WALL / 2));
     if (near.length > 1) kind[i] = 3;
@@ -86,7 +93,7 @@ function way(grid, from, goal, { avoid, edge, start }) {
       if (e === (d ^ 2)) continue;
       const j = i + steps[e];
       if (j < 0 || j >= kind.length || kind[j] === 0) continue;
-      let more = kind[j] === 3 ? 8 : kind[j] === 2 || edge(j) ? 1 : 1.5;
+      let more = kind[j] === 4 ? 40 : kind[j] === 3 ? 8 : kind[j] === 2 || edge(j) ? 1 : 1.5;
       if (taken[j]) {
         // They all leave from one place; elsewhere pipes cannot cross.
         const [x, y] = at(j);
@@ -112,7 +119,7 @@ export function corners(points) {
 export const lengthOf = (points) => points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
 
 /**
- * The feeder of circuit `me`: { points, crossing } from manifold to floor.
+ * The feeder of circuit `me`: { points, crossing, blocked } from manifold to floor.
  * `owner` says per lane which circuit lies there, or -1.
  * `via` are places someone dragged it through, `begin` where it must arrive.
  */
@@ -134,12 +141,13 @@ export function feeder(grid, manifold, me, owner, { via = [], begin = null } = {
     at = lanes.at(-1);
   }
   let crossing = false;
+  const blocked = lanes.some((i) => grid.kind[i] === 4);
   for (const i of lanes) {
     const [x, y] = grid.at(i);
     if (grid.taken[i] && Math.hypot(x - start[0], y - start[1]) >= FAN) crossing = true;
     grid.taken[i] = 1;
   }
-  return { lanes: lanes.map((i) => grid.at(i)), points: corners([start, ...lanes.slice(1).map((i) => grid.at(i))]), crossing };
+  return { lanes: lanes.map((i) => grid.at(i)), points: corners([start, ...lanes.slice(1).map((i) => grid.at(i))]), crossing, blocked };
 }
 
 /** What a crossing is worth in metres of detour, and a square metre cut off. */
@@ -170,7 +178,7 @@ export function feeders(grid, manifold, list, { tries = 1, lost = () => 0 } = {}
     const made = new Array(list.length).fill(null);
     for (const i of order) made[i] = feeder(grid, manifold, i, owner, list[i]);
     const crossed = order.filter((i) => made[i]?.crossing);
-    const score = made.reduce((s, f) => s + (f ? lengthOf(f.points) / 100 : 50), 0) + CROSSING * crossed.length + CUT_OFF * lost(made);
+    const score = made.reduce((s, f) => s + (f ? lengthOf(f.points) / 100 : 50), 0) + CROSSING * (crossed.length + made.filter((f) => f?.blocked).length) + CUT_OFF * lost(made);
     if (!best || score < best.score - 0.5) {
       best = { made, score };
       // Start again from the best so far, with each of its troublemakers first.
@@ -198,6 +206,7 @@ export function beside(points, off) {
 
 /** Places to divide an axis: at the shape's own edges, and evenly between. */
 function divisions(rects, axis, size) {
+  if (!rects.length) return [];
   const [lo, wide] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
   const edges = [...new Set(rects.flatMap((q) => [q[lo], q[lo] + q[wide]]))].sort((a, b) => a - b);
   const keep = [edges[0]];
@@ -233,13 +242,15 @@ const centre = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
 const away = (b, p) => Math.hypot(centre(b)[0] - p[0], centre(b)[1] - p[1]);
 
 /** Join two pieces through their wall, where they face each other closest to `p`. */
-function bridge(have, more, p) {
+function bridge(have, more, p, shut) {
   let best = null;
   for (const a of have) for (const b of more) {
     const over = (lo, hi) => Math.min(a[hi], b[hi]) - Math.max(a[lo], b[lo]);
     const tries = [[EAST, b.x0 - a.x1, over('y0', 'y1')], [WEST, a.x0 - b.x1, over('y0', 'y1')], [SOUTH, b.y0 - a.y1, over('x0', 'x1')], [NORTH, a.y0 - b.y1, over('x0', 'x1')]];
     for (const [d, gap, overlap] of tries) {
       if (gap < -1 || gap > WALL || overlap <= 0 || a.next[d] || b.next[d ^ 2]) continue;
+      const [ca, cb] = [centre(a), centre(b)];
+      if (shut(Math.min(ca[0], cb[0]) - 5, Math.max(ca[0], cb[0]) + 5, Math.min(ca[1], cb[1]) - 5, Math.max(ca[1], cb[1]) + 5)) continue;
       const score = gap - overlap + 0.05 * away(a, p);
       if (!best || score < best.score) best = { a, b, d, score };
     }
@@ -319,13 +330,14 @@ function around(blocks, links) {
 
 /**
  * The pipe through a circuit. `pieces` are lists of rectangles, the first one
- * leading; `arrive` is where the feeder ends; `busy` says what is taken.
+ * leading; `arrive` is where the feeder ends; `busy` says what is taken, and
+ * `shut` what is blocked, so that no pipe goes over it to the next piece.
  * Returns { supply, ret, length, covered, cut, taken, apart, root }: the corners
  * of both halves; in cm² the floor it covers, the floor it cannot reach and what
  * feeders take; and how many pieces lie against none of the others.
  */
-export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false }) {
-  const [first, ...more] = pieces.map((rects) => blocksOf(rects, 2 * spacing, busy));
+export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false, shut = () => false }) {
+  const [first, ...more] = pieces.map((rects) => blocksOf(rects, 2 * spacing, (...at) => busy(...at) || shut(...at)));
   let blocks = first.blocks;
   let apart = 0;
   if (!blocks.length) return null;
@@ -333,7 +345,7 @@ export function coil(pieces, spacing, { arrive, meander = false, side = null, mi
   // One piece after another: a third may only touch the second.
   for (let done = false; !done && waiting.length;) {
     done = true;
-    for (const m of [...waiting]) if (bridge(blocks, m.blocks, arrive)) { blocks = [...blocks, ...m.blocks]; waiting.splice(waiting.indexOf(m), 1); done = false; }
+    for (const m of [...waiting]) if (bridge(blocks, m.blocks, arrive, shut)) { blocks = [...blocks, ...m.blocks]; waiting.splice(waiting.indexOf(m), 1); done = false; }
   }
   apart = waiting.length;
   const size = (list) => list.reduce((s, b) => s + (b.x1 - b.x0) * (b.y1 - b.y0), 0);

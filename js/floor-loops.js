@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.140.0
+/* Veonin — js/floor-loops.js — v0.141.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -12,6 +12,10 @@
  *
  *   length = floor covered / spacing + feeder, there and back
  *
+ * BLOCKED FLOOR is drawn on the storey as rectangles, over walls if need be. It
+ * counts for nothing: no pipe, no area. A part that is blocked altogether has
+ * no circuit.
+ *
  * Which floor is covered and where the feeder runs is worked out in
  * loop-layout.js. A length read off the manifold can be typed and then counts.
  *
@@ -24,7 +28,7 @@
 
 import { createGroup } from './project.js';
 import { planRectsOf, roomsOn } from './derived-geometry.js';
-import { applyCuts, areaOf, cut, reach, tidy } from './plan-cuts.js';
+import { applyCuts, areaOf, cut, minus, reach, tidy } from './plan-cuts.js';
 import { coil, feeders, laneGrid, lengthOf, tie, WALL } from './loop-layout.js';
 import { checkCircuits, DEFAULT_LEAD_M, MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
 
@@ -48,6 +52,13 @@ export function drawnRooms(project, storey) {
     rects: tidy(rects.map((q) => ({ x: q.x * 100, y: (back - q.y - q.height) * 100, width: q.width * 100, height: q.height * 100 })), 20),
   }));
 }
+
+/** The blocked rectangles of a storey, as drawn: [{ id, x, y, width, height }]. */
+export const blocksOn = (storey, rooms) => (rooms.length ? storey.loops?.blocks ?? [] : [])
+  .map((b) => ({ id: b.id, x: b.x * 100, y: (rooms[0].back - b.y - b.height) * 100, width: b.width * 100, height: b.height * 100 }));
+
+/** Less floor than this is no circuit, in cm². */
+const LEAST = 2500;
 
 /** Where a line leaves `share` of the area on its first side. */
 function lineAt(rects, axis, share) {
@@ -139,24 +150,26 @@ export function touching(a, b) {
 const longestOf = (storey) => storey.loops?.maxLengthM ?? MAX_LENGTH_BY_SIZE_M[storey.loops?.size ?? 16];
 
 /** One room divided into parts: { parts, lines, cuts }. */
-function partsOf(project, drawn, max, manifold, extra) {
+function partsOf(project, drawn, max, manifold, extra, blocks) {
   const set = drawn.room.loops;
   const measure = (cuts) => {
     const { plan, lines } = applyCuts({ rooms: [{ id: drawn.id, rects: drawn.rects }], openings: [] }, [], cuts);
-    return { parts: plan.rooms.map((z) => ({ id: z.id, key: keyOf(drawn.id, z.id), room: drawn.room, rects: z.rects })), lines, cuts };
+    return { parts: plan.rooms.map((z) => ({ id: z.id, key: keyOf(drawn.id, z.id), room: drawn.room, rects: z.rects, floor: minus(z.rects, blocks) })), lines, cuts };
   };
+  const open = { id: drawn.id, rects: minus(drawn.rects, blocks) };
   if (set.cuts) return measure(set.cuts);
   const spacing = roomSpacing(project, drawn.room);
-  const area = areaOf(drawn.rects) / 1e4;
+  const area = areaOf(open.rects) / 1e4;
+  if (area * 1e4 < LEAST) return measure([]);
   const share = set.freeM2 > 0 && set.freeM2 < area ? 1 - set.freeM2 / area : 1;
   let { count } = set;
   if (count == null) {
     for (count = 1; count < MOST; count++) {
-      if (measure(equalParts(drawn, count)).parts.every((z) => areaOf(z.rects) / 1e4 * share / spacing + leadOf(z.rects, manifold) <= max)) break;
+      if (measure(equalParts(open, count)).parts.every((z) => areaOf(z.floor) / 1e4 * share / spacing + (z.floor.length ? leadOf(z.floor, manifold) : 0) <= max)) break;
     }
     count = Math.min(MOST, count + extra);
   }
-  return measure(equalParts(drawn, count));
+  return measure(equalParts(open, count));
 }
 
 const LAST = new WeakMap();
@@ -208,8 +221,9 @@ function settled(project, value) {
 }
 
 function layOut(project, storey, all, looped, manifold, max, extra, tries) {
-  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, manifold, extra.get(d.id)), own: d.room.loops.cuts != null, drawn: d }]));
-  const parts = [...rooms.values()].flatMap((r) => r.parts);
+  const blocks = blocksOn(storey, all);
+  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, manifold, extra.get(d.id), blocks), own: d.room.loops.cuts != null, drawn: d }]));
+  const parts = [...rooms.values()].flatMap((r) => r.parts).filter((p) => areaOf(p.floor) >= LEAST);
   const byKey = new Map(parts.map((p) => [p.key, p]));
   const joins = (p) => byKey.get(p.room.loops.joins?.[p.id]) ?? null;
   const leader = (p) => { const seen = new Set(); let here = p; while (joins(here) && !seen.has(here)) { seen.add(here); here = joins(here); } return seen.has(here) ? p : here; };
@@ -230,15 +244,16 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     break;
   }
 
-  const grid = laneGrid(all);
-  const from = (c) => (manifold ? leadOf(c.parts.flatMap((p) => p.rects), manifold) : 0);
+  const grid = laneGrid(all, blocks);
+  const from = (c) => (manifold ? leadOf(c.parts.flatMap((p) => p.floor), manifold) : 0);
   circuits = circuits.map((c) => ({ ...c, away: from(c) })).sort((a, b) => b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
   const place = (lay) => ({ via: (lay?.via ?? []).map(([x, y]) => [x * 100, (all[0].back - y) * 100]), begin: lay?.begin ? [lay.begin[0] * 100, (all[0].back - lay.begin[1]) * 100] : null });
   for (const c of circuits) {
     const { via, begin } = place(c.lead.room.loops.lay?.[c.id]);
     c.via = via; c.begin = begin;
   }
-  const rectsOf = (c) => c.parts.flatMap((p) => p.rects);
+  const rectsOf = (c) => c.parts.flatMap((p) => p.floor);
+  const shut = (ax, bx, ay, by) => blocks.some((b) => b.x + b.width > ax + 3 && b.x < bx - 3 && b.y + b.height > ay + 3 && b.y < by - 3);
   const settingsOf = (c) => { const set = c.lead.room.loops; const lay = set.lay?.[c.id] ?? {}; return { spacing: 100 * (set.spacing?.[c.id] ?? roomSpacing(project, c.lead.room)), meander: set.pattern === PATTERN.MEANDER, side: lay.side ?? null, mirror: lay.mirror === true }; };
   /** The coil of each circuit around these feeders. */
   const wind = (feeds) => {
@@ -246,13 +261,13 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     return circuits.map((c, k) => {
       const { spacing, ...how } = settingsOf(c);
       const [x0] = reach(c.lead.rects, 'x'); const [y0] = reach(c.lead.rects, 'y');
-      return coil(c.parts.map((p) => p.rects), spacing, {
-        ...how, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? [x0, y0],
+      return coil(c.parts.map((p) => p.floor), spacing, {
+        ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? [x0, y0],
         busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
       });
     });
   };
-  const lost = (feeds) => wind(feeds).reduce((s, w, k) => s + (w ? w.cut : areaOf(circuits[k].lead.rects)) / 1e4, 0);
+  const lost = (feeds) => wind(feeds).reduce((s, w, k) => s + (w ? w.cut : areaOf(circuits[k].lead.floor)) / 1e4, 0);
   const fed = manifold ? feeders(grid, manifold, circuits.map((c) => ({ rects: rectsOf(c), via: c.via, begin: c.begin })), { tries, lost: tries > 1 ? lost : undefined }) : [];
   const coils = wind(fed);
   circuits.forEach((c, i) => {
@@ -267,21 +282,22 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     c.arrive = arrive;
     c.coil = coils[i];
     // Kitchen units and the like, taken off by the room's own share.
-    const free = (p) => { const whole = areaOf(rooms.get(p.room.id).drawn.rects) / 1e4; const off = p.room.loops.freeM2; return off > 0 && off < whole ? 1 - off / whole : 1; };
+    const free = (p) => { const whole = areaOf(minus(rooms.get(p.room.id).drawn.rects, blocks)) / 1e4; const off = p.room.loops.freeM2; return off > 0 && off < whole ? 1 - off / whole : 1; };
     c.areaByRoom = {};
-    for (const p of c.parts) c.areaByRoom[p.room.id] = (c.areaByRoom[p.room.id] ?? 0) + areaOf(p.rects) / 1e4 * free(p);
+    for (const p of c.parts) c.areaByRoom[p.room.id] = (c.areaByRoom[p.room.id] ?? 0) + areaOf(p.floor) / 1e4 * free(p);
     c.area = Object.values(c.areaByRoom).reduce((s, a) => s + a, 0);
-    const gross = c.parts.reduce((s, p) => s + areaOf(p.rects), 0) / 1e4;
+    const gross = c.parts.reduce((s, p) => s + areaOf(p.floor), 0) / 1e4;
     c.laid = c.coil ? c.coil.covered / 1e4 * (c.area / gross) / c.spacingM : 0;
     c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : manifold ? 0 : DEFAULT_LEAD_M;
     c.estimate = c.laid + c.feedM;
     c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil) : null;
     const say = (code) => findings.push({ code, severity: 'not-recommended', params: { number: c.number } });
     if (c.feed?.crossing) say('loops.crossing');
+    if (c.feed?.blocked) say('loops.throughBlock');
     if (!c.coil) say('loops.noRoomLeft');
     else if (c.coil.cut > 0.06 * gross * 1e4) say('loops.cutOff');
   });
-  return { rooms, circuits, manifold, max, laying: findings };
+  return { rooms, circuits, manifold, max, blocks, laying: findings };
 }
 
 /** Start with circuits in a room. An existing manifold's count is kept. */

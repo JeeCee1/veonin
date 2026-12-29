@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.143.0
+/* Veonin — js/floor-loops.js — v0.143.1
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -262,7 +262,7 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
       const { spacing, ...how } = settingsOf(c);
       const [x0] = reach(c.lead.rects, 'x'); const [y0] = reach(c.lead.rects, 'y');
       return coil(c.parts.map((p) => p.floor), spacing, {
-        ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? [x0, y0],
+        ...how, shut, turned: c.begin != null, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? [x0, y0],
         busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
       });
     });

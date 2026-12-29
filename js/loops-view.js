@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.143.0
+/* Veonin — js/loops-view.js — v0.143.1
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -140,7 +140,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
       laid.manifold ? el('p', { class: 'vf-hint', text: 'Sleep een wit punt om de aanvoer te verleggen. Sleep het zwarte punt naar waar de kring moet beginnen.' }) : null,
-      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag laat de kring in de volgende hoek beginnen; de ringen volgen altijd de muren.' }),
+      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag draait het hele slakkenhuis: het begint in de volgende hoek en loopt eerst langs de andere muur. De ringen passen zich aan de ruimte aan.' }),
       el('div', { class: 'vf-rowbar' }, [
         button('Kwartslag draaien', turn),
         button('Spiegelen', () => { const l = lay(); l.mirror = !l.mirror; again(); }),

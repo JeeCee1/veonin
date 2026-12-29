@@ -1,4 +1,4 @@
-// Veonin — test/floor-loops.test.mjs — v0.143.0
+// Veonin — test/floor-loops.test.mjs — v0.143.1
 //
 // Circuits on the floor plan. An invented storey: 8 by 5 and 4 by 5 m.
 //
@@ -216,6 +216,14 @@ console.log('\na quarter turn');
   const seen = new Set();
   for (let i = 0; i < 4; i++) seen.add(turn().coil.supply[0].map(Math.round).join());
   check('four turns, four beginnings', seen.size === 4, [...seen].join(' '));
+  // In a square the four must be one spiral, each a quarter turn on.
+  const wind = (arrive, w = 300, h = 300) => coil([[{ x: 0, y: 0, width: w, height: h }]], 15, { arrive, turned: true });
+  const corners4 = [[0, 0], [300, 0], [300, 300], [0, 300]];
+  const text = (list) => list.map((q) => q.map(Math.round).join()).join(' ');
+  const quarter = (list) => list.map(([x, y]) => [300 - y, x]);
+  check('each is the one before, a quarter turn on', corners4.every((_, i) => ['supply', 'ret'].every((k) => text(quarter(wind(corners4[i])[k])) === text(wind(corners4[(i + 1) % 4])[k]))));
+  const ends = (c) => [c.supply[0], c.supply[1], c.ret.at(-1), c.ret.at(-2)];
+  check('in a long room both ends lie in line with the first run', [[0, 0], [300, 0], [300, 165], [0, 165]].every((a) => { const [s0, s1, r0, r1] = ends(wind(a, 300, 165)); const way = Math.abs(s0[0] - s1[0]) > 1 ? 0 : 1; return Math.abs(r0[1 - way] - r1[1 - way]) < 1 && Math.abs(s0[way] - r0[way]) < 1; }));
   // An L, whose fourth corner is outside: that one moves to where there is floor.
   p.rooms[0].planParts = [{ x: 0, y: 5, width: 3, length: 3 }];
   p.rooms[0].loops.lay = {};

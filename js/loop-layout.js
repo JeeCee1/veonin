@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.141.0
+/* Veonin — js/loop-layout.js — v0.143.1
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -267,7 +267,7 @@ function joined(from) {
   return seen;
 }
 
-/** Links of a line that winds inwards, one hand on the wall, and its `end`. */
+/** Links of a line that winds inwards, one hand on the wall, its `end`, and the way it goes `first`. */
 function winding(root, left) {
   const links = [];
   const seen = new Set([root]);
@@ -284,7 +284,7 @@ function winding(root, left) {
     seen.add(n); links.push([top.b, d]); stack.push({ b: n, d, k: 0 });
     if (stack.length > deep) [deep, end] = [stack.length, n];
   }
-  return { links, end };
+  return { links, end, first };
 }
 
 /** Links of a comb: rows, tied together along one side. `side` is that side. */
@@ -332,11 +332,13 @@ function around(blocks, links) {
  * The pipe through a circuit. `pieces` are lists of rectangles, the first one
  * leading; `arrive` is where the feeder ends; `busy` says what is taken, and
  * `shut` what is blocked, so that no pipe goes over it to the next piece.
+ * `turned`: someone chose the corner. Both ends then lie in line with the first
+ * run, so that a spiral begun in the next corner is the same one a quarter turn on.
  * Returns { supply, ret, length, covered, cut, taken, apart, root }: the corners
  * of both halves; in cm² the floor it covers, the floor it cannot reach and what
  * feeders take; and how many pieces lie against none of the others.
  */
-export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false, shut = () => false }) {
+export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false, shut = () => false, turned = false }) {
   const [first, ...more] = pieces.map((rects) => blocksOf(rects, 2 * spacing, (...at) => busy(...at) || shut(...at)));
   let blocks = first.blocks;
   let apart = 0;
@@ -360,18 +362,23 @@ export function coil(pieces, spacing, { arrive, meander = false, side = null, mi
   const root = [...own].sort((a, b) => away(a, arrive) - away(b, arrive))[0];
   let links;
   let end = null;
+  let heading = null;
   if (meander) {
     const [x0, x1] = [Math.min(...own.map((b) => b.x0)), Math.max(...own.map((b) => b.x1))];
     const [y0, y1] = [Math.min(...own.map((b) => b.y0)), Math.max(...own.map((b) => b.y1))];
     const usual = x1 - x0 >= y1 - y0 ? (arrive[0] < (x0 + x1) / 2 ? WEST : EAST) : (arrive[1] < (y0 + y1) / 2 ? NORTH : SOUTH);
     links = comb(own, side ?? usual);
-  } else ({ links, end } = winding(root, !mirror));
+  } else ({ links, end, first: heading } = winding(root, !mirror));
   const loop = around(own, links);
 
   // Opened where the feeder comes in, between two neighbours on the walk.
   const n = loop.length;
   let open = 0; let least = Infinity;
+  // The two corners of the first block behind the way it sets off.
+  const behind = { [EAST]: [0, 3], [SOUTH]: [0, 1], [WEST]: [1, 2], [NORTH]: [2, 3] }[heading];
+  const square = turned && behind && !root.next[heading ^ 2];
   for (let i = 0; i < n; i++) {
+    if (square && ![loop[i], loop[(i + 1) % n]].every((k) => k.b === root && behind.includes(k.q))) continue;
     const [a, b] = [loop[i].p, loop[(i + 1) % n].p];
     const d = Math.hypot((a[0] + b[0]) / 2 - arrive[0], (a[1] + b[1]) / 2 - arrive[1]) + (loop[i].b === root && loop[(i + 1) % n].b === root ? 0 : spacing);
     if (d < least) { least = d; open = i; }

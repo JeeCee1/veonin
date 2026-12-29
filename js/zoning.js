@@ -1,4 +1,4 @@
-/* Veonin — js/zoning.js — v0.126.0
+/* Veonin — js/zoning.js — v0.161.0
  * Zones at different supply temperatures, and what that requires.
  *
  * A house with radiators and a heated floor has two temperature regimes, and
@@ -23,20 +23,48 @@
  */
 
 import { SEVERITY, PROVENANCE } from './valves.js';
+import { levelFor } from './distributors.js';
 import { supplyFor } from './project.js';
 import { separates } from './separation.js';
 import { outputAt } from './emitter.js';
 import { maximumOutput } from './floor-heating.js';
 
-/** How a zone gets its temperature. */
+/** How a group gets its temperature, read from the scheme. */
 export const ZONE_SOURCE = Object.freeze({
-  DIRECT: 'direct',           // straight off the generator
-  MIXED: 'mixed',             // mixing valve, its own circuit
-  SHARED: 'shared',           // sharing another zone's supply, no mixing
+  DIRECT: 'direct',           // straight off the source, at its temperature
+  MIXED: 'mixed',             // behind a manifold that mixes down
+  SHARED: 'shared',           // a few kelvin apart, on the same water
+  NOT_MIXED: 'not-mixed',     // asks cooler water than arrives, nothing mixes
+  TOO_COLD: 'too-cold',       // asks hotter water than its manifold gives
 });
 
 /** Temperature difference between zones above which they cannot share. */
 export const SHARE_TOLERANCE_K = 3;
+
+/**
+ * How each group is fed: Map(id -> { demand, arrives, from, source }).
+ *
+ * Nobody is asked. What hangs behind a mixing manifold gets the water of that
+ * manifold, and everything else gets the water of the source, which runs at
+ * what the hottest group on it asks.
+ */
+export function feeding(project) {
+  const rows = (project.groups ?? []).map((g) => {
+    const level = levelFor(project, g);
+    return { g, demand: supplyFor(project, g).supply, mixed: level.from != null ? level.supply : null, from: level.from ?? null };
+  });
+  const direct = rows.filter((r) => r.mixed == null && r.demand != null).map((r) => r.demand);
+  const hottest = direct.length ? Math.max(...direct) : project.design?.supplyDesign ?? null;
+  return new Map(rows.map(({ g, demand, mixed, from }) => {
+    const arrives = mixed ?? hottest;
+    const S = ZONE_SOURCE;
+    const source = demand == null || arrives == null ? null
+      : arrives - demand > SHARE_TOLERANCE_K ? S.NOT_MIXED
+        : demand - arrives > SHARE_TOLERANCE_K ? S.TOO_COLD
+          : mixed != null ? S.MIXED : demand === arrives ? S.DIRECT : S.SHARED;
+    return [g.id, { demand, arrives, from, source }];
+  }));
+}
 
 /**
  * Group the project's groups into zones by their design supply temperature.
@@ -60,7 +88,6 @@ export function zonesOf(project) {
       supplyDesign: supply,
       groups: groups.map((g) => g.name ?? g.id),
       kinds: [...new Set(groups.map((g) => (g.floorHeating != null ? 'floor' : 'emitter')))],
-      source: groups[0].zoneSource ?? (i === 0 ? ZONE_SOURCE.DIRECT : ZONE_SOURCE.MIXED),
     }));
   return {
     zones,
@@ -131,10 +158,8 @@ export function mixedEmitterCheck({ supply, ret, indoorTemp, emitter, floor, loa
 /**
  * Whether the zones as configured can actually coexist.
  *
- * Two things are checked. A zone drawing straight off the generator must be
- * the hottest one, because nothing mixes it up. And two zones more than a few
- * kelvin apart cannot share a supply, which is the structural version of the
- * emitter check above.
+ * What each group asks is held against the water the scheme brings it, and
+ * zones at different temperatures need something between them and the source.
  */
 export function zoneConfigurationCheck(project) {
   const { zones, highest, findings: zoneFindings } = zonesOf(project);
@@ -155,28 +180,26 @@ export function zoneConfigurationCheck(project) {
     }
   }
 
+  // Asked and arriving have to agree, group by group: one remark per pair.
+  const wrong = new Map();
+  const feeds = feeding(project);
+  for (const g of project.groups) {
+    const f = feeds.get(g.id);
+    if (f.source !== ZONE_SOURCE.NOT_MIXED && f.source !== ZONE_SOURCE.TOO_COLD) continue;
+    const key = `${f.source} ${f.demand} ${f.arrives} ${f.from}`;
+    wrong.set(key, { ...f, groups: [...(wrong.get(key)?.groups ?? []), g.name ?? g.id] });
+  }
+  for (const { source, demand, arrives, from, groups } of wrong.values()) {
+    findings.push(source === ZONE_SOURCE.NOT_MIXED
+      ? { code: 'zone.notMixed', severity: SEVERITY.NOT_RECOMMENDED, params: { demand, arrives, groups } }
+      : { code: 'zone.tooColdBehindMixing', severity: SEVERITY.NOT_PERMITTED, params: { demand, arrives, from, groups } });
+  }
+
   if (zones.length === 1) {
     return {
       ok: findings.filter((f) => f.severity === SEVERITY.NOT_PERMITTED).length === 0,
       zones, highest, singleZone: true, findings,
     };
-  }
-
-  for (const z of zones) {
-    if (z.source === ZONE_SOURCE.DIRECT && z.supplyDesign < highest) {
-      findings.push({
-        code: 'zone.directButNotHottest',
-        severity: SEVERITY.NOT_PERMITTED,
-        params: { supply: z.supplyDesign, highest, groups: z.groups },
-      });
-    }
-    if (z.source === ZONE_SOURCE.SHARED && Math.abs(z.supplyDesign - highest) > SHARE_TOLERANCE_K) {
-      findings.push({
-        code: 'zone.sharedTooFarApart',
-        severity: SEVERITY.NOT_PERMITTED,
-        params: { supply: z.supplyDesign, highest, apart: Math.abs(z.supplyDesign - highest), tolerance: SHARE_TOLERANCE_K, groups: z.groups },
-      });
-    }
   }
 
   // More than one zone means the generator sees several return temperatures,

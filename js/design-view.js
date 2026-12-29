@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.95.0
+/* Veonin — js/design-view.js — v0.161.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -192,7 +192,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   const showReturn = () => {
     returnNote.textContent = state.supply == null || state.spread == null
       ? ''
-      : `Dat is dezelfde keuze als ${num(state.supply, 1)} / ${num(state.supply - state.spread, 1)} °C, zoals het tabblad Project hem spelt.`;
+      : `Dat is dezelfde keuze als ${num(state.supply, 1)} / ${num(state.supply - state.spread, 1)} °C, zoals het tabblad Opwekker hem spelt.`;
   };
   showReturn();
 
@@ -210,7 +210,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   const adopt = button('Neem over in het project', () => {
     project.design.supplyDesign = state.supply;
     project.design.returnDesign = state.supply - state.spread;
-    adoptNote.textContent = `Overgenomen: ${state.supply} / ${state.supply - state.spread} °C staat nu op het tabblad Project.`;
+    adoptNote.textContent = `Overgenomen: ${state.supply} / ${state.supply - state.spread} °C staat nu op het tabblad Opwekker.`;
     if (onChange) onChange(null, project);
   });
   const adoptNote = el('span', { class: 'vd-adopt-note', role: 'status', 'aria-live': 'polite' });
@@ -222,7 +222,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Verander het ontwerp en zie wat het kost. Dit is geen rapport: hier wordt nog besloten.' }),
     el('p', { class: 'vn-hint', text: projectSupply == null
-      ? 'Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Op het tabblad Project staat nog geen ontwerpaanvoer.'
+      ? 'Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Op het tabblad Opwekker staat nog geen ontwerpaanvoer.'
       : `Deze twee schuiven zijn een kladblok: ze veranderen het project niet. Het project staat op ${num(projectSupply, 1)} / ${num(projectReturn, 1)} °C \u2014 dat is wat het rapport gebruikt. Pas als je hieronder overneemt, verandert dat.` }),
     controls,
     el('div', { class: 'vd-adopt' }, [adopt, adoptNote]),

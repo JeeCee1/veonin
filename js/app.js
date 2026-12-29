@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.160.0
+/* Veonin — js/app.js — v0.161.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -23,6 +23,7 @@
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
 import { EXAMPLE_VALVES } from './examples.js';
 import { mountTabs } from './tabs.js';
+import { mountGeneratorForm } from './generator-form.js';
 import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
@@ -294,10 +295,12 @@ function tabs() {
       setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); } });
       learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); changed(); } });
     } },
+    { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];
       panel.replaceChildren(design, usage);
-      mountDesignView(project, design);
+      // Moving a slider changes a trial; only adopting it changes the project.
+      mountDesignView(project, design, { onChange: (_, which) => { if (which === project) changed(); } });
       mountUsageView(project, usage, { onChange: changed });
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) })) }) },
@@ -357,7 +360,13 @@ function start() {
   }
 
   const root = document.getElementById('tabs');
-  if (root) shell = mountTabs(tabs(), root, { onSelect: (id) => { if (id === 'importeren') planImport?.redraw(); } });
+  if (root) shell = mountTabs(tabs(), root, { onSelect: (id) => {
+    if (id === 'importeren') planImport?.redraw();
+    // What another tab changed shows here too: what is followed, what is still needed.
+    if (id === 'ruimten') forms.ruimten?.show();
+    if (id === 'groepen') forms.groepen?.show();
+    if (id === 'project' || id === 'opwekker') shell?.refresh(id);
+  } });
 
   refreshStrip();
   openMostRecent().then(async () => sweepPictures(await everyProject())).catch(() => {});

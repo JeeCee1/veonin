@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.159.0
+// Veonin — js/text-nl.js — v0.161.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -199,17 +199,17 @@ const T = {
     `bij ${p.supply} \u00b0C aanvoer geeft dit element ${p.outputW} W af en de ruimte vraagt ${p.loadW} W: ${p.shortfallPercent} % tekort. Een voorinstelling maakt geen vermogen; op deze temperatuur is dit element te klein.`,
   'zone.floorOnRadiatorTemperature': (p) =>
     `de vloer hangt op een aanvoer van ${p.supply} \u00b0C, een radiatortemperatuur. Hij haalt die oppervlaktetemperatuur niet, want de thermostaat gaat dicht \u2014 maar dan draait hij in korte stoten op een vloer die voelbaar warm is, en dat is precies de klacht. De grens van ${String(p.ceilingPerM2).replace('.', ',')} W/m\u00b2 wordt dan als regeling gebruikt in plaats van als grens.`,
-  'zone.directButNotHottest': (p) =>
-    `deze zone staat op ${p.supply} \u00b0C en haalt rechtstreeks van de opwekker, die op ${p.highest} \u00b0C staat. Er is niets wat die temperatuur omlaag mengt: ${p.groups.join(', ')} krijgt gewoon ${p.highest} \u00b0C.`,
-  'zone.sharedTooFarApart': (p) =>
-    `deze zone zou de aanvoer van ${p.highest} \u00b0C delen terwijl hij op ${p.supply} \u00b0C hoort: ${p.apart} K uit elkaar, en ${p.tolerance} K is het meeste wat samen kan. ${p.groups.join(', ')} heeft een eigen gemengde kring nodig.`,
+  'zone.notMixed': (p) =>
+    `${p.groups.join(', ')} vraagt ${nf(p.demand)} \u00b0C, maar volgens het schema komt er ${nf(p.arrives)} \u00b0C aan en mengt niets dat terug. Hang de groep op Schema aan een verdeler en vul daar in naar welke temperatuur die terugmengt.`,
+  'zone.tooColdBehindMixing': (p) =>
+    `${p.groups.join(', ')} vraagt ${nf(p.demand)} \u00b0C, maar ${p.from} mengt terug naar ${nf(p.arrives)} \u00b0C. Warmer dan dat wordt het daarachter niet: hang de groep ergens anders aan, of laat de verdeler minder terugmengen.`,
   'zone.mixedEmitterKinds': (p) =>
     `op \u00e9\u00e9n aanvoertemperatuur van ${p.supply} \u00b0C hangen zowel radiatoren als vloerverwarming (${p.groups.join(', ')}). Welke temperatuur er ook wordt gekozen, \u00e9\u00e9n van de twee klopt niet: op radiatortemperatuur wordt de vloer te warm, op vloertemperatuur zijn de radiatoren te klein. Twee kringen is hier het antwoord, niet een compromis in de temperatuur.`,
   'climate.windowBehind': (p) => `de meetperiode ${p.window} mist ${p.years === 1 ? 'het laatste volle jaar' : `de laatste ${nf(p.years)} volle jaren`}`,
   'climate.windowOld': (p) => `de meetperiode ${p.window} is verouderd: er zijn sindsdien ${nf(p.years)} volle jaren gemeten die er niet in zitten. De grens van vijf jaar is een keuze van Veonin`,
   'climate.normWindowFixed': (p) => `de meetperiode ${p.window} hoort bij de norm en veroudert daarom niet, al is ${p.last} het laatste jaar erin`,
   'zone.needsHydraulicSeparation': (p) =>
-    `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.join(', ')} \u00b0C). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een hydraulische scheiding voor. Leg vast hoe dat is opgelost.`,
+    `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.join(', ')} \u00b0C). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een parallel buffervat voor. Geef op het tabblad Opwekker op wat er tussen de opwekker en de groepen zit.`,
   'zone.generatorServesHottest': (p) =>
     `met ${p.zones} zones moet de opwekker de heetste bedienen: ${p.highest} \u00b0C. Niet het gemiddelde van ${String(p.mean).replace('.', ',')} \u00b0C \u2014 daarmee wordt geen enkele zone bediend.`,
 
@@ -232,6 +232,8 @@ const T = {
     `de opwekker gaat terug tot ${p.floorW} W en de kleinste warmtevraag is ${p.minimumLoadW} W, dus hij hoeft niet te pendelen`,
   'gen.needsBuffer': (p) =>
     `de opwekker gaat niet verder terug dan ${p.floorW} W en de kleinste warmtevraag is ${p.minimumLoadW} W. Om een draaibeurt van ${p.minutes} minuten te halen bij ${p.hysteresisK} K schakelverschil is ongeveer ${p.bufferL} liter buffer nodig \u2014 leidinginhoud telt daarin mee.`,
+  'gen.bufferEnough': (p) =>
+    `de opwekker gaat niet verder terug dan ${nf(p.floorW)} W en de kleinste warmtevraag is ${nf(p.minimumLoadW)} W. Daar is ongeveer ${nf(p.bufferL)} liter water voor nodig, en het buffervat heeft ${nf(p.haveL)} liter`,
   'gen.supplyInputsMissing': () => 'de maximale of de benodigde aanvoertemperatuur ontbreekt',
   'gen.cannotReachSupply': (p) =>
     `de stookcurve vraagt ${String(p.requiredSupplyC).replace('.', ',')} \u00b0C${p.atOutdoorC != null ? ` bij ${p.atOutdoorC} \u00b0C buiten` : ''} en de opwekker komt niet boven ${p.maxSupplyC} \u00b0C: ${String(p.shortfallK).replace('.', ',')} K tekort. Bij een warmtepomp zakt dat plafond juist als het kouder wordt, dus precies wanneer de curve het meeste vraagt.`,

@@ -1,4 +1,4 @@
-/* Veonin — js/generator.js — v0.32.0
+/* Veonin — js/generator.js — v0.161.0
  * Fitting the heat generator to the system that was just balanced.
  *
  * Balancing and generator selection are usually done by different people at
@@ -34,6 +34,15 @@ export const GENERATOR = Object.freeze({
 
 /** Starts per hour above which short cycling is doing damage. */
 export const MAX_STARTS_PER_HOUR = 3;
+
+/** The mild day the smallest demand is taken from when nobody gives one, °C. */
+export const MILD_DAY_C = 10;
+
+/** What the house asks on a mild day: its loss follows the difference with outside. */
+export function mildDayLoad({ designLoadW, outdoorDesignTemp, indoorTemp = 20 }) {
+  if (designLoadW == null || outdoorDesignTemp == null || outdoorDesignTemp >= MILD_DAY_C) return null;
+  return designLoadW * (indoorTemp - MILD_DAY_C) / (indoorTemp - outdoorDesignTemp);
+}
 
 /** Minimum run time a start should achieve, in hours. */
 export const MIN_RUN_HOURS = 10 / 60;
@@ -138,7 +147,7 @@ export function minimumFlowCheck({ minFlowM3PerHour, groups, atLoadFraction = 0.
  */
 export function cyclingCheck({
   ratedW, modulationMin = null, minimumLoadW, hysteresisK = 5,
-  runHours = MIN_RUN_HOURS, waterTemp = 40,
+  runHours = MIN_RUN_HOURS, waterTemp = 40, haveL = null,
 }) {
   if (ratedW == null || minimumLoadW == null) {
     return { cycles: null, findings: [{ code: 'gen.cyclingInputsMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
@@ -170,7 +179,10 @@ export function cyclingCheck({
     bufferL,
     hysteresisK,
     runHours,
-    findings: [{
+    findings: [haveL >= bufferL ? {
+      code: 'gen.bufferEnough', severity: SEVERITY.INFORMATIONAL,
+      params: { floorW: Math.round(floorW), minimumLoadW: Math.round(minimumLoadW), bufferL: Math.ceil(bufferL), haveL },
+    } : {
       code: 'gen.needsBuffer',
       severity: SEVERITY.NOT_RECOMMENDED,
       params: {

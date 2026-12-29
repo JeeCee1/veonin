@@ -42,6 +42,8 @@ check('the pipe to its manifold', has('project:manifoldSize') && has('distributo
 check('a typed loss needs no pipe', (() => { g.distributorId = null; g.pipeRun = createPipeRun(); g.circuitLoss = 4000; return loss() === ''; })());
 check('a floor circuit asks its length, not the pipe of the house', targetsOf(p, { code: 'bal.circuitLossUnknown', params: { group: 'Kring' } }).map(fieldKey).join(' ') === 'group:f:pipeSystem group:f:loopLength');
 check('the tab it is on', placeOf(p, { scope: 'group', id: 'g', field: 'pipeLength' }).tab === 'schema' && placeOf(p, { scope: 'group', id: 'g', field: 'valve' }).tab === 'groepen' && placeOf(p, { scope: 'room', id: 'r', field: 'type' }).name === 'Kamer');
+check('water temperatures are asked on Opwekker', has('generator:supplyDesign') && placeOf(p, { scope: 'generator', field: 'supplyDesign' }).tab === 'opwekker' && targetsOf(p, { code: 'bal.nothingSolvable', params: {} }).length === 2);
+Object.assign(p.design, { supplyDesign: 45, returnDesign: 38 });
 check('a result of others has no box', targetsOf(p, { code: 'bal.nothingSolvable', params: {} }).length === 0);
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

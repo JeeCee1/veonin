@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.160.0
+/* Veonin — js/groups-form.js — v0.161.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -31,12 +31,7 @@ import { KVS, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable, nominalFromDimensions } from './radiator-table.js';
 
-/** How a zone gets its temperature; mirrors ZONE_SOURCE in zoning.js. */
-const ZONE_SOURCES = [
-  { value: 'direct', label: 'Direct van de opwekker' },
-  { value: 'mixed', label: 'Eigen mengcircuit' },
-  { value: 'shared', label: 'Deelt een ander niveau' },
-];
+import { feeding, ZONE_SOURCE } from './zoning.js';
 import { COVERING_R, coveringRFromLayers } from './floor-heating.js';
 import { layerResistance } from './construction-layers.js';
 
@@ -737,43 +732,29 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
            */
           numberField(group, 'supplyDesign', {
             label: 'Eigen aanvoer', unit: '°C',
-            hint: 'Leeg laten: deze groep volgt het ontwerp van het project. Invullen: deze groep wordt een '
+            hint: 'Leeg laten: deze groep volgt het tabblad Opwekker. Invullen: deze groep wordt een '
               + 'eigen zone, op een eigen temperatuurniveau. Dat vraagt menging, want één opwekker levert één '
-              + 'temperatuur — en het rapport gaat dan ook vragen of de zones hydraulisch gescheiden zijn. '
+              + 'temperatuur. Zit de groep achter een verdeler die terugmengt (tabblad Schema), dan hoef je hier niets in te vullen. '
               + 'Vloerverwarming naast radiatoren is precies dit geval, maar het is er niet toe beperkt.',
             onChange: () => redraw({ keepFocus: true }),
           }),
           numberField(group, 'returnDesign', {
             label: 'Eigen retour', unit: '°C',
             hint: 'Hoort bij de eigen aanvoer hierboven: samen bepalen ze de spreiding van deze zone. '
-              + 'Allebei leeg laten om het project te volgen.',
+              + 'Allebei leeg laten om de opwekker te volgen.',
             onChange: () => redraw({ keepFocus: true }),
           }),
           el('p', {
             class: 'vf-hint',
             text: (() => {
               const s = supplyFor(project, group);
-              if (s.from) return `Gemengd door ${s.from}: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`;
-              return s.inherited
-                ? `Volgt het project: ${showNumber(s.supply)}/${showNumber(s.ret)} °C.`
-                : `Eigen circuit: ${showNumber(s.supply)}/${showNumber(s.ret)} °C. Deze groep bepaalt niet mee wat de opwekker moet leveren.`;
+              const f = feeding(project).get(group.id);
+              const level = `${showNumber(s.supply)}/${showNumber(s.ret)} °C`;
+              if (f?.source === ZONE_SOURCE.NOT_MIXED) return `Vraagt ${level}, maar er komt ${showNumber(f.arrives)} °C aan: niets in het schema mengt terug.`;
+              if (f?.source === ZONE_SOURCE.TOO_COLD) return `Vraagt ${level}, maar ${f.from} mengt terug naar ${showNumber(f.arrives)} °C.`;
+              if (f?.source === ZONE_SOURCE.MIXED) return `Gemengd door ${f.from}: ${level}.`;
+              return s.inherited ? `Volgt de opwekker: ${level}.` : `Eigen temperatuur: ${level}, rechtstreeks van de opwekker.`;
             })(),
-          }),
-          /**
-           * How this circuit GETS its temperature. Assumed until now — the
-           * first zone direct off the generator, the rest mixed — which is
-           * right often enough to be invisible and wrong exactly where it
-           * matters: a floor running straight off a heat pump with radiators
-           * boosted above it is the reverse, and the check read that
-           * backwards without saying so.
-           */
-          selectField(group, 'zoneSource', ZONE_SOURCES, {
-            label: 'Hoe gevoed',
-            emptyLabel: '\u2014 afleiden uit de temperaturen \u2014',
-            hint: 'Direct betekent rechtstreeks van de opwekker, en dan moet dit het heetste niveau zijn. '
-              + 'Gemengd is een eigen mengcircuit. Gedeeld is meeliften op een ander niveau, wat alleen kan '
-              + 'als de twee minder dan 3 K uit elkaar liggen.',
-            onChange: () => redraw({ keepFocus: true }),
           }),
           groupPipeComplete(group, project)
             ? el('p', { class: 'vf-hint', text: (() => {
@@ -806,5 +787,5 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
   }
 
   draw();
-  return { redraw, show: (id) => { selected = id; draw(); }, get selected() { return selected; } };
+  return { redraw, show: (id = selected) => { selected = id; draw(); }, get selected() { return selected; } };
 }

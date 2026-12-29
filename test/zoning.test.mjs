@@ -3,7 +3,7 @@
 
 import {
   ZONE_SOURCE, SHARE_TOLERANCE_K,
-  zonesOf, mixedEmitterCheck, zoneConfigurationCheck, generatorSupplyForZones,
+  feeding, zonesOf, mixedEmitterCheck, zoneConfigurationCheck, generatorSupplyForZones,
 } from '../js/zoning.js';
 import { createProject, createRoom, createGroup, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, BALANCING_METHOD } from '../js/project.js';
 import { MEAN_BASIS, outputAt } from '../js/emitter.js';
@@ -33,7 +33,9 @@ function twoZoneProject() {
   const floor = createGroup({ id: 'g2', name: 'Vloer', rooms: ['r2'], method: BALANCING_METHOD.PRESET });
   floor.floorHeating = { zone: 'occupied', spacingM: 0.1, coveringR: 0.05 };
   floor.supplyDesign = 35;
-  floor.zoneSource = ZONE_SOURCE.MIXED;
+  // It hangs on a manifold that mixes down, which is what makes it possible.
+  p.distributors = [{ id: 'v', name: 'Verdeler', parentId: null, kind: 'manifold', mixing: { supplyDesign: 35, returnDesign: 30 }, pump: {} }];
+  floor.distributorId = 'v';
   p.groups.push(rad, floor);
   return p;
 }
@@ -49,8 +51,10 @@ console.log('\ngrouping into zones');
     z.zones[0].groups.includes('Radiatoren'));
   check('each zone records what kind of emitter is in it',
     z.zones[0].kinds[0] === 'emitter' && z.zones[1].kinds[0] === 'floor');
-  check('the hottest zone defaults to drawing straight off the generator',
-    z.zones[0].source === ZONE_SOURCE.DIRECT);
+  const feed = feeding(p);
+  check('what hangs on nothing draws straight off the generator', feed.get('g1').source === ZONE_SOURCE.DIRECT);
+  check('what hangs behind a mixing manifold is mixed, and nobody had to say so',
+    feed.get('g2').source === ZONE_SOURCE.MIXED && feed.get('g2').from === 'Verdeler');
 
   const one = createProject({ name: 'Eén', country: COUNTRY.NL });
   one.design.supplyDesign = 55;
@@ -127,35 +131,38 @@ console.log('\nwhether the zones can coexist as configured');
     noSep.findings.find((f) => f.code === 'zone.needsHydraulicSeparation').severity === SEVERITY.NOT_RECOMMENDED);
   check('...but it is still a valid configuration', noSep.ok === true);
 
-  // A cool zone taken straight off the generator with nothing to mix it.
+  // A cool zone with nothing in the scheme to mix it.
   const bad = twoZoneProject();
-  bad.groups[1].zoneSource = ZONE_SOURCE.DIRECT;
+  bad.groups[1].distributorId = null;
   const r = zoneConfigurationCheck(bad);
-  check('a cool zone drawing direct is refused: nothing mixes it up', r.ok === false);
-  check('...naming its temperature against the hottest',
-    r.findings.find((f) => f.code === 'zone.directButNotHottest').params.supply === 35);
+  const said = r.findings.find((f) => f.code === 'zone.notMixed');
+  check('a cool zone with nothing to mix it is reported', said?.severity === SEVERITY.NOT_RECOMMENDED);
+  check('...with what it asks, what arrives and who', said.params.demand === 35 && said.params.arrives === 55 && said.params.groups.join() === 'Vloer');
 
-  // A cool zone sharing the hot supply.
-  const shared = twoZoneProject();
-  shared.groups[1].zoneSource = ZONE_SOURCE.SHARED;
-  const rs = zoneConfigurationCheck(shared);
-  check('a zone 20 K cooler cannot share the hot supply', rs.ok === false);
-  check('...naming how far apart they are',
-    rs.findings.find((f) => f.code === 'zone.sharedTooFarApart').params.apart === 20);
-  check('the sharing tolerance is three kelvin', SHARE_TOLERANCE_K === 3);
+  // A hot group behind the mixing manifold.
+  const cold = twoZoneProject();
+  cold.groups[0].distributorId = 'v'; cold.groups[0].supplyDesign = 55;
+  const rc = zoneConfigurationCheck(cold);
+  check('a group that asks more than its manifold gives is refused', rc.ok === false && codes(rc.findings).includes('zone.tooColdBehindMixing'));
+
+  // The case an assumed "hottest is direct" hid: the project runs at 35, one
+  // group asks 55, and then 55 arrives at the floor too.
+  const boosted = createProject({ name: 'X' });
+  boosted.design.supplyDesign = 35;
+  boosted.groups.push({ ...createGroup({ id: 'a', name: 'A', rooms: ['r'] }), supplyDesign: 55 }, createGroup({ id: 'b', name: 'B', rooms: ['s'] }));
+  check('one hot group sets the water for all on the source', feeding(boosted).get('b').source === ZONE_SOURCE.NOT_MIXED);
 
   // Within tolerance, sharing is fine.
+  check('the sharing tolerance is three kelvin', SHARE_TOLERANCE_K === 3);
   const close = twoZoneProject();
-  close.groups[1].supplyDesign = 53;
-  close.groups[1].zoneSource = ZONE_SOURCE.SHARED;
-  check('two kelvin apart may share',
-    zoneConfigurationCheck(close).findings.filter((f) => f.code === 'zone.sharedTooFarApart').length === 0);
+  Object.assign(close.groups[1], { distributorId: null, supplyDesign: 53 });
+  check('two kelvin apart may share', feeding(close).get('g2').source === ZONE_SOURCE.SHARED && !codes(zoneConfigurationCheck(close).findings).includes('zone.notMixed'));
 
   // Both kinds in one zone.
   // One zone containing both is the case this matters most for, and the
   // single-zone shortcut used to skip the check entirely.
   const mixedKinds = twoZoneProject();
-  mixedKinds.groups[1].supplyDesign = 55;
+  Object.assign(mixedKinds.groups[1], { distributorId: null, supplyDesign: 55 });
   const mk = zoneConfigurationCheck(mixedKinds);
   check('a floor and a radiator in ONE zone is flagged',
     codes(mk.findings).includes('zone.mixedEmitterKinds'));

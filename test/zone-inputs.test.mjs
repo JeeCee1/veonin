@@ -12,7 +12,8 @@
  *                        on every multi-zone project and could never be
  *                        cleared. A warning nobody can answer teaches people
  *                        to ignore warnings.
- *   zoneSource           assumed — first zone direct, the rest mixed. Right
+ *   zoneSource           assumed, then asked, and read from the scheme since
+ *                        v0.161.0. The assumption was right
  *                        often enough to be invisible, and wrong exactly where
  *                        it matters: a floor straight off a heat pump with the
  *                        radiators boosted above it is the reverse.
@@ -22,7 +23,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createProject, createGroup } from '../js/project.js';
-import { zoneConfigurationCheck, ZONE_SOURCE, SHARE_TOLERANCE_K } from '../js/zoning.js';
+import { zoneConfigurationCheck } from '../js/zoning.js';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {
@@ -66,51 +67,18 @@ console.log('\nthe separation warning can now be answered');
     has(undecided, 'zone.needsHydraulicSeparation') && !has(yes, 'zone.needsHydraulicSeparation'));
 }
 
-console.log('\nthe zone source is stated rather than assumed');
+console.log('\nhow a zone is fed follows from the scheme');
 {
-  // The assumption: first direct, rest mixed.
-  const assumed = zoneConfigurationCheck(twoZones());
-  check('without a statement the hottest is taken as direct',
-    assumed.zones[0].source === ZONE_SOURCE.DIRECT);
-
-  // The case the assumption gets backwards: the COOLER circuit is the direct
-  // one and the hotter is boosted above it.
-  const reversed = zoneConfigurationCheck(twoZones({ sources: [ZONE_SOURCE.MIXED, ZONE_SOURCE.DIRECT] }));
-  const direct = reversed.zones.find((z) => z.source === ZONE_SOURCE.DIRECT);
-  check('a stated source is used', direct.supplyDesign === 35);
-  check('and being direct while not the hottest is reported',
-    has(reversed, 'zone.directButNotHottest'));
-  check('which the assumption could never have surfaced',
-    !has(assumed, 'zone.directButNotHottest'));
-
-  // Sharing is only allowed within the tolerance.
-  const shared = zoneConfigurationCheck(twoZones({ sources: [ZONE_SOURCE.DIRECT, ZONE_SOURCE.SHARED] }));
-  check('sharing across 20 K is refused', has(shared, 'zone.sharedTooFarApart'));
-  check('and the tolerance is 3 K', SHARE_TOLERANCE_K === 3);
-}
-
-console.log('\nthe form offers exactly the values the module knows');
-{
-  /**
-   * A dropdown whose values the module does not recognise is a choice that
-   * does nothing. Checked against the source rather than trusted, because the
-   * two live in different files and nothing else ties them together.
-   */
-  const form = readFileSync(new URL('../js/groups-form.js', import.meta.url), 'utf8');
-  const block = form.match(/const ZONE_SOURCES = \[([\s\S]*?)\];/);
-  check('the form has a zone-source list', block != null);
-  const offered = [...(block?.[1] ?? '').matchAll(/value: '([^']+)'/g)].map((m) => m[1]);
-  const known = Object.values(ZONE_SOURCE);
-  check('every offered value is one the module knows',
-    offered.every((v) => known.includes(v)), offered.filter((v) => !known.includes(v)).join(', '));
-  check('and every value the module knows is offered',
-    known.every((v) => offered.includes(v)), known.filter((v) => !offered.includes(v)).join(', '));
+  const groups = readFileSync(new URL('../js/groups-form.js', import.meta.url), 'utf8');
+  check('nobody is asked how a group is fed', !/Hoe gevoed|zoneSource/.test(groups));
+  check('an older answer changes nothing', !has(zoneConfigurationCheck(twoZones({ sources: ['mixed', 'direct'] })), 'zone.directButNotHottest'));
+  check('a cooler zone without mixing is reported', has(zoneConfigurationCheck(twoZones()), 'zone.notMixed'));
 
   // And the separation field must actually exist somewhere a user can reach.
-  const projectForm = readFileSync(new URL('../js/project-form.js', import.meta.url), 'utf8');
-  check('hydraulicSeparation is in a form', /hydraulicSeparation/.test(projectForm));
+  const form = readFileSync(new URL('../js/generator-form.js', import.meta.url), 'utf8');
+  check('hydraulicSeparation is in a form', /hydraulicSeparation/.test(form));
   check('through the kind of separation, which may stay unchosen',
-    /hydraulicSeparation = separates\(v\)/.test(projectForm));
+    /hydraulicSeparation = separates\(v\)/.test(form));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

@@ -1,4 +1,4 @@
-/* Veonin — js/blocking-fields.js — v0.160.0
+/* Veonin — js/blocking-fields.js — v0.161.0
  * Which box a remark is waiting for.
  *
  * A remark is read in the report and answered somewhere else. Every place is a
@@ -48,10 +48,14 @@ function gapsAbove(project, g) {
 const valveOpen = (project, g) => g.valve == null && g.floorHeating == null
   && [null, BALANCING_METHOD.PRESET].includes(effectiveMethod(project, g) ?? null);
 
+/** The two temperatures nothing can be balanced without. */
+const waterGaps = (project) => ((project.groups ?? []).length ? ['supplyDesign', 'returnDesign'].filter((k) => project.design?.[k] == null).map((k) => at('generator', null, k)) : []);
+
 /** Every open field that holds something up, as targets. */
 export function openTargets(project) {
   const out = missingInputs(project).flatMap((f) => [].concat(f.target ?? []));
   if (project.design?.reheatFactor == null && (project.rooms ?? []).length) out.push(at('project', null, 'reheatFactor'));
+  out.push(...waterGaps(project));
   for (const g of project.groups ?? []) {
     if (valveOpen(project, g)) out.push(at('group', g.id, 'valve'));
     out.push(...groupGaps(project, g), ...gapsAbove(project, g));
@@ -71,6 +75,7 @@ export function targetsOf(project, finding) {
     const same = missingInputs(project).find((f) => f.code === finding.code && f.params?.room === finding.params?.room && f.params?.group === finding.params?.group);
     return [].concat(same?.target ?? []);
   }
+  if (['bal.nothingSolvable', 'report.curveDesignIncomplete', 'zone.groupWithoutSupply', 'zone.noZones'].includes(finding.code)) return waterGaps(project);
   const name = finding.params?.group ?? null;
   const groups = name == null ? [] : (project.groups ?? []).filter((g) => (g.name ?? g.id) === name);
   if (finding.code === 'bal.valveUnset') return groups.map((g) => at('group', g.id, 'valve'));
@@ -85,6 +90,7 @@ export function placeOf(project, target) {
   const { scope, id, field } = target;
   const named = (list) => { const x = (list ?? []).find((y) => y.id === id); return x ? x.name ?? x.id : null; };
   if (scope === 'rooms') return { tab: 'ruimten', name: null };
+  if (scope === 'generator') return { tab: 'opwekker', name: null };
   if (scope === 'project') return { tab: 'project', name: null };
   if (scope === 'storey') return { tab: 'ruimten', name: named(project.storeys) };
   if (scope === 'room') return { tab: 'ruimten', name: named(project.rooms) ?? named(project.unheatedSpaces) };

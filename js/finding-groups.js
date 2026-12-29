@@ -1,4 +1,4 @@
-/* Veonin — js/finding-groups.js — v0.158.0
+/* Veonin — js/finding-groups.js — v0.161.0
  * The same remark about ten rooms is one remark with ten names.
  *
  * Findings are the same when their text is, apart from the room, group or part
@@ -17,6 +17,8 @@ import { t } from './text-nl.js';
 /** Where a finding comes from, for the reader. Anything else is a name. */
 export const SECTION_NL = Object.freeze({
   inputs: 'Invoer', heatLoad: 'Warmteverlies', balancing: 'Inregelen', network: 'Schema', curve: 'Stookcurve', data: 'Gegevens',
+  generator: 'Opwekker', separation: 'Opwekker', zoning: 'Temperaturen', pump: 'Pomp', floorHeating: 'Vloerverwarming', crossCheck: 'Vergelijking',
+  pressureMaintenance: 'Expansievat', dhw: 'Tapwater', cooling: 'Koeling', coldWaterRoutes: 'Koud water', inlineComponents: 'Onderdelen', plan: 'Plattegrond', emitterExponents: 'Radiatoren',
 });
 const MARK = '\u0001';
 const KEYS = ['room', 'group', 'name'];
@@ -46,7 +48,7 @@ export function namesText(names) {
 export function groupFindings(findings) {
   const groups = new Map();
   for (const f of findings) {
-    const params = f.params ?? {};
+    const params = Array.isArray(f.params?.groups) ? { ...f.params, groups: [namesText(f.params.groups)] } : f.params ?? {};
     const section = SECTION_NL[f.where] ?? null;
     const own = KEYS.find((k) => typeof params[k] === 'string' && params[k] !== '');
     const asked = f.code.startsWith('need.');

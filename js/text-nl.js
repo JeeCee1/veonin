@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.193.0
+// Veonin — js/text-nl.js — v0.193.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -223,7 +223,7 @@ const T = {
   'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
-    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW, 'power', 'W')} verwarming${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
+    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${p.floorW > 0 ? `${shown(p.buildingLoadW - p.floorW, 'power', 'W')} warmteverlies plus ${shown(p.floorW, 'power', 'W')} die de vloerverwarming naar beneden verliest` : `${shown(p.buildingLoadW, 'power', 'W')} verwarming`}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${shown(p.ratedW, 'power', 'W')} ${String(p.times).replace('.', ',')} keer zo groot als de ${shown(p.requiredW, 'power', 'W')} die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
@@ -248,7 +248,7 @@ const T = {
   // floor heating
   'floor.indoorTempMissing': () => 'de ruimtetemperatuur is niet opgegeven',
   'floor.edgeZone': (p) => `${nf(p.percent)} % van de vloer is randzone en geeft ${nf(p.strip)} W/m\u00b2, de rest ${nf(p.inner)} W/m\u00b2`,
-  'floor.unknownZone': (p) => `voor de ${zoneNl(p.zone)} is hier geen oppervlaktegrens opgenomen`,
+  'floor.unknownZone': (p) => `voor de ${zoneNl(p.zone)} is hier geen hoogste vloertemperatuur opgenomen`,
   'floor.roomWarmerThanFloorLimit': (p) =>
     `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in de ${zoneNl(p.zone)} niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,
   'floor.limitFromSurfaceTemperature': (p) =>
@@ -262,9 +262,9 @@ const T = {
     `K_H is geschat op ${String(p.kh).replace('.', ',')} uit de leidingafstand (${p.spacingM} m) en de vloerafwerking (R ${String(p.coveringR).replace('.', ',')}). Een opgave van de systeemleverancier gaat hierv\u00f3\u00f3r; deze schatting is geen systeemcertificaat.`,
   'floor.loadOrAreaMissing': () => 'belasting of vloeroppervlak ontbreekt',
   'floor.loadExceedsSurfaceLimit': (p) =>
-    `deze ruimte vraagt ${String(p.requiredPerM2).replace('.', ',')} W/m\u00b2 en de oppervlaktegrens laat ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2 toe. Daar is niets aan te regelen: er is ${String(p.shortfallM2).replace('.', ',')} m\u00b2 meer vloer nodig, een tweede afgifte-element, of minder warmteverlies.`,
+    `${p.room ? `${p.room}: de` : 'de'} vloerverwarming kan hooguit ${shown(nf(p.canW), 'power', 'W')} geven en er is ${shown(nf(p.loadW), 'power', 'W')} nodig. Een vloer mag niet warmer worden dan ${nf(p.maxC)} \u00b0C, anders loop je er niet prettig op. Per m\u00b2 geeft hij dan ${shown(nf(p.limitPerM2, 1), 'power', 'W')}, terwijl ${shown(nf(p.requiredPerM2, 1), 'power', 'W')} nodig is. Warmer water of inregelen helpt dus niet. Wel: een radiator erbij, ${nf(p.shortfallM2, 1)} m\u00b2 meer verwarmde vloer of minder warmteverlies`,
   'floor.buildUpBelowRequired': (p) =>
-    `de vloeropbouw levert ${String(p.actualPerM2).replace('.', ',')} W/m\u00b2 en er is ${String(p.requiredPerM2).replace('.', ',')} nodig. Dit zit nog w\u00e9l onder de oppervlaktegrens van ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2, dus het is op te lossen: hogere aanvoertemperatuur, kleinere leidingafstand, of een dunnere vloerafwerking.`,
+    `de vloeropbouw levert ${String(p.actualPerM2).replace('.', ',')} W/m\u00b2 en er is ${String(p.requiredPerM2).replace('.', ',')} nodig. Dit zit nog w\u00e9l onder wat een vloer op zijn warmst mag geven, ${String(p.limitPerM2).replace('.', ',')} W/m\u00b2, dus het is op te lossen: hogere aanvoertemperatuur, kleinere leidingafstand, of een dunnere vloerafwerking.`,
   'floor.coveringChangesOutput': (p) =>
     `van R ${String(p.fromR).replace('.', ',')} naar R ${String(p.toR).replace('.', ',')} gaat de afgifte van ${String(p.before).replace('.', ',')} naar ${String(p.after).replace('.', ',')} W/m\u00b2, ${p.percent} % minder. Er verandert niets aan de installatie: een kleed over de vloer koelt de kamer af en dat is vrijwel nooit waar iemand het zoekt.`,
 
@@ -1300,7 +1300,7 @@ const T = {
   'share.floorFirst': (p) =>
     `de vloerverwarming in ${p.room} dekt ${nf(p.percent)} % van de warmtevraag over de volle ${nf(p.area, 1)} m\u00b2; de rest gaat naar de radiatoren in dezelfde ruimte`,
   'share.floorCannotCoverRoom': (p) =>
-    `de vloer in ${p.room} draagt ${shown(nf(p.covered), 'power', 'W')} van de ${shown(nf(p.load), 'power', 'W')} en komt ${shown(nf(p.short), 'power', 'W')} tekort. De oppervlaktetemperatuur is de grens, dus een hogere aanvoer lost dit niet op: voeg een radiator toe of verlaag de warmtevraag`,
+    `de vloer in ${p.room} draagt ${shown(nf(p.covered), 'power', 'W')} van de ${shown(nf(p.load), 'power', 'W')} en komt ${shown(nf(p.short), 'power', 'W')} tekort. De vloer mag niet warmer worden, dus een hogere aanvoer lost dit niet op: voeg een radiator toe of verlaag de warmtevraag`,
   'share.byNominal': (p) =>
     `de warmtevraag van ${p.room} is over ${nf(p.groups)} groepen verdeeld naar rato van hun nominale vermogen`,
   'share.splitEqually': (p) =>

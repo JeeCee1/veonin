@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.174.0
+/* Veonin — js/report.js — v0.193.1
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -23,7 +23,7 @@
 import { separates, SEPARATION, separationCheck } from './separation.js';
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
-import { COUNTRY, DELIVERABLE, missingInputs } from './project.js';
+import { COUNTRY, DELIVERABLE, loopAreaIn, missingInputs } from './project.js';
 import { buildingHeatLoad } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, controllerParameters } from './heating-curve.js';
@@ -440,7 +440,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
-      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, dhwAllowanceW: water?.extraW ?? 0 }) : null,
+      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, floorW: load.floorExtra ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
       minimumFlow: g.minFlowM3PerHour != null && flows?.some((x) => x.flow != null)
         ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
         : null,
@@ -469,17 +469,22 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       groups: floorGroups.map((g) => {
         const room = rooms.get(g.rooms[0]);
         const roomLoad = load.rooms.find((x) => x.id === room?.id);
-        return {
-          group: g.name ?? g.id,
-          ...canCarryRoom({
-            loadW: roomLoad?.load?.emitterWatts ?? roomLoad?.load?.watts ?? null,
-            areaM2: room?.area ?? null,
-            indoorTemp: room?.indoorTemp ?? null,
-            supply: project.design.supplyDesign,
-            ret: project.design.returnDesign,
-            ...g.floorHeating,
-          }),
-        };
+        // Beside a radiator the floor has only its part to give. The circuits of
+        // a room are judged together, on the floor they lie under.
+        const floors = floorGroups.filter((x) => x.rooms[0] === room?.id && x.rooms.length === 1);
+        const beside = project.groups.some((x) => x.floorHeating == null && x.rooms.includes(room?.id));
+        const parts = floors.map((x) => solved.groups[project.groups.indexOf(x)]?.load ?? null);
+        const under = floors.map((x) => loopAreaIn(x, room?.id));
+        const whole = roomLoad?.load?.emitterWatts ?? roomLoad?.load?.watts ?? null;
+        const got = canCarryRoom({
+          loadW: beside && parts.length && parts.every((w) => w != null) ? parts.reduce((a, w) => a + w, 0) : whole,
+          areaM2: under.length && under.every((a) => a > 0) ? under.reduce((a, x) => a + x, 0) : room?.area ?? null,
+          indoorTemp: room?.indoorTemp ?? null,
+          supply: project.design.supplyDesign,
+          ret: project.design.returnDesign,
+          ...g.floorHeating,
+        });
+        return { group: g.name ?? g.id, ...got, findings: got.findings.map((f) => ({ ...f, params: { ...f.params, room: room?.name ?? room?.id } })) };
       }),
     };
     optional.floorHeating.findings = optional.floorHeating.groups
@@ -586,6 +591,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     ...(section.perRoom?.findings ?? []).map((f) => ({ ...f, where: f.where ?? where })),
   ]);
 
+  // Said with the figures of the floor itself, so not a second time.
+  const floorShort = new Set((optional.floorHeating?.findings ?? []).filter((f) => f.code === 'floor.loadExceedsSurfaceLimit').map((f) => f.params.room));
   const allFindings = [
     ...missing.map((f) => ({ ...f, severity: SEVERITY.NOT_PERMITTED, where: 'inputs' })),
     ...projectWindowAge(project, now).filter((f) => f.severity !== SEVERITY.INFORMATIONAL).map((f) => ({ ...f, where: 'inputs' })),
@@ -594,7 +601,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       params: { fields: Object.keys(project.design.assumed).map((key) => ({ key, value: project.design[key] })) },
     }] : []),
     ...load.findings.map((f) => ({ ...f, where: 'heatLoad' })),
-    ...solved.findings.map((f) => ({ ...f, where: 'balancing' })),
+    ...solved.findings.filter((f) => f.code !== 'share.floorCannotCoverRoom' || !floorShort.has(f.params.room)).map((f) => ({ ...f, where: 'balancing' })),
     ...solved.groups.flatMap((g) => g.findings.map((f) => ({ ...f, where: g.group }))),
     ...currency.findings.map((f) => ({ ...f, severity: currency.severity ?? SEVERITY.INFORMATIONAL, where: 'data' })),
     ...curveSection.findings.map((f) => ({ ...f, where: 'curve' })),

@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.193.0
+/* Veonin — js/results-view.js — v0.193.1
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -299,8 +299,10 @@ function roomDetail(report, room, columns) {
   const together = simultaneityLine(room.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
   if (room.floorDown > 0) {
+    const cold = (room.perElement ?? []).some((e) => e.heated && !(e.watts > 0));
     kids.push(el('p', { class: 'vn-hint', text: `Vloerverwarming: ${shown(num(room.emitterWatts), 'power', 'W')} naar de ruimte en ${shown(num(room.floorDown), 'power', 'W')} naar beneden`
-      + `${room.floorFraction == null ? '' : `, ${num(room.floorFraction * 100)} % volgens de isolatie van de vloer`}. Het water moet beide leveren.` }));
+      + `${room.floorFraction == null ? '' : `; dat is ${num(room.floorFraction * 100)} % erbij, en dat percentage volgt uit de isolatie van de vloer`}. De opwekker moet beide leveren.`
+      + `${cold ? ' In de tabel staat de vloer op 0 W, omdat hij warmer is dan de ruimte: de ruimte verliest er niets aan. Wat de vloer naar beneden verliest komt uit het water en telt daarom hier.' : ''}` }));
   }
   kids.push(...findingNodes(findingsFor(report, room.room), { showWhere: false }));
   if (!kids.length) kids.push(el('p', { class: 'vv-empty', text: 'Geen verdere gegevens voor deze ruimte.' }));

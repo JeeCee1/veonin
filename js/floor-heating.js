@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.186.0
+/* Veonin — js/floor-heating.js — v0.193.1
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -270,6 +270,9 @@ export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, sup
         requiredPerM2: Number(required.toFixed(1)),
         limitPerM2: Number(ceiling.wattsPerM2.toFixed(1)),
         zone,
+        maxC: ceiling.surfaceMaxC ?? SURFACE_MAX_C[zone],
+        loadW: Math.round(loadW),
+        canW: Math.round(ceiling.wattsPerM2 * areaM2),
         areaM2,
         shortfallM2: Number((loadW / ceiling.wattsPerM2 - areaM2).toFixed(1)),
       },

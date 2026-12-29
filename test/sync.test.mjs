@@ -122,7 +122,27 @@ check('an emptied folder takes nothing away', say(await a.sync()) === 'up:los' &
 b.projects.delete('huis'); b.as(() => markGone('huis')); await b.sync(); a.edit('huis', { country: 'DE' }); await a.sync(); await b.sync();
 check('deleted there, changed here: the change wins', a.projects.has('huis') && b.projects.get('huis')?.project.country === 'DE');
 b.projects.delete('huis'); b.as(() => markGone('huis')); await b.sync();
-check('not from under someone\'s hands', say(await a.sync()) === '' && a.projects.has('huis'));
+a.open = 'huis';
+left = await a.sync();
+check('not from under someone\'s hands, but it is asked', left.leaving[0]?.id === 'huis' && left.leaving[0].at != null && a.projects.has('huis'));
+check('and asked again as long as it stands open', (await a.sync()).leaving.length === 1);
+await a.sync({ huis: 'keep' });
+check('kept: it comes back on the other', (await a.sync()).leaving.length === 0 && (await b.sync(), b.projects.has('huis')));
+b.projects.delete('huis'); b.as(() => markGone('huis')); await b.sync(); await a.sync();
+check('or gone here too, though it is open', say(await a.sync({ huis: 'gone' })).startsWith('gone:') && !a.projects.has('huis'));
+a.open = null;
+
+// Deleted while a round was already under way.
+a.make('snel', {}); await a.sync(); await b.sync(); a.edit('snel', { profile: 'x' });
+const calmly = remote.upload; remote.upload = async (...x) => { remote.upload = calmly; b.as(() => {}); a.as(() => markGone('snel')); return calmly(...x); };
+await a.sync(); a.projects.delete('snel'); await a.sync();
+check('a deletion during a round is not forgotten', (await b.sync()).gone.join() === 'snel' && !b.projects.has('snel'));
+
+// Changed elsewhere before the deletion got there: it comes back, and that is said.
+a.make('terug', {}); await a.sync(); await b.sync(); b.edit('terug', { profile: 'y' }); await b.sync();
+a.projects.delete('terug'); a.as(() => markGone('terug'));
+check('what comes back is named', (await a.sync()).kept.join() === 'terug' && a.projects.has('terug'));
+a.make('huis', {}); await a.sync(); await b.sync(); a.open = 'huis'; b.projects.delete('huis'); b.as(() => markGone('huis')); await b.sync(); await a.sync();
 a.open = null; await a.sync();
 check('but once it is closed', !a.projects.has('huis'));
 

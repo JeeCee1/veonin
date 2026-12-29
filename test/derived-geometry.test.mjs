@@ -114,7 +114,7 @@ console.log('\nwhich build-up the roof has');
   settle(p);
   const asked = missingInputs(p).filter((f) => f.code === 'need.roofConstruction');
   check('with two to choose from it is asked, at the storey', roofsOf(p.rooms[0])[0].construction === null && asked.length === 2 && asked[0].target?.scope === 'storey', JSON.stringify(asked[0]));
-  mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
   choose(field('Dak', 'Constructie van het dak').querySelector('select'), 'D2');
   check('one choice settles every room under it', p.rooms.every((r) => roofsOf(r)[0].construction === 'D2' && roofsOf(r)[0].u === 0.5));
   mountRoomsForm(p, root).show({ room: 'a', group: 'envelope' });
@@ -180,7 +180,7 @@ console.log('\nbelow ground, by hand');
   const u = () => groundedEnvelope(p, p.rooms[0])[0].u;
   check('a floor on soil gets the soil: 0,336', near(u(), 0.3363, 5e-4), u());
   check('...and shows both figures', near(floorsOnGround(p, p.storeys[0])[0].u, 0.3363, 5e-4) && floorsOnGround(p, p.storeys[0])[0].entered === 0.5);
-  mountRoomsForm(p, root);
+  mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
   choose(field('Vloer op grond', 'Grond in de U van V1').querySelector('select'), 'true');
   check('unless the entered U already has it', u() === 0.5);
 }

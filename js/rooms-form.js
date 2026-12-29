@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.182.0
+/* Veonin — js/rooms-form.js — v0.183.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -32,7 +32,7 @@
  */
 
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus, about, remark, subheading } from './form.js';
+import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus, about, remark, subheading, addButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
@@ -682,11 +682,11 @@ function planFields(project, room, replaced, redraw) {
       ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m²${room.planParts?.length ? `, ${room.planParts.length + 1} delen samen` : room.planCorners ? ', zonder de schuine hoeken' : ', breedte maal lengte'}.` })
       : null,
     shapeSketch(room),
-    area != null ? button('Deel toevoegen', () => {
+    area != null ? addButton('room', 'Deel toevoegen', () => {
       room.planParts = room.planParts ?? [];
       room.planParts.push({ x: null, y: null, width: null, length: null });
       redraw();
-    }) : null,
+    }, { text: true }) : null,
     area != null && !room.planParts?.length ? about('Een deel is voor een L-vorm of een erker. Een schuine hoek is voor een afgeknotte hoek, de zijkanten van een erker, of een schuine muur: laat die dan over de hele breedte of lengte lopen. Meet binnenwerks: tot 80 cm tussen twee ruimten ziet Veonin als muur of kast, niet als buiten.') : null,
     // Said for as long as the tab is open: it was somebody's measurement.
     area != null && was != null
@@ -831,26 +831,6 @@ function planPanel(project, storey, redraw) {
   return fieldset('Muren en vloer', kids);
 }
 
-/** Which storey is looked at, and one more. */
-function storeyPicker(project, { options, view, redraw }) {
-  const storeys = project.storeys ?? [];
-  const picker = el('select', { class: 'vf-input', id: 'vf-storey-picker' });
-  for (const o of options) picker.appendChild(el('option', { value: o.value, text: o.label }));
-  picker.value = view.storey;
-  if (picker.addEventListener) picker.addEventListener('change', () => view.pickStorey(picker.value));
-
-  return el('div', { class: 'vf-rowbar vn-storeys' }, [
-      options.length ? el('label', { for: 'vf-storey-picker', class: 'vn-unseen', text: 'Verdieping' }) : null,
-      options.length ? picker : null,
-      button('Verdieping toevoegen', () => {
-        const made = createStorey({ id: freshId('s', storeys), name: `Verdieping ${storeys.length + 1}` });
-        project.storeys.push(made);
-        view.pickStorey(made.id, { quiet: true });
-        redraw();
-      }),
-  ].filter(Boolean));
-}
-
 /** The storey itself. */
 function storeyPanel(project, storey, { redraw }) {
   const needs = openFields(project);
@@ -862,11 +842,6 @@ function storeyPanel(project, storey, { redraw }) {
     redraw();
   };
   const kids = [];
-  if (storey == null) {
-    return el('p', { class: 'vf-hint', text: storeys.length
-      ? 'Deze ruimten horen nog bij geen verdieping. Kies er een bij de ruimte, onder Algemeen; dan volgen hoogte en dak vanzelf.'
-      : 'Nog geen verdiepingen. Voeg ze toe van onder naar boven: hoogte, vloerbedekking en dak vul je dan \u00e9\u00e9n keer in.' });
-  }
 
   const used = roomsOn(project, storey).length;
   const base = storeyBase(project, storey.id);
@@ -1071,7 +1046,7 @@ function constructionsPanel(project, redraw) {
     table,
     opened ? layersPanel(project, opened, { change: () => redraw(), close: () => { OPENED.delete(project); redraw(); } }) : null,
     el('div', { class: 'vf-rowbar' }, [
-      button('Constructie toevoegen', () => {
+      addButton('wall', 'Constructie toevoegen', () => {
         project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));
         redraw();
       }),
@@ -1130,7 +1105,7 @@ function handRoofPanel(project, room, redraw) {
       button(`Vlak ${i + 1} verwijderen`, () => { list.splice(i, 1); redraw(); }),
     ]),
     ...(got?.findings ?? []).map((f) => remark(f.severity, t(f.code, f.params ?? {}))),
-    button('Dakvlak toevoegen', () => { list.push({ kind: 'slope', run: null, alongRidge: null, pitchDeg: null, area: null }); redraw(); }),
+    addButton('roof', 'Dakvlak toevoegen', () => { list.push({ kind: 'slope', run: null, alongRidge: null, pitchDeg: null, area: null }); redraw(); }),
   ]);
 }
 
@@ -1291,7 +1266,7 @@ function envelopeTable(project, room, redraw) {
     ])]),
     ...planNotes(project, room),
     ...roofNotes(project, room),
-    button('Element toevoegen', () => {
+    addButton('window', 'Element toevoegen', () => {
       room.envelope.push({ name: null, construction: null, area: null, adjacency: null, u: null });
       redraw();
     }),
@@ -1304,15 +1279,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
   if (!project) throw new Error('mountRoomsForm: geen project');
   if (!root) throw new Error('mountRoomsForm: geen doelelement');
 
-  const view = VIEWS.get(project) ?? { storey: null, room: null, group: null, home: {}, replaced: new Map() };
+  const view = VIEWS.get(project) ?? { storey: null, room: null, group: null, home: {}, part: {}, replaced: new Map() };
   VIEWS.set(project, view);
 
-  /** Move to a storey, and to its list of rooms. */
-  view.pickStorey = (id, { quiet = false } = {}) => {
-    view.storey = id;
-    view.room = null;
+  /** Move to a storey and its list of rooms; null is the list of storeys. */
+  const pickStorey = (id) => {
+    if (id !== view.storey) view.part.open = null;
+    Object.assign(view, { storey: id, room: null, group: null });
     pendingDelete = null;
-    if (!quiet) draw();
   };
 
   /**
@@ -1388,17 +1362,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
   /**
    * Settle what is on screen before drawing it. A room that was moved to
    * another storey takes the view with it; a storey or room that is gone
-   * gives way to the first that is left.
+   * gives way to the list it stood in.
    */
   function settle() {
     const current = allRooms(project).find((r) => r.id === view.room);
     if (current) view.storey = placeOf(current);
-    const places = [...(project.storeys ?? []).map((s) => s.id), ''];
-    const filled = (id) => allRooms(project).some((r) => placeOf(r) === id);
-    if (!places.includes(view.storey) || (view.storey === '' && !filled(''))) {
-      view.storey = places.find(filled) ?? places[0];
-    }
-    if (!current) { view.room = null; view.group = null; }
+    else Object.assign(view, { room: null, group: null });
+    const storeys = project.storeys ?? [];
+    if (view.storey === '' ? !allRooms(project).some((r) => placeOf(r) === '') : !storeys.some((x) => x.id === view.storey)) view.storey = null;
   }
 
   function draw() {
@@ -1415,25 +1386,19 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     // What a row hides is counted on the row.
     const roomNeeds = (r, fields = null) => [...needs].filter((k) => k.startsWith(`room:${r.id}:`)
       && (fields == null || fields.includes(k.slice(`room:${r.id}:`.length)))).length;
-    const mark = (label, missing) => (missing ? `${label} • nodig` : label);
+    const storeyNeeds = (x) => [...needs].filter((k) => k.startsWith(`storey:${x.id}:`)).length + roomsOn(project, x).reduce((n, r) => n + roomNeeds(r), 0);
     const loose = roomsOn(project, null);
-    const storeyOptions = [
-      ...(project.storeys ?? []).map((x) => ({
-        value: x.id,
-        label: mark(x.name ?? x.id, needs.has(`storey:${x.id}:height`) || ['roofConstruction', 'roofKneeWallHeight', 'outerWall', 'innerWall', 'floorConstruction', 'floorOn', 'coveringR'].some((f) => needs.has(`storey:${x.id}:${f}`)) || roomsOn(project, x).some((r) => roomNeeds(r))),
-      })),
-      ...(loose.length && project.storeys?.length
-        ? [{ value: '', label: mark('Zonder verdieping', loose.some((r) => roomNeeds(r))) }] : []),
-    ];
 
+    const depth = () => (view.room != null ? 2 : view.storey != null ? 1 : 0);
     const go = (to) => {
-      if (to.room != null) view.top = globalThis.scrollY ?? 0;
+      const from = depth();
+      view.tops = { ...view.tops, [from]: globalThis.scrollY ?? 0 };
       Object.assign(view, to);
       pendingDelete = null;
       draw();
-      try { globalThis.scrollTo?.({ top: view.room == null ? view.top ?? 0 : 0 }); } catch { /* no window */ }
+      try { globalThis.scrollTo?.({ top: depth() < from ? view.tops[depth()] ?? 0 : 0 }); } catch { /* no window */ }
     };
-    const addRoom = button('Ruimte toevoegen', () => {
+    const addRoom = addButton('room', 'Ruimte toevoegen', () => {
       const room2 = createRoom({ id: freshId('r', allRooms(project)), name: `Ruimte ${allRooms(project).length + 1}` });
       room2.storeyId = storey?.id ?? null;
       project.rooms.push(room2);
@@ -1548,35 +1513,60 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           el('div', { class: 'vn-home-head' }, [el('h2', { text: nameOfRoom }), drop]),
           confirming,
           rowList(shown.map((g) => ({ key: g.value, title: g.label, value: says[g.value](), needed: roomNeeds(room, g.fields), onOpen: () => go({ group: g.value }) }))),
-        ].filter(Boolean), { to: 'Ruimten', onBack: () => go({ room: null, group: null }) }));
+        ].filter(Boolean), { to: storey?.name ?? ((project.storeys ?? []).length ? 'Zonder verdieping' : 'Ruimten'), onBack: () => go({ room: null, group: null }) }));
       return;
     }
 
     const partOf = (node, value) => (node == null ? null : { node, value });
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const storeys = project.storeys ?? [];
+    const roomList = (rooms) => rowList(rooms.map((r) => ({
+      key: r.id, title: r.name ?? r.id, value: isUnheated(project, r) ? 'onverwarmd' : temperatureOf(r), needed: roomNeeds(r), onOpen: () => go({ room: r.id, group: null }),
+    })));
+
+    // One storey, or the rooms on none while there are storeys.
+    if (view.storey != null && storeys.length) {
+      const name = storey ? storey.name ?? storey.id : 'Zonder verdieping';
+      const page = sections(view.part, [
+        ...(storey ? [
+          partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`),
+          partOf(storeyRoofPanel(project, storey, redraw), ROOF_NL[normaliseShape(storey.roofShape)] ?? 'geen'),
+          partOf(planPanel(project, storey, redraw), null),
+          partOf(groundPanel(project, storey, redraw), null),
+          here.length ? partOf(planTable(project, storey), 'vergelijken') : null,
+        ] : [el('p', { class: 'vf-hint', text: 'Deze ruimten horen nog bij geen verdieping. Kies er een bij de ruimte, onder Algemeen; dan volgen hoogte en dak vanzelf.' })]),
+        subheading('Ruimten', null, storey ? [addRoom] : []),
+        here.length ? roomList(here) : el('p', { class: 'vv-empty', text: 'Nog geen ruimten op deze verdieping. Voeg er een toe.' }),
+      ], { to: name });
+      root.replaceChildren(screen([el('div', { class: 'vn-home-head' }, [el('h2', { text: name })]), page.node], { to: 'Ruimten', onBack: () => go({ storey: null }) }));
+      return;
+    }
+
+    const addStorey = addButton('storey', 'Verdieping toevoegen', () => {
+      const made = createStorey({ id: freshId('s', storeys), name: `Verdieping ${storeys.length + 1}` });
+      project.storeys.push(made);
+      pickStorey(made.id);
+      redraw();
+    });
     root.replaceChildren(sections(view.home, [
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
-      storeyPicker(project, { options: storeyOptions, view, redraw }),
-      storey ? partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`) : storeyPanel(project, null, { redraw }),
-      storey ? partOf(storeyRoofPanel(project, storey, redraw), ROOF_NL[normaliseShape(storey.roofShape)] ?? 'geen') : null,
-      storey ? partOf(planPanel(project, storey, redraw), null) : null,
-      storey ? partOf(groundPanel(project, storey, redraw), null) : null,
-      here.length ? partOf(planTable(project, storey), 'vergelijken') : null,
-      subheading('Ruimten'),
-      here.length ? rowList(here.map((r) => ({
-        key: r.id, title: r.name ?? r.id, value: isUnheated(project, r) ? 'onverwarmd' : temperatureOf(r), needed: roomNeeds(r), onOpen: () => go({ room: r.id, group: null }),
-      }))) : allRooms(project).length ? el('p', { class: 'vv-empty', text: 'Nog geen ruimten op deze verdieping. Voeg er een toe.' })
-        : neededBox('rooms:add', 'Nog geen ruimten. Voeg er een toe.'),
-      el('div', { class: 'vf-rowbar' }, [addRoom]),
+      subheading('Verdiepingen', 'Van onder naar boven. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping.', [addStorey]),
+      storeys.length ? rowList([
+        ...storeys.map((x) => ({ key: x.id, title: x.name ?? x.id, value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), onOpen: () => go({ storey: x.id }) })),
+        ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), onOpen: () => go({ storey: '' }) }] : []),
+      ]) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven.' }),
+      storeys.length ? null : subheading('Ruimten', null, [addRoom]),
+      !allRooms(project).length ? neededBox('rooms:add', storeys.length ? 'Nog geen ruimten. Kies een verdieping en voeg ze daar toe.' : 'Nog geen ruimten. Voeg er een toe.')
+        : storeys.length ? null : roomList(loose),
     ]).node);
   }
 
   /** Bring one storey, room or group of settings on screen. */
   function show({ storey, room, group } = {}) {
-    if (storey !== undefined) view.pickStorey(storey, { quiet: true });
+    if (storey !== undefined) pickStorey(storey);
     if (room !== undefined) view.room = room;
     // Settings of a room, with none named: the first of the storey in view.
-    if (group != null && view.room == null) { settle(); view.room = allRooms(project).find((r) => placeOf(r) === view.storey)?.id ?? null; }
+    if (group != null && view.room == null) { settle(); view.room = allRooms(project).find((r) => view.storey == null || placeOf(r) === view.storey)?.id ?? null; }
     if (group !== undefined) view.group = group;
     draw();
   }

@@ -183,7 +183,7 @@ console.log('\nthe page boots without errors');
   check('the project menu starts closed', menu.hasAttribute('hidden'));
   window.document.querySelector('.vp-name').click();
   check('...opens on the name', !menu.hasAttribute('hidden'));
-  check('...and holds all that could be done before', ['Nieuw', 'Dupliceren', 'Bestand openen', 'Opslaan als bestand', 'Versies', 'Dropbox'].every((w) => menu.textContent.includes(w)), menu.textContent);
+  check('...and holds all that could be done before', ['Nieuw', 'Dupliceren', 'Bestand openen', 'Opslaan als bestand', 'Eerdere versies', 'Dropbox'].every((w) => menu.textContent.includes(w)), menu.textContent);
   window.document.querySelector('.vp-name').click();
   check('...and closes on it', menu.hasAttribute('hidden'));
   check('...and it is NOT inside a tab panel, so it survives switching',

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.182.0
+/* Veonin — js/groups-form.js — v0.183.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,7 @@
  */
 
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading } from './form.js';
+import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
@@ -115,14 +115,14 @@ function emitterPanel(project, group, redraw) {
       group.emitter == null
         ? fieldset('Radiator erbij', [
           about('Komt de vloer tekort, dan vult een radiator het restant aan. De oppervlaktetemperatuur begrenst de vloer, dus een hogere aanvoer helpt daar niet.'),
-          button('Radiator toevoegen', () => {
+          addButton('radiator', 'Radiator toevoegen', () => {
             group.emitter = {
               watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
               condition: { supply: 75, ret: 65, room: 20 },
               radiatorType: null, exponentProvenance: null,
             };
             redraw();
-          }),
+          }, { text: true }),
         ])
         : radiatorPanel(project, group, redraw),
     ];
@@ -131,18 +131,18 @@ function emitterPanel(project, group, redraw) {
   if (group.emitter == null) {
     return [fieldset('Afgifte', [
       neededBox(`group:${group.id}:emitter`, 'Radiator of vloerverwarming', [el('p', { class: 'vf-hint', text: 'Deze groep heeft nog geen afgifte-element.' })]),
-      button('Radiator toevoegen', () => {
+      addButton('radiator', 'Radiator toevoegen', () => {
         group.emitter = {
           watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
           condition: { supply: 75, ret: 65, room: 20 },
           radiatorType: null, exponentProvenance: null,
         };
         redraw();
-      }),
-      button('Vloerverwarming toevoegen', () => {
+      }, { text: true }),
+      addButton('floor', 'Vloerverwarming toevoegen', () => {
         group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
         redraw();
-      }),
+      }, { text: true }),
     ])];
   }
 
@@ -346,7 +346,7 @@ function boosterPanel(project, group, redraw) {
   if (emitter?.booster == null) {
     return fieldset('Ventilatoren', [
       el('p', { class: 'vv-empty', text: 'Geen ventilatoren onder deze radiator.' }),
-      button('Ventilatoren toevoegen', () => {
+      addButton('fan', 'Ventilatoren toevoegen', () => {
         emitter.booster = {
           fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER,
           uplift: null,
@@ -356,7 +356,7 @@ function boosterPanel(project, group, redraw) {
           wattsPerFan: 6, airflowM3PerH: null,
         };
         redraw();
-      }),
+      }, { text: true }),
     ]);
   }
 
@@ -643,6 +643,19 @@ const VIEWS = new WeakMap();
 /** What a group is, in one line of a list. */
 const kindOfGroup = (g) => [g.floorHeating != null ? 'vloerverwarming' : null, g.emitter != null ? (g.emitter.watts == null ? 'radiator' : `radiator ${showNumber(g.emitter.watts)} W`) : null].filter(Boolean).join(' en ') || 'geen afgifte';
 
+/** The groups under the storey their rooms are on. One heading for all of them says nothing, so then there is none. */
+function perStorey(project) {
+  const storeys = project.storeys ?? [];
+  const placeOf = (g) => {
+    const on = new Set((g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => (storeys.some((s) => s.id === r.storeyId) ? r.storeyId : '')));
+    return on.size === 0 ? 'none' : on.size > 1 ? 'more' : [...on][0];
+  };
+  const lists = [
+    ...storeys.map((s) => [s.id, s.name ?? s.id]), ['more', 'Meer verdiepingen'], ['', 'Zonder verdieping'], ['none', 'Nog bij geen ruimte'],
+  ].map(([key, title]) => ({ title, groups: (project.groups ?? []).filter((g) => placeOf(g) === key) })).filter((x) => x.groups.length);
+  return lists.length === 1 && !storeys.length ? [{ ...lists[0], title: null }] : lists;
+}
+
 export function mountGroupsForm(project, root, { library = [], onChange = null } = {}) {
   if (!project) throw new Error('mountGroupsForm: geen project');
   if (!root) throw new Error('mountGroupsForm: geen doelelement');
@@ -667,18 +680,21 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const waiting = (g) => [...needs].filter((k) => k.startsWith(`group:${g.id}:`) && !/:(pipe\w+|loopLength)$/.test(k)).length;
 
     if (group == null) {
+      const add = addButton('radiator', 'Groep toevoegen', () => {
+        const g = createGroup({ id: freshId('g', project.groups), name: `Groep ${(project.groups?.length ?? 0) + 1}` });
+        project.groups.push(g);
+        open(g.id);
+        redraw();
+      });
+      const lists = perStorey(project);
       root.replaceChildren(
         subheading('Groepen', 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
-          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.'),
-        project.groups?.length ? rowList(project.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })))
-          : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' }),
-        el('div', { class: 'vf-rowbar' }, [button('Groep toevoegen', () => {
-          const g = createGroup({ id: freshId('g', project.groups), name: `Groep ${(project.groups?.length ?? 0) + 1}` });
-          project.groups.push(g);
-          open(g.id);
-          redraw();
-        })]),
+          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
+        ...(lists.length ? lists.flatMap(({ title, groups }) => [
+          title == null ? null : subheading(title),
+          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) }))),
+        ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
       );
       return;
     }

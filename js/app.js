@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.182.0
+/* Veonin — js/app.js — v0.183.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -43,7 +43,7 @@ import { mountBalanceView } from './balance-view.js';
 import { setInfoCountry } from './field-info.js';
 import { syncLoops } from './floor-loops.js';
 import { mountUsageView } from './usage-view.js';
-import { mountResultsView } from './results-view.js';
+import { mountResultsView, openPart } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
 import { learnDoors, mountPlanImport } from './plan-import-view.js';
@@ -240,7 +240,7 @@ async function reportStaleness() {
   const served = await checkForUpdate();
   if (served == null) return;
   const node = document.getElementById('app-version');
-  if (node) node.textContent = `v${APP_VERSION} — versie ${served} wordt geladen`;
+  if (node) { node.textContent = `v${APP_VERSION} — versie ${served} wordt geladen`; node.parentElement?.classList.remove('vn-unseen'); }
   // Usually the page is gone before this. If not, it can be pressed.
   setTimeout(() => offerUpdate(served), 15000);
   console.warn(`[veonin] draait v${APP_VERSION}, server heeft v${served}`);
@@ -257,7 +257,7 @@ function refreshStrip() {
     mountStatusStrip(currentReport(), strip, {
       open: groupFindings(openRemarks(project)).map((g) => g.text),
       onNext: nextField,
-      onReport: () => { shell?.select('rapport'); globalThis.scrollTo?.({ top: 0 }); },
+      onReport: () => { openPart('vr-tegenhoudt'); shell?.select('rapport'); shell?.refresh('rapport'); globalThis.scrollTo?.({ top: 0 }); },
     });
   } catch (err) {
     strip.textContent = `Kon de status niet bepalen: ${err.message}`;
@@ -451,7 +451,8 @@ function start() {
       // A copy to experiment in. It gets a new id by having none, so the
       // original is left exactly as it was.
       onDuplicate: () => begin({ ...structuredClone(project), id: undefined, importedFrom: null, name: `${project.name ?? 'Project'} (kopie)` }),
-      onDeleted: async () => { setProject(demoProject(), null); await openMostRecent(); },
+      // At once: waiting for the next change left it standing on the other devices.
+      onDeleted: async () => { setProject(demoProject(), null); await openMostRecent(); sync?.round(); },
       flush: async () => { await autosaver.flush(project); return projectId; },
     });
   }
@@ -480,7 +481,12 @@ function start() {
         if (next) setProject(next, record.id);
         return true;
       },
-      onDone: async () => { attachValves(project); if (bar) await bar.refresh(projectId); if (projectId == null) await openMostRecent(); },
+      onDone: async () => {
+        // The open one went too, because it was deleted elsewhere.
+        if (projectId != null && !(await listProjects()).some((p) => p.id === projectId)) { bar?.forget(); setProject(demoProject(), null); }
+        attachValves(project);
+        if (bar) await bar.refresh(projectId); if (projectId == null) await openMostRecent();
+      },
     });
   }
   loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});

@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.169.0
+/* Veonin — js/results-view.js — v0.183.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -21,7 +21,7 @@
  * Absent sections stay absent. A project without cooling gets no cooling
  * heading, because an empty section and a missing one say different things.
  *
- * PRINTING
+ * PRINTING AND FOLDING
  *
  * The report is meant to be signed, so it has to survive paper. Detail rows
  * are collapsed on screen and OPEN in print: on screen they would bury the
@@ -132,15 +132,28 @@ function groupNode(g, { showWhere = true, lead = null } = {}) {
 }
 export const findingNodes = (findings, options) => groupFindings(findings).map((g) => groupNode(g, options));
 
-function section(title, kids, id = null) {
-  return el('section', { class: 'vn-card vr-section', id }, [explain(el('h2', { text: title }), title), ...[].concat(kids)]);
+/**
+ * Which parts of the report stand open, as long as the app does. Folded on
+ * screen each is one line with its outcome; on paper all of them are open, by
+ * the print rules, like the rooms.
+ */
+const OPENED = new Set(['vr-resultaat']);
+export const openPart = (id) => OPENED.add(id);
+
+function section(title, kids, id, value = null) {
+  const fold = el('button', { type: 'button', class: 'vr-fold', 'aria-expanded': String(OPENED.has(id)), 'data-part': id }, [
+    el('span', { text: title }), value == null ? null : el('span', { class: 'vr-fold-value', text: value }),
+  ]);
+  return el('section', { class: 'vn-card vr-section', id }, [explain(el('h2', { class: 'vr-head' }, [fold]), title), el('div', { class: 'vr-body', hidden: OPENED.has(id) ? null : '' }, kids)]);
 }
+/** Slides by itself when it is wider than a phone, and not the page with it. */
+const wide = (table) => el('div', { class: 'vf-slide' }, [table]);
 
 // ---------------------------------------------------------------------------
 // Sections
 // ---------------------------------------------------------------------------
 
-function verdictSection(report, lead) {
+function verdictSection(report) {
   const ok = report.signable === true;
   const kids = [
     el('p', {
@@ -153,13 +166,15 @@ function verdictSection(report, lead) {
   ];
   if (report.project?.name) kids.unshift(el('p', { class: 'vn-lead', text: report.project.name }));
 
-  // Blockers belong where they are seen, not three tables further down.
-  const blocking = [...(report.findings[SEVERITY.NOT_PERMITTED] ?? []), ...(report.findings.unclassified ?? [])];
-  if (blocking.length) {
-    const nodes = findingNodes(blocking, { lead });
-    kids.push(el('p', { class: 'vv-sub', text: `Wat het tegenhoudt (${nodes.length})` }), ...nodes);
-  }
   return section('Resultaat', kids, 'vr-resultaat');
+}
+
+/** What stops it, right under the verdict and not three tables further down. */
+function blockingSection(report, lead) {
+  const blocking = [...(report.findings[SEVERITY.NOT_PERMITTED] ?? []), ...(report.findings.unclassified ?? [])];
+  if (!blocking.length) return null;
+  const nodes = findingNodes(blocking, { lead });
+  return section('Wat het tegenhoudt', nodes, 'vr-tegenhoudt', `${nodes.length} ${nodes.length === 1 ? 'punt' : 'punten'}`);
 }
 
 const SOURCE_TEXT = { hall: 'uit de gang', neighbours: 'uit de kamers eromheen' };
@@ -258,7 +273,7 @@ function roomDetail(report, room, columns) {
 
   const kids = [];
   if (rows.length) {
-    kids.push(el('table', { class: 'vv-table vr-eltable' }, [
+    kids.push(wide(el('table', { class: 'vv-table vr-eltable' }, [
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Element' }),
         el('th', { text: 'Oppervlak' }),
@@ -268,7 +283,7 @@ function roomDetail(report, room, columns) {
         el('th', { text: 'Verlies' }),
       ])]),
       el('tbody', {}, rows),
-    ]));
+    ])));
   }
 
   for (const line of airLines(room)) kids.push(el('p', { class: 'vn-hint', text: line }));
@@ -366,8 +381,8 @@ function heatLoadSection(report) {
   ]);
 
   const kids = [
-    el('p', { class: 'vn-hint vr-screen-only', text: 'Klik op een ruimte voor de elementen erachter. Bij afdrukken staat alles open.' }),
-    table,
+    el('p', { class: 'vn-hint vr-screen-only', text: 'Tik op + voor de elementen van een ruimte.' }),
+    wide(table),
   ];
   const airTotal = houseAirTotal(hl);
   if (airTotal) kids.push(airTotal);
@@ -379,7 +394,7 @@ function heatLoadSection(report) {
   }
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));
-  return section('Warmteverlies', kids, 'vr-warmteverlies');
+  return section('Warmteverlies', kids, 'vr-warmteverlies', `${num(hl.watts)} W`);
 }
 
 /** What to do at this group: a preset, a flow meter, or another way. */
@@ -396,7 +411,7 @@ function balancingSection(report) {
       `Benodigde opvoerhoogte ${num(b.headKPa, 1)} kPa`,
       b.indexCircuit ? ` · maatgevend circuit: ${b.indexCircuit}` : '',
     ]), 'Opvoerhoogte'),
-    el('table', { class: 'vv-table' }, [
+    wide(el('table', { class: 'vv-table' }, [
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Groep' }),
         el('th', { text: 'Debiet m³/h' }),
@@ -413,8 +428,8 @@ function balancingSection(report) {
           el('td', { text: settingText(g) }),
         ]);
       })),
-    ]),
-  ], 'vr-inregelen');
+    ])),
+  ], 'vr-inregelen', `${num(b.headKPa, 1)} kPa`);
 }
 
 /** The pipes, drawn and listed. Absent when nobody described any. */
@@ -450,7 +465,7 @@ function curveSection(report) {
       text: `Ontwerp ${num(c.design.supplyDesign)}/${num(c.design.returnDesign)} bij ${num(c.design.outdoorDesignTemp)} °C, exponent ${num(c.design.exponent, 2)}`,
     }));
   }
-  return section('Stooklijn', kids, 'vr-stooklijn');
+  return section('Stooklijn', kids, 'vr-stooklijn', c.design ? `${num(c.design.supplyDesign)} / ${num(c.design.returnDesign)} °C` : null);
 }
 
 function dataSection(report) {
@@ -469,34 +484,52 @@ function dataSection(report) {
 function findingsSection(report) {
   const bands = report.findings;
   const total = BAND_ORDER.reduce((s, b) => s + (bands[b]?.length ?? 0), 0);
-  if (!total) return section('Bevindingen', [el('p', { class: 'vv-empty', text: 'Geen bevindingen.' })], 'vr-bevindingen');
+  if (!total) return section('Bevindingen', [el('p', { class: 'vv-empty', text: 'Geen bevindingen.' })], 'vr-bevindingen', 'geen');
 
   const kids = [];
+  let count = 0;
   for (const band of BAND_ORDER) {
     const list = bands[band] ?? [];
     if (!list.length) continue;
     const nodes = findingNodes(list);
+    count += nodes.length;
     kids.push(el('p', { class: 'vv-sub', text: `${BAND_LABEL[band]} (${nodes.length})` }), ...nodes);
   }
-  return section('Bevindingen', kids, 'vr-bevindingen');
+  return section('Bevindingen', kids, 'vr-bevindingen', String(count));
 }
 
 // ---------------------------------------------------------------------------
 
-/** Expand and collapse a room's detail row. Print ignores this entirely. */
+const turn = (button, node, open) => {
+  if (open) node.removeAttribute('hidden'); else node.setAttribute('hidden', '');
+  button.setAttribute('aria-expanded', String(open));
+};
+const detailOf = (button) => { const row = button.closest('tr')?.nextElementSibling; return row?.classList.contains('vr-detail') ? row : null; };
+const bodyOf = (button) => button.closest('.vr-section').querySelector('.vr-body');
+function turnRoom(button, open) { const row = detailOf(button); if (row) { turn(button, row, open); button.textContent = open ? '\u2212' : '+'; } }
+function turnPart(button, open) {
+  turn(button, bodyOf(button), open);
+  if (open) OPENED.add(button.dataset.part); else OPENED.delete(button.dataset.part);
+}
+
+/** Open and shut a part, or a room's elements. Print ignores both. */
 function wireToggles(root) {
-  for (const button of root.querySelectorAll('.vr-toggle')) {
-    button.addEventListener('click', () => {
-      const row = button.closest('tr');
-      const detail = row?.nextElementSibling;
-      if (!detail || !detail.classList.contains('vr-detail')) return;
-      const open = !detail.hasAttribute('hidden');
-      if (open) detail.setAttribute('hidden', '');
-      else detail.removeAttribute('hidden');
-      button.setAttribute('aria-expanded', String(!open));
-      button.textContent = open ? '+' : '−';
-    });
-  }
+  for (const press of root.querySelectorAll('.vr-toggle')) press.addEventListener('click', () => turnRoom(press, press.getAttribute('aria-expanded') !== 'true'));
+  for (const press of root.querySelectorAll('.vr-fold')) press.addEventListener('click', () => turnPart(press, press.getAttribute('aria-expanded') !== 'true'));
+}
+
+/** Everything open or shut at once, and paper. */
+function tools(root) {
+  const all = el('button', { type: 'button', class: 'vf-button', text: 'Alles uitklappen' });
+  const print = el('button', { type: 'button', class: 'vf-button', text: 'Afdrukken' });
+  all.addEventListener?.('click', () => {
+    const open = all.textContent === 'Alles uitklappen';
+    for (const press of root.querySelectorAll('.vr-fold')) turnPart(press, open);
+    for (const press of root.querySelectorAll('.vr-toggle')) turnRoom(press, open);
+    all.textContent = open ? 'Alles inklappen' : 'Alles uitklappen';
+  });
+  print.addEventListener?.('click', () => globalThis.print?.());
+  return el('div', { class: 'vf-rowbar vr-screen-only' }, [all, print]);
 }
 
 /**
@@ -510,7 +543,8 @@ export function mountResultsView(report, root, { lead = null } = {}) {
   if (!root) throw new Error('mountResultsView: geen doelelement');
 
   const sections = [
-    ['verdict', verdictSection(report, lead)],
+    ['verdict', verdictSection(report)],
+    ['blocking', blockingSection(report, lead)],
     ['heatLoad', heatLoadSection(report)],
     ['balancing', balancingSection(report)],
     ['network', networkSection(report)],
@@ -519,7 +553,7 @@ export function mountResultsView(report, root, { lead = null } = {}) {
     ['findings', findingsSection(report)],
   ].filter(([, node]) => node != null);
 
-  root.replaceChildren(...sections.map(([, node]) => node));
+  root.replaceChildren(tools(root), ...sections.map(([, node]) => node));
   if (typeof root.querySelectorAll === 'function') wireToggles(root);
   return sections.map(([name]) => name);
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.182.0
+/* Veonin — js/schema-form.js — v0.183.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -10,7 +10,7 @@
 
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
-import { button, el, fieldset, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card } from './form.js';
+import { button, el, fieldset, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf } from './distributors.js';
 import { PIPE_SYSTEMS } from './pipes.js';
@@ -311,8 +311,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         + `${d.flow == null ? '' : ` bij ${showNumber(Math.round(d.flow * 1000))} l/h`}, maatgevend ${d.indexCircuit}` })),
       ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
       el('div', { class: 'vf-rowbar' }, [
-        button('Verdeler toevoegen', () => add('manifold')),
-        button('Aftakking toevoegen', () => add('tee')),
+        addButton('manifold', 'Verdeler toevoegen', () => add('manifold')),
+        addButton('tee', 'Aftakking toevoegen', () => add('tee')),
       ]),
       part ? el('div', { class: 'vf-rowbar' }, [el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
       part ? fieldset(titleOf(part), [

@@ -1,4 +1,4 @@
-/* Veonin — js/sync.js — v0.180.0
+/* Veonin — js/sync.js — v0.183.0
  * Keeping projects equal between devices, through a folder both can reach.
  *
  * Of every project this device remembers what stood there when it was last
@@ -15,7 +15,8 @@
  * NOTHING IS DELETED ON A GUESS. A file that is missing may be a folder someone
  * tidied, and a project that is missing here a browser that was cleared. Only
  * a deletion made in Veonin leaves a mark, and only that mark takes a project
- * away elsewhere, unless it was changed there since.
+ * away elsewhere, unless it was changed there since. Is it open there, then it
+ * is asked: until v0.183.0 it stayed without a word for as long as it was open.
  *
  * Pictures never change, so they are files of their own that travel once.
  *
@@ -67,14 +68,19 @@ export function copiesIn(records) {
  */
 export async function syncRound({ remote, store, openId = () => null, settle = null, changed = null, picks = {}, now = () => new Date() }) {
   const state = load();
+  const before = new Set(Object.keys(state.gone));
+  /** Kept with what was deleted by hand while this round ran, or that would be forgotten. */
+  const keep = () => { for (const [id, at] of Object.entries(load().gone)) if (!before.has(id)) state.gone[id] = at; save(state); };
   const files = await remote.list();
-  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], renamed: [], again: false };
+  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], renamed: [], leaving: [], kept: [], again: false };
   const leaving = new Set();
+  /** Deleted here, but changed elsewhere since: those come back. */
+  const wanted = new Set();
   const nameOf = (r) => r.project?.name ?? r.id;
   /** What is equal from here on. The contents first: without those of this print nothing is merged. */
   async function known(id, rev, record, settled = state.projects[id]?.settled ?? []) {
     try { if (record == null) await store.dropBase(id); else await store.putBase(id, record); } catch { /* then it is asked next time */ }
-    state.projects[id] = { rev, print: record == null ? null : printOf(record), path: pathOf(id), ...(settled.length ? { settled } : {}) }; save(state);
+    state.projects[id] = { rev, print: record == null ? null : printOf(record), path: pathOf(id), ...(settled.length ? { settled } : {}) }; keep();
   }
   async function baseOf(id) {
     const [base, last] = [await store.getBase(id), state.projects[id]];
@@ -143,8 +149,9 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     if (file.gone) {
       if (here == null) { await known(file.id, rev, null); return true; }
       if (last && printOf(here) !== last.print) { await send(here, rev); out.up.push(nameOf(here)); return true; }
-      // Not from under someone's hands; next time it is not open.
-      if (openId() === here.id) { leaving.add(here.id); return false; }
+      if (picks[here.id] === 'keep') { await send(here, rev); out.up.push(nameOf(here)); return true; }
+      // Not from under someone's hands: then it is asked.
+      if (openId() === here.id && picks[here.id] !== 'gone') { leaving.add(here.id); out.leaving.push({ id: here.id, name: nameOf(here), at: file.at ?? null }); return false; }
       await store.remove(here.id); await known(here.id, rev, null); out.gone.push(nameOf(here));
       return true;
     }
@@ -161,7 +168,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     } else if (mine != null) await store.keepVersion(mine);
     if (!(await replace(record))) return true;
     await known(record.id, rev, record, file.settled);
-    out.down.push(nameOf(record));
+    (wanted.has(record.id) ? out.kept : out.down).push(nameOf(record));
     return true;
   }
 
@@ -183,7 +190,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
       if (state.projects[copy.id]) { state.gone[copy.id] = now().toISOString(); }
       const last = state.projects[main.id];
       if (last) last.settled = [...(last.settled ?? []), ...got.settled].slice(-200);
-      save(state);
+      keep();
       out.merged.push({ name: nameOf(main), took: got.took, lost: got.lost, project: merged.project });
       out.again = true;
     }
@@ -195,7 +202,8 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
       try { await known(id, await remote.upload(pathOf(id), JSON.stringify({ format: FORMAT, gone: true, id, at }), state.projects[id].rev), null); } catch (err) { if (err.code !== 'sync.changedMeanwhile') throw err; continue; }
       files.set(pathOf(id), state.projects[id].rev);
     }
-    delete state.gone[id]; save(state);
+    if (!records.some((r) => r.id === id) && files.has(pathOf(id)) && files.get(pathOf(id)) !== state.projects[id]?.rev) wanted.add(id);
+    delete state.gone[id]; keep();
   }
   for (const here of records) {
     const path = pathOf(here.id);
@@ -230,7 +238,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     if (fresh.length) await store.takeLibrary(fresh);
     let at = rev;
     try { if (print(merged) !== print(theirs)) at = await remote.upload(LIST, JSON.stringify({ format: FORMAT, records: merged }), rev); } catch (err) { if (err.code !== 'sync.changedMeanwhile') throw err; at = null; }
-    state.list = { rev: at, print: print(merged) }; save(state);
+    state.list = { rev: at, print: print(merged) }; keep();
   }
   return out;
 }

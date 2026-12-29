@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.181.0
+/* Veonin — js/sync-view.js — v0.183.0
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -49,6 +49,8 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
   let timer = null;
   /** Questions left by the last round, and what is chosen so far: { [ask]: { [sign]: side } }. */
   let asks = [];
+  /** The open project, deleted on another device: { id, name, at }. */
+  let leaving = [];
   /** Chosen while a round was busy. */
   let waiting = {};
   const chosen = {};
@@ -71,22 +73,30 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     try {
       if (flush) await flush();
       const got = await syncRound({ remote: { list, download, upload }, store, openId, settle: flush, changed: onChanged, picks: answers });
-      asks = got.asks; more = got.again;
+      asks = got.asks; leaving = got.leaving; more = got.again;
       const said = [
         got.down.length ? `Bijgewerkt: ${names(got.down)}.` : null,
         ...got.merged.map((m) => { const what = describeTook(m); return `Samengevoegd: „${m.name}”${what ? `, ${what}` : ''}.`; }),
         got.asks.length ? `Kies wat geldt bij ${names(got.asks.map((a) => a.name))}. Tot dan blijven beide versies bestaan.` : null,
         got.renamed.length ? `Had dezelfde naam als een ander project en heet nu: ${names(got.renamed)}.` : null,
+        got.leaving.length ? `Op een ander apparaat verwijderd: ${names(got.leaving.map((x) => x.name))}. Kies of het hier ook weg mag.` : null,
+        got.kept.length ? `Hier verwijderd, maar elders daarna nog gewijzigd en dus terug: ${names(got.kept)}.` : null,
         got.gone.length ? `Elders verwijderd: ${names(got.gone)}.` : null,
         got.newer.length ? `Van een nieuwere Veonin, werk eerst de app bij: ${names(got.newer)}.` : null,
       ].filter(Boolean).join(' ');
-      say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0, got.merged.length || got.renamed.length || got.gone.length ? said : null);
-      if (got.down.length || got.merged.length || got.gone.length || got.renamed.length || more) await onDone?.();
+      say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0 || got.leaving.length > 0, got.merged.length || got.renamed.length || got.gone.length || got.kept.length ? said : null);
+      if (got.down.length || got.kept.length || got.merged.length || got.gone.length || got.renamed.length || more) await onDone?.();
     } catch (err) { wrong(err); } finally {
       busy = false; draw();
       if (again || more) { again = false; timer = setTimeout(() => round(), 1000); }
     }
   }
+
+  /** The project on this screen that was deleted elsewhere. */
+  const farewell = ({ id, name, at }) => el('div', { class: 'vf-confirm', role: 'alert' }, [
+    el('p', { class: 'vf-confirm-text', text: `\u201e${name}\u201d is op een ander apparaat verwijderd${at ? `, ${new Date(at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}. Hier staat het nog open.` }),
+    el('div', { class: 'vf-rowbar' }, [button('Hier ook verwijderen', () => round({ [id]: 'gone' })), button('Houden, ook op je andere apparaten', () => round({ [id]: 'keep' }))]),
+  ]);
 
   /** One project with what only you can settle. */
   function question(ask) {
@@ -147,19 +157,24 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
 
   function draw() {
     const linked = isLinked();
-    onState?.({ linked, text: state.text, warn: state.warn, news: state.news ?? null, busy, ask: linked ? asks.length : 0 });
+    onState?.({ linked, text: state.text, warn: state.warn, news: state.news ?? null, busy, ask: linked ? asks.length + leaving.length : 0 });
     root.replaceChildren(...[
-      el('div', { class: 'vp-bar' }, [
-        button('Dropbox', () => { shown = !shown; draw(); }),
-        el('span', { class: `vp-marker${state.warn ? ' is-failed' : ''}`, role: 'status', 'aria-live': 'polite', text: linked ? state.text ?? '' : state.warn ? state.text : 'niet gekoppeld' }),
-      ]),
+      el('div', { class: 'vn-list' }, [(() => {
+        const row = el('button', { type: 'button', class: 'vn-row', 'aria-expanded': String(shown) }, [
+          el('span', { class: 'vn-row-name', text: 'Dropbox' }),
+          el('span', { class: `vn-row-value${state.warn ? ' is-needed-text' : ''}`, role: 'status', 'aria-live': 'polite', text: linked ? state.text ?? '' : state.warn ? state.text : 'niet gekoppeld' }),
+        ]);
+        row.addEventListener?.('click', () => { shown = !shown; draw(); });
+        return row;
+      })()]),
+      ...(linked ? leaving.map(farewell) : []),
       ...(linked ? asks.map(question) : []),
       shown ? el('div', { class: 'vf-set' }, linked ? [
         el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
         textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
         el('div', { class: 'vf-rowbar' }, [
           button('Nu gelijk maken', () => round()),
-          button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; state = { text: null, warn: false }; draw(); }),
+          button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; leaving = []; state = { text: null, warn: false }; draw(); }),
         ]),
       ] : linking()) : null,
     ].filter(Boolean));

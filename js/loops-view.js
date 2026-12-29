@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.182.0
+/* Veonin — js/loops-view.js — v0.183.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -12,7 +12,7 @@
  */
 
 import { freshId, freshNumber } from './ids.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, about, remark, card as titled } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, about, remark, card as titled, addButton } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
 import { createDistributor, distributorName, portsOf } from './distributors.js';
@@ -216,10 +216,10 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const mine = (project.groups ?? []).filter((g) => isRadiator(g) && g.rooms[0] === room.id);
     return [
       mine.length ? el('p', { class: 'vf-hint', text: `${mine.length === 1 ? 'Radiator' : 'Radiatoren'}: ${mine.map((g) => `${g.name ?? g.id}${g.routeM == null ? '' : `, ${one(g.routeM)} m leiding enkele reis`}`).join('; ')}.` }) : null,
-      button('Radiator toevoegen', () => {
+      addButton('radiator', 'Radiator toevoegen', () => {
         project.groups.push(createGroup({ id: freshId('g', project.groups), name: `Radiator${mine.length ? ` ${mine.length + 1}` : ''} — ${nameOf(room)}`, rooms: [room.id] }));
         again();
-      }),
+      }, { text: true }),
       about('Hij staat als R op de plattegrond. Vermogen en ventiel vul je in bij Groepen; heeft de ruimte ook vloerverwarming, dan levert de vloer eerst.'),
     ].filter(Boolean);
   }
@@ -579,7 +579,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         ]) : null,
         ...heatPart(storey, rooms, laid),
         ...(laid.circuits.length ? manifoldPart() : []),
-        laid.circuits.length && settings.manifold !== 'elsewhere' ? button('Verdeler toevoegen', addManifold) : null,
+        laid.circuits.length && settings.manifold !== 'elsewhere' ? addButton('manifold', 'Verdeler toevoegen', addManifold, { text: true }) : null,
         laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Door een muur gaan ze alleen als je de route zelf versleept.', onChange: again }) : null,
         selectField(heatSource, 'on', storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet op de plattegrond', hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),

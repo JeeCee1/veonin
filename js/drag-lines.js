@@ -1,4 +1,4 @@
-/* Veonin — js/drag-lines.js — v0.144.0
+/* Veonin — js/drag-lines.js — v0.149.0
  * Lines, markers and rectangles that can be dragged over a drawing with a finger.
  *
  * `view` is the part of the drawing that is shown, in the drawing's own units.
@@ -153,6 +153,9 @@ export function dragBox(wrap, picture, view, box, { walls, text, moved, label })
     node.append(grip);
   }
   put();
+  // Too thin for a finger: the grips keep off it and it can be held beside it.
+  const { clientWidth } = document.documentElement;
+  for (const [size, all] of [['width', view.width], ['height', view.width]]) if (box[size] / all * Math.min(clientWidth, 700) < 48) node.classList.add('is-thin', `is-thin-${size}`);
   wrap.append(node);
 }
 

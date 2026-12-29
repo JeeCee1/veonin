@@ -10,6 +10,7 @@ const dom = new JSDOM('<!doctype html><div id="root"></div>');
 global.document = dom.window.document;
 global.window = dom.window;
 const { adoptOrigin, knowOrigins, originOf, stampImport } = await import('../js/import-origin.js');
+const { fillDefaults } = await import('../js/project-store.js');
 const { dropButton, numberField } = await import('../js/form.js');
 const { createProject, createRoom } = await import('../js/project.js');
 
@@ -47,6 +48,16 @@ console.log('\nprojects from before this was kept');
   check('nothing was imported: nothing is said', !originOf(p.rooms[0], 'area'));
   p.rooms[0].imported = {}; adoptOrigin(p); knowOrigins(p);
   check('imported: said with a reservation', originOf(p.rooms[0], 'area')?.maybe === true);
+}
+
+{
+  const p = make(); const [r] = p.rooms;
+  const wall = (name, construction) => ({ name, construction, area: 5, adjacency: null });
+  r.envelope = [wall('Boden an Erdreich', 'Boden an Erdreich-0.3'), wall('Boden', 'Boden an Erdreich-0.3'), wall('Iets', 'X')];
+  fillDefaults(p);
+  check('typed by hand it stays open', r.envelope.every((e) => e.adjacency === null));
+  r.imported = {}; fillDefaults(p);
+  check('imported, its name says what it borders on', r.envelope.map((e) => e.adjacency).join() === 'ground,ground,', r.envelope.map((e) => e.adjacency).join());
 }
 
 console.log('\ntaking away');

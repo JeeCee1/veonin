@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.161.0
+/* Veonin — js/balance-view.js — v0.162.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * First the list to take along: what to set on each flow meter, and what should
@@ -8,6 +8,7 @@
  */
 
 import { el, numberField, parseNumber, button, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
+import { manifolds as ownManifolds } from './valve-library.js';
 import { distributorName } from './distributors.js';
 import { manifoldHolder, meterKv, turnTable } from './pipe-network.js';
 import { adviceFor, balanceLoops, LEAST_READABLE, LEAST_SPREAD, pumpAdvice, returnNow } from './manifold-balance.js';
@@ -58,7 +59,10 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
         // The same make often hangs there twice.
         const other = titled && !Object.values(holder.manifoldKv ?? {}).some((v) => v != null)
           ? manifolds.map((x) => manifoldHolder(project, x)).find((h) => h !== holder && meterKv(h) != null) : null;
+        const listed = ownManifolds.length ? selectField({ get id() { return null; }, set id(v) { const m = ownManifolds.find((x) => x.id === v); if (m) holder.manifoldKv = { ...m.manifoldKv }; } }, 'id',
+          ownManifolds.map((m) => ({ value: m.id, label: m.name })), { label: `Verdeler uit mijn lijst${of}`, emptyLabel: 'Kies om over te nemen', onChange: changed }) : null;
         kids.push(...[
+          listed,
           other ? button(`Gegevens overnemen van ${other === project.design ? 'de andere kringen' : distributorName(project, other)}`, () => { holder.manifoldKv = { ...other.manifoldKv }; changed(); }) : null,
           textField(kv('turns'), 'turns', {
             label: `Kv flowmeter per slag${of}`, placeholder: 'slagen: kv; slagen: kv', onChange: changed,

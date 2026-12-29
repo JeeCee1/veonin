@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.161.0
+/* Veonin — js/app.js — v0.162.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -21,7 +21,8 @@
  */
 
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
-import { EXAMPLE_VALVES } from './examples.js';
+import { attachValves, loadLibrary, valves } from './valve-library.js';
+import { mountDatasheetView } from './datasheet-view.js';
 import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
 import { leadNode, leadTo } from './lead-to-field.js';
@@ -232,7 +233,7 @@ async function reportStaleness() {
 }
 
 function currentReport() {
-  return buildReport(project, { library: EXAMPLE_VALVES, refreshedAt: new Date().toISOString() });
+  return buildReport(project, { library: valves, refreshedAt: new Date().toISOString() });
 }
 
 function refreshStrip() {
@@ -282,7 +283,7 @@ function tabs() {
     {
       id: 'groepen',
       label: 'Groepen',
-      render: (panel) => { forms.groepen = mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }); },
+      render: (panel) => { forms.groepen = mountGroupsForm(project, panel, { library: valves, onChange: changed }); },
     },
     { id: 'schema', label: 'Schema', render: (panel) => {
       const [scheme, loops, balance] = [1, 2, 3].map(() => document.createElement('div'));
@@ -315,8 +316,10 @@ function tabs() {
       id: 'importeren',
       label: 'Importeren',
       render: (panel) => {
-        const [plan, printout] = [document.createElement('div'), document.createElement('div')];
-        panel.replaceChildren(plan, printout);
+        const [plan, sheet, printout] = [1, 2, 3].map(() => document.createElement('div'));
+        panel.replaceChildren(plan, sheet, printout);
+        // Another valve may be what an opened project was missing.
+        mountDatasheetView(sheet, { onChange: () => { attachValves(project); shell.refresh('groepen'); shell.refresh('schema'); refreshStrip(); } });
         // A plan adds to the open project; a printout replaces it.
         planImport = mountPlanImport(project, plan, {
           onChange: changed,
@@ -341,7 +344,7 @@ function start() {
   const barRoot = document.getElementById('project-bar');
   if (barRoot) {
     bar = mountProjectBar(barRoot, {
-      library: EXAMPLE_VALVES,
+      library: valves,
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
       onNew: async () => {
@@ -369,7 +372,7 @@ function start() {
   } });
 
   refreshStrip();
-  openMostRecent().then(async () => sweepPictures(await everyProject())).catch(() => {});
+  loadLibrary().catch(() => {}).then(openMostRecent).then(async () => sweepPictures(await everyProject())).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.
@@ -395,7 +398,7 @@ async function openMostRecent() {
     const all = await listProjects();
     if (!all.length) return;
     const newest = [...all].sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0];
-    const { project: loaded } = await loadProject(newest.id, EXAMPLE_VALVES);
+    const { project: loaded } = await loadProject(newest.id, valves);
     if (loaded == null) return;
     setProject(loaded, newest.id);
     if (bar) await bar.refresh(newest.id);

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.161.0
+// Veonin — js/text-nl.js — v0.162.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -656,6 +656,13 @@ const T = {
     `de rijen hebben niet evenveel waarden (${p.widths.join(' en ')}). Meestal is een getal bij de extractie over twee cellen gesplitst.`,
   'parse.xpNotFound': (p) =>
     `bij ${p.rows} ${p.rows === 1 ? 'rij' : 'rijen'} is geen xp-aanduiding gevonden; vul die met de hand aan`,
+
+  'sheet.settingsMissing': () => 'de standen op de kop zijn niet gevonden; neem ze over van het blad',
+  'sheet.rowUnread': (p) => `regel ${nf(p.row)} is niet te lezen. Schrijf bijvoorbeeld „2 K: ” met daarachter de kv-waarden, gescheiden door een puntkomma`,
+  'sheet.rowsMissing': () => 'er staan nog geen kv-waarden',
+  'sheet.nameMissing': () => 'geef de verdeler een naam',
+  'sheet.turnsUnread': () => 'de kv per slag is niet te lezen. Schrijf steeds het aantal slagen, een dubbele punt en de kv, met een puntkomma ertussen. De kv moet oplopen',
+  'sheet.nothingToKeep': () => 'vul minstens één kv in',
 
   // selection findings
   'find.belowFloor': (p) => `stand ${nf(p.setting)} ligt onder de laagste bruikbare stand ${nf(p.value)} van de fabrikant`,

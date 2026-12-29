@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.161.0
+/* Veonin — js/groups-form.js — v0.162.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -27,7 +27,7 @@ import { foilGain, INSIDE, wallBehind, wallsFor } from './radiator-foil.js';
 import { kindOf } from './derived-geometry.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
-import { KVS, SEVERITY } from './valves.js';
+import { KVS, settingOrder, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable, nominalFromDimensions } from './radiator-table.js';
 
@@ -637,7 +637,7 @@ function valvePanel(project, group, library, redraw) {
     get valveId() { return group.valve?.definition?.id ?? null; },
     set valveId(value) {
       const found = library.find((v) => v.id === value);
-      group.valve = found == null ? null : { definition: found, openSetting: 'N', xp: KVS };
+      group.valve = found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: KVS };
     },
     get xp() { return group.valve?.xp === KVS ? null : group.valve?.xp ?? null; },
     set xp(value) { if (group.valve) group.valve.xp = value == null ? KVS : value; },
@@ -645,7 +645,7 @@ function valvePanel(project, group, library, redraw) {
   return fieldset('Ventiel', [
     selectField(proxy, 'valveId', options, {
       label: 'Afsluiter', needed: openFields(project).has(`group:${group.id}:valve`) && `group:${group.id}:valve`,
-      hint: 'Uit de bibliotheek. Fabrikantgegevens staan niet in deze repository; de meegeleverde afsluiters zijn verzonnen voorbeelden.',
+      hint: 'Uit je eigen lijst. Een ventiel toevoegen doe je op Importeren, met het datablad. Wat „Example” heet is een verzonnen voorbeeld.',
       onChange: () => redraw(),
     }),
     free ? el('p', { class: 'vf-hint', text: 'Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.' }) : null,

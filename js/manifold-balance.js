@@ -1,4 +1,4 @@
-/* Veonin — js/manifold-balance.js — v0.151.0
+/* Veonin — js/manifold-balance.js — v0.152.0
  * How much water each floor circuit needs, and how far to throttle it.
  *
  * ONE SUPPLY TEMPERATURE, MANY ROOMS. A room that asks less per m² does not get
@@ -31,7 +31,7 @@ import { designOverTemperature, maximumOutput, specificOutput } from './floor-he
 import { drawnRooms, storeyLoops } from './floor-loops.js';
 import { floorHeat } from './passing-heat.js';
 import { volumeFlow } from './emitter.js';
-import { manifoldLoss, pipeLoss, pipeOf, pipeComplete } from './pipe-network.js';
+import { manifoldHolder, manifoldLoss, meterKv, turnsFor, turnTable, pipeLoss, pipeOf, pipeComplete } from './pipe-network.js';
 
 /** Less spread than this asks so much water that the pump is the limit, K. */
 export const LEAST_SPREAD = 3;
@@ -68,6 +68,7 @@ export function returnFor({ supply, indoorTemp, dThetaH }) {
  *   lpm, ret         what to set, and what should come back, °C
  *   dp, burn, open   its own loss, and what the valve must burn beyond it, Pa
  *   device           of dp, what the fully open manifold takes; null: unknown
+ *   turns            { turns, below } from closed, when the manifold has a table
  *   byArea           no heat load known: by area at the design temperatures
  *   closed           passing pipes give the room enough already
  *   short            it cannot give what is asked; `gives` is what it can, W
@@ -177,6 +178,14 @@ export function balanceLoops(project) {
     if (!here.length || here.some((r) => r.dp == null)) continue;
     const most = Math.max(...here.map((r) => r.dp));
     for (const r of here) { r.burn = most - r.dp; r.open = r.burn < 100; }
+    // The flow meter burns it: its own loss when open, and the rest on top.
+    const holder = manifoldHolder(project, id);
+    const table = turnTable(holder?.manifoldKv?.turns);
+    if (table) for (const r of here) {
+      if (r.group.deviceLoss != null) continue;
+      const flow = r.lpm * 0.06;
+      r.turns = turnsFor(table, flow / Math.sqrt((flow / meterKv(holder)) ** 2 + r.burn / 100000));
+    }
   }
   rows.sort((a, b) => String(a.manifold ?? '').localeCompare(String(b.manifold ?? '')) || (a.number ?? 1e6) - (b.number ?? 1e6) || a.name.localeCompare(b.name));
   const { supplyDesign, returnDesign } = project.design ?? {};

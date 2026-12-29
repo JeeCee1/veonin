@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.151.0
+/* Veonin — js/schema-form.js — v0.152.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -10,6 +10,7 @@
 
 import { syncLoops } from './floor-loops.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
+import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor } from './distributors.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { createPipeRun, GENERATOR, groupPipeComplete } from './pipe-network.js';
@@ -123,6 +124,21 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     label: 'Hangt aan', emptyLabel: 'Opwekker', onChange: () => redraw(),
   });
 
+  /** One size for every circuit of a manifold that is not drawn on a floor plan:
+   * a drawn one has the size chosen there. */
+  function circuitSize(node) {
+    const drawn = new Set((project.rooms ?? []).flatMap((r) => Object.values(r.loops?.groups ?? {})));
+    const mine = (project.groups ?? []).filter((g) => g.distributorId === node.id && g.floorHeating != null && !drawn.has(g.id));
+    if (!mine.length) return null;
+    return selectField({
+      get mm() { const all = new Set(mine.map((g) => g.floorHeating.pipeMm ?? null)); return all.size === 1 ? [...all][0] : null; },
+      set mm(v) { for (const g of mine) { if (v == null) delete g.floorHeating.pipeMm; else g.floorHeating.pipeMm = Number(v); } },
+    }, 'mm', Object.keys(MAX_LENGTH_BY_SIZE_M).map((mm) => ({ value: mm, label: `${mm} × 2 mm` })), {
+      label: 'Buismaat van de vloerkringen', onChange: () => redraw(),
+      hint: 'Voor alle kringen op deze verdeler die niet op de plattegrond getekend zijn. Een andere maat voor één kring geef je bij die kring op.',
+    });
+  }
+
   function nodeFields(node) {
     node.branch = node.branch ?? createPipeRun();
     return [
@@ -131,6 +147,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         { value: 'manifold', label: 'Verdeler' }, { value: 'tee', label: 'Aftakking' },
       ], { label: 'Soort', hint: 'Een aftakking is een punt waar de strang splitst.', onChange: () => redraw() }),
       hangsOn({ node, kind: 'distributor' }, 'parentId'),
+      circuitSize(node),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
       ...pipeFields(node.branch, { redraw }),
       el('p', { class: 'vv-sub', text: 'Pomp en menging' }),

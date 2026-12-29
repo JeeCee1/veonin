@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.151.0
+/* Veonin — js/pipe-network.js — v0.152.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -76,10 +76,33 @@ export function pipeLoss({ pipe, flow, temperature, waterLength }) {
  */
 export const manifoldHolder = (project, id) => (id == null ? project.design : (project.distributors ?? []).find((d) => d.id === id)) ?? null;
 
+/**
+ * The kv of the flow meter per turn, as typed: '1,5: 0,11; 2: 0,36'. Null when it
+ * is not a table: fewer than two, or a kv that does not rise with the turns.
+ */
+export function turnTable(text) {
+  const num = (x) => Number(x.replace(',', '.'));
+  const rows = [...String(text ?? '').matchAll(/(\d+(?:[.,]\d+)?)\s*[:=]\s*(\d+(?:[.,]\d+)?)/g)].map(([, a, b]) => ({ turns: num(a), kv: num(b) })).sort((a, b) => a.turns - b.turns);
+  return rows.length > 1 && rows[0].kv > 0 && rows.every((r, i) => i === 0 || (r.kv > rows[i - 1].kv && r.turns > rows[i - 1].turns)) ? rows : null;
+}
+
+/** The kv of the flow meter fully open: the last of its table, or as typed. */
+export const meterKv = (holder) => turnTable(holder?.manifoldKv?.turns)?.at(-1).kv ?? holder?.manifoldKv?.meter ?? null;
+
+/** Turns from closed for this kv. `below`: less than the table begins with. */
+export function turnsFor(table, kv) {
+  if (table == null || !(kv > 0)) return null;
+  if (kv < table[0].kv) return { turns: table[0].turns, below: true };
+  const at = table.findIndex((r) => r.kv >= kv * (1 - 1e-9));
+  if (at <= 0) return { turns: at === 0 ? table[0].turns : table.at(-1).turns, below: false };
+  const [a, b] = [table[at - 1], table[at]];
+  return { turns: Math.min(b.turns, a.turns + (b.turns - a.turns) * (kv - a.kv) / (b.kv - a.kv)), below: false };
+}
+
 /** Loss of the open manifold at this flow, Pa; null while neither kv is known. */
 export function manifoldLoss(project, id, m3PerHour) {
-  const { meter, valve } = manifoldHolder(project, id)?.manifoldKv ?? {};
-  const known = [meter, valve].filter((kv) => kv > 0);
+  const holder = manifoldHolder(project, id);
+  const known = [meterKv(holder), holder?.manifoldKv?.valve].filter((kv) => kv > 0);
   if (!known.length || m3PerHour == null) return null;
   return known.reduce((sum, kv) => sum + (m3PerHour / kv) ** 2 * 100000, 0);
 }
@@ -150,6 +173,22 @@ export function solveNetwork(project, flows) {
   };
   const push = (row) => { rows.push(row); if (row.id != null) byId.set(`${row.kind}:${row.id}`, row); return row; };
 
+  /** The storey, where the drawing does not show it: on the source, or beside
+   * circuits that mostly serve another one. */
+  const storeysOf = (g) => [...new Set((g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)?.storeyId).filter((x) => x != null))];
+  const storeyNote = (g, parentId) => {
+    if ((project.storeys ?? []).length < 2) return null;
+    const own = storeysOf(g);
+    if (!own.length) return null;
+    if (parentId != null) {
+      const count = new Map();
+      for (const id of (tree.groupsOf.get(parentId) ?? []).flatMap(storeysOf)) count.set(id, (count.get(id) ?? 0) + 1);
+      const most = Math.max(...count.values());
+      if (own.every((id) => count.get(id) === most)) return null;
+    }
+    return own.map((id) => project.storeys.find((x) => x.id === id)?.name ?? id).join(' + ');
+  };
+
   const groupRow = (g, depth, parentId) => {
     const level = supplyFor(project, g);
     const loop = loopLength(g);
@@ -159,6 +198,7 @@ export function solveNetwork(project, flows) {
     push(measure({
       kind: 'group', id: g.id, name: nameOf(g), depth, parentId, flow: flows.get(g.id) ?? null, floor: g.floorHeating != null,
       rooms: (g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => r.name ?? r.id),
+      storey: storeyNote(g, parentId),
       supply: level.supply, ret: level.ret, dp: null, findings: [], waterLength: water,
     }, pipeOf(g), level, water));
   };
@@ -178,8 +218,9 @@ export function solveNetwork(project, flows) {
   };
   const flow = add([...tree.roots.map((r) => flowInto.get(r.id)), ...tree.orphans.map((g) => flows.get(g.id) ?? null)]);
   push({ kind: GENERATOR, id: null, name: null, depth: 0, flow, ...project_, dp: null, findings: [] });
-  for (const r of tree.roots) nodeRow(r, 1);
+  // Straight on the source first: after a manifold they look like part of it.
   for (const g of tree.orphans) groupRow(g, 1, null);
+  for (const r of tree.roots) nodeRow(r, 1);
 
   /** Pipes from a manifold up to the pump that serves it. */
   const climb = (id) => {

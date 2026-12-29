@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.191.0
+/* Veonin — js/project.js — v0.192.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -726,6 +726,7 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
      * area stops being a typed number: see planAreaOf below.
      */
     topKind: null,               // 'roof' or 'ceiling'; null follows the storey
+    wallsWas: null,              // walls entered by hand, put aside for those of the plan
     ceilingOn: null,             // with a ceiling of its own: 'heated' or 'unheated'
     planX: null,
     planY: null,

@@ -108,6 +108,7 @@ console.log('\nthe strip agrees with the report it was given');
   const root = new Node('div');
   const s = mountStatusStrip(complete, root);
   check('rooms all complete in the demo', s.roomsDone === true);
+  check('and says what each stands in the way of', s.stops.reduce((sum, [, n]) => sum + n, 0) === s.blocking && s.stops.every(([what]) => /^[a-z ]+$/.test(what)), JSON.stringify(s.stops));
   check('the strip counts exactly one blocking finding',
     s.blocking === complete.findings[SEVERITY.NOT_PERMITTED].length + complete.findings.unclassified.length,
     `${s.blocking}`);

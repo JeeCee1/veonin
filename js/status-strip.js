@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.186.0
+/* Veonin — js/status-strip.js — v0.192.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -22,7 +22,7 @@
  */
 
 import { explain } from './form.js';
-import { groupFindings } from './finding-groups.js';
+import { byWhatStops, groupFindings } from './finding-groups.js';
 import { SEVERITY } from './valves.js';
 
 function num(v, decimals = 0) {
@@ -67,6 +67,8 @@ export function statusOf(report) {
     headKPa: report.balancing?.headKPa ?? null,
     signable: report.signable === true,
     blocking,
+    /** What those stand in the way of: ['inregelen', 18]. */
+    stops: byWhatStops(groupFindings([...(bands[SEVERITY.NOT_PERMITTED] ?? []), ...(bands.unclassified ?? [])])).map((x) => [x.what, x.groups.length]),
     advisory: kinds(bands[SEVERITY.NOT_RECOMMENDED]),
     /** Progress, not failure: true only once every room computes. */
     roomsDone: rooms.length > 0 && complete === rooms.length,
@@ -132,10 +134,12 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
     done.children?.[0]?.style?.setProperty?.('width', `${Math.round(100 * complete / total)}%`);
     kids.push(done);
   }
+  if (!open.length && s.blocking) {
+    kids.push(el('p', { class: 'vr-line', text: `${s.watts != null ? 'Het warmteverlies is compleet. Nog op te lossen voor' : 'Nog op te lossen voor'}: ${s.stops.map(([what, n]) => `${what} (${num(n)})`).join(', ')}.` }));
+  }
   const rest = [
     total === 0 && open.length ? 'Nog geen ruimten' : null,
     total > 0 && complete < total ? `${num(complete)} van ${num(total)} ruimten klaar` : null,
-    !open.length && s.blocking ? `${num(s.blocking)} ${s.blocking === 1 ? 'blokkerend punt' : 'blokkerende punten'}` : null,
     s.headKPa == null || open.length ? null : `Opvoerhoogte ${num(s.headKPa, 1)} kPa`,
     s.watts != null && s.advisory ? `${num(s.advisory)} ${s.advisory === 1 ? 'aandachtspunt' : 'aandachtspunten'}` : null,
   ].filter(Boolean).join(' \u00b7 ');

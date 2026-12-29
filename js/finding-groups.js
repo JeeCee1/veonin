@@ -1,4 +1,4 @@
-/* Veonin — js/finding-groups.js — v0.161.0
+/* Veonin — js/finding-groups.js — v0.192.0
  * The same remark about ten rooms is one remark with ten names.
  *
  * Findings are the same when their text is, apart from the room, group or part
@@ -20,6 +20,20 @@ export const SECTION_NL = Object.freeze({
   generator: 'Opwekker', separation: 'Opwekker', zoning: 'Temperaturen', pump: 'Pomp', floorHeating: 'Vloerverwarming', crossCheck: 'Vergelijking',
   pressureMaintenance: 'Expansievat', dhw: 'Tapwater', cooling: 'Koeling', coldWaterRoutes: 'Koud water', inlineComponents: 'Onderdelen', plan: 'Plattegrond', emitterExponents: 'Radiatoren',
 });
+/** What a remark stands in the way of, said as what is worked out with it. */
+const STOPS = Object.freeze({
+  inputs: 'warmteverlies', heatLoad: 'warmteverlies', network: 'leidingschema', curve: 'stooklijn', data: 'gegevens van ventielen',
+  generator: 'opwekker', separation: 'opwekker', zoning: 'watertemperaturen', pump: 'pomp', floorHeating: 'vloerverwarming', crossCheck: 'vergelijking met de import',
+  pressureMaintenance: 'expansievat', dhw: 'tapwater', cooling: 'koeling', coldWaterRoutes: 'koud water', inlineComponents: 'onderdelen', plan: 'plattegrond', emitterExponents: 'radiatoren',
+});
+export const stopsWhat = (f) => (f.code?.startsWith('floor.') ? STOPS.floorHeating : STOPS[f.where] ?? 'inregelen');
+
+/** The groups of remarks by what they stand in the way of: [{ what, groups }], most first. */
+export function byWhatStops(groups) {
+  const out = new Map();
+  for (const g of groups) { const what = stopsWhat(g.findings[0]); out.set(what, [...(out.get(what) ?? []), g]); }
+  return [...out].map(([what, list]) => ({ what, groups: list })).sort((a, b) => b.groups.length - a.groups.length);
+}
 const MARK = '\u0001';
 const KEYS = ['room', 'group', 'name'];
 const listed = (all) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} en ${all.at(-1)}`);

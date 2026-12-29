@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.191.0
+/* Veonin — js/plan-envelope.js — v0.192.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -340,4 +340,42 @@ export function wallComparison(project, room, storey) {
     && (['wall', 'window', 'door'].includes(kindOf(project, e))));
   if (!typed.length) return null;
   return { plan: outer.reduce((s, w) => s + w.area, 0), typed: typed.reduce((s, e) => s + (e.area ?? 0), 0) };
+}
+
+const isTypedWall = (project, e) => e.derived == null && kindOf(project, e) === 'wall';
+/** The construction most of these walls have, by area. */
+function mostUsed(walls) {
+  const sums = new Map();
+  for (const e of walls) if (e.construction != null) sums.set(e.construction, (sums.get(e.construction) ?? 0) + (e.area ?? 0));
+  return [...sums].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+const isOuter = (e) => e.adjacency === 'outdoor' || e.adjacency === 'ground' || e.adjacency == null;
+
+/**
+ * The walls of the plan instead of those that were entered. The size and what
+ * is behind them then follow the drawing; what they are made of goes along.
+ * Windows, doors, floor and roof stay as they are, and what is put aside can
+ * be put back.
+ */
+export function takePlanWalls(project, room, storey) {
+  const mine = (room.envelope ?? []).filter((e) => isTypedWall(project, e));
+  const wanted = (planElements(project, storey).elements?.get(room.id) ?? []).filter((w) => w.kind === 'wall');
+  if (!mine.length || !wanted.length) return;
+  room.wallsWas = { envelope: mine, planChoices: structuredClone(room.planChoices ?? null) };
+  room.envelope = room.envelope.filter((e) => !mine.includes(e));
+  const [outer, inner] = [mostUsed(mine.filter(isOuter)), mostUsed(mine.filter((e) => !isOuter(e)))];
+  room.planChoices = room.planChoices ?? {};
+  for (const w of wanted) {
+    const made = w.field === 'outerWall' ? outer : inner;
+    const own = room.planChoices[w.key] ?? (room.planChoices[w.key] = {});
+    if (made != null && own.construction == null) own.construction = made;
+  }
+}
+
+/** The entered walls back, and the plan's own gone again. */
+export function giveBackWalls(room) {
+  if (room.wallsWas == null) return;
+  room.envelope = [...room.wallsWas.envelope, ...(room.envelope ?? []).filter((e) => !(e.derived === 'plan' && e.kind === 'wall'))];
+  room.planChoices = room.wallsWas.planChoices;
+  room.wallsWas = null;
 }

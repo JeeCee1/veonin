@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.183.0
+/* Veonin — js/results-view.js — v0.192.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -33,7 +33,7 @@
 
 import { explain } from './form.js';
 import { LAYER_NL, signed } from './norm-basis.js';
-import { groupFindings } from './finding-groups.js';
+import { byWhatStops, groupFindings } from './finding-groups.js';
 import { t, SEVERITY_LABEL } from './text-nl.js';
 import { attachTooltip } from './tooltip.js';
 import { schemaSvg, zoneLegend } from './schema-svg.js';
@@ -173,8 +173,13 @@ function verdictSection(report) {
 function blockingSection(report, lead) {
   const blocking = [...(report.findings[SEVERITY.NOT_PERMITTED] ?? []), ...(report.findings.unclassified ?? [])];
   if (!blocking.length) return null;
-  const nodes = findingNodes(blocking, { lead });
-  return section('Wat het tegenhoudt', nodes, 'vr-tegenhoudt', `${nodes.length} ${nodes.length === 1 ? 'punt' : 'punten'}`);
+  const groups = groupFindings(blocking);
+  const parts = byWhatStops(groups);
+  const kids = [
+    report.heatLoad?.watts == null ? null : el('p', { class: 'vf-hint', text: 'Het warmteverlies is wel berekend. Per kopje staat voor welk onderdeel nog iets ontbreekt of niet kan.' }),
+    ...parts.flatMap((x) => [parts.length > 1 || x.what !== 'warmteverlies' ? el('h3', { class: 'vv-sub', text: `Voor ${x.what}` }) : null, ...x.groups.map((g) => groupNode(g, { lead }))]),
+  ].filter(Boolean);
+  return section('Wat het tegenhoudt', kids, 'vr-tegenhoudt', `${groups.length} ${groups.length === 1 ? 'punt' : 'punten'}`);
 }
 
 const SOURCE_TEXT = { hall: 'uit de gang', neighbours: 'uit de kamers eromheen' };

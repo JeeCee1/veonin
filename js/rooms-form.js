@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.191.0
+/* Veonin — js/rooms-form.js — v0.192.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -60,7 +60,7 @@ import { storeyLevels } from './pipe-system.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
 import { SOIL } from './ground.js';
 import { layersPanel } from './layers-form.js';
-import { floorRestsOn, planConstruction, planElements, SIDE_NAME, wallComparison } from './plan-envelope.js';
+import { floorRestsOn, planConstruction, planElements, SIDE_NAME, takePlanWalls, giveBackWalls, wallComparison } from './plan-envelope.js';
 import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape } from './roof-geometry.js';
 
 /** The same list the group form offers, minus its own-build-up option. */
@@ -1178,7 +1178,7 @@ function constructionsPanel(project, redraw) {
 // ---------------------------------------------------------------------------
 
 /** What the plan supplied here, or how it compares with what was typed. */
-function planNotes(project, room) {
+function planNotes(project, room, redraw) {
   const mine = (room.envelope ?? []).filter((e) => e.derived === 'plan');
   const outer = mine.filter((e) => e.side != null);
   const m2 = (x) => `${showNumber(Number(x.toFixed(1)))} m²`;
@@ -1196,7 +1196,13 @@ function planNotes(project, room) {
   const both = storey ? wallComparison(project, room, storey) : null;
   if (both) {
     const off = Math.abs(both.plan - both.typed) > Math.max(1, both.plan * 0.1);
-    kids.push(el('p', { class: `vf-hint${off ? ' vf-warn' : ''}`, text: `Je hebt ${m2(both.typed)} gevel ingevoerd, ramen en deuren meegeteld; uit de plattegrond volgt ${m2(both.plan)}. Gerekend wordt met jouw invoer. Haal je eigen muren weg om die uit de plattegrond te gebruiken.` }));
+    kids.push(el('p', { class: `vf-hint${off ? ' vf-warn' : ''}`, text: `Je hebt ${m2(both.typed)} gevel ingevoerd, ramen en deuren meegeteld; uit de plattegrond volgt ${m2(both.plan)}.` }),
+      button('Muren uit de plattegrond gebruiken', () => { takePlanWalls(project, room, storey); redraw(); }),
+      el('p', { class: 'vf-hint', text: 'Gerekend wordt met jouw invoer. Na deze knop volgen de oppervlakken van de muren uit de tekening. De constructie gaat mee; zijn er meer, dan die van het grootste oppervlak. Ramen, deuren, vloer en dak blijven zoals ze zijn. Je kunt het terugdraaien.' }));
+  }
+  if (room.wallsWas != null) {
+    kids.push(el('p', { class: 'vf-hint', text: `De muren volgen uit de plattegrond. Je eigen ${room.wallsWas.envelope.length === 1 ? 'muur is' : `${room.wallsWas.envelope.length} muren zijn`} bewaard.` }),
+      button('Eigen muren terugzetten', () => { giveBackWalls(room); redraw(); }));
   }
   return kids;
 }
@@ -1388,7 +1394,7 @@ function envelopeTable(project, room, redraw) {
         el('tr', {}, [el('td', { colspan: '7', class: 'vv-empty', text: 'Nog geen elementen.' })]),
       ]),
     ])]),
-    ...planNotes(project, room),
+    ...planNotes(project, room, redraw),
     ...roofNotes(project, room),
     addButton('window', 'Element toevoegen', () => {
       room.envelope.push({ name: null, construction: null, area: null, adjacency: null, u: null });

@@ -134,5 +134,23 @@ console.log('\na cellar, under two heated rooms');
   check('the one choice of before became two', o.rooms[0].topKind === 'ceiling' && o.rooms[0].ceilingOn === 'heated');
 }
 
+console.log('\nthe walls of the plan instead of those entered');
+{
+  const p = house(); const [woon] = p.rooms;
+  p.constructions.push(createConstruction({ id: 'M1', kind: 'wall', u: 0.3 }), createConstruction({ id: 'M2', kind: 'wall', u: 0.9 }));
+  woon.envelope = [{ name: 'A', kind: 'wall', construction: 'M1', area: 20, adjacency: 'outdoor' }, { name: 'B', kind: 'wall', construction: 'M2', area: 3, adjacency: 'outdoor' }, { name: 'Raam', kind: 'window', u: 1, area: 2, adjacency: 'outdoor' }];
+  settle(p);
+  const button = (text) => [...root.querySelectorAll('button')].find((b) => b.textContent === text);
+  const walls = () => woon.envelope.filter((e) => e.kind === 'wall');
+  mountRoomsForm(p, root).show({ room: 'woon', group: 'envelope' });
+  button('Muren uit de plattegrond gebruiken').click(); settle(p);
+  check('three outside walls, with the construction most had', walls().length === 3 && walls().every((e) => e.derived === 'plan' && e.construction === 'M1' && e.u === 0.3), JSON.stringify(walls()));
+  // 5 + 6 + 5 m, 2,5 high, less the window of 2.
+  check('of 40 m² less the window, which stays', near(walls().reduce((sum, e) => sum + e.area, 0), 38, 0.02) && woon.envelope.some((e) => e.name === 'Raam'));
+  check('the constructions stay too', p.constructions.some((c) => c.id === 'M2'));
+  button('Eigen muren terugzetten').click(); settle(p);
+  check('and back as they were', walls().map((e) => `${e.construction}:${e.area}`).join() === 'M1:20,M2:3' && woon.wallsWas === null);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

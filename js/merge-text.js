@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.191.0
+/* Veonin — js/merge-text.js — v0.192.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -51,7 +51,7 @@ export const FIELD = Object.freeze({
     name: ['naam'], indoorTemp: ['temperatuur', C], type: ['soort', words(of.room)], area: ['vloeroppervlak', M2], height: ['hoogte', M], heated: ['verwarmd', plain], internal: ['inpandig', plain],
     shape: ['vorm en plaats', (r) => (r.planWidth == null ? null : `${M(r.planWidth)} bij ${M(r.planLength)}${r.planParts?.length ? `, met ${r.planParts.length + 1} delen` : ''}`)],
     topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
-    circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
+    circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], wallsWas: ['eigen muren die bewaard zijn'], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
     ventilation: ['ventilatie'], 'ventilation/designFlow': ['luchtdebiet', unit('dm³/s')], 'ventilation/airChangeOverride': ['luchtwisseling', unit('per uur')], 'ventilation/supplyFlow': ['toevoer', unit('m³/h')],
     'ventilation/extractFlow': ['afvoer', unit('m³/h')], 'ventilation/grilleFlow': ['rooster', unit('m³/h')], 'ventilation/airSource': ['waar de lucht vandaan komt'], 'ventilation/roomSystem': ['ventilatie per ruimte', plain],
     temp: ['temperatuur', C], volumeM3: ['inhoud', unit('m³')], airChangePerHour: ['luchtwisseling', unit('per uur')], servedBy: ['groepen van toen hij verwarmd was'], imported: ['gegevens uit de import'],

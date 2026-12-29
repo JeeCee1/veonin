@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.152.0
+/* Veonin — js/pipe-network.js — v0.152.1
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -77,7 +77,7 @@ export function pipeLoss({ pipe, flow, temperature, waterLength }) {
 export const manifoldHolder = (project, id) => (id == null ? project.design : (project.distributors ?? []).find((d) => d.id === id)) ?? null;
 
 /**
- * The kv of the flow meter per turn, as typed: '1,5: 0,11; 2: 0,36'. Null when it
+ * The kv of the flow meter per turn, as typed: '1: 0,1; 2: 0,5'. Null when it
  * is not a table: fewer than two, or a kv that does not rise with the turns.
  */
 export function turnTable(text) {

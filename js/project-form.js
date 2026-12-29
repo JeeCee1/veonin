@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.185.0
+/* Veonin — js/project-form.js — v0.189.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -257,7 +257,7 @@ function ventilationFields(project, { air, needs, redraw }) {
         label: 'Minimum luchtwisseling badkamer', emptyLabel: '\u2014 niet gekozen: 1,0 per uur \u2014', onChange: redraw,
         tip: {
           title: 'Waarom dit een instelling is',
-          body: 'Publicaties over dezelfde norm spreken elkaar tegen: de ene noemt voor een badkamer 1,0 luchtwisseling per uur, de andere 0,5. De norm zelf is hier niet in huis.',
+          body: 'Hoe vaak per uur de lucht in een badkamer minstens ververst wordt. Publicaties noemen 0,5 en 1,0; kies de waarde die je installateur of adviseur aanhoudt. Per ruimte aan te passen.',
           consequence: 'Telt vooral bij vrije ventilatie. Met een ventilator is de afvoer meestal al meer dan dit minimum. Per ruimte is het nog aan te passen.',
         },
       }),
@@ -528,7 +528,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
         label: 'Land',
-        hint: 'Bepaalt welke nationale bijlage het rapport noemt. Veonin bezit die normen niet en claimt geen conformiteit.',
+        hint: 'Bepaalt met welke norm gerekend wordt, en dus welke velden en vaste waarden je ziet.',
         // Changing this changes what several hints below say, so the tab is
         // rebuilt rather than only marked dirty.
         onChange: redraw,
@@ -552,9 +552,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       selectField(construction, 'qualifier', QUALIFIERS, {
         label: 'Afwijkend niveau',
         emptyLabel: '— volgt het bouwjaar —',
-        hint: 'Alleen invullen als het bouwjaar het gebouw niet beschrijft. Een woning uit 1960 die in 2015 is '
-          + 'gerenoveerd heeft noch de schil van 1960 noch die van 2015, en wat de renovatie deed is niet uit een '
-          + 'jaartal af te leiden: Veonin vult dan geen startwaarden in.',
+        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. Kierlucht en ventilatie blijven het bouwjaar volgen, tenzij je ze zelf invult.',
         onChange: redraw,
       }),
       ...eraPanel(project),
@@ -620,7 +618,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           why: 'De gemiddelde buitentemperatuur over een heel jaar. Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
           source: project.country === COUNTRY.DE
             ? `Gemiddelde van het dichtstbijzijnde weerstation over ${yearsOf(project)}, dezelfde jaren als de koudste dag.`
-            : 'ISSO 51, uitgave 2023: 10,5 \u00b0C voor het hele land, een vast getal en niet van \u00e9\u00e9n jaar. In de uitgave van 2017 was het 9 \u00b0C. Ter vergelijking: De Bilt was 10,5 \u00b0C gemiddeld over 1991 tot en met 2020 (KNMI). Het normgetal is gelezen in een presentatie van Vabi, niet in de norm zelf.',
+            : 'ISSO 51:2023: 10,5 \u00b0C voor het hele land. Dat is een vast getal en niet van \u00e9\u00e9n jaar; De Bilt was 10,5 \u00b0C gemiddeld over 1991 tot en met 2020 (KNMI).',
           consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
         },
         onChange: () => redraw({ keepFocus: true }),
@@ -631,8 +629,6 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         tip: {
           why: 'De grond koelt in het voorjaar na; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
           source: 'EN 12831-1:2017, formule 8: 1,45, vast. Ook ISSO rekent zo: een voorbeeld van ISSO 57 gebruikt 1,45. Gelezen in publicaties, niet in de norm zelf.',
-          consequence: 'Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45; '
-            + 'nu de normwaarde wél navolgbaar is, zegt dat eerder dat die afdruk deze methode niet toepast dan dat 1,45 fout is.',
         },
         onChange: () => redraw({ keepFocus: true }),
       }),
@@ -653,9 +649,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: 'Nachtverlaging. Leeg of 0: dag en nacht dezelfde temperatuur, dan is er geen opwarmtoeslag.',
       }),
       ...(project.design.setbackK > 0 ? [
-        field(project.design, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', placeholder: showNumber(REHEAT_HOURS) }),
+        field(project.design, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', hint: 'Nodig voor de opwarmtoeslag.', placeholder: showNumber(REHEAT_HOURS) }),
         selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht \u2014 houten vloeren en binnenwanden' }], {
-          label: 'Bouwmassa', emptyLabel: 'Zwaar \u2014 beton of steen', onChange: redraw,
+          label: 'Bouwmassa', hint: 'Nodig voor de opwarmtoeslag, en alleen daarvoor.', emptyLabel: 'Zwaar \u2014 beton of steen', onChange: redraw,
         }),
       ] : []),
       design('reheatFactor', {
@@ -664,19 +660,17 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: 'Grijs volgt uit de nachtverlaging hierboven.',
         tip: {
           title: 'Opwarmtoeslag',
-          body: 'Extra vermogen per m² vloeroppervlak om de woning na een periode van verlaagde temperatuur binnen een '
-            + 'afgesproken tijd weer op temperatuur te krijgen.',
+          body: 'Extra vermogen om het huis na een koelere nacht op tijd weer warm te krijgen. Het komt van de opwekker, via de radiatoren en de vloer: die moeten dus allemaal zoveel groter zijn.',
           source: project.country === COUNTRY.DE
-            ? 'DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek. Dat is de vorige Duitse uitgave; die van DIN/TS 12831-1:2020 zit niet in Veonin.'
-            : 'Tabel voor woningen uit ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan.',
+            ? 'DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek. Dat is de vorige uitgave.'
+            : 'ISSO 51:2017, uit TVVL Magazine 3 (2018).',
           range: `Nul bij continu stoken. Bij 2 graden koeler en 2 uur opwarmen ${showNumber(reheatFor({ cooledK: 2, light: true }))} W/m² in een licht en ${showNumber(reheatFor({ cooledK: 2 }))} W/m² in een zwaar gebouw.`,
-          consequence: 'Telt op bij elke ruimte en dus bij elk afgifte-element. Bij een warmtepomp met lage aanvoertemperatuur '
-            + 'is een forse opwarmtoeslag vaak de reden dat radiatoren niet meer passen — terwijl continu stoken bij zo’n systeem meestal zuiniger is.',
+          consequence: 'Veonin telt het op bij elke ruimte, bij elke groep en bij het vermogen dat de opwekker moet leveren. Zonder nachtverlaging is het nul; bij een warmtepomp is dat meestal ook zuiniger.',
         },
       }),
       design('unheatedTemp', {
         label: 'Onverwarmde ruimte', unit: '°C',
-        hint: 'Van kruipruimte, garage of zolder. Grijs is een schatting: halverwege binnen en buiten. Een onverwarmde ruimte die je bij Ruimten beschrijft rekent met haar eigen temperatuur.',
+        hint: 'Geldt voor elke kruipruimte, garage of zolder die je niet apart beschrijft. Grijs is een schatting: halverwege binnen en buiten. Per ruimte aan te passen: voeg de ruimte toe bij Ruimten en zet Verwarmd op nee, dan rekent Veonin haar eigen temperatuur uit of vul je die daar in.',
         tip: {
           title: 'Temperatuur van onverwarmde ruimten',
           body: 'De ontwerptemperatuur van ruimten die niet verwarmd worden maar wel binnen de schil liggen. '
@@ -700,10 +694,10 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
             + 'dan de U-waarde van het vlak alleen zegt.',
           source: project.country === COUNTRY.DE
             ? 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis'
-            : 'ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan.',
+            : 'ISSO 51:2017, uit TVVL Magazine 3 (2018).',
           range: project.country === COUNTRY.DE
             ? 'Vier benoemde gevallen: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
-            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten \u2014 dat laatste is ook wat een DanBasic-afdruk lijkt te doen.'
+            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten.'
             : '0,10 als er niets over de aansluitingen bekend is; 0,05 voor nieuwbouw; 0,02 voor nieuwbouw met extra zorg voor de aansluitingen; 0,15 bij isolatie aan de binnenkant die door vloeren wordt onderbroken. '
               + 'Nul alleen als de koudebruggen al in de U-waarden zitten.',
           consequence: 'De toeslag werkt door op elk element tegelijk. Bij een goed geïsoleerde woning is dat relatief veel: '
@@ -720,8 +714,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         set method(v) { project.design.balancingMethod = v; },
       }, 'method', METHODS, {
         label: 'Inregelmethode', needed: needs.has('project:balancingMethod') && 'project:balancingMethod',
-        hint: 'Geldt voor alle groepen. Een groep die afwijkt kiest zijn eigen methode op het tabblad Groepen. '
-          + 'Een import kan tientallen groepen opleveren en die worden in de praktijk op één manier ingeregeld.',
+        hint: 'Geldt voor alle groepen. Per groep aan te passen op het tabblad Groepen.',
         onChange: redraw,
       }),
       selectField(project.design, 'topology', TOPOLOGIES, {

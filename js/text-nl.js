@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.186.0
+// Veonin — js/text-nl.js — v0.189.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -599,8 +599,6 @@ const T = {
     'vloerverwarming wordt niet met de radiatorexponent gedimensioneerd maar met het eigen model (EN 1264); de exponent staat hier alleen ter vergelijking',
 
   // heat load
-  'element.incomplete': (p) =>
-    `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
   'fit.baseMissing': () => 'kies eerst het soort verbinding',
@@ -615,7 +613,12 @@ const T = {
   'hp.rowTwice': (p) => `${nf(p.out)} \u00b0C buiten staat er twee keer`,
   'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${typeof f.value === 'number' ? nf(f.value) : CHOICE_NL[f.value] ?? f.value}`).join(', ')}`,
   'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
-  'need.pipe': (p) => `leiding naar ${p.group}: buissoort, maat of lengte`,
+  'need.pipeSystem': () => 'buissoort van de leidingen, bij Project, Leidingen',
+  'need.pipeSize': (p) => `buismaat van de leiding naar ${p.group}`,
+  'need.manifoldSize': () => 'buismaat naar verdelers, bij Project, Leidingen',
+  'need.pipeLength': (p) => `lengte van de leiding naar ${p.group}. Vul die in op het tabblad Schema, of zet opwekker, verdelers en radiatoren op de plattegrond; dan volgt hij vanzelf`,
+  'need.loopLength': (p) => `buislengte van ${p.group}`,
+  'need.element': (p) => `${p.lacks} van \u201e${p.element}\u201d in ${p.room}, bij Ruimten, Schil`,
   'need.reheatFactor': () =>
     'opwarmtoeslag f_RH (W/m\u00b2, hangt af van de nachtverlaging en de massa van het gebouw)',
 
@@ -1102,6 +1105,7 @@ const T = {
 
   // ventilation: what is still needed
   'need.planConstruction': (p) => `constructie van „${p.element}” in ${p.room}; kies die bij de verdieping`,
+  'need.ceilingOn': (p) => `wat er boven het plafond van ${p.room} zit; kies dat bij de verdieping, Dak of plafond`,
   'need.floorOn': (p) => `waar de vloer van ${p.room} op ligt; kies dat bij de verdieping`,
   'need.kneeWall': (p) => `kniewandhoogte van het dak boven ${p.room}; zonder die maat is de hoogte van de muren onbekend`,
   'need.roofConstruction': (p) => `constructie van het dak boven ${p.room}; kies die bij de verdieping`,
@@ -1208,8 +1212,7 @@ const T = {
   // construction build-ups
   'layer.unknownKind': (p) =>
     `bij soort \u201c${p.kind ?? '?'}\u201d weet Veonin niet welke kant de warmte op stroomt, en daar h\u00e1ngt de binnenste overgangsweerstand van af: 0,10 omhoog, 0,13 horizontaal, 0,17 omlaag`,
-  'layer.bothRAndLambda': (p) =>
-    `laag \u201c${p.name}\u201d heeft z\u00f3wel een R als een dikte met \u03bb. Die twee kunnen elkaar tegenspreken, en welke Veonin dan koos zou net de waarde zijn waar je niet naar kijkt. Geef er \u00e9\u00e9n`,
+  'layer.bothRAndLambda': (p) => `laag ${p.name}: dikte en \u03bb geven een andere R dan je invulde. Maak een van de drie leeg`,
   'layer.rNotPositive': (p) => `de R van laag \u201c${p.name}\u201d moet groter dan nul zijn`,
   'layer.incomplete': (p) =>
     `laag ${p.name} van de opbouw heeft nog geen dikte of geen λ`,
@@ -1546,6 +1549,9 @@ export const MATERIAL_TYPE_NL = {
   airStill: 'Stilstaande lucht', airSlight: 'Zwak geventileerd: telt voor de helft',
 };
 
+/** What makes the heat, by its key in generator.js. */
+export const SOURCE_NL = { 'heat-pump': 'Warmtepomp', 'condensing-boiler': 'HR-ketel', district: 'Stadsverwarming', electric: 'Elektrisch' };
+
 /** The ready-made build-ups of materials.js. */
 export const PRESET_NL = {
   cavityOpen: 'Spouwmuur, ongeïsoleerd', cavityFilled: 'Spouwmuur, spouw later gevuld', cavityInsulated: 'Spouwmuur met isolatie en luchtspouw', solidBrick: 'Massieve muur van baksteen',
@@ -1553,7 +1559,9 @@ export const PRESET_NL = {
   timberBrick: 'Houtskelet met baksteen', timberRendered: 'Houtskelet, gepleisterd (Holzrahmenbau)', roofRafters: 'Schuin dak, isolatie tussen de spanten', roofBare: 'Schuin dak zonder isolatie',
   roofFlatTimber: 'Plat dak van hout, isolatie erop', roofFlatConcrete: 'Plat dak van beton, isolatie erop', floorConcrete: 'Betonvloer zonder isolatie', floorConcreteInsulated: 'Betonvloer, isolatie onder de dekvloer',
   floorInsulatedBelow: 'Betonvloer, isolatie eronder', floorTimber: 'Houten vloer zonder isolatie', floorTimberInsulated: 'Houten vloer, isolatie tussen de balken',
-  ceilingTimber: 'Houten zoldervloer met isolatie', ceilingConcrete: 'Betonplafond met isolatie erop', doorTimber: 'Houten deur',
+  floorTimberBoard: 'Houten vloer met gipsplafond eronder',
+  insideWool: 'Binnenwand: gips, glaswol, gips', insideTimber: 'Binnenwand van hout met gips en glaswol', insideBrick: 'Binnenmuur van baksteen', insideLime: 'Binnenmuur van kalkzandsteen', insideAerated: 'Binnenmuur van cellenbeton',
+  ceilingBoard: 'Gipsplafond zonder isolatie', ceilingTimber: 'Houten zoldervloer met isolatie', ceilingConcrete: 'Betonplafond met isolatie erop', ceilingConcreteBare: 'Betonplafond zonder isolatie', doorTimber: 'Houten deur',
 };
 
 export const KNOWN_CODES = Object.keys(T);

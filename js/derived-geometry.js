@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.164.0
+/* Veonin — js/derived-geometry.js — v0.189.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -175,6 +175,11 @@ export function roofExposure(project, storey) {
   };
 }
 
+/** What lies on a storey: said, or a roof that is described. */
+export const storeyTop = (storey) => storey?.topKind ?? (storey?.roofShape != null ? 'roof' : null);
+/** What lies on a room: its own answer goes before that of its storey. */
+export const topOf = (project, room) => room.topKind ?? storeyTop(storeyOf(project, room));
+
 /** A storey's roof resolved, and divided over the rooms that are drawn. */
 export function storeyRoofOf(project, s) {
   const resolved = resolveStoreyRoof({
@@ -212,6 +217,16 @@ export function roofAreas(project) {
     const area = new Map();
     for (const r of divided?.perRoom ?? []) area.set(roomOfPart(r.room), (area.get(roomOfPart(r.room)) ?? 0) + r.pieces.reduce((sum, p) => sum + p.area, 0));
     for (const r of plan) out.set(roomOfPart(r.id), area.get(roomOfPart(r.id)) ?? null);
+  }
+  // Said for the room itself, or for its storey: under a ceiling there is no roof,
+  // and a roof on a room of its own is flat until its surfaces are entered.
+  for (const s of project.storeys ?? []) {
+    const exposure = roofExposure(project, s);
+    for (const r of roomsOn(project, s)) {
+      const top = topOf(project, r);
+      if (top === 'ceiling' || top === 'heated') out.delete(r.id);
+      else if (r.topKind === 'roof' && !out.has(r.id) && !(r.roofSurfaces ?? []).length) out.set(r.id, exposure.byRoom?.get(r.id) ?? planAreaOf(r) ?? r.area ?? null);
+    }
   }
   // An unheated space that is not drawn: the ceilings below it are its plan.
   for (const space of project.unheatedSpaces ?? []) {

@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.182.0
+/* Veonin — js/balance-view.js — v0.189.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * First the list to take along: what to set on each flow meter, and what should
@@ -22,7 +22,7 @@ export function turnText(t) {
   return `${t.below ? 'minder dan' : '±'} ${Math.floor(q / 4) || (q % 4 ? '' : 0)}${QUARTERS[q % 4]} slag`;
 }
 const LACK = {
-  load: ['Van deze ruimten ontbreekt de warmtevraag nog', 'Tot die er is verdeelt Veonin het water naar oppervlak.'],
+  load: ['Van deze ruimten ontbreekt de warmtevraag nog', 'Wat daarvoor nog moet staat bovenaan bij Nog nodig. Tot dan verdeelt Veonin het water naar oppervlak.'],
   temperature: ['Van deze ruimten ontbreekt de ruimtetemperatuur', 'Vul die in bij Ruimten.'],
   area: ['Van deze kringen ontbreekt het oppervlak', 'Teken ze bij Vloerkringen op de plattegrond, of vul het in bij Groepen.'],
   covering: ['In deze ruimten ontbreekt de vloerbedekking', 'Vul die in bij de verdieping op Ruimten.'],

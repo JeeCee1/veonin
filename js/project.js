@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.179.0
+/* Veonin — js/project.js — v0.189.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -19,7 +19,7 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 import { levelFor } from './distributors.js';
 import { shapeArea } from './plan-shape.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
-import { resolveLayers } from './materials.js';
+import { guessedInsulation, resolveLayers } from './materials.js';
 import { floorLimit } from './floor-heating.js';
 import { missingVentilationInputs } from './ventilation.js';
 
@@ -499,8 +499,9 @@ export function constructionU(construction) {
   }
   const layers = resolveLayers(construction);
   const got = uFromLayers({ layers, kind: construction.kind });
-  // Half filled in: the U that was there goes on counting.
-  if (got.u == null && construction.u != null) {
+  // Half filled in, or its insulation only as thick as is usual: the U that was there goes on counting.
+  const guess = construction.provenance !== PROVENANCE.GENERIC && guessedInsulation(construction.layers).length > 0;
+  if ((got.u == null || guess) && construction.u != null) {
     return { u: construction.u, derived: false, provenance: construction.provenance ?? PROVENANCE.MANUAL, findings: [{ code: 'layer.typedUntilComplete', severity: SEVERITY.INFORMATIONAL, params: { u: construction.u } }] };
   }
   const findings = [...got.findings];
@@ -583,6 +584,11 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
      * fixes the slope -- see slopeFromRun in roof-geometry.js. The rest is
      * cross-checked, never averaged.
      */
+    /** What lies on top: 'roof', 'ceiling', or null while nobody said; a described roof says so itself. */
+    topKind: null,
+    /** Above the ceiling: 'heated', 'unheated' or 'outdoor'. */
+    ceilingOn: null,
+    ceilingConstruction: null,
     roofShape: roof?.shape ?? null,
     roofAxis: roof?.axis ?? null,
     roofEavesA: roof?.eavesA ?? null,
@@ -714,6 +720,7 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
      * ridge and eaves instead of being measured room by room, and the floor
      * area stops being a typed number: see planAreaOf below.
      */
+    topKind: null,               // 'roof', 'ceiling' or 'heated'; null follows the storey
     planX: null,
     planY: null,
     planWidth: null,
@@ -973,6 +980,21 @@ export function fieldKey(target) {
   return id == null ? `${scope}:${field}` : `${scope}:${id}:${field}`;
 }
 
+/**
+ * What one surface lacks before its loss can be worked out. For a surface that
+ * follows the plan or the roof, what those still lack is asked there; here only
+ * whether the construction it has comes to a U.
+ */
+export function elementLacks(e) {
+  const own = e.derived == null;
+  return [
+    own && e.area == null ? 'oppervlak' : null,
+    e.u == null && (own || e.construction != null) ? 'U-waarde' : null,
+    own && e.adjacency == null ? 'waar het aan grenst' : null,
+    own && e.adjacency === 'heated-neighbour' && e.neighbourTemp == null ? 'temperatuur aan de andere kant' : null,
+  ].filter(Boolean);
+}
+
 /** Every field missingInputs is waiting for, as keys. */
 export function neededFields(project) {
   const out = new Set();
@@ -1027,8 +1049,13 @@ export function missingInputs(project) {
       { scope: 'storey', id: r.storeyId, field: 'roofConstruction' });
     for (const e of r.envelope.filter((x) => x.derived === 'plan')) {
       need(e.construction == null, 'need.planConstruction', { room: who, element: e.name }, { scope: 'storey', id: e.askStorey, field: e.field });
-      need(e.adjacency == null, 'need.floorOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'floorOn' });
+      need(e.adjacency == null && e.key !== 'top', 'need.floorOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'floorOn' });
+      need(e.adjacency == null && e.key === 'top', 'need.ceilingOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'ceilingOn' });
       need(e.area == null, 'need.kneeWall', { room: who }, { scope: 'storey', id: r.storeyId, field: 'roofKneeWallHeight' });
+    }
+    for (const e of r.envelope) {
+      const lacks = elementLacks(e);
+      if (lacks.length) need(true, 'need.element', { room: who, element: e.name ?? '?', lacks: lacks.join(' en ') }, { scope: 'room', id: r.id, field: 'envelope' });
     }
     need(r.envelope.length === 0, 'need.roomEnvelope', { room: who }, { scope: 'room', id: r.id, field: 'envelope' });
   }

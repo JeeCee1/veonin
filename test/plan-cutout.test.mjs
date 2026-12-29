@@ -10,7 +10,7 @@ const dom = new JSDOM('<!doctype html><body></body>');
 global.document = dom.window.document;
 global.window = dom.window;
 const { createProject, createRoom, createStorey } = await import('../js/project.js');
-const { drawingAmong, planCutout } = await import('../js/plan-cutout.js');
+const { drawingAmong, groundStorey, planCutout } = await import('../js/plan-cutout.js');
 
 // 50 pixels to the metre, the lower left corner of the rooms at 100, 400.
 const px = ([x, y, w, h]) => ({ x: 100 + x * 50, y: 400 - (y + h) * 50, width: w * 50, height: h * 50 });
@@ -37,6 +37,18 @@ await new Promise((r) => { setTimeout(r, 20); });
 check('without a drawing it says so', /geen ingelezen tekening/.test(node.textContent), node.textContent);
 node.querySelector('.vc-box').click();
 check('a tap brings it closer, another one back', node.querySelector('.is-large') !== null && (node.querySelector('.vc-box').click(), node.querySelector('.is-large') === null));
+
+{
+  const h = createProject({ name: 'H' });
+  h.storeys = ['Kelder', 'Begane grond', 'Boven'].map((name, i) => createStorey({ id: `h${i}`, name, height: 2.6 }));
+  check('the ground floor by its name', groundStorey(h).id === 'h1');
+  h.storeys[1].name = 'Woonlaag';
+  check('and without one the lowest that is no cellar', groundStorey(h).id === 'h1');
+  h.rooms = [Object.assign(createRoom({ id: 'z', name: 'Zolder' }), { storeyId: 'h2', planX: 0, planY: 0, planWidth: 4, planLength: 5 })];
+  const up = planCutout(h, h.storeys[2]); document.body.append(up);
+  await new Promise((r) => { setTimeout(r, 20); });
+  check('no drawing there either: said', /Van Woonlaag is er ook geen tekening/.test(up.textContent), up.textContent);
+}
 
 const { putPart, snapped, withEdge } = await import('../js/plan-edges.js');
 const q = { x: 1, y: 2, width: 4, height: 3 };

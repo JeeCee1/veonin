@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.187.0
+/* Veonin — js/groups-form.js — v0.189.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,7 @@
  */
 
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton } from './form.js';
+import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import { reorder } from './drag-order.js';
 import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor } from './project.js';
@@ -211,9 +211,7 @@ function radiatorPanel(project, group, redraw) {
       onChange: () => redraw(),
     }),
     el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
-    about('Dit is de testconditie waarbij het nominale vermogen hierboven is gemeten — 75/65/20 volgens EN 442 — níet je eigen ontwerpconditie. '
-        + 'Die twee verwisselen laat de app rekenen alsof de radiator bij jouw aanvoertemperatuur zijn volle vermogen geeft, en dan valt hij te klein uit. '
-        + 'Alleen aanpassen als het blad van jouw radiator een andere testconditie noemt.'),
+    about('De temperaturen waarbij de fabrikant het vermogen hierboven heeft gemeten, meestal 75/65/20 volgens EN 442. Niet je eigen aanvoer en retour: Veonin rekent zelf om. Pas dit alleen aan als het blad van jouw radiator iets anders noemt.'),
     numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
@@ -231,7 +229,7 @@ function radiatorPanel(project, group, redraw) {
         group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
         redraw();
       })
-      : button('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
+      : dropButton('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
   ]);
 }
 
@@ -442,7 +440,7 @@ function boosterPanel(project, group, redraw) {
     ], { label: 'Plaatsing', onChange: () => redraw() }),
     numberField(b, 'uplift', {
       label: 'Meeropbrengst', unit: '(0–1)',
-      hint: 'Van het blad van jouw product. De app vult hier niets in: er bestaat geen onafhankelijk vastgesteld getal, en claims lopen van 22 % tot 80 %.',
+      hint: 'Van het blad van jouw product. Opgaven lopen uiteen van 22 % tot 80 %, dus neem een gemeten waarde.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     // The condition the fans work at is the design condition, which the
@@ -463,7 +461,7 @@ function boosterPanel(project, group, redraw) {
     }),
     exchangePanel(group, b),
     el('div', {}, lines),
-    button('Ventilatoren verwijderen', () => { emitter.booster = null; redraw(); }),
+    dropButton('Ventilatoren verwijderen', () => { emitter.booster = null; redraw(); }),
   ]);
 }
 
@@ -580,9 +578,7 @@ function floorHeatingPanel(project, group, redraw) {
       },
     }, 'covering', COVERING_OPTIONS, {
       label: 'Vloerbedekking', needed: needs.has(`group:${group.id}:coveringR`) && `group:${group.id}:coveringR`,
-      hint: 'Bepaalt de weerstand boven de buizen. Tapijt kost hier het meest en kan een vloer zomaar ontoereikend maken. '
-        + 'Staat jouw vloer er niet bij, kies dan "eigen opbouw": de namen in deze lijst dekken maar een deel van wat er ligt, '
-        + 'en bij 0,15 weigert Veonin de opbouw, dus het verschil tussen 0,10 en 0,13 is het verschil tussen wel en niet werken.',
+      hint: 'Bepaalt hoeveel warmte de vloer doorlaat; tapijt houdt het meest tegen. Volgt de verdieping zolang je hier niets kiest. Staat jouw vloer er niet bij, kies dan Eigen opbouw. Boven 0,15 m\u00b2K/W is een vloer voor vloerverwarming te dicht.',
       onChange: () => redraw(),
     }),
     ...coveringLayerRows(fh, redraw),
@@ -604,7 +600,7 @@ function floorHeatingPanel(project, group, redraw) {
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('div', {}, lines),
-    button('Vloerverwarming verwijderen', () => { group.floorHeating = null; redraw(); }),
+    dropButton('Vloerverwarming verwijderen', () => { group.floorHeating = null; redraw(); }),
   ]);
 }
 
@@ -729,10 +725,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
          */
         numberField(group, 'supplyDesign', {
           label: 'Eigen aanvoer', unit: '°C',
-          hint: 'Leeg laten: deze groep volgt het tabblad Opwekker. Invullen: deze groep wordt een '
-            + 'eigen zone, op een eigen temperatuurniveau. Dat vraagt menging, want één opwekker levert één '
-            + 'temperatuur. Zit de groep achter een verdeler die terugmengt (tabblad Schema), dan hoef je hier niets in te vullen. '
-            + 'Vloerverwarming naast radiatoren is precies dit geval, maar het is er niet toe beperkt.',
+          hint: 'Leeg: deze groep volgt het tabblad Opwekker. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt (tabblad Schema), laat dit dan leeg.',
           onChange: () => redraw({ keepFocus: true }),
         }),
         numberField(group, 'returnDesign', {
@@ -772,7 +765,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     ], { to: group.name ?? group.id, after: on ? { title: on.name ?? on.id, onNext: () => { go(on.id); view.part.open = 'Groep'; draw(); } } : null });
 
     root.replaceChildren(screen([
-      el('div', { class: 'vn-home-head' }, [el('h2', { text: group.name ?? group.id }), button('Verwijderen', () => {
+      el('div', { class: 'vn-home-head' }, [el('h2', { text: group.name ?? group.id }), dropButton('Verwijderen', () => {
         project.groups.splice(project.groups.indexOf(group), 1);
         open(null);
         redraw();

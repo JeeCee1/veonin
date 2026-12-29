@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.183.0
+/* Veonin — js/loops-view.js — v0.189.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -12,7 +12,7 @@
  */
 
 import { freshId, freshNumber } from './ids.js';
-import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, about, remark, card as titled, addButton } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, about, remark, card as titled, addButton, dropButton } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
 import { createDistributor, distributorName, portsOf } from './distributors.js';
@@ -285,7 +285,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       return el('div', { class: 'vp-line-row' }, [
         el('p', { class: 'vv-sub', text: `Splitslijn tussen deel ${sidesOf(line, mine.parts).join(' en ')}` }),
         el('div', { class: 'vf-rowbar' }, [
-          button('Splitsing weghalen', () => { at.line = null; keepCuts(takeOut({ id: room.id, rects: drawn.rects }, mine.cuts, line.id)); }),
+          dropButton('Splitsing weghalen', () => { at.line = null; keepCuts(takeOut({ id: room.id, rects: drawn.rects }, mine.cuts, line.id)); }),
           button('Klaar', () => { at.line = null; draw(); }),
         ]),
         numberField(box, 'm', { label: line.axis === 'x' ? 'Afstand vanaf links' : 'Afstand vanaf voor', unit: 'm', onChange: typed }),
@@ -328,7 +328,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       printed.length ? el('p', { class: 'vf-hint', text: `De tekening telt. Uit de import: ${printed.length} ${printed.length === 1 ? 'kring' : 'kringen'}, ${one(printed.reduce((x, g) => x + (g.floorHeating.lengthM ?? 0), 0), 0)} m samen; die tellen nu niet mee.` }) : null,
       laid.manifolds.length > 1 ? selectField(set, 'manifold', laid.manifolds.map((m, i) => ({ value: m.id, label: `V${i + 1}: ${distributorName(project, project.distributors.find((d) => d.id === m.id))}` })), { label: 'Hangt aan', emptyLabel: 'Dichtstbijzijnde verdeler', onChange: again }) : null,
       ...radiatorPart(room),
-      button(printed.length ? 'Terug naar import' : 'Kringen weghalen', () => { stopLoops(project, room); again(); }),
+      dropButton(printed.length ? 'Terug naar import' : 'Kringen weghalen', () => { stopLoops(project, room); again(); }),
     ].filter(Boolean);
   }
 
@@ -358,7 +358,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       numberField(size('height'), 'm', { label: 'Diepte', unit: 'm', onChange: typed }),
       el('div', { class: 'vf-rowbar' }, [
         button('Klaar', () => { at.block = null; draw(); }),
-        button('Vlak weghalen', () => { keepBlock(storey, back, box.id, null); again(); }),
+        dropButton('Vlak weghalen', () => { keepBlock(storey, back, box.id, null); again(); }),
       ]),
     ];
   }
@@ -384,7 +384,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
           keepDoor(storey, back, door.id, { x: mx - door.height / 2, y: my - door.width / 2, width: door.height, height: door.width });
           again();
         }),
-        button('Doorgang weghalen', () => { storey.passages = storey.passages.filter((d) => d.id !== door.id); at.door = null; again(); }),
+        dropButton('Doorgang weghalen', () => { storey.passages = storey.passages.filter((d) => d.id !== door.id); at.door = null; again(); }),
       ]),
     ];
   }
@@ -542,7 +542,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         el('p', { class: 'vv-sub', text: `${hangs.length > 1 ? `V${i + 1}: ` : ''}${distributorName(project, m.node)}` }),
         numberField(m.node, 'ports', { label: `Aantal groepen${hangs.length > 1 ? ` op V${i + 1}` : ''}`, unit: '', min: 1, onChange: typed, note: `${used} in gebruik.` }),
         over ? el('p', { class: 'vf-hint vf-warn', text: `Er zitten ${used} kringen op en er passen er ${ports}. Geef een ruimte minder delen, of hang ruimten aan een andere verdeler.` }) : null,
-        hangs.length > 1 ? button(`V${i + 1} weghalen`, () => { for (const g of project.groups) if (g.distributorId === m.id) g.distributorId = hangs.find((x) => x !== m).id; for (const d of nodes) if (d.parentId === m.id) d.parentId = m.node.parentId ?? null; nodes.splice(nodes.indexOf(m.node), 1); again(); }) : null,
+        hangs.length > 1 ? dropButton(`V${i + 1} weghalen`, () => { for (const g of project.groups) if (g.distributorId === m.id) g.distributorId = hangs.find((x) => x !== m).id; for (const d of nodes) if (d.parentId === m.id) d.parentId = m.node.parentId ?? null; nodes.splice(nodes.indexOf(m.node), 1); again(); }) : null,
       ].filter(Boolean);
     });
     const count = (id) => laid.circuits.filter((c) => c.rooms.some((r) => r.id === id)).length;

@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.180.0
+/* Veonin — js/merge.js — v0.189.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -70,8 +70,8 @@ const SPLIT = {
 export const LISTS = Object.freeze({ storey: 'storeys', room: 'rooms', construction: 'constructions', distributor: 'distributors', group: 'groups', plan: 'plans' });
 /** Not of the user: identity, bookkeeping, and what is computed on opening. */
 const OURS = {
-  project: ['id', 'schema', 'savedAt', 'unheatedSpaces', 'apart', 'importedFrom', 'design/assumed', 'design/outdoorSettled', 'design/methodFollows', ...Object.values(LISTS)],
-  storey: ['id'], room: ['id'], group: ['id', 'numbered', 'routeM', 'fromLoops'], distributor: ['id', 'routeM', 'printed'], construction: ['id'], plan: ['id'],
+  project: ['id', 'schema', 'savedAt', 'unheatedSpaces', 'apart', 'importedFrom', 'fromImport', 'design/assumed', 'design/outdoorSettled', 'design/methodFollows', ...Object.values(LISTS)],
+  storey: ['id'], room: ['id', 'fromImport'], group: ['id', 'fromImport', 'numbered', 'routeM', 'fromLoops'], distributor: ['id', 'fromImport', 'routeM', 'printed'], construction: ['id', 'fromImport'], plan: ['id'],
 };
 
 /** Nothing, whether that is null, missing or an empty list, reads the same; so does another order of keys. */

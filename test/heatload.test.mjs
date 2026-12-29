@@ -129,7 +129,7 @@ console.log('\ntransmission, against the hand figures');
   noF.envelope[0] = { name: 'Kelderplafond', area: 10, u: 0.55, adjacency: ADJACENCY.CUSTOM };
   check('an element with no f refuses the whole room, not just itself',
     transmissionLoss(noF, design).watts === null);
-  check('...naming the element', codes(transmissionLoss(noF, design).findings).includes('element.incomplete'));
+  check('...naming the element', codes(transmissionLoss(noF, design).findings).includes('need.element'));
 }
 
 console.log('\noutdoor air is the LARGER flow, never the sum');

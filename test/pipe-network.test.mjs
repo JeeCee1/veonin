@@ -196,6 +196,8 @@ console.log('\nthe Schema tab');
   root.querySelector('#vf-part-picker').dispatchEvent(new dom.window.Event('change'));
   check('nothing can hang on itself or below itself', [...field('Hangt aan').querySelectorAll('option')].length === 1);
   press('Alleen de verdeler verwijderen');
+  check('one tap only asks', p.distributors.length === 2);
+  press('Zeker weten?');
   check('removing one moves its parts up', p.distributors.length === 1 && p.distributors[0].parentId === null && p.groups[0].distributorId === null);
 }
 

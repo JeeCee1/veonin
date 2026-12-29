@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.182.0
+/* Veonin — js/plan-import-view.js — v0.189.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -27,9 +27,10 @@
 import { sameValue } from './merge.js';
 import { freshId } from './ids.js';
 import { polygonOf } from './plan-shape.js';
+import { pasteField } from './paste.js';
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip, about, card, gather } from './form.js';
 import { createRoom, createStorey } from './project.js';
-import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
+import { allRooms, deriveGeometry, forgetRoom, isUnheated, kindOf, planRectsOf, planRoomOf, roomsOn } from './derived-geometry.js';
 import { planInMetres, recognisePlan, scaleFrom, passagesInMetres } from './plan-recognise.js';
 import { labelsOf, proposeCuts, scaleFromNumbers } from './plan-dimensions.js';
 import { addCut, applyCuts, areaOf, dropCut, reach, sidesOf, tidy } from './plan-cuts.js';
@@ -113,6 +114,35 @@ const session = {
   get(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { if (value == null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch { /* not allowed: then it opens closed */ } },
 };
+
+/** So much of a room must lie under what was just taken over to be the same spot. */
+const SAME_SPOT = 0.8;
+/**
+ * A number first taken over as one room and then given to another leaves the
+ * first behind on the same spot. A room this drawing made itself, that serves
+ * nothing, goes; any other stays and only loses its place on the plan.
+ * `names` are those on the drawing. Returns { gone, loose }, names of rooms.
+ */
+export function dropReplaced(project, storey, became, { names = [], planId = null } = {}) {
+  const kept = new Set(became.values());
+  const parts = allRooms(project).filter((r) => kept.has(r.id)).flatMap((r) => planRectsOf(r) ?? []);
+  const shared = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  const out = { gone: [], loose: [] };
+  for (const room of roomsOn(project, storey).filter((r) => !kept.has(r.id))) {
+    const mine = planRectsOf(room) ?? [];
+    const whole = mine.reduce((sum, q) => sum + q.width * q.height, 0);
+    const under = mine.reduce((sum, q) => sum + parts.reduce((x, o) => x + shared(q, o), 0), 0);
+    if (!(whole > 0) || under < whole * SAME_SPOT) continue;
+    const made = room.imported == null && (/^Ruimte \d+$/.test(room.name ?? '') || names.includes(room.name));
+    const used = (project.groups ?? []).some((g) => (g.rooms ?? []).includes(room.id)) || (room.envelope ?? []).some((e) => e.derived == null && !untouchedFrom(e, planId));
+    if (made && !used) { forgetRoom(project, room); out.gone.push(room.name); } else {
+      Object.assign(room, { planX: null, planY: null, planCorners: null, planParts: [] });
+      out.loose.push(room.name ?? room.id);
+    }
+  }
+  if (out.gone.length || out.loose.length) deriveGeometry(project);
+  return out;
+}
 
 /** What taking over depends on, to see later whether it still holds. */
 const takenAs = ({ cuts, picked, state }) => JSON.stringify([cuts, Object.entries(picked).map(([id, p]) => [id, p.to]), state.storey, state.scale, state.windowHeight, state.doorHeight, state.right, state.back]);
@@ -398,9 +428,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
     try { await putPicture(plan.picture, await blobOf(canvas)); plan.noPicture = undefined; } catch { plan.noPicture = true; }
   }
 
-  file.addEventListener('change', async () => {
-    const chosen = file.files?.[0];
-    if (!chosen) return;
+  const take = async (chosen) => {
     notice = null;
     const id = await fingerprint(chosen);
     const known = id == null ? null : plans().find((p) => p.source?.id === id);
@@ -421,7 +449,8 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
     file.value = '';
     changed();
     await open(made);
-  });
+  };
+  file.addEventListener('change', () => { if (file.files?.[0]) take(file.files[0]); });
 
   /** The kept file through the recognition of today. */
   async function reread(plan) {
@@ -547,6 +576,8 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
       return `${span('x', 'width')} × ${span('y', 'length')} m, ${showNumber(Number(r.area.toFixed(1)))} m²${r.rects.length > 1 ? `, ${r.rects.length} delen` : ''}`;
     };
 
+    /** What the last taking over cleared away. */
+    let cleared = '';
     const draw = () => {
       const label = (r) => `${r.name ?? r.id}${isUnheated(project, r) ? ' (onverwarmd)' : ''}${r.area > 0 ? `, ${showNumber(Number(r.area.toFixed(1)))} m²` : ''}`;
       const here = storeys.find((s) => s.id === state.storey);
@@ -582,6 +613,11 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         // From here on these are existing rooms: pressing again corrects them
         // instead of adding them a second time.
         metres.forEach((r, i) => { if (became.has(r.id)) picked[i].to = `room:${became.get(r.id)}`; });
+        const { gone, loose } = dropReplaced(project, storey, became, { names: Object.values(names).filter(Boolean), planId: work.id });
+        cleared = [
+          gone.length ? `${gone.join(', ')} is weggehaald: op die plek ligt nu een andere ruimte.` : null,
+          loose.length ? `${loose.join(', ')} heeft geen plaats meer op de plattegrond, want daar ligt nu een andere ruimte. Is hij overbodig, verwijder hem dan bij Ruimten.` : null,
+        ].filter(Boolean).join(' ');
         state.storey = storey.id;
         keepPassages(storey, work);
         work.left = Object.fromEntries([...new Set(became.values())].map((id) => [id, drawnAs(allRooms(project).find((r) => r.id === id))]));
@@ -676,6 +712,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         loses,
         add,
+        cleared ? el('p', { class: 'vf-hint', role: 'status', text: cleared }) : null,
       ].filter(Boolean));
       gather(result, checking, 'Nakijken');
     };
@@ -685,6 +722,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
   root.replaceChildren(card('Plattegrond inlezen', [
     about('Kies een foto, plaatje of PDF van één verdieping. Veonin herkent de ruimten, ramen en buitendeuren zelf, laat ze zien, en je koppelt ze aan de ruimten in je project. Lees er zoveel in als je wilt, voor elke verdieping een; ze blijven bij dit project bewaard en je kunt ze later weer openen. Het beste werkt een tekening met dikke, donkere muren, recht van boven.'),
     el('label', { class: 'vf-field' }, [el('span', { text: 'Plattegrond toevoegen (PDF, SVG, plaatje of foto)' }), file]),
+    pasteField(take),
     shelf,
     result,
   ]));

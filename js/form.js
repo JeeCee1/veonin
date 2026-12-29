@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.183.0
+/* Veonin — js/form.js — v0.189.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -20,6 +20,7 @@
 import { icon } from './icons.js';
 import { attachTooltip } from './tooltip.js';
 import { infoFor, valueInfo } from './field-info.js';
+import { originOf, originText } from './import-origin.js';
 
 export function el(tag, attrs = {}, kids = []) {
   const node = document.createElement(tag);
@@ -150,6 +151,8 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  */
 export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, note = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false } = {}) {
   const id = nextId(key);
+  const known = originText(originOf(target, key));
+  const from = known ? el('p', { class: 'vf-hint vf-origin', text: known }) : null;
   // A value nobody typed is shown in grey. The report already says where a
   // figure came from, but that is read afterwards; the colour says it while
   // you are looking at the field, which is when it decides whether you check
@@ -177,6 +180,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   if (input.addEventListener) {
     input.addEventListener('input', () => {
       target[key] = parseNumber(input.value);
+      if (from && originOf(target, key) == null) from.remove();
       input.classList.remove('is-derived');
       if (onChange) onChange(target[key]);
     });
@@ -185,6 +189,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip, label, hint),
     el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
+    from,
     noteLine(note),
   ]);
 }
@@ -470,6 +475,25 @@ export function fieldset(legend, kids) {
  */
 /** Something that is no single box, marked as one. */
 export const neededBox = (key, label, kids = []) => el('div', { class: 'vf-field is-needed', 'data-field': key }, [el('label', { text: label }), ...kids]);
+
+/**
+ * A button that takes something away. The first tap asks, the second does it;
+ * left alone it is an ordinary button again. `asks` can take the first tap
+ * over, where there is more to say than fits on a button, and says so.
+ */
+export function dropButton(label, onClick, { asks = null } = {}) {
+  let armed = null;
+  const calm = () => { clearTimeout(armed); armed = null; node.replaceChildren(label); node.classList.remove('is-sure'); };
+  const node = button(label, () => {
+    if (armed != null) { calm(); onClick(); return; }
+    if (asks?.()) return;
+    armed = setTimeout(calm, 5000);
+    armed.unref?.();
+    node.replaceChildren(label.length < 3 ? 'Weg?' : 'Zeker weten?');
+    node.classList.add('is-sure');
+  });
+  return node;
+}
 
 export function button(label, onClick) {
   const node = el('button', { type: 'button', class: 'vf-button' }, [label]);

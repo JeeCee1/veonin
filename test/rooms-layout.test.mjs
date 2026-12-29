@@ -57,10 +57,10 @@ console.log('\nfrom the house, to a storey, to a room');
   check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
   tap('bg');
   check('a storey has its own parts',
-    legends().join('|') === 'Verdieping|Dak|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
+    legends().join('|') === 'Verdieping|Dak of plafond|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
   check('only the rooms of this storey are offered', roomRows(p).length === 2, roomRows(p).join());
-  tap('Dak');
-  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 5), rows().join('|'));
+  tap('Dak of plafond');
+  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 6), rows().join('|'));
   back(); tap('v1');
   check('another storey brings its own rooms', /Slaapkamer/.test(roomRows(p)[0]) && form.selected === null);
   tap('d');
@@ -133,14 +133,14 @@ console.log('\nthe roof is asked where there can be one');
   check('the top storey is exposed', roofExposure(p, p.storeys[1]).state === 'top');
   check('a covered storey is not', roofExposure(p, p.storeys[0]).state === 'covered');
   mountRoomsForm(p, root).show({ storey: 'bg' });
-  check('...and is told so instead of asked', /helemaal bedekt door Boven/.test(section('Dak').textContent) && !section('Dak').querySelector('select'));
+  check('...and is told so instead of asked', /helemaal bedekt door Boven/.test(section('Dak of plafond').textContent) && !section('Dak of plafond').querySelector('select'));
 
   // The storey above is 6 m wide over 8 m: 2 × 6 = 12 m² open.
   const q = house({ upperWidth: 6 });
   const open = roofExposure(q, q.storeys[0]);
   check('a setback leaves 12 m²', open.state === 'partly' && Math.abs(open.open - 12) < 1e-9, String(open.open));
   mountRoomsForm(q, root).show({ storey: 'bg' });
-  check('...and is asked', /Alleen 12 m²/.test(section('Dak').textContent) && !!section('Dak').querySelector('select'));
+  check('...and is asked', /Alleen 12 m²/.test(section('Dak of plafond').textContent) && !!section('Dak of plafond').querySelector('select'));
 
   q.rooms[3].planX = null;
   check('an undrawn room makes it unknown, not open', roofExposure(q, q.storeys[0]).state === 'unknown');
@@ -172,8 +172,10 @@ console.log('\nediting never loses the reader');
   check('a storey in use cannot be removed', ![...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
   tap(p.rooms.at(-1).id);
   press('Verwijderen');
+  if ([...root.querySelectorAll('button')].some((b) => b.textContent === 'Zeker weten?')) press('Zeker weten?');
   check('...and can once it is empty', [...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
   press('Verdieping verwijderen');
+  press('Zeker weten?');
   check('after which the view falls back on the list', p.storeys.length === 2 && rows().length === 3, rows().join('|'));
   const grips = () => [...root.querySelectorAll('.vn-grip')];
   const key = (at, k) => at.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true }));

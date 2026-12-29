@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.185.0
+/* Veonin — js/app.js — v0.189.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -55,7 +55,10 @@ import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject, fieldKey } from './project.js';
 import { demoProject } from './demo-project.js';
 import { deriveGeometry } from './derived-geometry.js';
+import { knowOrigins } from './import-origin.js';
+import { mountHelpView } from './help-view.js';
 import { buildReport } from './report.js';
+import { SEVERITY } from './valves.js';
 import { fillAssumed } from './assumed-design.js';
 
 const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
@@ -255,8 +258,11 @@ function refreshStrip() {
   const strip = document.getElementById('status-strip');
   if (!strip) return;
   try {
-    const now = mountStatusStrip(currentReport(), strip, {
-      open: groupFindings(openRemarks(project)).map((g) => g.text),
+    const report = currentReport();
+    // What stops a room is needed too, also where no single box answers it.
+    const stops = (report.findings?.[SEVERITY.NOT_PERMITTED] ?? []).filter((f) => f.where === 'heatLoad' && !f.code.startsWith('need.'));
+    const now = mountStatusStrip(report, strip, {
+      open: groupFindings([...openRemarks(project), ...stops]).map((g) => g.text),
       onNext: nextField,
       onReport: () => { openPart('vr-tegenhoudt'); shell?.select('rapport'); shell?.refresh('rapport'); globalThis.scrollTo?.({ top: 0 }); },
     });
@@ -328,6 +334,7 @@ function setProject(next, id = null) {
   deriveGeometry(next);
   applyConstructions(next);
   fillAssumed(next);
+  knowOrigins(next);
   project = next;
   projectId = id;
   if (id) IDS.set(next, id);
@@ -344,7 +351,7 @@ const toField = (target) => leadTo(project, target, { shell, forms, panelOf: (id
 let ledTo = null;
 function nextField() {
   const all = [...new Map(openTargets(project).map((x) => [fieldKey(x), x])).entries()];
-  if (!all.length) return;
+  if (!all.length) { openPart('vr-tegenhoudt'); shell?.select('rapport'); shell?.refresh('rapport'); return; }
   const at = all.findIndex(([key]) => key === ledTo);
   const [key, target] = all[(at + 1) % all.length];
   ledTo = key;
@@ -355,7 +362,7 @@ const GROUPS = [
   { id: 'huis', label: 'Huis', icon: icon('house'), tabs: ['project', 'ruimten'] },
   { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['groepen', 'schema', 'opwekker'] },
   { id: 'resultaat', label: 'Resultaat', icon: icon('result'), tabs: ['ontwerp', 'rapport'] },
-  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens'] },
+  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens', 'hulp'] },
 ];
 
 /** Which part of a tab is open, as long as the app is. */
@@ -438,6 +445,7 @@ function tabs() {
     // Last, because it is reference rather than work: every table and
     // constant the app calculates with, and what it does not have.
     { id: 'gegevens', label: 'Gegevens', render: (panel) => mountDataView(panel) },
+    { id: 'hulp', label: 'Hulp', render: (panel) => mountHelpView(panel) },
   ];
 }
 

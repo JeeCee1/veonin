@@ -1,5 +1,5 @@
 /**
- * Veonin — js/construction-layers.js — v0.142.0
+ * Veonin — js/construction-layers.js — v0.189.0
  *
  * A construction as LAYERS, so U follows from the build-up instead of being
  * typed in.
@@ -253,7 +253,8 @@ export function arealHeatCapacity(layers = [], { faces = 1 } = {}) {
   const share = faces > 1 ? 1 / faces : 1;
 
   for (const layer of layers) {
-    if (layer.lambda != null && layer.lambda <= INSULATION_LAMBDA_LIMIT) {
+    const conducts = layer.lambda ?? (layer.r > 0 && layer.thicknessMm > 0 ? layer.thicknessMm / 1000 / layer.r : null);
+    if (conducts != null && conducts <= INSULATION_LAMBDA_LIMIT) {
       stoppedAt = layer.name ?? 'isolatielaag';
       break;
     }

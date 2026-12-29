@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.160.0
+/* Veonin — js/pipe-network.js — v0.189.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -39,12 +39,16 @@ export const boreOf = (pipe) => (pipe?.size === 'other' ? pipe.innerMm ?? null :
  * there holds until another is given here: plastic, with the 2 mm wall that
  * floor pipe of these sizes has.
  */
+/** The usual pipe in a floor, 16 × 2 mm. */
+export const USUAL_LOOP_MM = 16;
+
 export function pipeOf(group, project = null) {
   const mm = group.floorHeating?.pipeMm;
   const pipe = group.pipeRun ?? createPipeRun();
   if (group.floorHeating == null) return project ? wholePipe(project, group, pipe) : pipe;
-  if (mm == null || pipe.size != null || pipe.system != null) return pipe;
-  return { ...pipe, system: 'plastic', size: `${mm}.0x2.0`, derived: true };
+  if (pipe.size != null || pipe.system != null) return pipe;
+  // As the circuits on the floor plan: the usual pipe until somebody chooses.
+  return { ...pipe, system: 'plastic', size: `${mm ?? USUAL_LOOP_MM}.0x2.0`, derived: true };
 }
 
 /** The pipe to a manifold, with what it takes from its storey or the project. */
@@ -230,7 +234,7 @@ export function solveNetwork(project, flows, returns = new Map()) {
     for (const x of siblingsOf(project, n.id)) (x.kind === 'group' ? groupRow(x.node, depth + 1, n.id, band) : nodeRow(x.node, depth + 1, band));
   };
   const flow = add([...tree.roots.map((r) => flowInto.get(r.id)), ...tree.orphans.map((g) => flows.get(g.id) ?? null)]);
-  push({ kind: GENERATOR, id: null, name: null, depth: 0, flow, ...project_, dp: null, findings: [] });
+  push({ kind: GENERATOR, id: null, name: null, source: project.generator?.kind ?? null, depth: 0, flow, ...project_, dp: null, findings: [] });
   for (const x of siblingsOf(project, null)) (x.kind === 'group' ? groupRow : (n, depth, parentId, band) => nodeRow(n, depth, band))(x.node, 1, null, bands ? x.storeyId : null);
 
   /** Pipes from a manifold up to the pump that serves it. */

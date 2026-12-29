@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.170.0
+/* Veonin — js/heatload.js — v0.189.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -19,7 +19,7 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
-import { missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn } from './project.js';
+import { elementLacks, missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn } from './project.js';
 import { groundedEnvelope, kindOf } from './derived-geometry.js';
 import { layersFor, shiftOf } from './air-layers.js';
 import { downwardHeat, nlFloorLossFraction } from './floor-heating.js';
@@ -190,8 +190,9 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
         code: groundNeeds
           ?? (el.adjacency === ADJACENCY.UNHEATED && unheatedTemp == null && el.unheatedTemp == null
             ? 'need.unheatedTemp'
-            : 'element.incomplete'),
-        params: { element: el.name ?? '?', room: room.name ?? room.id },
+            : 'need.element'),
+        severity: SEVERITY.NOT_PERMITTED,
+        params: { element: el.name ?? '?', room: room.name ?? room.id, lacks: elementLacks({ ...el, derived: null }).join(' en ') || 'temperatuur aan de andere kant' },
       });
       continue;
     }

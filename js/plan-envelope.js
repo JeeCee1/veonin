@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.164.0
+/* Veonin — js/plan-envelope.js — v0.189.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -23,7 +23,7 @@
 import { CORNER_NAME, CORNERS } from './plan-shape.js';
 import { effectiveHeight, planAreaOf, storeyBase } from './project.js';
 import { SIDE, TOLERANCE, wallSegments } from './floor-plan.js';
-import { allRooms, isUnheated, kindOf, planRectsOf, roomOfPart, roomsOn, storeyRoofOf, storeysBetween, WALL_GAP } from './derived-geometry.js';
+import { allRooms, isUnheated, kindOf, planRectsOf, roofExposure, roomOfPart, roomsOn, storeyRoofOf, storeysBetween, topOf, typedRoofs, WALL_GAP } from './derived-geometry.js';
 
 /** The plan is measured from the front left, so y runs to the back. */
 export const SIDE_NAME = Object.freeze({
@@ -103,6 +103,7 @@ export function planConstruction(project, storey, field) {
   if (storey?.[field] != null) return storey[field];
   if (field === 'outerWall') return sole(project, 'wall');
   if (field === 'floorConstruction') return sole(project, 'floor');
+  if (field === 'ceilingConstruction') return sole(project, 'ceiling');
   return null;                               // an inside wall is not guessed from an outside one
 }
 
@@ -259,6 +260,18 @@ function syncRoom(project, room, storey, wanted) {
   }
 }
 
+/**
+ * The ceiling of a room where one was said to be, over what no drawn room
+ * covers. Under a heated storey it loses nothing and is left out.
+ */
+function ceilingOver(project, storey, room) {
+  if (topOf(project, room) !== 'ceiling' || typedRoofs(project, room).length) return [];
+  const on = storey?.ceilingOn ?? null;
+  if (on === 'heated' || (isUnheated(project, room) && on === 'unheated')) return [];
+  const area = (storey ? roofExposure(project, storey).byRoom?.get(room.id) : null) ?? planAreaOf(room) ?? room.area ?? null;
+  return [{ key: 'top', name: 'Plafond', kind: 'ceiling', field: 'ceilingConstruction', area, adjacency: on }];
+}
+
 /** Bring what the plan says into every envelope. Called by deriveGeometry. */
 export function derivePlanEnvelope(project) {
   const seen = new Set();
@@ -266,7 +279,7 @@ export function derivePlanEnvelope(project) {
     const { elements } = planElements(project, storey);
     for (const room of roomsOn(project, storey)) {
       seen.add(room);
-      syncRoom(project, room, storey, elements?.get(room.id) ?? []);
+      syncRoom(project, room, storey, [...(elements?.get(room.id) ?? []), ...ceilingOver(project, storey, room)]);
     }
   }
   for (const room of allRooms(project)) if (!seen.has(room)) syncRoom(project, room, null, []);

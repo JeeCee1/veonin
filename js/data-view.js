@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.186.0
+ * Veonin — js/data-view.js — v0.189.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -377,8 +377,7 @@ const OPEN = {};
 export function mountDataView(root) {
   if (!root) throw new Error('mountDataView: geen doelelement');
   root.replaceChildren(
-    subheading('Waarmee Veonin rekent', 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt. '
-      + 'Niets hiervan is geheim: als je een getal niet vertrouwt, hoor je te kunnen zien waar het vandaan komt.'),
+    subheading('Waarmee Veonin rekent', 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt.'),
     sections(OPEN, [glossarySection(), ...dataSections()].map((node) => ({
       node, title: node.querySelector('.vd-title').textContent, value: node.querySelector('.vd-standing')?.textContent.split(' \u2014 ')[0].toLowerCase() ?? null,
     }))).node,

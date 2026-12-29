@@ -1,4 +1,4 @@
-/* Veonin — js/materials.js — v0.142.0
+/* Veonin — js/materials.js — v0.189.0
  * Conductivities per country, and the build-ups they are used in.
  *
  * SOMEONE KNOWS WHAT A WALL IS MADE OF AND HOW THICK IT IS, NOT WHAT IT
@@ -118,23 +118,38 @@ export function designLambda(material, declared) {
 }
 
 /** The conductivity a layer has while nobody typed one. */
-export function usualLambda(layers, index) {
+export function usualLambda(layers, index, inside = false) {
   const it = whatIs(layers[index]);
   if (!it?.type || it.type.dry == null) return null;
-  const sheltered = layers.slice(index + 1).some((l) => l.material === 'air' || MATERIALS[l.material]?.insulation);
+  const sheltered = inside || layers.slice(index + 1).some((l) => l.material === 'air' || MATERIALS[l.material]?.insulation);
   return sheltered ? it.type.dry : it.type.wet;
 }
+
+/** R and d / λ may differ this much, for both are rounded on a data sheet. */
+const AGREE = 0.05;
+/** Insulation whose thickness is only the usual one: nearly all of U is then a guess. */
+export const guessedInsulation = (layers) => (layers ?? []).filter((l) => MATERIALS[l.material]?.insulation && l.r == null && l.thicknessMm == null && l.usualMm != null);
 
 /**
  * Layers as construction-layers.js reads them, inside first. A layer that names
  * no material is passed on as it is.
  */
-export function resolveLayers({ layers = [], kind: element = null } = {}) {
+export function resolveLayers(construction = {}) {
+  const { layers = [], kind: element = null } = construction;
+  const inside = isInside(construction);
   return (layers ?? []).map((layer, i) => {
     const it = whatIs(layer);
     if (!it) return layer;
     const thicknessMm = layer.thicknessMm ?? layer.usualMm ?? null;
     const name = String(i + 1);
+    // R said outright. With a thickness and a conductivity beside it all three
+    // must agree; the conductivity is only a second opinion when it was typed.
+    if (layer.r != null) {
+      const said = layer.lambda == null ? null : designLambda(it.material, layer.lambda);
+      const both = said != null && layer.thicknessMm != null;
+      if (both && Math.abs(layer.thicknessMm / 1000 / said / layer.r - 1) > AGREE) return { name, r: layer.r, thicknessMm: layer.thicknessMm, lambda: said };
+      return { name, r: layer.r, thicknessMm: layer.thicknessMm ?? (said == null ? layer.usualMm ?? null : layer.r * said * 1000), density: it.type?.density, specificHeat: it.type?.specificHeat };
+    }
     if (layer.material === 'air') {
       const still = airResistance(thicknessMm, FLOW_BY_KIND[element]);
       return { name, r: still == null ? null : it.typeKey === 'airSlight' ? still / 2 : still };
@@ -143,7 +158,7 @@ export function resolveLayers({ layers = [], kind: element = null } = {}) {
     const share = MATERIALS[layer.material].insulation ? layer.woodPct ?? layer.usualWoodPct ?? 0 : 0;
     return {
       name, thicknessMm,
-      lambda: typed ? designLambda(it.material, layer.lambda) : usualLambda(layers, i),
+      lambda: typed ? designLambda(it.material, layer.lambda) : usualLambda(layers, i, inside),
       density: it.type?.density, specificHeat: it.type?.specificHeat,
       wood: share > 0 && share < 100 ? { share: share / 100, lambda: WOOD_LAMBDA } : null,
       provenance: typed ? undefined : PROVENANCE.GENERIC,
@@ -163,39 +178,72 @@ export function thicknessOf({ layers = [] } = {}) {
 export const RAFTERS_PCT = 10;
 export const STUDS_PCT = 15;
 
-/** [family, thickness that is taken until someone types one, type, share of wood]. */
+/**
+ * [family, thickness in mm, type, share of wood]. The thickness is what is
+ * usual, and counts until someone types one; { NL, DE } where they differ.
+ * Until v0.189.0 stone and insulation had none, and every build-up came up
+ * half empty.
+ */
 const INNER = ['plaster', 10];
 const BOARD = ['board', 12.5];
-const RAFTERED = ['wool', null, null, RAFTERS_PCT];
-const STUDDED = ['wool', null, null, STUDS_PCT];
+const LEAF = ['brick', { NL: 100, DE: 115 }];
+const INNER_LEAF = ['brick', { NL: 100, DE: 175 }];
+const LIME = ['sandLime', { NL: 100, DE: 175 }];
+const SOLID = ['brick', { NL: 210, DE: 240 }];
+const SLAB = ['concrete', 200];
+const RAFTERED = ['wool', 140, null, RAFTERS_PCT];
 const RENDER = { NL: ['plaster', 15, 'nlPlasterCement'], DE: ['plaster', 20, 'dePlasterLime'] };
 const CEMENT = 'render';
 const preset = (element, countries, ...layers) => Object.freeze({ kind: element, countries, layers });
+const BOTH = ['NL', 'DE'];
 
 export const PRESETS = Object.freeze({
-  cavityOpen: preset('wall', ['NL', 'DE'], INNER, ['brick'], ['air', 50], ['brick']),
-  cavityFilled: preset('wall', ['NL', 'DE'], INNER, ['brick'], ['wool'], ['brick']),
-  cavityInsulated: preset('wall', ['NL', 'DE'], INNER, ['sandLime'], ['wool'], ['air', 40], ['brick']),
-  solidBrick: preset('wall', ['NL'], INNER, ['brick']),
-  solidRendered: preset('wall', ['DE'], INNER, ['brick'], [CEMENT]),
-  solidInside: preset('wall', ['NL', 'DE'], BOARD, STUDDED, ['brick']),
-  outsideInsulated: preset('wall', ['NL', 'DE'], INNER, ['sandLime'], ['eps'], [CEMENT]),
-  aeratedRendered: preset('wall', ['DE'], INNER, ['aerated'], [CEMENT]),
-  timberBrick: preset('wall', ['NL'], BOARD, STUDDED, ['wood', 12, 'nlWoodPly'], ['air', 40], ['brick']),
-  timberRendered: preset('wall', ['DE'], BOARD, ['wood', 15, 'deWoodOsb'], STUDDED, ['natural'], [CEMENT]),
-  roofRafters: preset('roof', ['NL', 'DE'], BOARD, RAFTERED, ['wood', 18]),
-  roofBare: preset('roof', ['NL', 'DE'], ['wood', 18]),
-  roofFlatTimber: preset('roof', ['NL', 'DE'], BOARD, ['air', 100], ['wood', 18], ['pu'], ['bitumen', 5]),
-  roofFlatConcrete: preset('roof', ['NL', 'DE'], ['concrete'], ['eps'], ['bitumen', 5]),
-  floorConcrete: preset('floor', ['NL', 'DE'], ['screed', 50], ['concrete']),
-  floorConcreteInsulated: preset('floor', ['NL', 'DE'], ['screed', 50], ['eps'], ['concrete']),
-  floorInsulatedBelow: preset('floor', ['NL', 'DE'], ['screed', 50], ['concrete'], ['eps']),
-  floorTimber: preset('floor', ['NL', 'DE'], ['wood', 22]),
-  floorTimberInsulated: preset('floor', ['NL', 'DE'], ['wood', 22], RAFTERED),
-  ceilingTimber: preset('ceiling', ['NL', 'DE'], BOARD, RAFTERED, ['wood', 18]),
-  ceilingConcrete: preset('ceiling', ['NL', 'DE'], INNER, ['concrete'], ['eps']),
-  doorTimber: preset('door', ['NL', 'DE'], ['wood', null, null]),
+  cavityOpen: preset('wall', BOTH, INNER, INNER_LEAF, ['air', 60], LEAF),
+  cavityFilled: preset('wall', BOTH, INNER, INNER_LEAF, ['wool', 60], LEAF),
+  cavityInsulated: preset('wall', BOTH, INNER, LIME, ['wool', 100], ['air', 40], LEAF),
+  solidBrick: preset('wall', ['NL'], INNER, SOLID),
+  solidRendered: preset('wall', ['DE'], INNER, ['brick', 365], [CEMENT]),
+  solidInside: preset('wall', BOTH, BOARD, ['wool', 70, null, STUDS_PCT], SOLID),
+  outsideInsulated: preset('wall', BOTH, INNER, LIME, ['eps', 120], [CEMENT]),
+  aeratedRendered: preset('wall', ['DE'], INNER, ['aerated', 365], [CEMENT]),
+  timberBrick: preset('wall', ['NL'], BOARD, ['wool', 140, null, STUDS_PCT], ['wood', 12, 'nlWoodPly'], ['air', 40], LEAF),
+  timberRendered: preset('wall', ['DE'], BOARD, ['wood', 15, 'deWoodOsb'], ['wool', 160, null, STUDS_PCT], ['natural', 60], [CEMENT]),
+  insideWool: preset('wall', BOTH, BOARD, ['wool', 45], BOARD),
+  insideTimber: preset('wall', BOTH, BOARD, ['wool', 70, null, STUDS_PCT], BOARD),
+  insideBrick: preset('wall', BOTH, INNER, ['brick', { NL: 100, DE: 115 }], INNER),
+  insideLime: preset('wall', BOTH, INNER, ['sandLime', { NL: 100, DE: 115 }], INNER),
+  insideAerated: preset('wall', BOTH, INNER, ['aerated', 100], INNER),
+  roofRafters: preset('roof', BOTH, BOARD, RAFTERED, ['wood', 18]),
+  roofBare: preset('roof', BOTH, ['wood', 18]),
+  roofFlatTimber: preset('roof', BOTH, BOARD, ['air', 100], ['wood', 18], ['pu', 80], ['bitumen', 5]),
+  roofFlatConcrete: preset('roof', BOTH, SLAB, ['eps', 100], ['bitumen', 5]),
+  floorConcrete: preset('floor', BOTH, ['screed', 50], SLAB),
+  floorConcreteInsulated: preset('floor', BOTH, ['screed', 50], ['eps', 80], SLAB),
+  floorInsulatedBelow: preset('floor', BOTH, ['screed', 50], SLAB, ['eps', 80]),
+  floorTimber: preset('floor', BOTH, ['wood', 22]),
+  floorTimberInsulated: preset('floor', BOTH, ['wood', 22], RAFTERED),
+  floorTimberBoard: preset('floor', BOTH, ['wood', 22], ['air', 200], BOARD),
+  ceilingBoard: preset('ceiling', BOTH, BOARD),
+  ceilingTimber: preset('ceiling', BOTH, BOARD, RAFTERED, ['wood', 18]),
+  ceilingConcrete: preset('ceiling', BOTH, INNER, SLAB, ['eps', 100]),
+  ceilingConcreteBare: preset('ceiling', BOTH, INNER, SLAB, ['screed', 50]),
+  doorTimber: preset('door', BOTH, ['wood', 40, null]),
 });
+/** Between two rooms no side takes the weather. */
+const isInside = (construction) => String(construction?.preset ?? '').startsWith('inside');
+
+/** One layer at a time, as they are sold or laid: [family, mm, type]. */
+const SINGLES = [
+  ['board', 12.5], ['board', 25], ['plaster', 10], ['plaster', 15, { NL: 'nlPlasterCement', DE: 'dePlasterLime' }],
+  ['wool', 45, { NL: 'nlWool35', DE: 'deWool35' }], ['wool', 90, { NL: 'nlWool35', DE: 'deWool35' }], ['wool', 140, { NL: 'nlWool35', DE: 'deWool35' }],
+  ['eps', 60, { NL: 'nlEps35', DE: 'deEps35' }], ['eps', 100, { NL: 'nlEps35', DE: 'deEps35' }], ['xps', 60], ['pu', 80, { NL: 'nlPir', DE: 'dePu23' }], ['pu', 120, { NL: 'nlPir', DE: 'dePu23' }],
+  ['natural', 60], ['brick', { NL: 100, DE: 115 }], ['sandLime', { NL: 100, DE: 175 }], ['aerated', 100], ['concrete', 200], ['screed', 50],
+  ['wood', 18, { NL: 'nlWoodPly', DE: 'deWoodOsb' }], ['wood', 22, { NL: 'nlWoodSoft', DE: 'deWoodSoft' }], ['air', 40], ['bitumen', 5],
+];
+const inLand = (v, land) => (v != null && typeof v === 'object' ? v[land] : v ?? null);
+const materialIn = (family, land) => (family === 'air' ? 'air' : `${land.toLowerCase()}${family[0].toUpperCase()}${family.slice(1)}`);
+/** Ready layers of a country: [{ material, type, thicknessMm }]. Chosen with its thickness, so that is no guess. */
+export const singlesFor = (country) => { const land = country === 'DE' ? 'DE' : 'NL'; return SINGLES.map(([family, mm, type]) => ({ material: materialIn(family, land), type: inLand(type, land), thicknessMm: inLand(mm, land) })); };
 
 /** The build-ups of a kind of element; all of them while the kind is not known. */
 export const presetsFor = (country, element) => Object.keys(PRESETS)
@@ -212,12 +260,13 @@ export function layersOf(presetKey, country, before = []) {
   const land = country === 'DE' ? 'DE' : 'NL';
   const left = [...(before ?? [])];
   return PRESETS[presetKey].layers.map((spec) => {
-    const [family, usualMm = null, type = null, wood = null] = spec[0] === CEMENT ? RENDER[land] : spec;
-    const material = family === 'air' ? 'air' : `${land.toLowerCase()}${family[0].toUpperCase()}${family.slice(1)}`;
+    const [family, mm = null, type = null, wood = null] = spec[0] === CEMENT ? RENDER[land] : spec;
+    const usualMm = inLand(mm, land);
+    const material = materialIn(family, land);
     const i = left.findIndex((l) => l.material === material && (type == null || l.type === type));
     const old = i < 0 ? {} : left.splice(i, 1)[0];
     return {
-      material, type: old.type ?? type, thicknessMm: old.thicknessMm ?? null, lambda: old.lambda ?? null,
+      material, type: old.type ?? type, thicknessMm: old.thicknessMm ?? null, lambda: old.lambda ?? null, ...(old.r == null ? {} : { r: old.r }),
       ...(usualMm == null ? {} : { usualMm }),
       ...(wood == null ? {} : { usualWoodPct: wood, woodPct: old.woodPct ?? null }),
     };

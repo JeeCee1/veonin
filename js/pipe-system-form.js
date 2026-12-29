@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system-form.js — v0.170.0
+/* Veonin — js/pipe-system-form.js — v0.189.0
  * The pipe of a project, a storey or a room: three or four fields that show, in
  * the empty choice, what they follow.
  *
@@ -64,6 +64,12 @@ export function pipingFields(owner, above, { manifold = true, needs = null, redr
     system ? selectField(set('size'), 'size', sizesOf(system), { label: 'Maat naar radiatoren', needed: ask('pipeSize'), emptyLabel: follows(up.size && sizeLabel({ size: up.size })), onChange: () => redraw() }) : null,
     system && manifold ? selectField(set('manifoldSize'), 'manifoldSize', sizesOf(system), { label: 'Maat naar verdelers', needed: ask('manifoldSize'), emptyLabel: follows(wide.size && sizeLabel({ size: wide.size })), onChange: () => redraw() }) : null,
   ].filter(Boolean);
+}
+
+/** What counts here, in one line. */
+export function pipingSays(owner, above) {
+  const now = settle([{ name: null, piping: owner.piping }, ...above]);
+  return owner.piping ? pipeText(now) : now.from ? `volgt ${now.from}` : 'nog niet gekozen';
 }
 
 const OPEN = new Set();

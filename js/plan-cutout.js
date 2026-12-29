@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.188.0
+/* Veonin — js/plan-cutout.js — v0.189.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -79,14 +79,37 @@ const NOTE = {
   absent: 'De ingelezen tekening staat niet op dit apparaat, dus dit is nagetekend uit de maten. Is Dropbox gekoppeld, dan komt hij vanzelf zodra het apparaat waarop je hem inlas gelijk is.',
   waiting: 'Je hebt wel een plattegrond ingelezen, maar nog niet overgenomen. Doe dat bij Importeren, Plattegrond; dan komen de ruimten op je tekening te liggen. Tot dan is dit nagetekend uit de maten.',
   none: 'Bij deze verdieping is geen ingelezen tekening gevonden, dus dit is nagetekend uit de maten.',
+  below: (name) => `Eronder ligt je tekening van ${name}, ter vergelijking. Tik erop om in te zoomen.`,
+  noneBelow: (name) => `Van ${name} is er ook geen tekening.`,
+  belowElsewhere: (name) => `De tekening van ${name} staat niet op dit apparaat.`,
+  noGround: 'Er is ook geen begane grond om de tekening van te laten zien.',
 };
+/** The storey at street level: by its name, else what lies on the ground, else the lowest. */
+export function groundStorey(project) {
+  const all = project.storeys ?? [];
+  return all.find((x) => /begane|parterre|erdgescho|^\s*(bg|eg)\s*$/i.test(x.name ?? '')) ?? all.find((x) => x.floorOn === 'ground' && !/kelder|keller|souterrain/i.test(x.name ?? '')) ?? all.find((x) => !/kelder|keller|souterrain/i.test(x.name ?? '')) ?? null;
+}
 /** How far each drawing is zoomed in, as long as the app is open. */
 const ZOOMED = new Map();
 const PICTURES_CAME = 'veonin:pictures';
 export const picturesCame = () => globalThis.document?.dispatchEvent?.(new Event(PICTURES_CAME));
 
+/** Where the rooms of a storey lie, each with the outline it has. */
+const partsOn = (project, storey) => (storey ? roomsOn(project, storey) : []).flatMap((r) => (planRectsOf(r) ?? []).map((q) => ({ ...q, room: r.id, title: r.name ?? r.id, poly: polygonOf(q) })));
+
+/** The drawing that belongs to these parts and its picture; the picture is null when it is on another device. */
+async function drawingOf(project, storey, parts) {
+  const own = drawingAmong(project.plans ?? [], parts, storey.id);
+  const url = own ? await urlOf(own.picture) : null;
+  if (url) return { drawing: own, url };
+  const other = drawingAmong(await plansElsewhere(), parts);
+  const its = other ? await urlOf(other.picture) : null;
+  return its ? { drawing: other, url: its } : { drawing: own ?? other, url: null };
+}
+
 /**
- * The plan of a storey, on the drawing that was read in when there is one.
+ * The plan of a storey, on the drawing that was read in when there is one, and
+ * else on that of the ground floor: the walls of the two mostly line up.
  *
  * `room` is the one it is about; it is marked, with its x and y measured from
  * the corner they start at. `clash` is [a, b], two parts that lie over each
@@ -95,7 +118,7 @@ export const picturesCame = () => globalThis.document?.dispatchEvent?.(new Event
  * part changed into what.
  */
 export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, label = 'Plattegrond' } = {}) {
-  const parts = (storey ? roomsOn(project, storey) : []).flatMap((r) => (planRectsOf(r) ?? []).map((q) => ({ ...q, room: r.id, title: r.name ?? r.id, poly: polygonOf(q) })));
+  const parts = partsOn(project, storey);
   const named = (q) => (near ? clash.includes(q.id) : q.room === room);
   if (!parts.length || ((near || room != null) && !parts.some(named))) return null;
   const hot = clash ? sharedShape(...clash.map((id) => parts.find((q) => q.id === id))) : null;
@@ -104,7 +127,8 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
   const own = drawingAmong(project.plans ?? [], parts, storey.id);
   let has = false;
 
-  function lay(drawing, url) {
+  /** `below`: the drawing is of another storey, so these rooms keep their names. */
+  function lay(drawing, url, below = false) {
     const all = near ? parts.filter(named) : parts;
     const boxes = all.map((q) => bounds(q.poly));
     const edge = near ? AROUND : 0.8;
@@ -133,7 +157,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     }
     // One name per room, in the largest piece of it that is in view. A drawing has its own.
     const view = [[x, -y - h], [x + w, -y - h], [x + w, -y], [x, -y]];
-    for (const id of url ? [] : new Set(parts.map((q) => q.room))) {
+    for (const id of url && !below ? [] : new Set(parts.map((q) => q.room))) {
       const seen = parts.filter((q) => q.room === id).map((q) => ({ q, poly: clip(q.poly, view) })).filter((p) => p.poly.length > 2).map((p) => ({ ...p, box: bounds(p.poly) }))
         .sort((m, n) => (n.box.x1 - n.box.x0) * (n.box.y1 - n.box.y0) - (m.box.x1 - m.box.x0) * (m.box.y1 - m.box.y0))[0];
       if (!seen) continue;
@@ -145,7 +169,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
       word(node, seen.q.title, (seen.box.x0 + seen.box.x1) / 2, (seen.box.y0 + seen.box.y1) / 2, size, 'vc-name', turned);
     }
     if (!near) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
-    has = url != null;
+    has = url != null && !below;
     const inner = el('div', { class: 'vc-inner' }, [node]);
     // The handles lie over the drawing in parts of its size, so the two must be one shape.
     inner.style.aspectRatio = `${w.toFixed(3)} / ${h.toFixed(3)}`;
@@ -166,16 +190,14 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
   let round = 0;
   async function look() {
     const mine = round += 1;
-    let drawing = own;
-    let url = drawing ? await urlOf(drawing.picture) : null;
-    if (!url) {
-      const other = drawingAmong(await plansElsewhere(), parts);
-      const its = other ? await urlOf(other.picture) : null;
-      if (its) { drawing = other; url = its; } else drawing = drawing ?? other;
-    }
+    const { drawing, url } = await drawingOf(project, storey, parts);
+    const why = url ? null : NOTE[drawing ? 'absent' : (project.plans ?? []).some((p) => p.done == null) ? 'waiting' : 'none'];
+    const ground = url ? null : groundStorey(project);
+    const under = ground == null || ground === storey ? null : await drawingOf(project, ground, partsOn(project, ground));
     if (mine !== round) return;
-    if (url) lay(drawing, url);
-    said.textContent = NOTE[url ? 'shown' : drawing ? 'absent' : (project.plans ?? []).some((p) => p.done == null) ? 'waiting' : 'none'];
+    if (url) lay(drawing, url); else if (under?.url) lay(under.drawing, under.url, true);
+    const name = ground?.name ?? 'de begane grond';
+    said.textContent = url ? NOTE.shown : [why, under ? (under.url ? NOTE.below(name) : under.drawing ? NOTE.belowElsewhere(name) : NOTE.noneBelow(name)) : ground == null ? NOTE.noGround : null].filter(Boolean).join(' ');
   }
   const ready = own ? URLS.get(own.picture) ?? null : null;
   lay(own, ready);

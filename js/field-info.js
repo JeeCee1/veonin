@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.186.0
+/* Veonin — js/field-info.js — v0.189.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -49,10 +49,10 @@ export const FIELDS = Object.freeze({
   'Factor jaarschommeling grond': ['Rekent mee dat de grond in de winter kouder is dan het jaargemiddelde.', 'EN 12831-1:2017, formule 8: 1,45.', 'Vermenigvuldigt het verlies naar de grond.'],
   Grondwaterfactor: ['Grondwater dicht onder de vloer voert warmte af.', 'EN 12831-1:2017, formule 8: 1,00 of 1,15.', 'Vermenigvuldigt het verlies naar de grond.'],
   'Buiten op de koudste dag': ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
-  'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018). Niet nagegaan: of de uitgave van 2023 dezelfde formule heeft, hoe diep de lagen daar meetellen, en of ventilatie bij het verlies hoort.', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
+  'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018).', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
   'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Bepaalt met de opwarmtijd en de bouwmassa de opwarmtoeslag.'],
   'Weer warm binnen': ['Binnen hoeveel uur het huis ’s ochtends weer warm moet zijn.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Korter opwarmen geeft een hogere toeslag. Leeg rekent met 2 uur.'],
-  Bouwmassa: ['Of het huis veel steen en beton heeft of vooral hout.', per('ISSO 51 onderscheidt licht en zwaar.', 'DIN EN 12831 Beiblatt 1 onderscheidt licht en zwaar.'), 'Een zwaar gebouw vraagt meer warmte om weer op te warmen. Leeg rekent met zwaar.'],
+  Bouwmassa: ['Of het huis veel steen en beton heeft of vooral hout.', per('ISSO 51 onderscheidt licht en zwaar.', 'DIN EN 12831 Beiblatt 1 onderscheidt licht en zwaar.'), 'Steen en beton nemen meer warmte op, dus een zwaar huis vraagt een hogere opwarmtoeslag. Leeg rekent met zwaar.'],
   Opwarmtoeslag: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Toeslag × vloeroppervlak, per ruimte.'],
   'Onverwarmde ruimte': ['De temperatuur van een ruimte zonder verwarming, zoals een garage.', 'EN 12831-1.', 'Verlies = oppervlak × U × (binnen − deze temperatuur).'],
   'Koudebruggentoeslag ΔU': ['Extra verlies op plekken waar de isolatie onderbroken is.', per('ISSO 51.', 'EN 12831-1 met DIN 4108 Beiblatt 2.'), 'Wordt opgeteld bij de U-waarde van elk vlak naar buiten.'],
@@ -61,9 +61,9 @@ export const FIELDS = Object.freeze({
   Legafstand: ['De afstand tussen twee buizen in de vloer, hart op hart.', FLOOR, `${LAID} Dichter bij elkaar geeft meer warmte.`],
 
   // Ventilation
-  Ventilatiesysteem: ['Hoe verse lucht het huis in komt en vuile lucht eruit gaat.', per('Systeem A tot en met E, ISSO 51.', 'DIN 1946-6.'), 'Bepaalt van welke temperatuur de lucht opgewarmd moet worden.'],
-  Woningtype: ['Het soort huis.', 'ISSO 51: basiswaarde voor de luchtdichtheid.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
-  Ligging: ['Hoeveel gevels aan de buitenlucht grenzen.', 'ISSO 51: factor voor de ligging.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
+  Ventilatiesysteem: ['Hoe verse lucht het huis in komt en vuile lucht eruit gaat. Het debiet is per ruimte aan te passen, bij Lucht.', per('Systeem A tot en met E, ISSO 51.', 'DIN 1946-6.'), 'Bepaalt van welke temperatuur de lucht opgewarmd moet worden.'],
+  Woningtype: ['Het soort huis. Nodig om de luchtdichtheid te schatten.', 'ISSO 51: basiswaarde voor de luchtdichtheid.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
+  Ligging: ['Hoeveel gevels aan de buitenlucht grenzen. Nodig om de luchtdichtheid te schatten.', 'ISSO 51: factor voor de ligging.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
   'Gemeten luchtdichtheid': ['Hoeveel lucht er bij een blaasproef door de kieren gaat.', per('NEN 2686 of EN ISO 9972 voor de meting.', 'EN ISO 9972 voor de meting.'), 'Vervangt de afgeleide waarde in de berekening van de kierlucht.'],
   Luchtdichtheidsklasse: ['Hoe dicht het huis is, in een klasse.', 'EN 12831-1:2017 met de Duitse bijlage.', 'De klasse geeft een lek per m² buitenschil; × schil × windfactor = kierlucht.'],
   'Afscherming tegen wind': ['Hoe vrij het huis in de wind staat.', 'EN 12831-1:2017, tabel B.8.', 'Bepaalt de windfactor waarmee de kierlucht vermenigvuldigd wordt.'],
@@ -82,7 +82,7 @@ export const FIELDS = Object.freeze({
   // Rooms
   Verdieping: ['De bouwlaag waar dit bij hoort.', DRAWN, 'Hieruit volgt wat eronder en erboven ligt.'],
   'Naam van de verdieping': ['Hoe de verdieping heet.', NAME, 'Doet niet mee aan de berekening.'],
-  Verdiepingshoogte: ['Hoogte van vloer tot plafond.', DRAWN, 'Hoogte × breedte = muuroppervlak; hoogte × vloer = inhoud.'],
+  Verdiepingshoogte: ['Hoogte van vloer tot vloer. Nodig voor de inhoud van elke ruimte en het oppervlak van de muren. Per ruimte aan te passen.', DRAWN, 'Hoogte × breedte = muuroppervlak; hoogte × vloer = inhoud.'],
   'De vloer ligt op': ['Wat er onder de onderste vloer zit.', LOAD, 'Bepaalt met welk temperatuurverschil de vloer rekent.'],
   'Grond in de U van': ['Of de U-waarde de grond onder de vloer al meetelt.', 'EN ISO 13370.', 'Nee: Veonin rekent de weerstand van de grond erbij uit.'],
   Verwarmd: ['Of deze ruimte verwarmd wordt.', LOAD, 'Een onverwarmde ruimte krijgt haar temperatuur uit de warmte die erin en eruit gaat.'],
@@ -98,7 +98,7 @@ export const FIELDS = Object.freeze({
   'Afstand vanaf': ['Waar dit op de tekening ligt.', DRAWN, 'Bepaalt welke ruimten aan elkaar grenzen.'],
   'Af van de': ['Hoeveel van deze hoek schuin is afgesneden.', DRAWN, 'Oppervlak = rechthoek − halve breedte × diepte van de hoek.'],
   'Schuine hoek toevoegen': ['Voor een ruimte met een schuine muur of erker.', DRAWN, 'De hoek gaat van het oppervlak af en de schuine muur krijgt haar echte lengte.'],
-  Ontwerptemperatuur: ['Hoe warm deze ruimte op de koudste dag moet zijn.', per('ISSO 51:2023, per soort ruimte.', 'DIN/TS 12831-1, per soort ruimte.'), 'Verlies = grootte × (deze temperatuur − temperatuur aan de andere kant).'],
+  Ontwerptemperatuur: ['Hoe warm deze ruimte op de koudste dag moet zijn. Nodig voor het warmteverlies en de grootte van radiator of vloer.', per('ISSO 51:2023, per soort ruimte.', 'DIN/TS 12831-1, per soort ruimte.'), 'Verlies = grootte × (deze temperatuur − temperatuur aan de andere kant).'],
   Dakvorm: ['De vorm van het dak.', DRAWN, ROOF],
   'Constructie van het dak': ['Waaruit het dak is opgebouwd.', LAMBDA, SUM_R],
   Nokrichting: ['Welke kant de nok op loopt.', DRAWN, ROOF],
@@ -117,9 +117,14 @@ export const FIELDS = Object.freeze({
   'Lengte langs de nok': ['Lengte van het dakvlak evenwijdig aan de nok.', DRAWN, ROOF],
 
   // Constructions
-  Buitenmuur: ['Waaruit de buitenmuren van deze verdieping bestaan.', LAMBDA, SUM_R],
-  Binnenmuur: ['Waaruit de binnenmuren van deze verdieping bestaan.', LAMBDA, 'Telt alleen als het aan de andere kant kouder of warmer is.'],
-  'Vloer van deze verdieping': ['Waaruit de vloer van deze verdieping bestaat.', LAMBDA, SUM_R],
+  'Laag toevoegen': ['Een laag die al is ingevuld, om een constructie zelf mee op te bouwen.', LAMBDA, 'Alles wat je kiest kun je daarna veranderen.'],
+  'Dak of plafond': ['Wat er boven deze verdieping zit: een dak, of een plafond met iets erboven. Per ruimte aan te passen, bij Schil.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
+  'Boven het plafond': ['Wat er aan de andere kant van het plafond zit.', null, 'Bepaalt met welk temperatuurverschil het plafond rekent. Naar een verwarmde ruimte gaat geen warmte verloren.'],
+  'Constructie van het plafond': ['Waaruit het plafond is opgebouwd. Per ruimte aan te passen, bij Schil.', LAMBDA, SUM_R],
+  'Boven deze ruimte': ['Of deze ruimte een dak of een plafond heeft, als dat anders is dan bij de verdieping.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
+  Buitenmuur: ['Waaruit de buitenmuren van deze verdieping bestaan. Per ruimte en per muur aan te passen, bij Schil.', LAMBDA, SUM_R],
+  Binnenmuur: ['Waaruit de binnenmuren van deze verdieping bestaan. Per ruimte en per muur aan te passen, bij Schil.', LAMBDA, 'Telt alleen als het aan de andere kant kouder of warmer is.'],
+  'Vloer van deze verdieping': ['Waaruit de vloer van deze verdieping bestaat. Per ruimte aan te passen, bij Schil.', LAMBDA, SUM_R],
   Laag: ['Naam van deze laag.', NAME, 'Doet niet mee aan de berekening.'],
   Dikte: ['Hoe dik deze laag is.', LAMBDA, SUM_R],
   λ: ['Hoe goed het materiaal warmte doorlaat. Lager isoleert beter.', LAMBDA, SUM_R],
@@ -140,8 +145,8 @@ export const FIELDS = Object.freeze({
   'Verdeelt in': ['Hoe de lijn de ruimte splitst.', DRAWN, 'Beide delen krijgen hun eigen maten.'],
 
   // Generator
-  'Aanvoer ontwerp': ['Temperatuur van het water dat op de koudste dag naar de groepen gaat.', 'EN 12828 voor het ontwerp.', FLOW],
-  'Retour ontwerp': ['Temperatuur van het water dat terugkomt.', 'EN 12828 voor het ontwerp.', FLOW],
+  'Aanvoer ontwerp': ['Temperatuur van het water dat op de koudste dag naar de groepen gaat. Bepaalt hoeveel warmte radiatoren en vloer geven. Per groep aan te passen, met Eigen aanvoer.', 'EN 12828 voor het ontwerp.', FLOW],
+  'Retour ontwerp': ['Temperatuur van het water dat terugkomt. Bepaalt met de aanvoer hoeveel water er moet stromen. Per groep aan te passen, met Eigen retour.', 'EN 12828 voor het ontwerp.', FLOW],
   'Maximale aanvoer': ['Het warmste water dat de opwekker mag of kan maken.', NONE, 'De stooklijn wordt hierop afgekapt.'],
   Vermogen: ['Hoeveel warmte de opwekker levert op de koudste dag.', 'EN 14511 en EN 14825 voor warmtepompen, EN 15502 voor ketels.', 'Vergeleken met het warmteverlies van het huis plus warm water.'],
   'Aantal personen': ['Hoeveel mensen in huis warm water gebruiken.', per('NTA 8800, 856 kWh per persoon per jaar.', 'DIN EN 15450, 1,45 kWh per persoon per dag.'), 'Dagverbruik = personen × verbruik per persoon + 2 kWh stilstand van het vat. Die 2 kWh is een schatting.'],
@@ -264,6 +269,7 @@ export const FIELDS = Object.freeze({
 
 /** Calculated figures and column heads. */
 export const VALUES = Object.freeze({
+  'λ': ['Hoe goed het materiaal warmte geleidt, in W/mK. Lager is beter.', LAMBDA, 'R = dikte in m / \u03bb.'],
   // Status strip
   Ruimten: ['Hoeveel ruimten alles hebben wat nodig is.', null, 'Een ruimte telt mee zodra haar warmteverlies te berekenen is.'],
   Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],

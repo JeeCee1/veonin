@@ -1,4 +1,4 @@
-/* Veonin — js/blocking-fields.js — v0.183.0
+/* Veonin — js/blocking-fields.js — v0.189.0
  * Which box a remark is waiting for.
  *
  * A remark is read in the report and answered somewhere else. Every place is a
@@ -63,15 +63,32 @@ export function openTargets(project) {
   return out;
 }
 
+const nameOfNode = (project, id) => { const d = (project.distributors ?? []).find((x) => x.id === id); return d ? distributorName(project, d) : null; };
+/** What lacks of a pipe, each as itself: what the project answers once, and what only this pipe can. */
+function pipeRemarks(gaps, group) {
+  const fields = gaps.map((x) => `${x.scope === 'project' ? 'project/' : ''}${x.field}`);
+  const as = (field, code, params = {}) => ({ code, params, target: gaps.filter((x) => x.field === field) });
+  return [
+    fields.includes('project/pipeSystem') ? as('pipeSystem', 'need.pipeSystem') : fields.includes('pipeSystem') ? as('pipeSystem', 'need.pipeSize', { group }) : null,
+    fields.includes('project/manifoldSize') ? as('manifoldSize', 'need.manifoldSize') : fields.some((f) => f.endsWith('pipeSize')) ? as('pipeSize', 'need.pipeSize', { group }) : null,
+    fields.includes('pipeLength') ? as('pipeLength', 'need.pipeLength', { group }) : null,
+    fields.includes('loopLength') ? as('loopLength', 'need.loopLength', { group }) : null,
+  ].filter(Boolean);
+}
+
 /** Everything still open as remarks, one list for the summary and the sections. */
 export function openRemarks(project) {
   const out = [...missingInputs(project)];
+  const told = new Set();
+  const say = (f) => { const key = `${f.code}|${f.params.group ?? ''}`; if (!told.has(key)) { told.add(key); out.push(f); } };
   if (project.design?.reheatFactor == null && (project.rooms ?? []).length) out.push({ code: 'need.reheatFactor', params: {} });
   if (waterGaps(project).length) out.push({ code: 'need.waterTemps', params: {} });
   for (const g of project.groups ?? []) {
     const params = { group: g.name ?? g.id };
     if (valveOpen(project, g)) out.push({ code: 'bal.valveUnset', params });
-    if (groupGaps(project, g).length || gapsAbove(project, g).length) out.push({ code: 'need.pipe', params });
+    for (const f of pipeRemarks(groupGaps(project, g), g.name ?? g.id)) say(f);
+    // The pipe to a manifold holds up all behind it, and is one pipe.
+    for (const gap of gapsAbove(project, g)) for (const f of pipeRemarks([gap], nameOfNode(project, gap.id))) say(f);
   }
   return out;
 }

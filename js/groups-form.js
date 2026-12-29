@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.173.0
+/* Veonin — js/groups-form.js — v0.175.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -52,7 +52,7 @@ import { supplyStudy } from './design-study.js';
 
 const FLOOR_ZONES = [
   { value: 'occupied', label: 'Verblijfszone' },
-  { value: 'perimeter', label: 'Randzone' },
+  { value: 'peripheral', label: 'Randzone' },
   { value: 'bathroom', label: 'Badkamer' },
 ];
 import { t } from './text-nl.js';

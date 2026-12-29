@@ -1,4 +1,4 @@
-/* Veonin — js/assumed-design.js — v0.171.0
+/* Veonin — js/assumed-design.js — v0.175.0
  * Fills the project fields that follow from something else, and keeps them
  * following until someone types a figure of his own.
  *
@@ -38,8 +38,15 @@ export const GROUND_SWING = 1.45;
 /** 1,00 deeper than a metre, 1,15 nearer; unknown takes the safe one. */
 export const GROUNDWATER_SAFE = 1.15;
 
-/** Without a postcode: a round figure for the country, °C. */
-const ANNUAL_MEAN = Object.freeze({ [COUNTRY.NL]: 10, [COUNTRY.DE]: 9 });
+/**
+ * What the ground follows, °C. In the Netherlands one figure for the country, as
+ * ISSO 51:2023 has it; it was 9 in 2017. Read in a presentation of a maker of
+ * calculation software, not in the publication. Until v0.175.0 the app took the
+ * mean of the nearest station instead, which is the German way.
+ */
+export const NL_GROUND_MEAN = 10.5;
+/** Germany without a postcode: a round figure. */
+const DE_ANNUAL_MEAN = 9;
 
 /** NL: a fan in the wet rooms became usual in the course of the seventies. */
 function assumedVentilation(project) {
@@ -102,7 +109,7 @@ export function derivedDesign(project, data = undefined) {
     dwellingPosition: nl ? (neighbours ? DWELLING_POSITION.END : DWELLING_POSITION.DETACHED) : null,
     topology: TOPOLOGY.TWO_PIPE,
     outdoorDesignTemp: outdoor,
-    annualMeanTemp: near?.annualMean ?? (code ? null : ANNUAL_MEAN[project.country]),
+    annualMeanTemp: nl ? NL_GROUND_MEAN : near?.annualMean ?? (code ? null : DE_ANNUAL_MEAN),
     groundFactor: GROUND_SWING,
     groundwaterFactor: GROUNDWATER_SAFE,
     reheatFactor: reheatFor({ cooledK: d.setbackK ?? null, hours: d.reheatHours ?? null, light: d.buildingMass === 'light' }),

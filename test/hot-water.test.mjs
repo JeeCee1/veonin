@@ -35,7 +35,9 @@ const data = { codes: { NL: { 1234: [52, 5] }, DE: { 12345: [52, 5] } }, temps: 
 const make = (country, location, out) => { const p = createProject({ name: 'x', country }); p.location = location; p.design.outdoorDesignTemp = out; return p; };
 const p = make('NL', '1234', -7.2); fillAssumed(p, data);
 check('a station figure that was taken over gives way to −10', p.design.outdoorDesignTemp === -10 && p.design.assumed.outdoorDesignTemp);
-check('the annual mean is the measured one of late years', p.design.annualMeanTemp === 10.9, p.design.annualMeanTemp);
+check('and the ground one figure for the country, whatever the postcode', p.design.annualMeanTemp === 10.5, p.design.annualMeanTemp);
+const german = make('DE', '12345', null); fillAssumed(german, data);
+check('a German one follows its station', german.design.annualMeanTemp === 10, german.design.annualMeanTemp);
 delete p.design.assumed.outdoorDesignTemp; p.design.outdoorDesignTemp = -7.2; fillAssumed(p, data);
 check('typed after that, it stays', p.design.outdoorDesignTemp === -7.2);
 const q = make('NL', '1234', -8); fillAssumed(q, data);

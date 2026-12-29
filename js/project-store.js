@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.174.0
+/* Veonin — js/project-store.js — v0.175.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -393,6 +393,8 @@ export function fillDefaults(project) {
   }
   for (const room of project.rooms ?? []) fill(room, createRoom({ id: room.id }), 'room');
   for (const space of project.unheatedSpaces ?? []) fill(space, createRoom({ id: space.id }), 'unheated');
+  // Chosen as edge zone until v0.175.0 it had a name the calculation did not know.
+  for (const g of project.groups ?? []) if (g.floorHeating?.zone === 'perimeter') g.floorHeating.zone = 'peripheral';
   for (const group of project.groups ?? []) fill(group, createGroup({ id: group.id }), 'group');
   // Until v0.154.0 a manifold carried the name of the printout or a number. Now
   // it follows its storey unless someone types a name. Once: the key marks it.

@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.174.0
+/* Veonin — js/project-form.js — v0.175.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -595,7 +595,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         // table's figure and the offer below says so.
         hint: project.country === COUNTRY.DE
           ? 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.'
-          : 'Postcode. Daaruit volgt alleen het jaargemiddelde, voor vloeren op de grond. De koudste dag is in Nederland overal gelijk.',
+          : 'Postcode. Het warmteverlies gebruikt hem in Nederland niet: de norm heeft vaste temperaturen voor het hele land. Wel nodig om op het tabblad Ontwerp je verbruik te vergelijken.',
         onChange: redraw,
       }),
       ...climateWindowField(project, redraw),
@@ -607,7 +607,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           why: 'Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
           source: project.country === COUNTRY.DE
             ? 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur, dus de twee komen uit \u00e9\u00e9n monster.'
-            : 'Een meting van het dichtstbijzijnde station over de laatste achttien jaar, geen normwaarde.',
+            : 'ISSO 51:2023: 10,5 \u00b0C voor het hele land (in 2017 nog 9 \u00b0C). Gelezen in een presentatie van Vabi, niet in de norm zelf.',
           consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
         },
         onChange: () => redraw({ keepFocus: true }),

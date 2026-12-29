@@ -244,6 +244,10 @@ console.log('\nfloor heating covers the room first, radiators take the rest');
     near(hardShares.get('fh') + hardShares.get('rad'), 1, 1e-9));
   check('...and the floor is capped below the whole load', hardShares.get('fh') < 1);
 
+  // Two circuits under one floor are not two floors.
+  const twice = roomShares({ ...base, groups: [base.groups[0], { ...base.groups[0], id: 'fh2' }, base.groups[1]] }, new Map([['r1', 5000]])).shares.get('r1');
+  check('two circuits in one room carry no more than one', near(twice.get('fh') + twice.get('fh2'), hardShares.get('fh'), 1e-9), `${twice.get('fh') + twice.get('fh2')}`);
+
   // No radiator and a floor that cannot cope: that is the case worth saying
   // out loud, because a higher supply temperature will not fix it.
   const alone = roomShares(

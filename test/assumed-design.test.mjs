@@ -26,7 +26,7 @@ check('the Dutch base temperature', d.outdoorDesignTemp === -10);
 check('halfway for an unheated space', d.unheatedTemp === 5);
 check('ground, bridges, reheat', d.groundFactor === 1.45 && d.groundwaterFactor === 1.15 && d.thermalBridgeSurcharge === 0.1 && d.reheatFactor === 0);
 check('nothing of it is asked any more', !missingInputs(p).some((f) => ['need.outdoorDesignTemp', 'need.thermalBridge'].includes(f.code)));
-check('without a postcode a round annual mean', d.annualMeanTemp === 10);
+check('the ground by the Dutch norm', d.annualMeanTemp === 10.5);
 check('ventilation and house: extract, detached, pitched roof', d.ventilationConcept === 'exhaust' && d.dwellingPosition === 'detached' && d.dwellingType === 'pitched');
 const old60 = createProject({ name: 'o', country: 'NL' }); old60.construction = { year: 1960 };
 old60.rooms = [{ ...createRoom({ id: 'r', name: 'K', storeyId: 's', area: 30 }), type: 'living', indoorTemp: 20, height: 2.6, envelope: [{ name: 'm', area: 25, u: 0.4, adjacency: 'outdoor', kind: 'wall' }, { name: 'n', area: 20, u: 1, adjacency: 'neighbour-dwelling', kind: 'wall' }, { name: 'g', area: 30, u: 0.3, adjacency: 'ground', kind: 'floor' }] }];

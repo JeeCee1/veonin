@@ -1,4 +1,4 @@
-// Veonin — test/text-coverage.test.mjs — v0.142.0
+// Veonin — test/text-coverage.test.mjs — v0.150.0
 // Every code the calculation modules can emit must have Dutch text.
 // This is the guard against the bug that prompted the split: a panel headed
 // in Dutch whose contents came out in English.
@@ -49,7 +49,7 @@ const CARRIES_DUTCH_BY_DESIGN = new Set([
   'demo-project.js', 'examples.js', 'app.js',
   // Views and forms: rendering Dutch IS what they do.
   'results-view.js', 'status-strip.js', 'design-view.js', 'valve-view.js',
-  'tooltip.js', 'tabs.js', 'usage-view.js', 'loops-view.js', 'layers-form.js', 'form.js', 'project-form.js', 'rooms-form.js',
+  'tooltip.js', 'tabs.js', 'usage-view.js', 'loops-view.js', 'layers-form.js', 'balance-view.js', 'form.js', 'project-form.js', 'rooms-form.js',
   'groups-form.js', 'project-bar.js', 'data-view.js',
 ]);
 const calcSrc = MODULES.filter((m) => !CARRIES_DUTCH_BY_DESIGN.has(m)).map(read).join('\n');

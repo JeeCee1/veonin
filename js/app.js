@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.144.0
+/* Veonin — js/app.js — v0.150.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -30,6 +30,7 @@ import { mountGroupsForm } from './groups-form.js';
 import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountLoopsView } from './loops-view.js';
+import { mountBalanceView } from './balance-view.js';
 import { syncLoops } from './floor-loops.js';
 import { mountUsageView } from './usage-view.js';
 import { mountResultsView } from './results-view.js';
@@ -225,13 +226,15 @@ function tabs() {
       render: (panel) => mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }),
     },
     { id: 'schema', label: 'Schema', render: (panel) => {
-      const [scheme, loops] = [document.createElement('div'), document.createElement('div')];
-      panel.replaceChildren(scheme, loops);
-      const drawScheme = () => mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); } });
+      const [scheme, loops, balance] = [1, 2, 3].map(() => document.createElement('div'));
+      panel.replaceChildren(scheme, loops, balance);
+      let setting = null;
+      const drawScheme = () => mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); } });
       let circuits = null;
       drawScheme();
-      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); } });
-      learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); changed(); } });
+      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); } });
+      setting = mountBalanceView(project, balance, { onChange: changed });
+      learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); changed(); } });
     } },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];

@@ -1,4 +1,4 @@
-/* Veonin — js/passing-heat.js — v0.148.0
+/* Veonin — js/passing-heat.js — v0.150.0
  * What the pipes in a floor give each room, also those on their way elsewhere.
  *
  * A PIPE WARMS WHAT IT PASSES. A hall with the feeders of ten circuits in it is
@@ -59,7 +59,8 @@ function samples(circuits) {
  * Per room: { coil, passing, metres, densest, hot, limit, missing } in W, W, m,
  * W/m² and m²; `hot` is the floor over the feeders that gives more than its
  * surface may. `rooms` and `circuits` as storeyLoops and drawnRooms give them.
- * `missing` says why there is no figure: 'temperature' or 'covering'.
+ * `byCircuit` is what the feeder of each circuit
+ * gives here, by its key. `missing` says why there is no figure: 'temperature' or 'covering'.
  */
 export function floorHeat(project, storey, rooms, circuits) {
   const out = new Map();
@@ -87,7 +88,7 @@ export function floorHeat(project, storey, rooms, circuits) {
       const own = circuits.find((c) => c.rooms.some((r) => r.id === room.id));
       const coveringR = own?.group ? effectiveCoveringR(project, own.group) : storey.coveringR ?? null;
       const limit = maximumOutput({ zone: own?.group?.floorHeating?.zone ?? 'occupied', indoorTemp: room.room.indoorTemp }).wattsPerM2 ?? null;
-      out.set(room.id, { coil: 0, passing: 0, metres: 0, densest: 0, hot: 0, limit, coveringR, missing: null });
+      out.set(room.id, { coil: 0, passing: 0, metres: 0, densest: 0, hot: 0, byCircuit: new Map(), limit, coveringR, missing: null });
     }
     const it = out.get(room.id);
     if (s.passing) it.metres += s.metres;
@@ -124,7 +125,7 @@ export function floorHeat(project, storey, rooms, circuits) {
     const metres = s.metres / lying[s.level ? 1 : 0][cell(s.x, s.y)];
     watts *= metres;
     it[s.passing ? 'passing' : 'coil'] += watts;
-    if (s.passing) { it.densest = Math.max(it.densest, densest); it.hot += hot * metres; }
+    if (s.passing) { it.densest = Math.max(it.densest, densest); it.hot += hot * metres; it.byCircuit.set(s.circuit.key, (it.byCircuit.get(s.circuit.key) ?? 0) + watts); }
   }
   return out;
 }

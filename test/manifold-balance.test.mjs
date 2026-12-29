@@ -90,7 +90,7 @@ console.log('\nthe open manifold resists too');
   p.distributors[0].manifoldKv = { meter: null, valve: null };
   check('the pump sees it too', near(whole - loss(), 2073.6, 0.5), whole - loss());
   p.distributors[0].manifoldKv = { meter: 1, valve: null };
-  g.valve = { valveId: 'x' };
+  g.valve = { definition: { id: 'x' } };
   check('but not twice, next to a chosen valve', near(whole - loss(), 2073.6, 0.5));
   g.valve = null;
   p.groups[0].deviceLoss = 900;

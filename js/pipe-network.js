@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.189.0
+/* Veonin — js/pipe-network.js — v0.191.2
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -20,7 +20,7 @@
 
 import { wholePipe } from './pipe-system.js';
 import { partsLoss, zetaOf } from './pipe-parts.js';
-import { SEVERITY } from './valves.js';
+import { hasValve, SEVERITY } from './valves.js';
 import { distributorName, distributorTree, mixingReturn, portsOf, siblingsOf } from './distributors.js';
 import { FITTING_METHOD, internalDiameter, PIPE_SYSTEMS, runLoss, SERVICE } from './pipes.js';
 import { supplyFor } from './project.js';
@@ -268,7 +268,7 @@ export function solveNetwork(project, flows, returns = new Map()) {
       return { dp: null, source: 'pipes', findings: [{ code: 'net.branchIncomplete', severity: SEVERITY.NOT_PERMITTED, params: { group: nameOf(group), name: above.missing.name } }] };
     }
     // A typed figure goes first; a valve chosen for the group is counted there.
-    const open = group.floorHeating != null && group.valve == null ? manifoldLoss(project, group.distributorId ?? null, own.flow) : null;
+    const open = group.floorHeating != null && !hasValve(group) ? manifoldLoss(project, group.distributorId ?? null, own.flow) : null;
     return { dp: own.dp + above.dp + (group.deviceLoss ?? open ?? 0), pipes: own.dp + above.dp, source: 'pipes', findings: [] };
   };
 

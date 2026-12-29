@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.187.0
+/* Veonin — js/sections.js — v0.191.2
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -58,7 +58,7 @@ function onward(next) {
 
 /** One screen, with the way back on top. `to` names where back leads, `next` is { title, onNext }. */
 export function screen(kids, { to = 'Terug', onBack, next = null }) {
-  const back = el('button', { type: 'button', class: 'vn-back', 'aria-label': `Terug${to === 'Terug' ? '' : ` naar ${to}`}` }, [el('span', { class: 'vn-back-sign', 'aria-hidden': 'true' }), to]);
+  const back = el('button', { type: 'button', class: 'vn-back', 'aria-label': `Terug${to === 'Terug' ? '' : ` naar ${to}`}` }, [el('span', { class: 'vn-back-sign', 'aria-hidden': 'true' }), el('span', { class: 'vn-back-name', text: to })]);
   back.addEventListener?.('click', onBack);
   const node = el('div', { class: 'vn-screen' }, [el('div', { class: 'vn-ways' }, [back, next ? onward(next) : null]), ...[].concat(kids)]);
   BACK.set(node, onBack);

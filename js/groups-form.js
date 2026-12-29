@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.189.0
+/* Veonin — js/groups-form.js — v0.191.2
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -30,7 +30,7 @@ import { foilGain, INSIDE, wallBehind, wallsFor } from './radiator-foil.js';
 import { kindOf } from './derived-geometry.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
-import { KVS, settingOrder, SEVERITY } from './valves.js';
+import { hasValve, KVS, settingOrder, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable, nominalFromDimensions } from './radiator-table.js';
 
@@ -606,7 +606,7 @@ function floorHeatingPanel(project, group, redraw) {
 
 function valvePanel(project, group, library, redraw) {
   // The flow meter does it; a valve chosen before stays in view.
-  if (group.floorHeating != null && group.valve == null) return null;
+  if (group.floorHeating != null && !hasValve(group)) return null;
   const method = effectiveMethod(project, group);
   const free = method != null && method !== BALANCING_METHOD.PRESET;
   const options = library.map((v) => ({ value: v.id, label: `${v.brand} ${v.model} ${v.size}` }));
@@ -625,8 +625,9 @@ function valvePanel(project, group, library, redraw) {
       hint: 'Uit je eigen lijst. Een ventiel toevoegen doe je op Importeren, met het datablad. Wat „Example” heet is een verzonnen voorbeeld.',
       onChange: () => redraw(),
     }),
+    !hasValve(group) && (group.valve?.productName ?? group.valve?.valveLabel) ? el('p', { class: 'vf-hint vf-warn', text: `In de import of op een ander apparaat: ${group.valve.productName ?? group.valve.valveLabel}${group.valve.setting == null ? '' : `, stand ${showNumber(group.valve.setting)}`}. De gegevens daarvan staan niet op dit apparaat. Lees het datablad in bij Importeren en kies het ventiel hierboven.` }) : null,
     free ? about('Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.') : null,
-    group.valve
+    hasValve(group)
       ? numberField(proxy, 'xp', {
         label: 'Regeldifferentie xp', unit: 'K',
         hint: 'Leeg betekent de volledig geopende kv-rij. De kv-curve bij xp 1 K en bij 2 K verschillen flink.',
@@ -761,7 +762,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         roomPicker(project, group, redraw),
       ]) },
       ...emitterPanel(project, group, redraw).map((node) => ({ node, value: group.floorHeating != null && node.querySelector?.('legend')?.textContent !== 'Afgifte' ? null : kindOfGroup({ emitter: group.emitter }) })),
-      { node: valvePanel(project, group, library, redraw), value: group.valve ? `${group.valve.definition.brand} ${group.valve.definition.model}` : 'geen' },
+      { node: valvePanel(project, group, library, redraw), value: hasValve(group) ? `${group.valve.definition.brand} ${group.valve.definition.model}` : group.valve ? 'nog te kiezen' : 'geen' },
     ], { to: group.name ?? group.id, after: on ? { title: on.name ?? on.id, onNext: () => { go(on.id); view.part.open = 'Groep'; draw(); } } : null });
 
     root.replaceChildren(screen([

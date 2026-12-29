@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.170.0
+/* Veonin — js/heatpump-view.js — v0.171.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -11,6 +11,7 @@ import { against, pumpAt, pumpTablesIn, readChart, withoutPoint, withPoint } fro
 import { readDiagrams } from './diagram-file.js';
 import { pumpText } from './diagram-read.js';
 import { extractText } from './pdf-import.js';
+import { hotWater } from './hot-water.js';
 import { t } from './text-nl.js';
 import { dropFromLibrary, heatPumps, keepHeatPump } from './valve-library.js';
 
@@ -119,7 +120,7 @@ function outcome(project, { chart, now, report, loadW }) {
     const p = points.reduce((a, b) => (Math.abs(b.outdoorTemp - out) < Math.abs(a.outdoorTemp - out) ? b : a));
     return Math.min(supplyDesign, Math.round(p.supply));
   };
-  const { rows, balance } = against({ chart, loadW, outdoorDesignTemp, supplyAt, extraW: project.generator?.dhwAllowanceW ?? 0 });
+  const { rows, balance } = against({ chart, loadW, outdoorDesignTemp, supplyAt, extraW: hotWater(project)?.extraW ?? 0 });
   const kW = (w) => (w == null ? '\u2014' : showNumber(Number((w / 1000).toFixed(1))));
   const cold = pumpAt(chart, outdoorDesignTemp, supplyDesign);
   const n = showNumber;

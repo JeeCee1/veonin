@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.170.0
+// Veonin — js/text-nl.js — v0.171.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -214,9 +214,10 @@ const T = {
     `met ${p.zones} zones moet de opwekker de heetste bedienen: ${p.highest} \u00b0C. Niet het gemiddelde van ${String(p.mean).replace('.', ',')} \u00b0C \u2014 daarmee wordt geen enkele zone bediend.`,
 
   // the heat generator
+  'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
-    `de opwekker levert ${p.ratedW} W en er is ${p.requiredW} W nodig (${p.buildingLoadW} W verwarming${p.dhwAllowanceW ? ` plus ${p.dhwAllowanceW} W tapwater` : ''})`,
+    `de opwekker levert ${p.ratedW} W en er is ${p.requiredW} W nodig (${p.buildingLoadW} W verwarming${p.dhwAllowanceW ? ` plus gemiddeld ${p.dhwAllowanceW} W voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${p.ratedW} W ${String(p.times).replace('.', ',')} keer zo groot als de ${p.requiredW} W die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
@@ -1142,8 +1143,8 @@ const T = {
   'climate.postcodeWrongShape': (p) =>
     `\u201e${p.postcode}\u201d past niet bij een ${p.country === 'NL' ? 'Nederlandse' : 'Duitse'} postcode: ${p.country === 'NL' ? 'die heeft vier cijfers, eventueel met twee letters erachter' : 'die heeft vijf cijfers'}.${p.otherCountry ? ` Dit is de vorm van een ${p.otherCountry === 'DE' ? 'Duitse' : 'Nederlandse'} postcode \u2014 staat het land hierboven goed? Zonder die controle zou ${p.country === 'NL' ? 'alleen het eerste deel worden opgezocht, en dat is in Nederland óók een bestaande postcode: je kreeg dan een temperatuur van de verkeerde plek zonder dat iets dat meldde' : 'er niets gevonden worden'}.` : ''}`,
   'climate.postcodeUnknown': (p) => `postcode ${p.postcode} is in ${p.country} niet te plaatsen. Sommige postcodes staan in de brongegevens met vermeldingen die over het hele land verspreid liggen; die worden overgeslagen in plaats van tot een gemiddelde gemaakt dat nergens op slaat`,
-  'climate.notTheNormTable': (p) =>
-    `dit is NIET de tabelwaarde van de norm. Het is dezelfde regel toegepast op openbare metingen van 2006 t/m 2025 \u2014 ${p.country === 'DE' ? 'DIN/TS 12831-1:2020' : 'ISSO 51'} gebruikt een eigen referentieperiode, eigen stations en eigen interpolatie. Voor een indiening die om de normwaarde vraagt, is alleen die goed`,
+  'climate.notTheNormTable': () =>
+    `dit is NIET de tabelwaarde van de norm. Het is dezelfde regel toegepast op openbare metingen van 2006 t/m 2025 \u2014 DIN/TS 12831-1:2020 gebruikt een eigen referentieperiode, eigen stations en eigen interpolatie. Voor een indiening die om de normwaarde vraagt, is alleen die goed`,
   'climate.noWindowForStation': (p) => `station ${p.station} heeft geen volledige reeks over het venster ${p.window}; kies een ander venster`,
   'climate.countingUnsettled': (p) =>
     `de norm zegt niet of overlappende tweedaagse vensters binnen \u00e9\u00e9n koudegolf apart tellen. De andere telwijze geeft ${nf(p.other)} \u00b0C. Een eerdere versie van deze app beweerde dat twee gepubliceerde normwaarden dit beslisten; dat klopte niet \u2014 de spreiding tussen stations op 20 \u00e0 35 km is groter dan het verschil tussen de telwijzen`,

@@ -1,4 +1,4 @@
-/* Veonin — js/design-temp.js — v0.126.0
+/* Veonin — js/design-temp.js — v0.171.0
  * A design outdoor temperature for a postcode, from open measurements.
  *
  * WHY THIS EXISTS
@@ -135,7 +135,8 @@ export function windowAge(window, now = new Date()) {
 
 /** The same, for the window a project uses. Empty while no postcode is used. */
 export function projectWindowAge(project, now = new Date(), data = cache) {
-  if (!project?.location || data?.temps == null) return [];
+  // Only the German rule counts over a period.
+  if (project?.country !== 'DE' || !project.location || data?.temps == null) return [];
   const key = project.design?.climateWindow ?? data.temps.defaultWindow;
   return windowAge(data.temps.windows.find((w) => w.key === key), now);
 }

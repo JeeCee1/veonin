@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.169.0
+/* Veonin — js/report.js — v0.171.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -41,6 +41,7 @@ import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
+import { hotWater } from './hot-water.js';
 import { zoneConfigurationCheck, zoneMarks, zonesOf, generatorSupplyForZones } from './zoning.js';
 
 /**
@@ -436,9 +437,10 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const steady = apart || project.design.separationKind === SEPARATION.BYPASS;
     const smallest = g.minimumLoadW ?? mildDayLoad({ designLoadW: load.generatorWatts, outdoorDesignTemp: project.design.outdoorDesignTemp });
     const buffered = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(project.design.separationKind);
+    const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
-      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts }) : null,
+      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, dhwAllowanceW: water?.extraW ?? 0 }) : null,
       minimumFlow: g.minFlowM3PerHour != null && flows?.some((x) => x.flow != null)
         ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
         : null,
@@ -454,6 +456,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       ...(optional.generator.minimumFlow?.findings ?? []),
       ...(optional.generator.cycling?.findings ?? []),
       ...(optional.generator.supply?.findings ?? []),
+      ...(water?.enough === false ? [{ code: 'gen.tankSmall', severity: SEVERITY.NOT_RECOMMENDED, params: { have: water.tankL, want: Math.round(water.leastL / 5) * 5, persons: water.persons, temp: water.tankTemp } }] : []),
     ];
   }
 

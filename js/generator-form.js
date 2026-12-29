@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.169.0
+/* Veonin — js/generator-form.js — v0.171.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -12,6 +12,7 @@ import { openFields } from './blocking-fields.js';
 import { groupFindings } from './finding-groups.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
+import { hotWater, TANK_TEMP, USE_KWH } from './hot-water.js';
 import { heatPumpPart } from './heatpump-view.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { zonesOf } from './zoning.js';
@@ -25,7 +26,7 @@ const KINDS = [
   { value: GENERATOR.DISTRICT, label: 'Stadsverwarming' },
   { value: GENERATOR.ELECTRIC, label: 'Elektrisch' },
 ];
-const BLANK = { kind: null, ratedW: null, minimumW: null, minimumLoadW: null, minFlowM3PerHour: null, dhwAllowanceW: null, bufferL: null, chart: null };
+const BLANK = { kind: null, ratedW: null, minimumW: null, minimumLoadW: null, minFlowM3PerHour: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null };
 
 /** One field of the generator, which exists as long as something is filled in. */
 const part = (project, key, factor = 1) => ({
@@ -73,7 +74,6 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
           label: 'Vermogen', unit: 'kW', placeholder: fromTable == null ? null : showNumber(Number((fromTable / 1000).toFixed(2))),
           hint: `${fromTable != null ? `Grijs volgt uit de tabel hieronder, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de aanvoer hierboven, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, gebruik die dan hieronder.' : 'Voor verwarming, van het gegevensblad.'}${asked == null ? '' : ` Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`}`,
         }),
-        number(part(project, 'dhwAllowanceW', 1000), 'v', { label: 'Extra voor warm tapwater', unit: 'kW', placeholder: '0', hint: 'Vermogen voor douche en kraan, bovenop de verwarming. Een warmtepomp maakt om de beurt warm water of verwarming; de tijd voor het water gaat van de verwarming af. Vuistregel: 0,25 kW per persoon. Leeg of 0: warm water komt van een ander toestel.' }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit.' }),
         number(part(project, 'minimumLoadW', 1000), 'v', {
           label: 'Kleinste warmtevraag', unit: 'kW', placeholder: mild == null ? null : showNumber(Math.round(mild) / 1000),
@@ -82,6 +82,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
       ]),
       pump ? heatPumpPart(project, { view, redraw, report: now, loadW: asked }) : '',
+      pump ? hotWaterPart(project, { number, asked }) : '',
       zonesPart(zonesOf(project).zones, onGo),
       fieldset('Tussen opwekker en groepen', [
         selectField({
@@ -114,6 +115,36 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
 
   draw();
   return { redraw };
+}
+
+/** Persons and tank, and what follows from them. */
+function hotWaterPart(project, { number, asked }) {
+  const n = (x, digits = 1) => showNumber(Number(x.toFixed(digits)));
+  const per = USE_KWH[project.country] ?? USE_KWH.NL;
+  const w = hotWater(project);
+  const row = (name, value, warn = false) => el('tr', {}, [el('td', { class: 'vf-wrap', text: name }), el('td', { class: warn ? 'vf-warn' : null, text: value })]);
+  const time = (h) => (h < 1 ? `${Math.round(h * 60)} min` : `${n(h)} uur`);
+  const rated = ratedGenerator(project)?.ratedW ?? null;
+  const total = w == null || asked == null ? null : asked + w.extraW;
+  return fieldset('Warm water', [
+    el('p', { class: 'vf-hint', text: 'Alleen als deze warmtepomp ook het water voor douche en kraan maakt. Hij vult een vat en doet dat om de beurt met de verwarming.' }),
+    number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0 }),
+    number(part(project, 'tankL'), 'v', { label: 'Inhoud van het vat', unit: 'liter', min: 0 }),
+    w ? number(part(project, 'tankTemp'), 'v', { label: 'Temperatuur van het vat', unit: '°C', placeholder: showNumber(TANK_TEMP) }) : null,
+    w ? number(part(project, 'useKWh'), 'v', { label: 'Verbruik per persoon', unit: 'kWh/dag', placeholder: showNumber(per) }) : null,
+    w == null ? null : el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, [
+      row('Warmte per dag, met stilstand van het vat', `${n(w.dailyKWh)} kWh`),
+      row('Tijd daarvoor op de koudste dag', w.hours == null ? 'vul een vermogen in' : `${time(w.hours)} per dag`),
+      w.fillHours == null ? null : row('Een koud vat helemaal opwarmen', time(w.fillHours)),
+      row('Vermogen dat dit gemiddeld kost', `${n(w.extraW / 1000, 2)} kW`),
+      total == null ? null : row('Samen met de verwarming nodig', `${n(total / 1000, 2)} kW`, rated != null && rated < total),
+      w.leastL == null ? null : row('Vat nodig, minstens', `${Math.round(w.leastL / 5) * 5} liter`, w.enough === false),
+    ].filter(Boolean))]),
+    w?.enough === false ? el('p', { class: 'vf-hint vf-warn', text: 'Het vat is te klein voor het verbruik van een dag. De warmtepomp moet het dan vaker per dag bijvullen.' }) : null,
+    w?.enough ? el('p', { class: 'vf-hint', text: 'Het vat is groot genoeg.' }) : null,
+    w?.short ? el('p', { class: 'vf-hint', text: `De tabel hierboven loopt maar tot ${showNumber(w.water)} °C water. Daarmee is gerekend; op ${showNumber(w.tankTemp)} °C in het vat levert hij iets minder.` }) : null,
+    w != null && w.water == null && w.powerW != null ? el('p', { class: 'vf-hint', text: 'Gerekend met het vermogen voor verwarming. Bij heet water levert een warmtepomp minder; met de tabel hierboven klopt de tijd beter.' }) : null,
+  ].filter(Boolean));
 }
 
 const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project: 'Aanvoer ontwerp hierboven' };

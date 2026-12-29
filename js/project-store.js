@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.163.0
+/* Veonin — js/project-store.js — v0.171.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -362,6 +362,8 @@ function singleIds(project) {
  * is left alone.
  */
 export function fillDefaults(project) {
+  // Until v0.171.0 hot water was a loose kW. It follows from persons now.
+  if (project?.generator) delete project.generator.dhwAllowanceW;
   if (project == null) return { project, added: [] };
   const added = [];
   singleIds(project);

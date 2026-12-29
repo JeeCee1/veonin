@@ -1,4 +1,4 @@
-/* Veonin — js/norm-basis.js — v0.170.0
+/* Veonin — js/norm-basis.js — v0.171.0
  * Which norm each step of the calculation rests on, per country.
  *
  * One norm per country is the goal. This list says how far that is, and it is
@@ -40,7 +40,8 @@ export const NORM_STEPS = Object.freeze({
     step('Minimale luchtwisseling', 'DIN/TS 12831-1:2020, via publicaties; over de badkamer spreken die elkaar tegen', STATE.SECOND),
     step('Luchtdebieten van een installatie', 'DIN 1946-6:2019', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'EN 1264-3', STATE.SECOND),
-    step('Opwarmtoeslag', 'Geschat met de tabel van ISSO 51:2017', STATE.OTHER),
+    step('Opwarmtoeslag', 'DIN EN 12831 Beiblatt 1, tabel 10b; de vorige Duitse uitgave', STATE.SECOND),
+    step('Buitentemperatuur', 'De telregel van DIN/TS 12831-1:2020 op openbare metingen; niet de tabel', STATE.OTHER),
   ]),
 });
 

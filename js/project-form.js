@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.170.0
+/* Veonin — js/project-form.js — v0.171.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -21,7 +21,7 @@ import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.j
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
-import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS } from './assumed-design.js';
+import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, windowOf } from './assumed-design.js';
 import { openFields, openRemarks } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
@@ -399,6 +399,8 @@ function importNotesPanel(project, redraw) {
 }
 
 function climateWindowField(project, redraw) {
+  // Counting over a period is the German rule.
+  if (project.country !== COUNTRY.DE) return [];
   const windows = climateWindows();
   if (!windows.length) return [];
   return [selectField({
@@ -418,7 +420,11 @@ function climateWindowField(project, redraw) {
 function postcodeSuggestion(project, redraw) {
   const code = String(project.location ?? '').trim();
   if (!code || !project.country) return [];
-  const r = designTempForPostcode(code, project.country, undefined, { window: project.design.climateWindow ?? null });
+  const r = designTempForPostcode(code, project.country, undefined, { window: windowOf(project) });
+  if (project.country === COUNTRY.NL) {
+    // One figure for the whole country; of a station only the annual mean counts.
+    return r.temp == null ? r.findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: t(f.code, f.params) })) : [];
+  }
   const lines = [];
   for (const f of r.findings) {
     lines.push(el('p', {
@@ -430,25 +436,7 @@ function postcodeSuggestion(project, redraw) {
   for (const f of windowAge(r.windowInfo)) {
     lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.INFORMATIONAL ? '' : ' vf-warn'}`, text: t(f.code, f.params) }));
   }
-  const d = project.design;
-  const nl = project.country === COUNTRY.NL;
-  lines.push(el('p', { class: 'vf-hint', text: `Gemeten bij het dichtstbijzijnde station: ${showNumber(r.temp)} °C; de andere telwijze geeft ${showNumber(r.alternative)} °C. `
-    + (nl ? `ISSO 51 rekent voor heel Nederland vanaf ${showNumber(NL_BASE_TEMP)} °C, dus dat staat hieronder als grijze waarde.` : 'Die staat hieronder als grijze waarde.') }));
-  // The Dutch norm goes by one figure; the measured one stays a choice.
-  if (nl && d.outdoorDesignTemp !== r.temp) {
-    lines.push(button(`Reken met ${showNumber(r.temp)} °C`, () => {
-      typedDesign(project, 'outdoorDesignTemp');
-      d.outdoorDesignTemp = r.temp;
-      redraw();
-    }));
-  }
-  if (nl && d.outdoorDesignTemp !== NL_BASE_TEMP) {
-    lines.push(button(`Reken met ${showNumber(NL_BASE_TEMP)} °C, zoals de norm`, () => {
-      typedDesign(project, 'outdoorDesignTemp');
-      d.outdoorDesignTemp = null;
-      redraw();
-    }));
-  }
+  lines.push(el('p', { class: 'vf-hint', text: `Gemeten bij het dichtstbijzijnde station: ${showNumber(r.temp)} °C; de andere telwijze geeft ${showNumber(r.alternative)} °C. Die staat hieronder als grijze waarde.` }));
   return lines;
 }
 
@@ -605,7 +593,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         // tables apply is published and so are the measurements, so Veonin
         // applies it to open station data. What comes out is not the
         // table's figure and the offer below says so.
-        hint: 'Postcode. Daarmee kan Veonin een ontwerpbuitentemperatuur voorstellen uit openbare metingen van het dichtstbijzijnde station.',
+        hint: project.country === COUNTRY.DE
+          ? 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.'
+          : 'Postcode. Daaruit volgt alleen het jaargemiddelde, voor vloeren op de grond. De koudste dag is in Nederland overal gelijk.',
         onChange: redraw,
       }),
       ...climateWindowField(project, redraw),
@@ -615,7 +605,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         needed: needs.has('project:annualMeanTemp') && 'project:annualMeanTemp',
         tip: {
           why: 'Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
-          source: 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur hierboven, dus de twee komen uit \u00e9\u00e9n monster.',
+          source: project.country === COUNTRY.DE
+            ? 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur, dus de twee komen uit \u00e9\u00e9n monster.'
+            : 'Een meting van het dichtstbijzijnde station over de laatste achttien jaar, geen normwaarde.',
           consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
         },
         onChange: () => redraw({ keepFocus: true }),
@@ -659,7 +651,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         // unconditional note about the Netherlands is noise on a German job.
         hint: project.country === COUNTRY.DE
           ? 'Grijs volgt uit de postcode, uit openbare metingen. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.'
-          : 'Landelijk −10,0 °C. Een zwaar gebouw mag van de norm een paar graden milder rekenen; die correctie zit niet in Veonin.',
+          : `${project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm. ' : ''}Landelijk −10,0 °C. Een zwaar gebouw mag van de norm een paar graden milder rekenen; die correctie zit niet in Veonin.`,
         tip: project.country === COUNTRY.DE
           ? {
             title: 'Duitsland: per postcodegebied',
@@ -699,7 +691,9 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           title: 'Opwarmtoeslag',
           body: 'Extra vermogen per m² vloeroppervlak om de woning na een periode van verlaagde temperatuur binnen een '
             + 'afgesproken tijd weer op temperatuur te krijgen.',
-          source: 'Tabel voor woningen uit ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan; voor Duitsland is het een schatting.',
+          source: project.country === COUNTRY.DE
+            ? 'DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek. Dat is de vorige Duitse uitgave; die van DIN/TS 12831-1:2020 zit niet in Veonin.'
+            : 'Tabel voor woningen uit ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan.',
           range: `Nul bij continu stoken. Bij 2 graden koeler en 2 uur opwarmen ${showNumber(reheatFor({ cooledK: 2, light: true }))} W/m² in een licht en ${showNumber(reheatFor({ cooledK: 2 }))} W/m² in een zwaar gebouw.`,
           consequence: 'Telt op bij elke ruimte en dus bij elk afgifte-element. Bij een warmtepomp met lage aanvoertemperatuur '
             + 'is een forse opwarmtoeslag vaak de reden dat radiatoren niet meer passen — terwijl continu stoken bij zo’n systeem meestal zuiniger is.',
@@ -729,9 +723,14 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           body: 'Een opslag op de U-waarde van elk schil-element, als vereenvoudigde manier om koudebruggen mee te nemen: '
             + 'de aansluiting van kozijn op muur, de doorgaande betonvloer, de dakrand. Daar loopt warmte sneller naar buiten '
             + 'dan de U-waarde van het vlak alleen zegt.',
-          source: 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis',
-          range: 'Vier benoemde gevallen in Duitsland: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
-            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten \u2014 dat laatste is ook wat een DanBasic-afdruk lijkt te doen.',
+          source: project.country === COUNTRY.DE
+            ? 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis'
+            : 'ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan.',
+          range: project.country === COUNTRY.DE
+            ? 'Vier benoemde gevallen in Duitsland: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
+            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten \u2014 dat laatste is ook wat een DanBasic-afdruk lijkt te doen.'
+            : '0,10 als er niets over de aansluitingen bekend is; 0,05 voor nieuwbouw; 0,02 voor nieuwbouw met extra zorg voor de aansluitingen; 0,15 bij isolatie aan de binnenkant die door vloeren wordt onderbroken. '
+              + 'Nul alleen als de koudebruggen al in de U-waarden zitten.',
           consequence: 'De toeslag werkt door op elk element tegelijk. Bij een goed geïsoleerde woning is dat relatief veel: '
             + 'bij U 0,28 is een toeslag van 0,10 al ruim een derde erbovenop. Te hoog kiezen maakt de hele woning zwaarder dan hij is, te laag maakt elke buitenmuur te licht.',
         },

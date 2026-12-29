@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.167.0
+ * Veonin — js/data-view.js — v0.171.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -108,7 +108,7 @@ export function dataSections() {
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
         'Binnentemperaturen, luchtdichtheid en systeemfactoren komen uit tweede hand'],
       ['Debiet per ruimte (NL)', 'ISSO 51:2023, tabel 2.9 — betaald', 'Rekent met de debieten uit het Bouwbesluit'],
-      ['Opwarmtoeslag', 'ISSO 51:2023 en DIN/TS 12831-1 zelf', 'Rekent met de tabel van ISSO 51:2017, uit een vakartikel'],
+      ['Opwarmtoeslag', 'ISSO 51:2023 en DIN/TS 12831-1 zelf', 'Nederland: de tabel van ISSO 51:2017. Duitsland: die van DIN EN 12831 Beiblatt 1. In de vergeleken vakken staan dezelfde getallen'],
       ['ψ per aansluitdetail (NL)', 'NTA 8800, bijlage I', 'Vraagt hem, of weigert'],
       ['Luchtdichtheid per bouwperiode (DE)', 'Geen citeerbare tabel gevonden', 'Rekent zonder meting met klasse C, niet getest'],
     ],
@@ -188,10 +188,10 @@ export function dataSections() {
     out.push(section({
       title: `Opwarmtoeslag, ${mass} (W/m² vloer)`,
       standing: STANDING.PUBLISHED,
-      source: 'ISSO 51:2017, gelezen in TVVL Magazine 3, 2018',
+      source: 'Nederland: ISSO 51:2017, gelezen in TVVL Magazine 3, 2018. Duitsland: DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek',
       columns: ['Uur', ...REHEAT.cooled.map((k) => `${String(k).replace('.', ',')} K`)],
       rows: REHEAT.hours.map((h, i) => [h, ...table[i]]),
-      limit: 'Boven: hoeveel graden het huis afkoelt. Links: binnen hoeveel uur het weer warm is. In Duitsland is dit een schatting: de Duitse tabel zit niet in Veonin.',
+      limit: 'Boven: hoeveel graden het huis afkoelt. Links: binnen hoeveel uur het weer warm is. De twee tabellen geven dezelfde getallen; die van een half en een heel uur zijn naast elkaar gelegd.',
     }));
   }
 

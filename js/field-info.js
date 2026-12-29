@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.170.0
+/* Veonin — js/field-info.js — v0.171.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -135,7 +135,10 @@ export const FIELDS = Object.freeze({
   'Retour ontwerp': ['Temperatuur van het water dat terugkomt.', 'EN 12828 voor het ontwerp.', FLOW],
   'Maximale aanvoer': ['Het warmste water dat de opwekker mag of kan maken.', NONE, 'De stooklijn wordt hierop afgekapt.'],
   Vermogen: ['Hoeveel warmte de opwekker levert op de koudste dag.', 'EN 14511 en EN 14825 voor warmtepompen, EN 15502 voor ketels.', 'Vergeleken met het warmteverlies van het huis plus warm water.'],
-  'Extra voor warm tapwater': ['Vermogen voor de douche en kraan, dat bij de verwarming komt als hetzelfde toestel ook warm water maakt.', 'Vuistregel uit de warmtepompbranche: 0,25 kW per persoon. Nauwkeuriger: EN 12831-3 en ISSO 30.', 'Benodigd vermogen = warmteverlies + dit getal. Vier personen: 4 × 0,25 = 1 kW.'],
+  'Aantal personen': ['Hoeveel mensen in huis warm water gebruiken.', 'Nederland: NTA 8800, 856 kWh per persoon per jaar. Duitsland: DIN EN 15450, 1,45 kWh per persoon per dag.', 'Dagverbruik = personen × verbruik per persoon + 2 kWh stilstand van het vat. Die 2 kWh is een schatting.'],
+  'Inhoud van het vat': ['Hoeveel liter het vat voor warm water bevat.', 'Nederland: een dag verbruik, waarbij een vijfde van het vat niet meetelt (eigen marge). Duitsland: twee keer het dagverbruik, volgens de branche.', 'Nodig = dagverbruik × marge / (0,00116 × (vat − 10 °C)).'],
+  'Temperatuur van het vat': ['Hoe warm het water in het vat wordt.', 'Geen norm; 55 °C is gebruikelijk bij een warmtepomp.', 'Hoe warmer, hoe minder liter je nodig hebt, maar hoe minder de warmtepomp levert. Gerekend met 5 °C warmer water uit de pomp.'],
+  'Verbruik per persoon': ['Warmte voor douche en kraan, per persoon per dag.', 'Nederland: NTA 8800, 856 kWh per jaar, ongeveer 40 liter van 60 °C per dag. Duitsland: DIN EN 15450, 25 liter van 60 °C.', 'Leeg volgt het land. 1 kWh is ongeveer 17 liter van 60 °C.'],
   'Warmtepomp uit mijn lijst': ['Een warmtepomp die je eerder hebt opgeslagen.', NONE, 'Vult de tabel met vermogen en COP in.'],
   'Datablad van de warmtepomp (PDF)': ['Het datablad van de fabrikant.', 'EN 14511 voor de meting.', 'Veonin zoekt een tabel met buiten- en watertemperaturen. Is er geen COP maar wel opgenomen vermogen, dan is COP = afgegeven / opgenomen.'],
   'Grafiek (plaatje of PDF)': ['Een grafiek met de buitentemperatuur onderaan en vermogen of COP opzij.', NONE, 'Twee punten die je kent leggen de assen vast; elk volgend punt wordt daaruit omgerekend.'],
@@ -315,7 +318,7 @@ export const VALUES = Object.freeze({
   // Heat pump
   'Buiten °C': ['De buitentemperatuur van deze regel.', 'EN 14511.', 'De regels van de tabel, met de ontwerpdag erbij.'],
   'Water °C': ['Welke aanvoer het huis dan nodig heeft.', 'EN 12828.', 'Volgt de stooklijn; zonder stooklijn de aanvoer van de koudste dag.'],
-  'Huis kW': ['Wat het huis bij deze temperatuur vraagt.', LOAD, 'Warmteverlies × (20 − buiten) / (20 − ontwerptemperatuur) + warm tapwater.'],
+  'Huis kW': ['Wat het huis bij deze temperatuur vraagt.', LOAD, 'Warmteverlies × (20 − buiten) / (20 − ontwerptemperatuur) + warm water, gemiddeld over de dag.'],
   'Pomp kW': ['Wat de warmtepomp hoogstens levert.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
   COP: ['Hoeveel warmte je krijgt voor één deel stroom.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
   Balanspunt: ['De buitentemperatuur waarbij huis en warmtepomp gelijk zijn.', 'Geen norm.', 'Laagste temperatuur waarbij pomp kW minstens huis kW is.'],

@@ -39,7 +39,8 @@ const load = report().heatLoad.generatorWatts;
 check('a load to hold it against', load > 1200, load);
 check('a third of the difference, a third of the loss', Math.abs(mildDayLoad({ designLoadW: 3000, outdoorDesignTemp: -10 }) - 1000) < 1e-9);
 mountGeneratorForm(p, root, { report });
-check('shown grey as the smallest demand', Math.abs(Number(field('Kleinste warmtevraag').querySelector('input').placeholder.replace(',', '.')) - load / 3000) < 0.001);
+const shown = [...root.querySelectorAll('.vv-kv')].find((x) => x.textContent.startsWith('Kleinste warmtevraag'))?.textContent ?? '';
+check('the smallest demand is said, not asked', Math.abs(Number(/([\d,]+) kW/.exec(shown)?.[1].replace(',', '.')) - load / 3000) < 0.01 && !field('Kleinste warmtevraag'), shown);
 
 const select = field('Soort').querySelector('select'); select.value = 'heat-pump'; select.dispatchEvent(new window.Event('change'));
 check('a kind alone blocks nothing', p.generator.kind === 'heat-pump' && !codes().some((c) => c.startsWith('gen.')));

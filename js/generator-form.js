@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.171.0
+/* Veonin — js/generator-form.js — v0.174.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -10,7 +10,7 @@
 
 import { openFields } from './blocking-fields.js';
 import { groupFindings } from './finding-groups.js';
-import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { explain, button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
 import { hotWater, TANK_TEMP, USE_KWH } from './hot-water.js';
 import { heatPumpPart } from './heatpump-view.js';
@@ -26,7 +26,7 @@ const KINDS = [
   { value: GENERATOR.DISTRICT, label: 'Stadsverwarming' },
   { value: GENERATOR.ELECTRIC, label: 'Elektrisch' },
 ];
-const BLANK = { kind: null, ratedW: null, minimumW: null, minimumLoadW: null, minFlowM3PerHour: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null };
+const BLANK = { kind: null, ratedW: null, minimumW: null, minFlowM3PerHour: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null };
 
 /** One field of the generator, which exists as long as something is filled in. */
 const part = (project, key, factor = 1) => ({
@@ -75,10 +75,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
           hint: `${fromTable != null ? `Grijs volgt uit de tabel hieronder, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de aanvoer hierboven, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, gebruik die dan hieronder.' : 'Voor verwarming, van het gegevensblad.'}${asked == null ? '' : ` Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`}`,
         }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit.' }),
-        number(part(project, 'minimumLoadW', 1000), 'v', {
-          label: 'Kleinste warmtevraag', unit: 'kW', placeholder: mild == null ? null : showNumber(Math.round(mild) / 1000),
-          hint: mild == null ? 'Leeg volgt uit het warmteverlies, zodra dat berekend is.' : `Grijs is wat het huis verliest bij ${MILD_DAY_C} °C buiten en 20 °C binnen. Die ${MILD_DAY_C} °C is een keuze van Veonin, geen norm.`,
-        }),
+        explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${showNumber(Number((mild / 1000).toFixed(2)))} kW, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
         number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
       ]),
       pump ? heatPumpPart(project, { view, redraw, report: now, loadW: asked }) : '',

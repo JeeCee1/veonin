@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.171.0
+/* Veonin — js/project-form.js — v0.174.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -654,7 +654,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           : `${project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm. ' : ''}Landelijk −10,0 °C. Een zwaar gebouw mag van de norm een paar graden milder rekenen; die correctie zit niet in Veonin.`,
         tip: project.country === COUNTRY.DE
           ? {
-            title: 'Duitsland: per postcodegebied',
+            title: 'Per postcodegebied',
             body: 'DIN/TS 12831-1:2020 maakt van elk postcodegebied een referentiegebied — 524 referentielocaties die '
               + 'tot 8 199 gebieden zijn uitgewerkt, op één decimaal, met mildere waarden in stadscentra.',
             source: 'DIN/TS 12831-1:2020, nationale bijlage',
@@ -663,12 +663,12 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
               + 'niet in deze app: verwerk hem in de waarde die je hier invult.',
           }
           : {
-            title: 'Nederland: één landelijke basis',
+            title: 'Eén landelijke basis',
             body: 'ISSO werkt met één landelijke basis van −10,0 °C, gecorrigeerd met de tijdconstante van het gebouw. '
               + 'Een zwaar, traag gebouw mag een mildere waarde aanhouden dan een licht gebouw; de correctie loopt in de '
               + 'orde van enkele kelvin (bijvoorbeeld −10,0 + 1,5 K → −8,5 °C).',
             source: 'ISSO 51 — niet in bezit; de werkwijze is uit tweede hand',
-            range: 'Postcode doet in Nederland niet mee, anders dan in Duitsland.',
+            range: 'De postcode doet hiervoor niet mee.',
           },
       }),
     ]),
@@ -727,7 +727,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
             ? 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis'
             : 'ISSO 51:2017, gelezen in een vakartikel van de opstellers (TVVL Magazine 3, 2018). Of de uitgave van 2023 dezelfde getallen geeft is niet nagegaan.',
           range: project.country === COUNTRY.DE
-            ? 'Vier benoemde gevallen in Duitsland: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
+            ? 'Vier benoemde gevallen: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
             + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten \u2014 dat laatste is ook wat een DanBasic-afdruk lijkt te doen.'
             : '0,10 als er niets over de aansluitingen bekend is; 0,05 voor nieuwbouw; 0,02 voor nieuwbouw met extra zorg voor de aansluitingen; 0,15 bij isolatie aan de binnenkant die door vloeren wordt onderbroken. '
               + 'Nul alleen als de koudebruggen al in de U-waarden zitten.',

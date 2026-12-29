@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.173.0
+/* Veonin — js/merge-text.js — v0.174.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -29,7 +29,7 @@ export const FIELD = Object.freeze({
     pump: ['stand van de pomp'], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
     machine: ['opwekker', (r) => [of.generator[r['generator/kind']], r['generator/ratedW'] == null ? null : KW(r['generator/ratedW'])].filter(Boolean).join(', ')],
     tank: ['vat voor warm water', (r) => (r['generator/tankL'] == null ? null : `${showNumber(r['generator/tankL'])} liter${r['generator/tankTemp'] == null ? '' : ` van ${C(r['generator/tankTemp'])}`}`)],
-    'generator/minimumLoadW': ['kleinste warmtevraag', KW], 'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/bufferL': ['buffervat', unit('liter')],
+    'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/bufferL': ['buffervat', unit('liter')],
     'design/airtightness': ['gemeten luchtdichtheid', (v) => plain(v.qv10 ?? v.qEnv50)], 'design/airtightnessClass': ['luchtdichtheidsklasse', plain],
     'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M],
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],

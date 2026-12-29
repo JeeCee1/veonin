@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.173.0
+/* Veonin — js/rooms-form.js — v0.174.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -1508,9 +1508,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
             body: 'De temperatuur die deze ruimte moet halen bij de ontwerpbuitentemperatuur. Niet de temperatuur die '
               + 'je comfortabel vindt, maar waar de installatie op gedimensioneerd wordt.',
             source: normIndoorTemp(project.country, room.type).assumed
-              ? 'Geen norm. Voor een verwarmde berging of bijkeuken in Duitsland heeft Veonin geen normwaarde; 20 °C is aangenomen, gelijk aan de andere kamers. Typ eroverheen als deze ruimte kouder mag zijn.'
-              : 'Per land uit de nationale norm. Veonin biedt alleen aan wat het kan onderbouwen.',
-            range: 'Verschilt per land: dezelfde woning levert in Nederland en Duitsland niet dezelfde kamertemperaturen op.',
+              ? 'Voor een verwarmde berging of bijkeuken heeft Veonin geen normwaarde; 20 °C is aangenomen, gelijk aan de andere kamers. Typ eroverheen als deze ruimte kouder mag zijn.'
+              : project.country === 'DE' ? 'DIN/TS 12831-1, per soort ruimte.' : 'ISSO 51:2023, per soort ruimte.',
             consequence: 'Werkt door in élk element van de ruimte, want het verschil met buiten is de drijvende kracht. '
               + 'Twee graden hoger bij een ontwerpbuiten van −10 is bijna 7% meer verlies over de hele ruimte.',
           },

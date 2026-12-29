@@ -323,7 +323,7 @@ console.log('\nthe generator and the floor, reached from the report');
   // Two rooms of 405 W each: 810 W total.
   p.generator = {
     kind: 'heat-pump', ratedW: 6000, minFlowM3PerHour: 0.5,
-    modulationMin: 0.30, minimumLoadW: 400, maxSupplyC: 50,
+    modulationMin: 0.30, maxSupplyC: 50,
   };
   const r = buildReport(p, { now: new Date('2026-12-27T12:00:00Z') });
   check('the generator section appears', r.sectionsPresent.includes('generator'));

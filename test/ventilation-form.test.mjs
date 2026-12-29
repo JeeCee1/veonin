@@ -135,7 +135,7 @@ console.log('\nthe bathroom setting and the assumed temperatures');
   p.rooms[0].type = 'utility'; p.rooms[0].indoorTemp = 20;
   mountRoomsForm(p, root).show({ group: 'general' });
   fieldOf('Algemeen', 'Ontwerptemperatuur').querySelector('.vn-tip-trigger').click();
-  check('the info button says 20 °C is not a norm figure', /Geen norm/.test(fieldOf('Algemeen', 'Ontwerptemperatuur').textContent));
+  check('the info button says 20 °C is not a norm figure', /geen normwaarde/.test(fieldOf('Algemeen', 'Ontwerptemperatuur').textContent));
   check('...and nothing beside it claims the norm', !/De norm geeft|uit de tabel/.test(legend('Algemeen').querySelector('.vf-offer')?.textContent ?? ''));
 }
 

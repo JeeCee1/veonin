@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.173.0
+/* Veonin — js/app.js — v0.174.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -35,6 +35,7 @@ import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountLoopsView } from './loops-view.js';
 import { mountBalanceView } from './balance-view.js';
+import { setInfoCountry } from './field-info.js';
 import { syncLoops } from './floor-loops.js';
 import { mountUsageView } from './usage-view.js';
 import { mountResultsView } from './results-view.js';
@@ -256,15 +257,24 @@ function refreshStrip() {
  * focus and whatever is half-typed.
  */
 function changed() {
+  const moved = speakOf(project.country);
   // A room that changed size changes its circuits, before anything reads them.
   fillAssumed(project);
   syncLoops(project);
   refreshStrip();
   autosaver.schedule(project);
   if (!shell) return;
-  for (const id of ['schema', 'ontwerp', 'rapport']) {
+  for (const id of ['schema', 'ontwerp', 'rapport', ...(moved ? ['ruimten', 'groepen', 'opwekker'] : [])]) {
     if (shell.current !== id) shell.refresh(id);
   }
+}
+
+/** The country the explanations speak of. The tabs already drawn have the other one. */
+let explained;
+function speakOf(country) {
+  if (country === explained) return false;
+  explained = country; setInfoCountry(country);
+  return true;
 }
 
 /** Opening or restoring replaces the project and redraws everything. */
@@ -275,6 +285,7 @@ function setProject(next, id = null) {
   fillAssumed(next);
   project = next;
   projectId = id;
+  speakOf(project.country);
   refreshStrip();
   if (shell) shell.refresh();
 }
@@ -345,6 +356,7 @@ function tabs() {
 }
 
 function start() {
+  speakOf(project.country);
   showVersion();
   reportStaleness();
 

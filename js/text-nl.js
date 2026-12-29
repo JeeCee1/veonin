@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.145.1
+// Veonin — js/text-nl.js — v0.147.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -738,7 +738,7 @@ const T = {
   'booster.beyondAnchorRange': (p) =>
     `${nf(p.airflow)} m\u00b3/h is ${nf(p.stretch, 1)}x het ankerpunt van ${nf(p.anchor)} m\u00b3/h. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
   'loops.crossing': (p) => `De aanvoer van kring ${p.number} kruist een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
-  'loops.cutOff': (p) => `Een deel van kring ${p.number} is niet te bereiken, omdat er leidingen van andere kringen of een geblokkeerd vlak voor liggen. Sleep die leidingen langs de wand, of geef dat deel een eigen kring`,
+  'loops.cutOff': (p) => `In kring ${p.number} blijft ${nf(Number(p.area.toFixed(1)))} m² zonder buis in de buurt, omdat er leidingen van andere kringen of een geblokkeerd vlak voor liggen. Dat stuk telt niet mee als vloerverwarming. Sleep die leidingen langs de wand, of geef het een eigen kring`,
   'loops.noRoomLeft': (p) => `In kring ${p.number} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
   'loops.noWay': (p) => `Tussen de verdeler en kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen deur bekend. Door een muur legt Veonin uit zichzelf geen leiding. Teken een doorgang waar de deur zit, of raak de kring aan en sleep het witte punt`,
   'loops.throughBlock': (p) => `De aanvoer van kring ${p.number} gaat door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,

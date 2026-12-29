@@ -1,4 +1,4 @@
-// Veonin — test/floor-loops.test.mjs — v0.146.0
+// Veonin — test/floor-loops.test.mjs — v0.147.0
 //
 // Circuits on the floor plan. An invented storey: 8 by 5 and 4 by 5 m.
 //
@@ -257,6 +257,18 @@ console.log('\nways to divide a room');
   p.rooms[0].loops.division = 'lying';
   check('and the others can still be chosen', divisionOffers(p, p.storeys[0], p.rooms[0]).length === 4);
   check('what someone chose stands', laid(p).rooms.get('a').cuts.every((c) => c.axis === 'y'));
+}
+
+console.log('\npipes on their way to another room');
+{
+  const p = house();
+  p.storeys[0].loops = { manifold: { x: 11.8, y: 0.3 } };
+  startLoops(p, p.rooms[0]); startLoops(p, p.rooms[1]);
+  syncLoops(p);
+  const c = mine(p, 'b')[0];
+  check('the floor they cross is warmed by them', c.coil.taken > 5000 && near(mine(p, 'b').reduce((s, q) => s + q.area + q.bare, 0), 20), `${c.coil.taken} ${c.area} ${c.bare}`);
+  check('the groups have the whole length, there and back', laid(p).circuits.every((q) => near(q.group.floorHeating.lengthM, q.laid + q.feedM, 0.06) && (q.feedM === 0 || q.feedM > 0)));
+  check('and a far circuit has a long way', mine(p, 'a').every((q) => q.feedM > 6));
 }
 
 console.log('\na quarter turn');

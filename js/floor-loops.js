@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.146.0
+/* Veonin — js/floor-loops.js — v0.147.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -273,14 +273,54 @@ function settled(project, value) {
   return { ...value, findings: [...value.laying, ...findings] };
 }
 
+/** Step of the raster on which bare floor is measured, cm. */
+const STEP = 10;
+
+/**
+ * How much of each circuit's floor has no pipe near it, in m². Every pipe
+ * counts, also one on its way to another room: it warms the floor it crosses.
+ * A place is bare when the nearest pipe is farther off than the spacing.
+ */
+function bareFloor(circuits) {
+  const all = circuits.flatMap((c) => c.parts.flatMap((p) => p.floor));
+  if (!all.length) return [];
+  const [x0, x1] = reach(all, 'x');
+  const [y0, y1] = reach(all, 'y');
+  const w = Math.ceil((x1 - x0) / STEP) + 1;
+  const warm = new Uint8Array(w * (Math.ceil((y1 - y0) / STEP) + 1));
+  const h = warm.length / w;
+  /** The raster places of which the middle lies in this box. */
+  const each = (ax, ay, bx, by, act) => {
+    const from = (v, o) => Math.max(0, Math.ceil((v - o) / STEP - 0.5));
+    const to = (v, o, n) => Math.min(n - 1, Math.floor((v - o) / STEP - 0.5));
+    for (let y = from(ay, y0); y <= to(by, y0, h); y++) for (let x = from(ax, x0); x <= to(bx, x0, w); x++) act(y * w + x);
+  };
+  for (const c of circuits) {
+    const near = c.spacingM * 100;
+    for (const list of [c.coil?.supply, c.coil?.ret, c.pipes?.supply, c.pipes?.ret]) {
+      for (let i = 1; i < (list?.length ?? 0); i++) {
+        const [a, b] = [list[i - 1], list[i]];
+        each(Math.min(a[0], b[0]) - near, Math.min(a[1], b[1]) - near, Math.max(a[0], b[0]) + near, Math.max(a[1], b[1]) + near, (k) => { warm[k] = 1; });
+      }
+    }
+  }
+  return circuits.map((c) => {
+    const byRoom = {};
+    for (const p of c.parts) for (const q of p.floor) each(q.x, q.y, q.x + q.width, q.y + q.height, (k) => { if (!warm[k]) byRoom[p.room.id] = (byRoom[p.room.id] ?? 0) + STEP * STEP / 1e4; });
+    return byRoom;
+  });
+}
+/** Less bare floor than this is no more than an odd corner, m². */
+const ODD = 0.3;
+
 /** What a division comes to, with only this room on the floor. */
 function tried(project, storey, all, drawn, manifold, max, kind) {
   const v = layOut(project, storey, all, [drawn], manifold, max, new Map(), 1, new Map([[drawn.id, kind]]));
   const at = v.circuits.map((c) => c.estimate);
-  const bare = v.circuits.reduce((s, c) => s + (c.coil ? c.coil.cut : areaOf(c.lead.floor)), 0) / 1e4;
+  const bare = v.circuits.reduce((s, c) => s + c.bare, 0);
   return {
     kind, count: v.circuits.length, total: at.reduce((s, m) => s + m, 0), longest: Math.max(0, ...at),
-    bare: bare > 0.3 ? bare : 0, crossing: v.circuits.some((c) => c.feed?.crossing),
+    bare, crossing: v.circuits.some((c) => c.feed?.crossing),
     lines: v.rooms.get(drawn.id).cuts.map((c) => `${c.axis}${Math.round(c.at / 5)}`).sort().join(),
   };
 }
@@ -384,7 +424,16 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries, kinds
     if (c.feed?.crossing) say('loops.crossing');
     if (c.feed?.blocked) say('loops.throughBlock');
     if (!c.coil) say('loops.noRoomLeft');
-    else if (c.coil.cut > 0.06 * gross * 1e4) say('loops.cutOff');
+  });
+  bareFloor(circuits).forEach((byRoom, i) => {
+    const c = circuits[i];
+    const bare = Object.values(byRoom).reduce((s, a) => s + a, 0);
+    c.bare = bare > ODD ? bare : 0;
+    if (!c.bare) return;
+    // No pipe, no heat: it is not floor heating.
+    for (const [id, a] of Object.entries(byRoom)) c.areaByRoom[id] = Math.max(0, c.areaByRoom[id] - a);
+    c.area = Object.values(c.areaByRoom).reduce((s, a) => s + a, 0);
+    if (c.coil) findings.push({ code: 'loops.cutOff', severity: 'not-recommended', params: { number: c.number, area: c.bare } });
   });
   const noWay = manifold ? circuits.filter((c) => !c.feed).map((c) => c.number) : [];
   if (noWay.length) findings.unshift({ code: 'loops.noWay', severity: 'not-recommended', params: { numbers: noWay } });

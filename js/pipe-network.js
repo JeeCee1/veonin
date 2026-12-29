@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.142.0
+/* Veonin — js/pipe-network.js — v0.151.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -67,6 +67,21 @@ export function pipeLoss({ pipe, flow, temperature, waterLength }) {
     method: typedZeta ? FITTING_METHOD.CIRCUIT_TOTAL : FITTING_METHOD.FLAT_UPLIFT,
     fittings: typedZeta ? pipe.zeta : [],
   });
+}
+
+/**
+ * What a manifold itself does to a circuit: the flow meter in the supply and the
+ * valve in the return, one behind the other, both fully open. Their kv is on the
+ * manifold; circuits straight on the generator keep it in the design.
+ */
+export const manifoldHolder = (project, id) => (id == null ? project.design : (project.distributors ?? []).find((d) => d.id === id)) ?? null;
+
+/** Loss of the open manifold at this flow, Pa; null while neither kv is known. */
+export function manifoldLoss(project, id, m3PerHour) {
+  const { meter, valve } = manifoldHolder(project, id)?.manifoldKv ?? {};
+  const known = [meter, valve].filter((kv) => kv > 0);
+  if (!known.length || m3PerHour == null) return null;
+  return known.reduce((sum, kv) => sum + (m3PerHour / kv) ** 2 * 100000, 0);
 }
 
 /** Above this every published range for the place is exceeded, m/s. */
@@ -196,7 +211,9 @@ export function solveNetwork(project, flows) {
     if (above.dp == null) {
       return { dp: null, source: 'pipes', findings: [{ code: 'net.branchIncomplete', severity: SEVERITY.NOT_PERMITTED, params: { group: nameOf(group), name: above.missing.name } }] };
     }
-    return { dp: own.dp + above.dp + (group.deviceLoss ?? 0), pipes: own.dp + above.dp, source: 'pipes', findings: [] };
+    // A typed figure goes first; a valve chosen for the group is counted there.
+    const open = group.floorHeating != null && group.valve == null ? manifoldLoss(project, group.distributorId ?? null, own.flow) : null;
+    return { dp: own.dp + above.dp + (group.deviceLoss ?? open ?? 0), pipes: own.dp + above.dp, source: 'pipes', findings: [] };
   };
 
   /** Pumped manifolds, whose feeding pipe is still the pump above's job. */

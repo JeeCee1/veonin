@@ -1,4 +1,4 @@
-/* Veonin — js/manifold-balance.js — v0.150.0
+/* Veonin — js/manifold-balance.js — v0.151.0
  * How much water each floor circuit needs, and how far to throttle it.
  *
  * ONE SUPPLY TEMPERATURE, MANY ROOMS. A room that asks less per m² does not get
@@ -31,7 +31,7 @@ import { designOverTemperature, maximumOutput, specificOutput } from './floor-he
 import { drawnRooms, storeyLoops } from './floor-loops.js';
 import { floorHeat } from './passing-heat.js';
 import { volumeFlow } from './emitter.js';
-import { pipeLoss, pipeOf, pipeComplete } from './pipe-network.js';
+import { manifoldLoss, pipeLoss, pipeOf, pipeComplete } from './pipe-network.js';
 
 /** Less spread than this asks so much water that the pump is the limit, K. */
 export const LEAST_SPREAD = 3;
@@ -66,7 +66,8 @@ export function returnFor({ supply, indoorTemp, dThetaH }) {
  *   id, name, number, rooms, manifold
  *   up, down, lost   W to the room, downwards, and on the way
  *   lpm, ret         what to set, and what should come back, °C
- *   dp, burn, open   its own loss and what the valve must burn, Pa
+ *   dp, burn, open   its own loss, and what the valve must burn beyond it, Pa
+ *   device           of dp, what the fully open manifold takes; null: unknown
  *   byArea           no heat load known: by area at the design temperatures
  *   closed           passing pipes give the room enough already
  *   short            it cannot give what is asked; `gives` is what it can, W
@@ -162,6 +163,9 @@ export function balanceLoops(project) {
     const pipe = pipeOf(g);
     const length = fh.lengthM == null ? null : fh.lengthM + 2 * (g.pipeRun?.lengthM ?? 0);
     if (pipeComplete(pipe, length)) row.dp = pipeLoss({ pipe, flow: m3PerHour, temperature: (supply + ret) / 2, waterLength: length }).dp ?? null;
+    // The open manifold resists too, most where most water goes.
+    row.device = g.deviceLoss ?? manifoldLoss(project, row.manifold, m3PerHour);
+    if (row.dp != null) row.dp += row.device ?? 0;
     row.length = length;
     return row;
   });

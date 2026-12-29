@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.142.0
+/* Veonin — js/schema-form.js — v0.151.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -165,7 +165,9 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         set v(x) { group.deviceLoss = x == null ? null : fromKPa(x); },
       }, 'v', {
         label: 'Verlies in het toestel zelf', unit: 'kPa', onChange: () => redraw(),
-        hint: 'Van de radiator, convector of verdeler, zonder het ventiel. Leeg telt als 0.',
+        hint: group.floorHeating != null
+          ? 'Leeg: volgt uit de kv van de verdeler, bij Vloerkringen inregelen.'
+          : 'Van de radiator of convector, zonder het ventiel. Leeg telt als 0.',
       }),
       el('p', { class: 'vf-hint', text: fromPipes
         ? loss == null ? 'Het verlies tot de pomp is nog niet te bepalen.' : `Verlies tot de pomp, zonder ventiel: ${showNumber(Number(toKPa(loss).toFixed(1)))} kPa.`

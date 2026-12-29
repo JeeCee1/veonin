@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.142.0
+/* Veonin — js/project.js — v0.151.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -409,6 +409,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      */
     storeys: [],
     distributors: [],           // the Strangschema tree; empty means a flat system
+                                // each may carry manifoldKv { meter, valve }; so may design, for a flat system
     rooms: [],
     groups: [],
 

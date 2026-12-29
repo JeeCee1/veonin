@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.150.0
+/* Veonin — js/balance-view.js — v0.151.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * First the list to take along: what to set on each flow meter, and what should
@@ -8,6 +8,7 @@
  */
 
 import { el, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { manifoldHolder } from './pipe-network.js';
 import { adviceFor, balanceLoops, LEAST_READABLE, LEAST_SPREAD, pumpAdvice, returnNow } from './manifold-balance.js';
 
 const n = (x, d) => (x == null ? '—' : showNumber(Number(x.toFixed(d))));
@@ -40,6 +41,12 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
     for (const id of manifolds) {
       const here = done.filter((r) => r.manifold === id);
       if (titled) kids.push(el('p', { class: 'vv-sub', text: project.distributors?.find((d) => d.id === id)?.name ?? 'Zonder verdeler' }));
+      const holder = manifoldHolder(project, id);
+      const kv = (key) => ({ get [key]() { return holder.manifoldKv?.[key] ?? null; }, set [key](v) { holder.manifoldKv = { ...holder.manifoldKv, [key]: v }; } });
+      if (holder) {
+        kids.push(numberField(kv('meter'), 'meter', { label: `Kv flowmeter, helemaal open${titled ? ` (${holder.name ?? 'zonder verdeler'})` : ''}`, unit: 'm³/h', min: 0, onChange: changed, hint: 'Kv is hoeveel water er doorheen gaat bij 1 bar drukverschil. Staat op het datablad van de verdeler; staat er een rij met slagen, neem dan de hoogste.' }),
+          numberField(kv('valve'), 'valve', { label: `Kv afsluiter in de retour${titled ? ` (${holder.name ?? 'zonder verdeler'})` : ''}`, unit: 'm³/h', min: 0, onChange: changed, hint: 'De afsluiter waar een motor op past. Laat leeg als die er niet is.' }));
+      }
       kids.push(el('table', { class: 'vv-table vf-table' }, [
         el('thead', {}, [el('tr', {}, ['Kring', 'Instellen', 'Retour', 'Knijpen'].map((text) => el('th', { text })))]),
         el('tbody', {}, [
@@ -52,8 +59,14 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
           el('tr', {}, [el('td', { text: 'Samen' }), el('td', { text: `${n(here.reduce((s, r) => s + r.lpm, 0), 1)} l/min` }), el('td'), el('td')]),
         ]),
       ]));
+      const running = here.filter((r) => r.lpm > 0);
+      const lead = running.find((r) => r.open && r.burn === 0);
+      if (lead) {
+        const own = lead.device == null ? 'De weerstand van de open flowmeter en afsluiter telt nog niet mee; vul daarvoor de kv in.' : `Daarvan zit ${n(lead.device / 1000, 1)} kPa in de open flowmeter en afsluiter.`;
+        kids.push(hint(`De pomp moet hier ${n(lead.dp / 1000, 1)} kPa leveren, plus wat de leiding naar de verdeler vraagt. ${own}`, lead.device == null));
+      }
     }
-    kids.push(hint(`Bij ${n(done[0].supply, 1)} °C aanvoer. Hoeveel water een kring krijgt volgt uit de warmtevraag van de ruimte, min wat doorgaande leidingen er al geven, verdeeld naar oppervlak. Buislengte en buismaat bepalen hoeveel hij geknepen moet worden; de zwaarste blijft open. Hoeveel slagen dat is verschilt per merk.`));
+    kids.push(hint(`Bij ${n(done[0].supply, 1)} °C aanvoer. Hoeveel water een kring krijgt volgt uit de warmtevraag van de ruimte, min wat doorgaande leidingen er al geven, verdeeld naar oppervlak. Knijpen is het drukverlies dat de afsluiter extra moet maken, bovenop wat hij open al heeft. Dat volgt uit buislengte, buismaat en water; de zwaarste kring blijft open. Hoeveel slagen dat is verschilt per merk.`));
 
     const say = (list, text) => { if (list.length) kids.push(hint(`${list.map((r) => (r.number == null ? r.name : `Kring ${r.number}`)).join(', ')}: ${text}`, true)); };
     if (done.some((r) => r.burn == null && !r.closed)) kids.push(hint('Knijpen staat er pas bij als van elke kring op deze verdeler de lengte en de buismaat bekend zijn.'));
@@ -76,7 +89,7 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
     kids.push(el('p', { class: 'vv-sub', text: 'Nameten' }),
       selectField({ get by() { return byFlow ? 'flow' : 'return'; }, set by(v) { put({ by: v }); } }, 'by', [{ value: 'flow', label: 'Flowmeters' }, { value: 'return', label: 'Retourtemperatuur' }], {
         label: 'Meten met', onChange: changed,
-        hint: byFlow ? 'Lees af met de pomp aan en alle kringen in bedrijf.' : 'Meet als de aanvoer een paar uur gelijk is gebleven en alle kringen open staan. Een vloer reageert traag: wacht na elke verandering weer een paar uur.',
+        hint: byFlow ? 'Lees af met de pomp aan en alle kringen in bedrijf.' : 'Meet als de aanvoer een paar uur gelijk is gebleven en geen thermostaat of motor een kring dichthoudt. De ingestelde kranen laat je staan. Een vloer reageert traag: wacht na elke verandering weer een paar uur.',
       }),
       byFlow ? null : numberField({ get s() { return set.supply; }, set s(v) { put({ supply: v }); } }, 's', { label: 'Aanvoer nu', unit: '°C', placeholder: n(done[0].supply, 1), onChange: changed, hint: 'De juiste retour hangt af van de aanvoer op dat moment.' }));
     const cells = done.map((r, i) => {

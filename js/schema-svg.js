@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.157.0
+/* Veonin — js/schema-svg.js — v0.168.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -48,6 +48,9 @@ function detail(row) {
     if (!row.rooms.length) parts.push('geen ruimte');
     else if (other.length) parts.push(other.join(' + '));
   }
+  // A manifold that mixes says to what; a group what water it is laid out for.
+  if (row.kind === 'group' && row.supply != null) parts.push(`${n(row.supply, 1)} °C`);
+  if (row.mixing?.supplyDesign != null) parts.push(`mengt tot ${n(row.mixing.supplyDesign, 1)} °C`);
   if (row.flow != null) parts.push(`${n(row.flow * 1000, 0)} l/h`);
   if (row.kind === 'generator') { if (row.supply != null && row.ret != null) parts.push(`${showNumber(row.supply)}/${showNumber(row.ret)} °C`); return parts.join(' · '); }
   if (row.waterLength > 0 && sizeLabel(row.pipe)) parts.push(sizeLabel(row.pipe));

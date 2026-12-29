@@ -1,4 +1,4 @@
-/* Veonin — js/plan-read.js — v0.131.0
+/* Veonin — js/plan-read.js — v0.168.0
  * A floor plan from a file: the drawing, and the text with where it stands.
  *
  * A PDF or an SVG from a drawing program carries its text as text, which is
@@ -217,11 +217,11 @@ async function wordsOfSvg({ text, width, height }) {
  * WORK_SIZE; `words()` the exact text or null; `read()` reads it off the picture.
  * Region and words are in the drawing's own units, `width` by `height`.
  */
-export async function openDrawing(file, { ocr = () => import(/* @vite-ignore */ OCR_URL) } = {}) {
+export async function openDrawing(file, { ocr = () => import(/* @vite-ignore */ OCR_URL), page: number = 1 } = {}) {
   if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
     const lib = await loadPdfJs();
     const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-    const page = await doc.getPage(1);
+    const page = await doc.getPage(number);
     const own = page.getViewport({ scale: 1 });
     const draw = async (q, size) => {
       const scale = size / Math.max(q.width, q.height);
@@ -229,7 +229,7 @@ export async function openDrawing(file, { ocr = () => import(/* @vite-ignore */ 
       await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale, offsetX: -q.x * scale, offsetY: -q.y * scale }) }).promise;
       return canvas;
     };
-    return drawing(own, draw, async () => wordsOfPdf((await page.getTextContent()).items, own), true, ocr);
+    return { ...drawing(own, draw, async () => wordsOfPdf((await page.getTextContent()).items, own), true, ocr), pages: doc.numPages };
   }
   const vector = /svg/i.test(file.type) || /\.svg$/i.test(file.name);
   const svg = vector ? sizedSvg(await file.text()) : null;

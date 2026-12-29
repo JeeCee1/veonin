@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.167.0
+/* Veonin — js/field-info.js — v0.168.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -135,7 +135,20 @@ export const FIELDS = Object.freeze({
   'Retour ontwerp': ['Temperatuur van het water dat terugkomt.', 'EN 12828 voor het ontwerp.', FLOW],
   'Maximale aanvoer': ['Het warmste water dat de opwekker mag of kan maken.', NONE, 'De stooklijn wordt hierop afgekapt.'],
   Vermogen: ['Hoeveel warmte de opwekker levert op de koudste dag.', 'EN 14511 en EN 14825 voor warmtepompen, EN 15502 voor ketels.', 'Vergeleken met het warmteverlies van het huis plus warm water.'],
-  'Extra voor warm tapwater': ['Vermogen dat er voor de douche en kraan bij komt.', 'Duitsland: EN 12831-3. Nederland: ISSO 30.', 'Benodigd vermogen = warmteverlies + dit getal.'],
+  'Extra voor warm tapwater': ['Vermogen voor de douche en kraan, dat bij de verwarming komt als hetzelfde toestel ook warm water maakt.', 'Vuistregel uit de warmtepompbranche: 0,25 kW per persoon. Nauwkeuriger: EN 12831-3 en ISSO 30.', 'Benodigd vermogen = warmteverlies + dit getal. Vier personen: 4 × 0,25 = 1 kW.'],
+  'Warmtepomp uit mijn lijst': ['Een warmtepomp die je eerder hebt opgeslagen.', NONE, 'Vult de tabel met vermogen en COP in.'],
+  'Datablad van de warmtepomp (PDF)': ['Het datablad van de fabrikant.', 'EN 14511 voor de meting.', 'Veonin zoekt een tabel met buiten- en watertemperaturen. Is er geen COP maar wel opgenomen vermogen, dan is COP = afgegeven / opgenomen.'],
+  'Grafiek (plaatje of PDF)': ['Een grafiek met de buitentemperatuur onderaan en vermogen of COP opzij.', NONE, 'Twee punten die je kent leggen de assen vast; elk volgend punt wordt daaruit omgerekend.'],
+  Bladzijde: ['De pagina van de PDF waar de grafiek op staat.', NONE, 'Doet niet mee aan de berekening.'],
+  'Wat toont de grafiek': ['Of de lijnen vermogen of COP zijn.', NONE, 'Bepaalt in welke tabel de punten komen.'],
+  'Watertemperatuur van deze lijn': ['Bij welke aanvoer deze lijn hoort.', NONE, 'Elke watertemperatuur krijgt een eigen kolom.'],
+  'Punt 1': ['Wat de assen bij dit punt aangeven.', NONE, 'Verschil in waarde / verschil in plaats = schaal van de as.'],
+  'Punt 2': ['Wat de assen bij dit punt aangeven.', NONE, 'Verschil in waarde / verschil in plaats = schaal van de as.'],
+  Punt: ['Wat de assen bij dit punt aangeven.', NONE, 'Verschil in waarde / verschil in plaats = schaal van de as.'],
+  Watertemperaturen: ['De aanvoertemperaturen waarvoor de fabrikant getallen geeft.', 'EN 14511.', 'Ertussen rekent Veonin in een rechte lijn. Heter dan de hoogste geeft geen uitkomst.'],
+  'Vermogen in kW per buitentemperatuur': ['Hoeveel warmte de pomp bij elke buitentemperatuur levert.', 'EN 14511.', 'Ertussen in een rechte lijn. Kouder dan de laagste regel geeft geen uitkomst.'],
+  'COP per buitentemperatuur': ['Hoeveel warmte je krijgt voor één deel stroom.', 'EN 14511.', 'COP = afgegeven warmte / opgenomen stroom.'],
+  'Naam van de warmtepomp': ['Hoe hij in je lijst heet.', NAME, 'Doet niet mee aan de berekening.'],
   'Laagste vermogen': ['Hoe ver de opwekker kan terugregelen.', NONE, 'Vergeleken met de vraag op een zachte dag van 10 °C. Ligt die lager, dan slaat het toestel steeds aan en uit.'],
   'Kleinste warmtevraag': ['Wat het huis op een zachte dag nog nodig heeft.', 'Geen norm: gerekend bij 10 °C buiten.', 'Warmteverlies × (20 − 10) / (20 − ontwerptemperatuur buiten).'],
   'Minimaal debiet': ['Hoeveel water er minstens door de opwekker moet stromen.', NONE, 'Vergeleken met het debiet van alle groepen samen.'],
@@ -296,6 +309,14 @@ export const VALUES = Object.freeze({
   Maat: ['Breedte × lengte uit de tekening.', DRAWN, 'Afstand in de tekening × schaal.'],
   Aantal: ['Hoeveel van dit onderdeel in de leiding zitten.', 'Geen norm.', 'Vermenigvuldigt de weerstand.'],
   'ζ of kv': ['Hoe sterk dit onderdeel het water afremt.', 'Geen norm: uit het datablad of een vuistwaarde.', `${ZETA} Bij een kv: ${KV}`],
+
+  // Heat pump
+  'Buiten °C': ['De buitentemperatuur van deze regel.', 'EN 14511.', 'De regels van de tabel, met de ontwerpdag erbij.'],
+  'Water °C': ['Welke aanvoer het huis dan nodig heeft.', 'EN 12828.', 'Volgt de stooklijn; zonder stooklijn de aanvoer van de koudste dag.'],
+  'Huis kW': ['Wat het huis bij deze temperatuur vraagt.', LOAD, 'Warmteverlies × (20 − buiten) / (20 − ontwerptemperatuur) + warm tapwater.'],
+  'Pomp kW': ['Wat de warmtepomp hoogstens levert.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
+  COP: ['Hoeveel warmte je krijgt voor één deel stroom.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
+  Balanspunt: ['De buitentemperatuur waarbij huis en warmtepomp gelijk zijn.', 'Geen norm.', 'Laagste temperatuur waarbij pomp kW minstens huis kW is.'],
 
   // Usage check
   'Warmte voor verwarming': ['Warmte die in de periode het huis in ging.', 'Geen norm.', '(Verbruik − warm water) × rendement.'],

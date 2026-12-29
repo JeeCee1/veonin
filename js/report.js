@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.167.0
+/* Veonin — js/report.js — v0.168.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -40,6 +40,7 @@ import { erasForYear } from './era-from-year.js';
 import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
+import { ratedGenerator } from './heatpump-table.js';
 import { zoneConfigurationCheck, generatorSupplyForZones } from './zoning.js';
 
 /**
@@ -417,7 +418,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   }
 
   if (project.generator != null && load.watts != null) {
-    const typed = project.generator;
+    const typed = ratedGenerator(project);
     // Data sheets give the lowest output in kW; the check wants a fraction.
     const g = { ...typed, modulationMin: typed.modulationMin ?? (typed.minimumW != null && typed.ratedW > 0 ? typed.minimumW / typed.ratedW : null) };
     // The supply the curve actually asks for at the design point, not a

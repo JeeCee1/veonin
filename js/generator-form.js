@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.161.0
+/* Veonin — js/generator-form.js — v0.168.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -10,8 +10,11 @@
 
 import { openFields } from './blocking-fields.js';
 import { groupFindings } from './finding-groups.js';
-import { el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
+import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
+import { heatPumpPart } from './heatpump-view.js';
+import { ratedGenerator } from './heatpump-table.js';
+import { zonesOf } from './zoning.js';
 import { RETURN_TIP } from './return-tip.js';
 import { separates, SEPARATION } from './separation.js';
 import { SEVERITY } from './valves.js';
@@ -22,7 +25,7 @@ const KINDS = [
   { value: GENERATOR.DISTRICT, label: 'Stadsverwarming' },
   { value: GENERATOR.ELECTRIC, label: 'Elektrisch' },
 ];
-const BLANK = { kind: null, ratedW: null, minimumW: null, minimumLoadW: null, minFlowM3PerHour: null, dhwAllowanceW: null, bufferL: null };
+const BLANK = { kind: null, ratedW: null, minimumW: null, minimumLoadW: null, minFlowM3PerHour: null, dhwAllowanceW: null, bufferL: null, chart: null };
 
 /** One field of the generator, which exists as long as something is filled in. */
 const part = (project, key, factor = 1) => ({
@@ -34,9 +37,11 @@ const part = (project, key, factor = 1) => ({
 });
 
 /** `report` gives the current report; it is asked again after every change. */
-export function mountGeneratorForm(project, root, { report = null, onChange = null } = {}) {
+export function mountGeneratorForm(project, root, { report = null, onChange = null, onGo = null } = {}) {
   if (!project) throw new Error('mountGeneratorForm: geen project');
   if (!root) throw new Error('mountGeneratorForm: geen doelelement');
+  /** The sheet read and the graph open, as long as the tab stands. */
+  const view = {};
   const redraw = () => { if (onChange) onChange(project); rebuildKeepingFocus(root, draw); };
 
   function draw() {
@@ -47,6 +52,8 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const asked = now?.heatLoad.generatorWatts ?? null;
     const mild = mildDayLoad({ designLoadW: asked, outdoorDesignTemp: design.outdoorDesignTemp });
     const pump = project.generator?.kind === GENERATOR.HEAT_PUMP;
+    const rated = project.generator?.ratedW == null ? ratedGenerator(project) : null;
+    const fromTable = rated?.ratedFrom ? rated.ratedW : null;
     const number = (target, key, options) => numberField(target, key, { ...options, onChange: () => redraw() });
     const apart = separates(design.separationKind);
     const vessel = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(design.separationKind);
@@ -63,10 +70,10 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
       fieldset('Opwekker', [
         selectField(part(project, 'kind'), 'v', KINDS, { label: 'Soort', onChange: redraw }),
         number(part(project, 'ratedW', 1000), 'v', {
-          label: 'Vermogen', unit: 'kW',
-          hint: `${pump ? 'Bij de ontwerpbuitentemperatuur en de aanvoer hierboven, niet het getal op de doos: een warmtepomp levert minder als het kouder is.' : 'Voor verwarming, van het gegevensblad.'}${asked == null ? '' : ` Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`}`,
+          label: 'Vermogen', unit: 'kW', placeholder: fromTable == null ? null : showNumber(Number((fromTable / 1000).toFixed(2))),
+          hint: `${fromTable != null ? `Grijs volgt uit de tabel hieronder, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de aanvoer hierboven, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, gebruik die dan hieronder.' : 'Voor verwarming, van het gegevensblad.'}${asked == null ? '' : ` Het gebouw vraagt ${showNumber(Math.round(asked) / 1000)} kW.`}`,
         }),
-        number(part(project, 'dhwAllowanceW', 1000), 'v', { label: 'Extra voor warm tapwater', unit: 'kW', placeholder: '0', hint: 'Komt bij wat het gebouw vraagt.' }),
+        number(part(project, 'dhwAllowanceW', 1000), 'v', { label: 'Extra voor warm tapwater', unit: 'kW', placeholder: '0', hint: 'Vermogen voor douche en kraan, bovenop de verwarming. Een warmtepomp maakt om de beurt warm water of verwarming; de tijd voor het water gaat van de verwarming af. Vuistregel: 0,25 kW per persoon. Leeg of 0: warm water komt van een ander toestel.' }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit.' }),
         number(part(project, 'minimumLoadW', 1000), 'v', {
           label: 'Kleinste warmtevraag', unit: 'kW', placeholder: mild == null ? null : showNumber(Math.round(mild) / 1000),
@@ -74,6 +81,8 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         }),
         number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
       ]),
+      pump ? heatPumpPart(project, { view, redraw, report: now, loadW: asked }) : '',
+      zonesPart(zonesOf(project).zones, onGo),
       fieldset('Tussen opwekker en groepen', [
         selectField({
           get kind() { return design.separationKind ?? null; },
@@ -105,6 +114,24 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
 
   draw();
   return { redraw };
+}
+
+const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project: 'Aanvoer ontwerp hierboven' };
+/** Which groups run at which temperature, and where that was said. */
+function zonesPart(zones, go) {
+  if (zones.length < 2) return '';
+  return fieldset(`Temperatuurzones (${zones.length})`, [
+    el('p', { class: 'vf-hint', text: 'Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema staat de temperatuur bij elke groep.' }),
+    ...zones.flatMap((z) => {
+      const reasons = [...new Map(z.members.map((m) => [`${m.by}${m.from ?? ''}`, m])).values()];
+      return [
+        el('p', { class: 'vv-sub', text: `${showNumber(z.supplyDesign)} °C: ${z.members.length} ${z.members.length === 1 ? 'groep' : 'groepen'}` }),
+        el('p', { class: 'vf-hint', text: z.members.map((m) => m.name).join(', ') }),
+        el('p', { class: 'vf-hint', text: `Volgt uit: ${reasons.map((m) => BY_NL[m.by] ?? `${m.from}, die het water zo koel mengt op Schema`).join('; ')}.` }),
+        go && z.members.some((m) => m.by === 'own') ? button(`Naar ${z.members.find((m) => m.by === 'own').name}`, () => go({ scope: 'group', id: z.members.find((m) => m.by === 'own').id, field: 'supplyDesign' })) : null,
+      ].filter(Boolean);
+    }),
+  ]);
 }
 
 /** The spread that follows from the entered supply and return. */

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.167.0
+// Veonin — js/text-nl.js — v0.168.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -209,7 +209,7 @@ const T = {
   'climate.windowOld': (p) => `de meetperiode ${p.window} is verouderd: er zijn sindsdien ${nf(p.years)} volle jaren gemeten die er niet in zitten. De grens van vijf jaar is een keuze van Veonin`,
   'climate.normWindowFixed': (p) => `de meetperiode ${p.window} hoort bij de norm en veroudert daarom niet, al is ${p.last} het laatste jaar erin`,
   'zone.needsHydraulicSeparation': (p) =>
-    `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.join(', ')} \u00b0C). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een parallel buffervat voor. Geef op het tabblad Opwekker op wat er tussen de opwekker en de groepen zit.`,
+    `er zijn ${p.count} zones met verschillende aanvoertemperaturen (${p.temperatures.map((x) => nf(x)).join(', ')} \u00b0C; welke groepen dat zijn staat op het tabblad Opwekker bij Temperatuurzones). Die mogen geen water door elkaar heen duwen: daar is een open verdeler of een parallel buffervat voor. Geef op het tabblad Opwekker op wat er tussen de opwekker en de groepen zit.`,
   'zone.generatorServesHottest': (p) =>
     `met ${p.zones} zones moet de opwekker de heetste bedienen: ${p.highest} \u00b0C. Niet het gemiddelde van ${String(p.mean).replace('.', ',')} \u00b0C \u2014 daarmee wordt geen enkele zone bediend.`,
 
@@ -601,6 +601,11 @@ const T = {
     `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
+  'hp.watersMissing': () => 'de watertemperaturen ontbreken',
+  'hp.watersUnread': () => 'de watertemperaturen lopen niet op van laag naar hoog, of liggen niet tussen 20 en 80 \u00b0C',
+  'hp.rowUnread': (p) => `regel ${p.row} is niet te lezen. Schrijf: buitentemperatuur, dubbele punt, en de getallen met een puntkomma ertussen`,
+  'hp.rowWidth': (p) => `regel ${p.row} heeft ${p.got} ${p.got === 1 ? 'getal' : 'getallen'}, en er zijn ${p.want} watertemperaturen`,
+  'hp.rowTwice': (p) => `${nf(p.out)} \u00b0C buiten staat er twee keer`,
   'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${nf(f.value)}`).join(', ')}`,
   'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
   'need.pipe': (p) => `leiding naar ${p.group}: buissoort, maat of lengte`,

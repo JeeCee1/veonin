@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.167.0
+/* Veonin — js/app.js — v0.168.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -281,6 +281,7 @@ function setProject(next, id = null) {
 
 /** The mounted tabs, for the report to lead to. */
 const forms = {};
+const toField = (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) });
 
 function tabs() {
   return [
@@ -302,7 +303,7 @@ function tabs() {
       setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); } });
       learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); changed(); } });
     } },
-    { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed }) },
+    { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed, onGo: toField }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];
       panel.replaceChildren(design, usage);
@@ -310,7 +311,7 @@ function tabs() {
       mountDesignView(project, design, { onChange: (_, which) => { if (which === project) changed(); } });
       mountUsageView(project, usage, { onChange: changed });
     } },
-    { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) })) }) },
+    { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },
     /**
      * Importing sits next to the reference material rather than among the
      * working tabs, because it is something you do once at the start and then

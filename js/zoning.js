@@ -1,4 +1,4 @@
-/* Veonin — js/zoning.js — v0.161.0
+/* Veonin — js/zoning.js — v0.168.0
  * Zones at different supply temperatures, and what that requires.
  *
  * A house with radiators and a heated floor has two temperature regimes, and
@@ -87,6 +87,8 @@ export function zonesOf(project) {
       index: i,
       supplyDesign: supply,
       groups: groups.map((g) => g.name ?? g.id),
+      /** Where each gets this temperature from: itself, a mixing manifold, or the project. */
+      members: groups.map((g) => { const s = supplyFor(project, g); return { id: g.id, name: g.name ?? g.id, by: s.from != null ? 'mixing' : s.inherited ? 'project' : 'own', from: s.from ?? null }; }),
       kinds: [...new Set(groups.map((g) => (g.floorHeating != null ? 'floor' : 'emitter')))],
     }));
   return {

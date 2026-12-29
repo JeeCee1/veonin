@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.156.0
+/* Veonin — js/loop-layout.js — v0.176.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -239,17 +239,25 @@ export function beside(points, off) {
 
 // ------------------------------------------------------------------ coils
 
-/** Places to divide an axis: at the shape's own edges, and evenly between. */
-function divisions(rects, axis, size) {
+/**
+ * Places to divide an axis: at the shape's own edges, and evenly between.
+ * `strips` are stretches along an outside wall, { from, to, size }, with blocks
+ * of a size of their own.
+ */
+function divisions(rects, axis, size, strips = []) {
   if (!rects.length) return [];
   const [lo, wide] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
   const edges = [...new Set(rects.flatMap((q) => [q[lo], q[lo] + q[wide]]))].sort((a, b) => a - b);
-  const keep = [edges[0]];
-  for (const e of edges.slice(1, -1)) if (e - keep.at(-1) > size * 0.6 && edges.at(-1) - e > size * 0.6) keep.push(e);
-  keep.push(edges.at(-1));
+  const [first, last] = [edges[0], edges.at(-1)];
+  const set = [...new Set(strips.flatMap((s) => [s.from, s.to]))].filter((e) => e > first + 1 && e < last - 1).sort((a, b) => a - b);
+  const keep = [first, ...set];
+  for (const e of edges.slice(1, -1)) if (last - e > size * 0.6 && keep.every((k, i) => (i || !set.length ? Math.abs(k - e) : e - k) > size * 0.6)) keep.push(e);
+  keep.push(last);
+  keep.sort((a, b) => a - b);
   return keep.slice(1).flatMap((b, i) => {
     const a = keep[i];
-    const n = Math.max(1, Math.round((b - a) / size));
+    const own = strips.filter((s) => s.from < (a + b) / 2 && s.to > (a + b) / 2).map((s) => s.size);
+    const n = Math.max(1, Math.round((b - a) / Math.min(size, ...own)));
     return Array.from({ length: n }, (_, k) => [a + (b - a) * k / n, a + (b - a) * (k + 1) / n]);
   });
 }
@@ -257,8 +265,11 @@ function divisions(rects, axis, size) {
 const EAST = 0; const SOUTH = 1; const WEST = 2; const NORTH = 3;
 
 /** Blocks of a piece of floor, each knowing its neighbours. */
-function blocksOf(rects, size, busy) {
-  const [cols, rows] = [divisions(rects, 'x', size), divisions(rects, 'y', size)];
+function blocksOf(rects, size, busy, strips = []) {
+  // A strip counts for a piece of floor that lies in it.
+  const here = strips.filter((s) => rects.some((q) => Math.min(q.x + q.width, s.x + s.width) - Math.max(q.x, s.x) > 5 && Math.min(q.y + q.height, s.y + s.height) - Math.max(q.y, s.y) > 5));
+  const along = (axis) => here.filter((s) => s.across === axis).map((s) => ({ from: s[axis], to: s[axis] + (axis === 'x' ? s.width : s.height), size: s.size }));
+  const [cols, rows] = [divisions(rects, 'x', size, along('x')), divisions(rects, 'y', size, along('y'))];
   const at = new Map();
   const blocks = [];
   let lost = 0;
@@ -369,12 +380,14 @@ function around(blocks, links) {
  * `shut` what is blocked, so that no pipe goes over it to the next piece.
  * `turned`: someone chose the corner. Both ends then lie in line with the first
  * run, so that a spiral begun in the next corner is the same one a quarter turn on.
+ * `strips` lie along outside walls: { x, y, width, height, across, size }, where
+ * pipes that run along the wall lie closer. A meander runs along the longest.
  * Returns { supply, ret, length, covered, cut, taken, apart, root }: the corners
  * of both halves; in cm² the floor it covers, the floor it cannot reach and what
  * feeders take; and how many pieces lie against none of the others.
  */
-export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false, shut = () => false, turned = false }) {
-  const [first, ...more] = pieces.map((rects) => blocksOf(rects, 2 * spacing, (...at) => busy(...at) || shut(...at)));
+export function coil(pieces, spacing, { arrive, meander = false, side = null, mirror = false, busy = () => false, shut = () => false, turned = false, strips = [] }) {
+  const [first, ...more] = pieces.map((rects) => blocksOf(rects, 2 * spacing, (...at) => busy(...at) || shut(...at), strips));
   let blocks = first.blocks;
   let apart = 0;
   if (!blocks.length) return null;
@@ -398,11 +411,20 @@ export function coil(pieces, spacing, { arrive, meander = false, side = null, mi
   let links;
   let end = null;
   let heading = null;
+  let closer = null;
   if (meander) {
     const [x0, x1] = [Math.min(...own.map((b) => b.x0)), Math.max(...own.map((b) => b.x1))];
     const [y0, y1] = [Math.min(...own.map((b) => b.y0)), Math.max(...own.map((b) => b.y1))];
     const usual = x1 - x0 >= y1 - y0 ? (arrive[0] < (x0 + x1) / 2 ? WEST : EAST) : (arrive[1] < (y0 + y1) / 2 ? NORTH : SOUTH);
-    links = comb(own, side ?? usual);
+    // Pipes across a strip would lie no closer in it: along the most wall they do.
+    const wall = (axis) => strips.filter((q) => q.across === axis && own.some((b) => b.x1 > q.x && b.x0 < q.x + q.width && b.y1 > q.y && b.y0 < q.y + q.height)).reduce((m, q) => m + (axis === 'x' ? q.height : q.width), 0);
+    const [sideways, upright] = [wall('x'), wall('y')];
+    const level = sideways === upright ? null : upright > sideways;
+    const facing = level == null ? usual : level ? (arrive[0] < (x0 + x1) / 2 ? WEST : EAST) : (arrive[1] < (y0 + y1) / 2 ? NORTH : SOUTH);
+    const from = side ?? facing;
+    // Only strips the pipes run along have them closer together.
+    closer = from === EAST || from === WEST ? 'y' : 'x';
+    links = comb(own, from);
   } else ({ links, end, first: heading } = winding(root, !mirror));
   const loop = around(own, links);
 
@@ -433,7 +455,7 @@ export function coil(pieces, spacing, { arrive, meander = false, side = null, mi
   return {
     supply: corners(points.slice(0, half + 1)), ret: corners(points.slice(half)), length: all, apart,
     covered: size(own), cut: size(blocks) - size(own), taken: first.lost + more.reduce((s, m) => s + m.lost, 0),
-    root: centre(root),
+    root: centre(root), closer,
   };
 }
 

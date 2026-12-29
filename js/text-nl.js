@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.172.0
+// Veonin — js/text-nl.js — v0.176.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -241,6 +241,7 @@ const T = {
 
   // floor heating
   'floor.indoorTempMissing': () => 'de ruimtetemperatuur is niet opgegeven',
+  'floor.edgeZone': (p) => `${nf(p.percent)} % van de vloer is randzone en geeft ${nf(p.strip)} W/m\u00b2, de rest ${nf(p.inner)} W/m\u00b2`,
   'floor.unknownZone': (p) => `voor de ${zoneNl(p.zone)} is hier geen oppervlaktegrens opgenomen`,
   'floor.roomWarmerThanFloorLimit': (p) =>
     `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in de ${zoneNl(p.zone)} niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,

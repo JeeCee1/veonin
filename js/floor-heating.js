@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.127.0
+/* Veonin — js/floor-heating.js — v0.176.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -135,6 +135,22 @@ export function maximumOutput({ zone = 'occupied', indoorTemp, surfaceMaxC = nul
   };
 }
 
+/** An edge zone is no wider than this, EN 1264; the rest of the floor is walked on. */
+export const EDGE_MAX_M = 1;
+/** Closer together than this the estimate of K_H below no longer holds, m. */
+const CLOSEST_M = 0.1;
+
+/**
+ * What a floor may give per m², over all of it. `edge` is the strip along the
+ * outside walls, { share, spacingM }: that part may get warmer.
+ */
+export function floorLimit({ zone = 'occupied', indoorTemp, edge = null }) {
+  const own = maximumOutput({ zone, indoorTemp });
+  if (!(edge?.share > 0) || zone === 'peripheral' || own.wattsPerM2 == null) return own;
+  const strip = maximumOutput({ zone: 'peripheral', indoorTemp });
+  return { ...own, inner: own.wattsPerM2, strip: strip.wattsPerM2, wattsPerM2: edge.share * strip.wattsPerM2 + (1 - edge.share) * own.wattsPerM2 };
+}
+
 /**
  * The over-temperature EN 1264 works with: logarithmic, between the heating
  * medium and the room.
@@ -220,14 +236,14 @@ export function specificOutput({ supply, ret, indoorTemp, kh = null, spacingM = 
  * temperature can be raised, and a covering that is too thick can be changed.
  * The function says which.
  */
-export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, supply, ret, kh = null, spacingM = null, coveringR = null }) {
+export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, supply, ret, kh = null, spacingM = null, coveringR = null, edge = null }) {
   const findings = [];
   if (loadW == null || areaM2 == null) {
     return { adequate: null, findings: [{ code: 'floor.loadOrAreaMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
   const required = loadW / areaM2;
 
-  const ceiling = maximumOutput({ zone, indoorTemp });
+  const ceiling = floorLimit({ zone, indoorTemp, edge });
   findings.push(...ceiling.findings);
   if (ceiling.wattsPerM2 == null) return { adequate: null, findings };
 
@@ -250,6 +266,13 @@ export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, sup
   const actual = specificOutput({ supply, ret, indoorTemp, kh, spacingM, coveringR });
   findings.push(...actual.findings);
   if (actual.wattsPerM2 == null) return { adequate: null, required, ceiling: ceiling.wattsPerM2, findings };
+  if (ceiling.strip != null) {
+    // The same water in both. Each part gives what its spacing makes of it, and no more than it may.
+    const strip = specificOutput({ supply, ret, indoorTemp, kh, spacingM: Math.max(CLOSEST_M, edge.spacingM), coveringR }).wattsPerM2;
+    const [outer, inner] = [Math.min(strip, ceiling.strip), Math.min(actual.wattsPerM2, ceiling.inner)];
+    actual.wattsPerM2 = edge.share * outer + (1 - edge.share) * inner;
+    findings.push({ code: 'floor.edgeZone', severity: SEVERITY.INFORMATIONAL, params: { percent: Math.round(edge.share * 100), strip: Math.round(outer), inner: Math.round(inner) } });
+  }
 
   if (actual.wattsPerM2 < required) {
     findings.push({

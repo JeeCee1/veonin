@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.173.0
+/* Veonin — js/loops-view.js — v0.176.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -18,7 +18,8 @@ import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.
 import { createDistributor, distributorName, portsOf } from './distributors.js';
 import { besides, isRadiator, radiatorsOn, sourceOn } from './plan-routes.js';
 import { createGroup } from './project.js';
-import { asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
+import { EDGE_MAX_M } from './floor-heating.js';
+import { edgeOf, usualEdgeSpacing, asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { floorHeat } from './passing-heat.js';
 import { buildingHeatLoad } from './heatload.js';
@@ -234,6 +235,9 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const mine = laid.rooms.get(room.id);
     const circuitOf = (p) => laid.circuits.find((c) => c.parts.includes(p));
     const spacing = { get cm() { return set.spacingM == null ? null : Number((set.spacingM * 100).toFixed(1)); }, set cm(v) { set.spacingM = v > 0 ? v / 100 : null; } };
+    const edge = edgeOf(project, room);
+    const edgeWidth = { get cm() { return set.edgeWidthM == null ? null : Number((set.edgeWidthM * 100).toFixed(1)); }, set cm(v) { set.edgeWidthM = v > 0 ? v / 100 : null; } };
+    const edgeSpacing = { get cm() { return set.edgeSpacingM == null ? null : Number((set.edgeSpacingM * 100).toFixed(1)); }, set cm(v) { set.edgeSpacingM = v > 0 ? v / 100 : null; } };
     const count = {
       get count() { return set.cuts ? mine.parts.length : set.count; },
       // Another number is another division; what hung on the old one goes.
@@ -309,6 +313,9 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       }),
       el('table', { class: 'vv-table vf-table' }, [el('thead', {}, [el('tr', {}, ['Deel', 'Kring'].map((text) => el('th', { text })))]), el('tbody', {}, rows)]),
       numberField(spacing, 'cm', { label: 'Legafstand in deze ruimte', unit: 'cm', placeholder: one(projectSpacing(project) * 100), hint: 'Leeg volgt het project; dat stel je in op het tabblad Project.', onChange: typed }),
+      numberField(edgeWidth, 'cm', { label: 'Randzone langs de buitenmuur', unit: 'cm', placeholder: '0', onChange: typed, hint: edge ? `${edge.pipes} buizen langs de buitenmuur, samen ${one(edge.widthM * 100)} cm.${set.pattern === PATTERN.MEANDER ? ' Bij een meander alleen langs de muur waar de banen mee gelijk lopen.' : ''}${set.edgeWidthM > EDGE_MAX_M ? ' Breder dan 100 cm mag niet van de norm.' : ''}` : 'Een strook waarin de buizen dichter bij elkaar liggen, omdat het daar het koudst is. Leeg of 0: geen randzone.' }),
+      edge ? numberField(edgeSpacing, 'cm', { label: 'Legafstand in de randzone', unit: 'cm', placeholder: one(usualEdgeSpacing(roomSpacing(project, room)) * 100), onChange: typed, hint: edge.spacingM >= roomSpacing(project, room) ? 'Dit is niet dichter dan in de rest van de ruimte, dus de randzone doet niets.' : null }) : null,
+      edge && !laid.circuits.some((c) => c.edgeByRoom[room.id] > 0) ? el('p', { class: 'vf-hint vf-warn', text: 'Deze ruimte heeft op de plattegrond geen rechte buitenmuur, of er zijn nog ruimten op deze verdieping zonder maten. De randzone telt nu niet mee.' }) : null,
       selectField(set, 'pattern', [{ value: PATTERN.SPIRAL, label: 'Spiraal (slakkenhuis)' }, { value: PATTERN.MEANDER, label: 'Meander (heen en weer)' }], {
         label: 'Patroon', onChange: again,
         tip: 'In een spiraal liggen aanvoer en retour naast elkaar, dus de vloer is overal even warm. Een meander koelt van begin naar eind af; handig als het begin langs het raam ligt.',

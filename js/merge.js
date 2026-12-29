@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.173.0
+/* Veonin — js/merge.js — v0.176.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -115,7 +115,7 @@ function cleaned(kind, path, value, item) {
     if (path === 'name' && value === item.numbered) return null;
     if (drawn(item)) {
       if (path === 'distributorId' || path === 'rooms' || path === 'roomShare') return null;
-      if (path === 'floorHeating') return without(value, ['areaM2', 'areaByRoom', 'pipeMm', 'spacingM', ...(value.lengthKnown ? [] : ['lengthM'])]);
+      if (path === 'floorHeating') return without(value, ['areaM2', 'areaByRoom', 'pipeMm', 'spacingM', 'edge', ...(value.lengthKnown ? [] : ['lengthM'])]);
     }
   }
   // A proposal for its place, not a place.

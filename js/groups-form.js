@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.175.0
+/* Veonin — js/groups-form.js — v0.176.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -550,7 +550,7 @@ function floorHeatingPanel(project, group, redraw) {
       indoorTemp: mine.roomTemp ?? null,
       supply: project.design?.supplyDesign ?? null,
       ret: project.design?.returnDesign ?? null,
-      kh: fh.kh, spacingM: fh.spacingM, coveringR: fh.coveringR,
+      kh: fh.kh, spacingM: fh.spacingM, coveringR: fh.coveringR, edge: fh.edge ?? null,
     });
     for (const f of carry.findings ?? []) {
       lines.push(el('p', { class: `vf-hint${f.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: t(f.code, f.params) }));

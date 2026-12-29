@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.173.0
+/* Veonin — js/floor-loops.js — v0.176.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -16,6 +16,10 @@
  * can be joined to a part that lies against it, in the same room or the next.
  *
  *   length = floor covered / spacing + feeder, there and back
+ *
+ * EDGE ZONE: a strip along the outside walls where the pipes of the same circuit
+ * lie closer together, because it is coldest there. Its width is a whole number
+ * of pipes. Walls at an angle have none.
  *
  * BLOCKED FLOOR is drawn on the storey as rectangles, over walls if need be. It
  * counts for nothing: no pipe, no area. A part that is blocked altogether has
@@ -35,9 +39,12 @@ import { freshId } from './ids.js';
 import { createDistributor } from './distributors.js';
 import { isUnheated } from './derived-geometry.js';
 import { syncRoutes } from './plan-routes.js';
+import { EDGE_MAX_M } from './floor-heating.js';
+import { drawnStorey } from './plan-envelope.js';
+import { SIDE, wallSegments } from './floor-plan.js';
 import { createGroup } from './project.js';
 import { flipped, hasCuts, polygonOf, slices } from './plan-shape.js';
-import { planRectsOf, roomsOn } from './derived-geometry.js';
+import { planRectsOf, roomOfPart, roomsOn, WALL_GAP } from './derived-geometry.js';
 import { applyCuts, areaOf, cut, minus, reach, tidy } from './plan-cuts.js';
 import { coil, feeders, flood, laneGrid, lengthOf, tie, WALL } from './loop-layout.js';
 import { checkCircuits, DEFAULT_LEAD_M, MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
@@ -176,6 +183,43 @@ const keyOf = (roomId, id) => `${roomId}|${id}`;
 export const projectSpacing = (project) => project.design?.loopSpacingM ?? USUAL_SPACING_M;
 export const roomSpacing = (project, room) => room.loops?.spacingM ?? projectSpacing(project);
 
+/** Closer than the rest, and no closer than a pipe can be bent: what is offered, m. */
+export const usualEdgeSpacing = (spacing) => (spacing > 0.1001 ? 0.1 : 0.05);
+/** The edge zone of a room as it is laid: { widthM, spacingM, pipes }, or null. */
+export function edgeOf(project, room) {
+  const wanted = room.loops?.edgeWidthM;
+  if (!(wanted > 0)) return null;
+  const spacingM = room.loops.edgeSpacingM ?? usualEdgeSpacing(roomSpacing(project, room));
+  // Two pipes at a time, as the drawing lays them.
+  const most = Math.max(1, Math.floor(EDGE_MAX_M / (2 * spacingM) + 1e-6));
+  const pairs = Math.min(most, Math.max(1, Math.round(Math.min(wanted, EDGE_MAX_M) / (2 * spacingM))));
+  return { widthM: Number((pairs * 2 * spacingM).toFixed(3)), spacingM, pipes: 2 * pairs };
+}
+
+/** The strips along the outside walls of each room with an edge zone, in the drawing: Map(roomId -> strips). */
+function edgesOf(project, storey, all) {
+  const out = new Map();
+  const wanted = all.filter((r) => r.room.loops?.edgeWidthM > 0);
+  const drawn = wanted.length ? drawnStorey(project, storey) : null;
+  const walls = drawn ? wallSegments(drawn.plan, { gap: WALL_GAP }).rooms : null;
+  if (!walls) return out;
+  for (const { id, room, back } of wanted) {
+    const edge = edgeOf(project, room);
+    const w = edge.widthM;
+    const strips = walls.filter((g) => roomOfPart(g.id) === id).flatMap((g) => Object.values(SIDE).flatMap((side) => g.sides[side].exterior.map(({ from, to }) => {
+      const { at } = g.sides[side];
+      const level = side === SIDE.NORTH || side === SIDE.SOUTH;
+      const [x, y] = level ? [from, side === SIDE.NORTH ? at : at - w] : [side === SIDE.WEST ? at : at - w, from];
+      const [width, height] = level ? [to - from, w] : [w, to - from];
+      return { x: x * 100, y: (back - y - height) * 100, width: width * 100, height: height * 100, across: level ? 'y' : 'x', size: 200 * edge.spacingM };
+    })));
+    out.set(id, { ...edge, strips });
+  }
+  return out;
+}
+/** Floor in the strips, cm². */
+const inEdge = (floor, edge, closer = null) => (edge ? areaOf(floor) - areaOf(minus(floor, edge.strips.filter((s) => closer == null || s.across === closer))) : 0);
+
 /** Rooms where a manifold usually hangs, best first. */
 const LIKELY = [/technical|storage|utility/, /hall|stairwell/];
 const NAMES = [/technisch|berging|kast|cv|bijkeuken|utility|storage/i, /hal|gang|entree|overloop|hallway/i];
@@ -282,7 +326,7 @@ export function touching(a, b) {
 const longestOf = (storey) => storey.loops?.maxLengthM ?? MAX_LENGTH_BY_SIZE_M[storey.loops?.size ?? 16];
 
 /** One room divided into parts: { parts, lines, cuts }. */
-function partsOf(project, drawn, max, manifold, extra, blocks, kind = DIVISION.COMPACT) {
+function partsOf(project, drawn, max, manifold, extra, blocks, kind = DIVISION.COMPACT, edge = null) {
   const set = drawn.room.loops;
   const measure = (cuts) => {
     const { plan, lines } = applyCuts({ rooms: [{ id: drawn.id, rects: drawn.rects }], openings: [] }, [], cuts);
@@ -298,7 +342,7 @@ function partsOf(project, drawn, max, manifold, extra, blocks, kind = DIVISION.C
   let { count } = set;
   if (count == null) {
     for (count = 1; count < MOST; count++) {
-      if (measure(lines(count)).parts.every((z) => areaOf(z.floor) / 1e4 * share / spacing + (z.floor.length ? leadOf(z.floor, manifold) : 0) <= max)) break;
+      if (measure(lines(count)).parts.every((z) => ((areaOf(z.floor) - inEdge(z.floor, edge)) / spacing + (edge ? inEdge(z.floor, edge) / edge.spacingM : 0)) / 1e4 * share + (z.floor.length ? leadOf(z.floor, manifold) : 0) <= max)) break;
     }
     count = Math.min(MOST, count + extra);
   }
@@ -318,7 +362,7 @@ export function storeyLoops(project, storey) {
   const all = drawnRooms(project, storey);
   const looped = all.filter((r) => r.room.loops);
   const hubs = hubsOf(project, storey, all);
-  const key = JSON.stringify([hubs.list, storey.loops ?? null, storey.passages ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null, aside: null } : null])]);
+  const key = JSON.stringify([[...edgesOf(project, storey, all)], hubs.list, storey.loops ?? null, storey.passages ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null, aside: null } : null])]);
   const last = LAST.get(storey);
   if (last?.key === key && last.rooms.every((r, i) => r === all[i].room)) return settled(project, last.value);
 
@@ -452,7 +496,8 @@ export function turnedDivision(project, storey, room) {
 
 function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = new Map()) {
   const blocks = blocksOn(storey, all);
-  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, hubs.of(d.id), extra.get(d.id) ?? 0, blocks, d.room.loops.division ?? kinds.get(d.id)), own: d.room.loops.cuts != null, drawn: d }]));
+  const edges = edgesOf(project, storey, all);
+  const rooms = new Map(looped.map((d) => [d.id, { ...partsOf(project, d, max, hubs.of(d.id), extra.get(d.id) ?? 0, blocks, d.room.loops.division ?? kinds.get(d.id), edges.get(d.id)), own: d.room.loops.cuts != null, drawn: d }]));
   const parts = [...rooms.values()].flatMap((r) => r.parts).filter((p) => areaOf(p.floor) >= LEAST);
   const byKey = new Map(parts.map((p) => [p.key, p]));
   const joins = (p) => byKey.get(p.room.loops.joins?.[p.id]) ?? null;
@@ -482,6 +527,7 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
   for (const c of circuits) {
     const { via, begin } = place(c.lead.room.loops.lay?.[c.id]);
     c.via = via; c.begin = begin;
+    c.under = [...new Set(c.parts.map((p) => p.room.id))];
   }
   const rectsOf = (c) => c.parts.flatMap((p) => p.floor);
   const shut = (ax, bx, ay, by) => blocks.some((b) => b.x + b.width > ax + 3 && b.x < bx - 3 && b.y + b.height > ay + 3 && b.y < by - 3);
@@ -499,7 +545,7 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     return circuits.map((c, k) => {
       const { spacing, ...how } = settingsOf(c);
       return coil(c.parts.map((p) => p.floor), spacing, {
-        ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? entry(c),
+        ...how, shut, strips: c.under.flatMap((id) => edges.get(id)?.strips ?? []), arrive: feeds[k]?.points.at(-1) ?? c.begin ?? entry(c),
         busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x1 >= ax && l.x0 < bx && l.y1 >= ay && l.y0 < by),
       });
     });
@@ -523,7 +569,12 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     for (const p of c.parts) c.areaByRoom[p.room.id] = (c.areaByRoom[p.room.id] ?? 0) + areaOf(p.floor) / 1e4 * free(p);
     c.area = Object.values(c.areaByRoom).reduce((s, a) => s + a, 0);
     const gross = c.parts.reduce((s, p) => s + areaOf(p.floor), 0) / 1e4;
-    c.laid = c.coil ? c.coil.covered / 1e4 * (c.area / gross) / c.spacingM : 0;
+    c.edgeByRoom = {};
+    for (const p of c.parts) { const a = inEdge(p.floor, edges.get(p.room.id), c.coil?.closer) / 1e4 * free(p); if (a > 0) c.edgeByRoom[p.room.id] = (c.edgeByRoom[p.room.id] ?? 0) + a; }
+    const edged = Object.keys(c.edgeByRoom).length > 0;
+    c.edgeSpacingM = edged ? Math.min(...Object.keys(c.edgeByRoom).map((id) => edges.get(id).spacingM)) : null;
+    // With one spacing the area says it best; with two it is what is drawn.
+    c.laid = !c.coil ? 0 : edged ? c.coil.length / 100 * (c.area / gross) : c.coil.covered / 1e4 * (c.area / gross) / c.spacingM;
     c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : c.manifold ? c.away : DEFAULT_LEAD_M;
     c.estimate = c.laid + c.feedM;
     c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil) : null;
@@ -694,6 +745,8 @@ export function syncLoops(project) {
       fh.pipeMm = storey.loops?.size ?? 16;
       fh.areaM2 = Number(c.area.toFixed(2));
       fh.areaByRoom = Object.fromEntries(Object.entries(c.areaByRoom).map(([id, a]) => [id, Number(a.toFixed(2))]));
+      const edgeM2 = Object.values(c.edgeByRoom).reduce((s, a) => s + a, 0);
+      if (edgeM2 > 0) fh.edge = { spacingM: c.edgeSpacingM, share: Number(Math.min(1, edgeM2 / c.area).toFixed(4)) }; else delete fh.edge;
       if (!fh.lengthKnown) fh.lengthM = Number(c.estimate.toFixed(1));
     }
     const here = new Set(looped.map((r) => r.id));

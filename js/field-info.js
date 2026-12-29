@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.179.0
+/* Veonin — js/field-info.js — v0.179.1
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -49,7 +49,7 @@ export const FIELDS = Object.freeze({
   'Factor jaarschommeling grond': ['Rekent mee dat de grond in de winter kouder is dan het jaargemiddelde.', 'EN 12831-1:2017, formule 8: 1,45.', 'Vermenigvuldigt het verlies naar de grond.'],
   Grondwaterfactor: ['Grondwater dicht onder de vloer voert warmte af.', 'EN 12831-1:2017, formule 8: 1,00 of 1,15.', 'Vermenigvuldigt het verlies naar de grond.'],
   Buitentemperatuur: ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
-  'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018). Of de uitgave van 2023 hetzelfde doet is niet nagegaan.', 'Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
+  'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018). Niet nagegaan: of de uitgave van 2023 dezelfde formule heeft, hoe diep de lagen daar meetellen, en of ventilatie bij het verlies hoort.', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
   'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Bepaalt met de opwarmtijd en de bouwmassa de opwarmtoeslag.'],
   'Weer warm binnen': ['Binnen hoeveel uur het huis ’s ochtends weer warm moet zijn.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Korter opwarmen geeft een hogere toeslag. Leeg rekent met 2 uur.'],
   Bouwmassa: ['Of het huis veel steen en beton heeft of vooral hout.', per('ISSO 51 onderscheidt licht en zwaar.', 'DIN EN 12831 Beiblatt 1 onderscheidt licht en zwaar.'), 'Een zwaar gebouw vraagt meer warmte om weer op te warmen. Leeg rekent met zwaar.'],

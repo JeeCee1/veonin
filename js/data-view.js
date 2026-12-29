@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.179.0
+ * Veonin — js/data-view.js — v0.179.1
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -105,6 +105,7 @@ export function dataSections() {
         'Stelt een eigen waarde voor uit DWD-metingen; niet de tabelwaarde'],
       ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
         'Rekent met −10 °C; de correctie voor een traag huis (formule uit de uitgave van 2017) zet je zelf aan'],
+      ['Tijdconstante van het huis (NL)', 'ISSO 51:2023', 'Rekent met de formule van 2017, alleen als je die aanzet. Onzeker: of 2023 dezelfde heeft, welke laagdikte telt (Veonin: hoogstens 10 cm vanaf binnen, tot aan de isolatie) en of ventilatie meetelt (Veonin: nee)'],
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
         'Binnentemperaturen, luchtdichtheid en systeemfactoren komen uit tweede hand'],
       ['Debiet per ruimte (NL)', 'ISSO 51:2023, tabel 2.9 — betaald', 'Rekent met de debieten uit het Bouwbesluit'],

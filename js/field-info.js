@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.180.0
+/* Veonin — js/field-info.js — v0.185.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -44,11 +44,11 @@ export const FIELDS = Object.freeze({
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Zet de startwaarden uit het bouwjaar uit.'],
   Locatie: ['De postcode van de woning.', 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
-  'Jaargemiddelde buitentemperatuur': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
+  'Grond, gemiddeld over het jaar': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
   'Hoogte van het maaiveld': ['Hoe hoog de grond buiten boven de onderste vloer ligt.', 'EN ISO 13370.', 'Een muur wordt op deze hoogte gesplitst in een deel in de grond en een deel erboven.'],
   'Factor jaarschommeling grond': ['Rekent mee dat de grond in de winter kouder is dan het jaargemiddelde.', 'EN 12831-1:2017, formule 8: 1,45.', 'Vermenigvuldigt het verlies naar de grond.'],
   Grondwaterfactor: ['Grondwater dicht onder de vloer voert warmte af.', 'EN 12831-1:2017, formule 8: 1,00 of 1,15.', 'Vermenigvuldigt het verlies naar de grond.'],
-  Buitentemperatuur: ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
+  'Buiten op de koudste dag': ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
   'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018). Niet nagegaan: of de uitgave van 2023 dezelfde formule heeft, hoe diep de lagen daar meetellen, en of ventilatie bij het verlies hoort.', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
   'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Bepaalt met de opwarmtijd en de bouwmassa de opwarmtoeslag.'],
   'Weer warm binnen': ['Binnen hoeveel uur het huis ’s ochtends weer warm moet zijn.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Korter opwarmen geeft een hogere toeslag. Leeg rekent met 2 uur.'],
@@ -266,7 +266,7 @@ export const FIELDS = Object.freeze({
 export const VALUES = Object.freeze({
   // Status strip
   Ruimten: ['Hoeveel ruimten alles hebben wat nodig is.', null, 'Een ruimte telt mee zodra haar warmteverlies te berekenen is.'],
-  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
+  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
   Opvoerhoogte: ['Hoeveel druk de pomp moet leveren.', null, 'Drukverlies van de zwaarste kring: leidingen + bochten + ventiel. 10 kPa is ongeveer 1 meter.'],
   Blokkerend: ['Wat nog ontbreekt of niet kan.', 'Per melding staat de bron erbij.', 'Zolang dit niet nul is, is de uitkomst niet volledig.'],
   Afgeraden: ['Wat kan, maar beter anders.', 'Per melding staat de bron erbij.', 'Houdt de berekening niet tegen.'],

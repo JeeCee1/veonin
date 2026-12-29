@@ -1,4 +1,4 @@
-/* Veonin — js/norm-basis.js — v0.179.0
+/* Veonin — js/norm-basis.js — v0.185.0
  * Which norm each step of the calculation rests on, per country.
  *
  * One norm per country is the goal. This list says how far that is, and it is
@@ -26,7 +26,7 @@ export const NORM_STEPS = Object.freeze({
     step('Verliezen die niet samenvallen', 'ISSO 51:2023, formule 3.11', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'ISSO 51:2023, tabel 2.17', STATE.SECOND),
     step('Koudebruggentoeslag', 'ISSO 51:2017, via een vakartikel; de uitgave van 2023 niet nagegaan', STATE.SECOND),
-    step('Buitentemperatuur', 'ISSO 51: \u221210 \u00b0C, met de correctie voor een traag huis als je die aanzet', STATE.SECOND),
+    step('Buiten op de koudste dag', 'ISSO 51: \u221210 \u00b0C, met de correctie voor een traag huis als je die aanzet', STATE.SECOND),
     step('Opwarmtoeslag', 'ISSO 51:2017, via een vakartikel; de uitgave van 2023 niet nagegaan', STATE.SECOND),
   ]),
   DE: Object.freeze([
@@ -41,7 +41,7 @@ export const NORM_STEPS = Object.freeze({
     step('Luchtdebieten van een installatie', 'DIN 1946-6:2019', STATE.SECOND),
     step('Vloerverwarming naar beneden', 'EN 1264-3', STATE.SECOND),
     step('Opwarmtoeslag', 'DIN EN 12831 Beiblatt 1, tabel 10b; de vorige Duitse uitgave', STATE.SECOND),
-    step('Buitentemperatuur', 'De telregel van DIN/TS 12831-1:2020 op openbare metingen; niet de tabel', STATE.OTHER),
+    step('Buiten op de koudste dag', 'De telregel van DIN/TS 12831-1:2020 op openbare metingen; niet de tabel', STATE.OTHER),
   ]),
 });
 

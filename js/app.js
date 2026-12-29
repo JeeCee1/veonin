@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.184.0
+/* Veonin — js/app.js — v0.185.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -47,7 +47,7 @@ import { mountResultsView, openPart } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
 import { learnDoors, mountPlanImport } from './plan-import-view.js';
-import { mountStatusStrip } from './status-strip.js';
+import { mountBarLoss, mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
 import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
@@ -250,15 +250,21 @@ function currentReport() {
   return buildReport(project, { library: valves, refreshedAt: new Date().toISOString() });
 }
 
+let showLoss = null;
 function refreshStrip() {
   const strip = document.getElementById('status-strip');
   if (!strip) return;
   try {
-    mountStatusStrip(currentReport(), strip, {
+    const now = mountStatusStrip(currentReport(), strip, {
       open: groupFindings(openRemarks(project)).map((g) => g.text),
       onNext: nextField,
       onReport: () => { openPart('vr-tegenhoudt'); shell?.select('rapport'); shell?.refresh('rapport'); globalThis.scrollTo?.({ top: 0 }); },
     });
+    const chip = document.getElementById('bar-loss');
+    if (chip) {
+      showLoss ??= mountBarLoss(chip, strip, { sign: icon('flame'), onOpen: () => { openPart('vr-warmteverlies'); shell?.select('rapport'); shell?.refresh('rapport'); document.getElementById('vr-warmteverlies')?.scrollIntoView(); } });
+      showLoss(now);
+    }
   } catch (err) {
     strip.textContent = `Kon de status niet bepalen: ${err.message}`;
   }
@@ -359,7 +365,7 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function tabs() {
   return [
-    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed, onName: ownName }) },
+    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
     { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
     {
       id: 'groepen',
@@ -448,6 +454,12 @@ function start() {
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
       onNew: () => begin(createProject({ name: 'Nieuw project' })),
+      onRename: async (name) => {
+        project.name = name;
+        changed();
+        await ownName();
+        await autosaver.flush(project);
+      },
       // A copy to experiment in. It gets a new id by having none, so the
       // original is left exactly as it was.
       onDuplicate: () => begin({ ...structuredClone(project), id: undefined, importedFrom: null, name: `${project.name ?? 'Project'} (kopie)` }),

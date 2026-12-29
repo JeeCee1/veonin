@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.176.0
+// Veonin — js/text-nl.js — v0.185.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -638,7 +638,7 @@ const T = {
   'need.ventilationConcept': () => 'ventilatiesysteem',
   'need.topology': () => 'systeemtopologie (twee-, eenpijps of verdeler)',
   'need.annualMeanTemp': () =>
-    'de jaargemiddelde buitentemperatuur ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
+    'de gemiddelde buitentemperatuur over het jaar ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
   'need.groundwaterFactor': () =>
     'de grondwaterfactor ontbreekt. EN 12831-1:2017 geeft 1,00 als het grondwater meer dan een meter onder de vloerplaat staat en 1,15 als het dichterbij komt \u2014 vijftien procent op élk vlak dat aan grond grenst. Veonin vult hier niets in omdat het de grondwaterstand van jouw perceel niet kent, en 1,00 aannemen zou in een rivierengebied stelselmatig te laag uitkomen',
   'need.groundFactor': () =>
@@ -1044,13 +1044,10 @@ const T = {
   'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekend afwijkend niveau`,
   'year.qualifierWins': (p) =>
     `${p.qualifier === 'renovated' ? 'Gerenoveerd' : 'Passiefhuis'} gaat voor het bouwjaar ${nf(p.year)}. Voor de vuistregel wordt dat niveau gebruikt; startwaarden voor de constructies vult Veonin niet in, want wat een renovatie heeft gedaan is niet uit een jaartal af te leiden`,
-  'year.loadTableWrongCountry': (p) =>
-    `de vuistregeltabel beschrijft ${p.tableCountry === 'DE' ? 'Du\u00edtse' : 'Nederlandse'} bouw${p.country == null ? ', en er is nog geen land gekozen' : ` en dit project staat in ${p.country === 'NL' ? 'Nederland' : 'Duitsland'}`}. De banden erin zijn de Duitse regelgevingsstappen \u2014 WSchV 1977, 1984 en 1995, EnEV 2002 en 2009 \u2014 en een Nederlands huis uit 1990 voldeed nooit aan een Duitse eis uit 1984. Er is geen Nederlandse tegenhanger in deze app, dus er komt hier geen vuistregelcontrole. Dat is beter dan een controle die niet over dit huis gaat`,
-  'year.fabricTableWrongCountry': (p) =>
-    `de isolatietabel beschrijft ${p.tableCountry === 'NL' ? 'Nederlandse' : 'Duitse'} woningvoorraad${p.country == null ? ', en er is nog geen land gekozen' : ` en dit project staat in ${p.country === 'NL' ? 'Nederland' : 'Duitsland'}`}. Er is geen Duitse tegenhanger in deze app, dus Veonin vult hier geen startwaarden in. Een Nederlandse tabel op een Duits huis loslaten zou Nederlandse bouwpraktijk veronderstellen die er niet was`,
+  'year.noCountry': () => 'Kies eerst het land; daarna zoekt Veonin op wat bij dit bouwjaar gewoon was.',
+  'year.fabricTableWrongCountry': () => 'Voor Duitsland heeft Veonin geen isolatiewaarden per bouwjaar. Vul bij Ruimten, Constructies zelf de U in, of de lagen; dan rekent Veonin hem uit.',
   'year.noLoadBand': (p) => `voor bouwjaar ${nf(p.year)} staat geen vuistregelband in de tabel`,
-  'year.noFabricBand': (p) =>
-    `voor bouwjaar ${nf(p.year)} staan geen isolatiewaarden in de tabel. Die loopt van ${nf(p.before)} tot ${nf(p.after)} en heeft een gat over 2004\u20132011. De dichtstbijzijnde periode nemen zou een gok over een gok zijn: die waarden z\u00edjn al aannames`,
+  'year.noFabricBand': (p) => `Voor een huis van voor ${nf(p.before)} heeft Veonin geen isolatiewaarden, dus er wordt niets voor je ingevuld. Vul bij Ruimten, Constructies zelf de U in, of de lagen; dan rekent Veonin hem uit.`,
   'year.bandsResolved': (p) =>
     `bouwjaar ${nf(p.year)} valt in de vuistregelband ${p.load} en in isolatieperiode ${p.fabric}. Twee verschillende indelingen, allebei opgezocht met hetzelfde jaar`,
 
@@ -1475,7 +1472,7 @@ const CHOICE_NL = {
 };
 const ASSUMED_NL = {
   ventilationConcept: 'ventilatie', heatRecovery: 'warmteterugwinning', facadeVents: 'roosters', dwellingType: 'woningtype', dwellingPosition: 'ligging', topology: 'systeem',
-  outdoorDesignTemp: 'buitentemperatuur', annualMeanTemp: 'jaargemiddelde buiten', groundFactor: 'factor jaarschommeling grond',
+  outdoorDesignTemp: 'buiten op de koudste dag', annualMeanTemp: 'grond, gemiddeld over het jaar', groundFactor: 'factor jaarschommeling grond',
   groundwaterFactor: 'grondwaterfactor', reheatFactor: 'opwarmtoeslag', unheatedTemp: 'onverwarmde ruimte', thermalBridgeSurcharge: 'koudebruggentoeslag',
 };
 

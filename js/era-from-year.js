@@ -1,5 +1,5 @@
 /**
- * Veonin — js/era-from-year.js — v0.81.0
+ * Veonin — js/era-from-year.js — v0.185.0
  *
  * One building year, two tables, no second dropdown.
  *
@@ -142,12 +142,7 @@ export function erasForYear(year, { qualifier = null, country = null } = {}) {
       year,
       qualifier,
       country,
-      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year } }]
-        .concat(loadApplies ? [] : [{
-          code: 'year.loadTableWrongCountry',
-          severity: SEVERITY.NOT_PERMITTED,
-          params: { country, tableCountry: SPECIFIC_LOAD_COUNTRY },
-        }]),
+      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year } }],
     };
   }
 
@@ -156,22 +151,20 @@ export function erasForYear(year, { qualifier = null, country = null } = {}) {
 
   // A table that does not describe this country is a different refusal from a
   // year the table has no row for, and sends the user somewhere different.
-  if (!loadApplies) {
-    findings.push({
-      code: 'year.loadTableWrongCountry',
-      severity: SEVERITY.NOT_PERMITTED,
-      params: { country, tableCountry: SPECIFIC_LOAD_COUNTRY },
-    });
-  } else if (load == null) {
+  // That there is no rule of thumb for this country is no news to anyone: nothing
+  // is missing that could be filled in, so until v0.185.0 it was only in the way.
+  if (country == null) {
+    findings.push({ code: 'year.noCountry', severity: SEVERITY.NOT_PERMITTED, params: {} });
+  } else if (loadApplies && load == null) {
     findings.push({ code: 'year.noLoadBand', severity: SEVERITY.NOT_RECOMMENDED, params: { year } });
   }
-  if (!fabricApplies) {
+  if (country != null && !fabricApplies) {
     findings.push({
       code: 'year.fabricTableWrongCountry',
       severity: SEVERITY.NOT_PERMITTED,
       params: { country, tableCountry: ERA_FABRIC_COUNTRY },
     });
-  } else if (fabric == null) {
+  } else if (country != null && fabric == null) {
     const g = fabricGaps();
     findings.push({ code: 'year.noFabricBand', severity: SEVERITY.NOT_RECOMMENDED, params: { year, before: g.before, after: g.after } });
   }

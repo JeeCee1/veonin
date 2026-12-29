@@ -70,18 +70,13 @@ console.log('\nholes in the fabric table are refused, not filled from next door'
 {
   const g = fabricGaps();
   check('the table starts at 1965', g.before === 1965);
-  check('and ends at 2021', g.after === 2021);
-  check('with one hole over 2004 to 2011',
-    g.gaps.length === 1 && g.gaps[0].from === 2004 && g.gaps[0].to === 2011, JSON.stringify(g.gaps));
+  check('and has no end and no holes', g.after === null && g.gaps.length === 0, JSON.stringify(g));
+  check('2004 to 2011: the table and the requirement of those years', erasForYear(2004, { country: 'NL' }).fabric === 'y2004to2011' && erasForYear(2011, { country: 'NL' }).fabric === 'y2004to2011');
+  check('after 2021: what is asked of a new house', erasForYear(2024, { country: 'NL' }).fabric === 'after2021');
 
-  for (const year of [1960, 2007, 2024]) {
-    const r = erasForYear(year, { country: 'NL' });
-    // The rule of thumb still works; only the fabric is missing.
-    check(`${year}: no fabric, and it says so`, r.fabric === null && has(r, 'year.noFabricBand'));
-    // The rule of thumb is German, so a Dutch project never had one to lose.
-    check(`${year}: and the German rule of thumb is refused for a Dutch house`,
-      r.load === null && has(r, 'year.loadTableWrongCountry'));
-  }
+  const old = erasForYear(1960, { country: 'NL' });
+  check('1960: no fabric, and it says so', old.fabric === null && has(old, 'year.noFabricBand'));
+  check('a Dutch house is not bothered with the German rule of thumb', old.load === null && old.findings.length === 1);
   // Extrapolating an assumption produces something that reads like data.
   check('nothing is borrowed from the nearest period', erasForYear(1960, { country: 'NL' }).fabric === null);
 }
@@ -115,7 +110,7 @@ console.log('\nneither table stands in for the other country');
   // got Dutch fabric assumptions. Both silently.
   const nl = erasForYear(1987, { country: 'NL' });
   check('a Dutch house gets no German rule of thumb',
-    nl.load === null && has(nl, 'year.loadTableWrongCountry'));
+    nl.load === null && nl.findings.length === 0);
   check('but does get the Dutch fabric table', nl.fabric === 'y1983to1988');
 
   const de = erasForYear(1987, { country: 'DE' });
@@ -126,8 +121,7 @@ console.log('\nneither table stands in for the other country');
   // No country means no guessing which one it is from the year.
   const none = erasForYear(1987);
   check('no country, no table at all', none.load === null && none.fabric === null);
-  check('and both refusals are named',
-    has(none, 'year.loadTableWrongCountry') && has(none, 'year.fabricTableWrongCountry'));
+  check('and it asks for the country', has(none, 'year.noCountry') && none.findings.length === 1);
 }
 
 console.log('\nevery code emitted here has Dutch text');

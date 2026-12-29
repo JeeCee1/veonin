@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.179.0
+/* Veonin — js/merge-text.js — v0.185.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -23,7 +23,7 @@ export const FIELD = Object.freeze({
     name: ['naam'], where: ['land en postcode', (r) => [of.country[r.country], r.location].filter(Boolean).join(', ')], profile: ['soort gebruik'], deliverable: ['waarvoor het rapport is'],
     construction: ['bouwjaar', (r) => (r.construction?.year ? String(r.construction.year) : null)],
     water: ['aanvoer en retour', (r) => `${temp(r['design/supplyDesign'])} en ${temp(r['design/returnDesign'])}`],
-    outdoor: ['ontwerpbuitentemperatuur', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
+    outdoor: ['buiten op de koudste dag', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
     ventilation: ['ventilatie', (r) => of.ventilation[r['design/ventilationConcept']] ?? null],
     separation: ['wat er tussen opwekker en groepen zit', (r) => of.separation[r['design/separationKind']] ?? null],
     pump: ['stand van de pomp'], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
@@ -35,7 +35,7 @@ export const FIELD = Object.freeze({
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],
     'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
     'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
-    'design/annualMeanTemp': ['jaargemiddelde buiten', C], 'design/groundFactor': ['jaarschommeling van de grond', plain], 'design/groundwaterFactor': ['factor grondwater', plain],
+    'design/annualMeanTemp': ['grond, gemiddeld over het jaar', C], 'design/groundFactor': ['jaarschommeling van de grond', plain], 'design/groundwaterFactor': ['factor grondwater', plain],
     'design/buildingMass': ['zwaarte van het gebouw', words(of.mass)], 'design/unheatedTemp': ['temperatuur van onverwarmde ruimten', C], 'design/maxSupply': ['maximale aanvoer', C],
     'design/manifoldKv': ['gegevens van de verdeler'], 'design/sourcePlace': ['plaats van de opwekker'], 'design/soilLambda': ['grondsoort', plain], 'design/loopCheck': ['controle van de kringen'],
     internalMass: ['binnenwanden en vloeren'], pressureMaintenance: ['expansievat'], dhw: ['warm water'], cooling: ['koeling'], inlineComponents: ['onderdelen in de leiding'], coldWaterRoutes: ['koudwaterleidingen'],

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.182.0
+ * Veonin — js/data-view.js — v0.185.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -33,6 +33,7 @@ import { SURFACE_MAX_C, COVERING_R, NL_FLOOR_LOSS } from './floor-heating.js';
 import { ROUGHNESS_MM, PIPE_SYSTEMS } from './pipes.js';
 import { MAX_LENGTH_BY_SIZE_M, MAX_CIRCUIT_LENGTH_M, DEFAULT_LEAD_M } from './floor-circuits.js';
 import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from './booster.js';
+import { fabricLabel } from './era-from-year.js';
 import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
@@ -279,9 +280,9 @@ export function dataSections() {
   out.push(section({
     title: 'Isolatiewaarden per bouwperiode',
     standing: STANDING.GENERIC,
-    source: 'Gepubliceerde tabel van as-built Rc per bouwperiode',
+    source: 'Tabel van Stichting Stimular van wat per periode gebouwd werd. De vloer van 2004–2011 en alles vanaf 2022 is de eis uit het Bouwbesluit (TNO 2023 P12572)',
     columns: ['Periode', 'Gevel', 'Dak', 'Vloer'],
-    rows: Object.entries(ERA_FABRIC).map(([era, f]) => [era, f.wall ?? '—', f.roof ?? '—', f.floor ?? '—']),
+    rows: Object.entries(ERA_FABRIC).map(([era, f]) => [fabricLabel(era), f.wall ?? '—', f.roof ?? '—', f.floor ?? '—']),
     limit: 'Alleen als startwaarde. Een gemeten of opgezochte waarde voor dit huis gaat altijd voor.',
   }));
 

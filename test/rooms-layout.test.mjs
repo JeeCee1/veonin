@@ -83,7 +83,7 @@ console.log('\nfrom one room on to the next');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  const on = () => root.querySelector('.vn-next.is-top');
+  const on = () => root.querySelector('.vn-next');
   tap('bg'); tap('a'); tap('air');
   on().click();
   check('the next settings of the same room', legends().join() === 'Afgifte' && form.selected === 'a');

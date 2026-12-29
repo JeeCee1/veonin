@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.181.0
+/* Veonin — js/status-strip.js — v0.185.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -63,6 +63,7 @@ export function statusOf(report) {
     rooms: { complete, total: rooms.length },
     /** Null while any room is blocked — the building total is not partial. */
     watts: report.heatLoad?.watts ?? null,
+    split: splitOf(report.heatLoad),
     headKPa: report.balancing?.headKPa ?? null,
     signable: report.signable === true,
     blocking,
@@ -70,6 +71,23 @@ export function statusOf(report) {
     /** Progress, not failure: true only once every room computes. */
     roomsDone: rooms.length > 0 && complete === rooms.length,
   };
+}
+
+/**
+ * Where the heat goes, as shares of the whole. Shares and not watts: ISSO 51
+ * does not count everything at once, so the posts come to more than the total.
+ */
+export function splitOf(load) {
+  if (load?.watts == null || !load.parts) return null;
+  const posts = [['shell', 'Muren, ramen, dak en vloer', load.parts.transmission], ['air', 'Ventilatie en kieren', load.parts.ventilation], ['reheat', 'Opwarmen na een koelere nacht', load.parts.reheat]]
+    .map(([key, label, watts]) => ({ key, label, watts: Math.max(0, watts ?? 0) })).filter((x) => x.watts > 0);
+  const all = posts.reduce((sum, x) => sum + x.watts, 0);
+  if (!(all > 0)) return null;
+  const out = posts.map((x) => ({ ...x, share: Math.round(100 * x.watts / all) }));
+  // Rounded, they still make a hundred.
+  const most = out.reduce((a, b) => (b.watts > a.watts ? b : a));
+  most.share += 100 - out.reduce((sum, x) => sum + x.share, 0);
+  return out;
 }
 
 /** Whether the list of what is needed stands open, as long as the page is there. */
@@ -87,17 +105,15 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
   if (!root) throw new Error('mountStatusStrip: geen doelelement');
   const s = statusOf(report);
   const press = (label, act) => { const b = el('button', { type: 'button', class: 'vf-button', text: label }); b.addEventListener?.('click', act); return b; };
-  const figure = (label, value) => el('div', { class: 'vr-stat' }, [
-    explain(el('span', { class: 'vr-stat-label', text: label }), label),
-    el('span', { class: 'vr-stat-value', text: value }),
-  ]);
   const { complete, total } = s.rooms;
   const kids = [];
 
   if (s.watts != null && total > 0) {
     kids.push(el('div', { class: 'vr-figures' }, [
-      figure('Warmteverlies', `${num(s.watts)} W`),
-      figure('Opvoerhoogte', s.headKPa == null ? '—' : `${num(s.headKPa, 1)} kPa`),
+      explain(el('span', { class: 'vr-stat-label', text: 'Warmteverlies' }), 'Warmteverlies'),
+      el('span', { class: 'vr-big', text: `${num(s.watts)} W` }),
+      s.split && el('div', { class: 'vr-bar', role: 'img', 'aria-label': s.split.map((x) => `${x.label} ${x.share} %`).join(', ') }, s.split.map((x) => el('span', { class: `is-${x.key}`, style: `flex: ${x.share}` }))),
+      s.split && el('ul', { class: 'vr-legend' }, s.split.map((x) => el('li', { class: `is-${x.key}`, text: `${x.label} ${x.share} %` }))),
     ]));
   }
   if (open.length) {
@@ -120,6 +136,7 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
     total === 0 && open.length ? 'Nog geen ruimten' : null,
     total > 0 && complete < total ? `${num(complete)} van ${num(total)} ruimten klaar` : null,
     !open.length && s.blocking ? `${num(s.blocking)} ${s.blocking === 1 ? 'blokkerend punt' : 'blokkerende punten'}` : null,
+    s.headKPa == null || open.length ? null : `Opvoerhoogte ${num(s.headKPa, 1)} kPa`,
     s.watts != null && s.advisory ? `${num(s.advisory)} ${s.advisory === 1 ? 'aandachtspunt' : 'aandachtspunten'}` : null,
   ].filter(Boolean).join(' \u00b7 ');
   const act = open.length && onNext ? press('Volgende', onNext) : (s.blocking || s.advisory) && onReport ? press('Bekijken', onReport) : null;
@@ -128,4 +145,27 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
   root.setAttribute?.('data-state', open.length || s.watts == null ? 'progress' : s.blocking ? 'blocked' : 'ok');
   root.replaceChildren(...kids);
   return s;
+}
+
+/**
+ * The heat loss in the title bar, for as long as the card does not show it:
+ * scrolled away, or one line because a part is open. Typing in a box, you see
+ * at once what it does.
+ */
+export function mountBarLoss(chip, strip, { sign = null, onOpen = null } = {}) {
+  let watts = null;
+  let watch = null;
+  chip.addEventListener('click', () => onOpen?.());
+  const show = (seen) => { chip.hidden = seen || watts == null; };
+  return (now) => {
+    watts = now?.rooms?.total > 0 ? now.watts : null;
+    chip.replaceChildren(...[sign, `${num(watts)} W`].filter(Boolean));
+    chip.setAttribute('aria-label', `Warmteverlies ${num(watts)} W, naar het rapport`);
+    const figures = strip.querySelector('.vr-figures');
+    if (watts == null || !figures || typeof globalThis.IntersectionObserver !== 'function') { chip.hidden = true; return; }
+    // The card is drawn anew after every change, so what is watched is too.
+    watch?.disconnect();
+    watch = new IntersectionObserver((seen) => show(seen.at(-1).isIntersecting), { rootMargin: '-56px 0px 0px 0px' });
+    watch.observe(figures);
+  };
 }

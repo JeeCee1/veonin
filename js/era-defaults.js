@@ -1,4 +1,4 @@
-/* Veonin — js/era-defaults.js — v0.81.0
+/* Veonin — js/era-defaults.js — v0.185.0
  * Starting insulation values from the construction period.
  *
  * WHAT THIS IS FOR
@@ -67,6 +67,11 @@ export const SURFACE_R = Object.freeze({
  * A period with no entry gets no starting values rather than the nearest
  * neighbour's: a house from a period this table does not cover is a house
  * nobody has characterised, and saying so is more useful than guessing.
+ *
+ * Until v0.185.0 2004-2011 was such a hole. The table does have that period, and
+ * the requirement of those years fills in the one figure it lacks (TNO 2023
+ * P12572). Its glazing is the legal maximum of 4,2, which no house of those
+ * years was built with, so that is left out.
  */
 export const ERA_FABRIC_COUNTRY = 'NL';
 
@@ -76,8 +81,12 @@ export const ERA_FABRIC = Object.freeze({
   y1983to1988: { wall: 1.3, roof: 1.3, floor: 1.3 },
   y1988to1992: { wall: 2.0, roof: 2.0, floor: 1.3 },
   y1992to2003: { wall: 2.53, roof: 2.53, floor: 2.53 },
+  // The table has no floor here. The Building Decree of 2003 asked 2,5 for wall, roof and floor alike, until April 2012.
+  y2004to2011: { wall: 2.5, roof: 2.5, floor: 2.5 },
   y2012to2015: { wall: 3.5, roof: 3.5, floor: 3.5, glazing: 2.2 },
   y2015to2021: { wall: 4.5, roof: 6.0, floor: 3.5, glazing: 2.2 },
+  // From here on what is asked of a new house; what was built is in no table yet.
+  after2021: { wall: 4.7, roof: 6.3, floor: 3.7 },
 });
 
 export const ERA_SOURCE = Object.freeze({

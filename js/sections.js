@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.184.0
+/* Veonin — js/sections.js — v0.185.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -33,12 +33,12 @@ export function rowList(rows) {
 }
 
 /**
- * The way on, on top beside the way back and again under the last box: whoever
- * fills in a house goes through it part by part. It bears the name of what
- * comes, since \u201enext\u201d on the card already leads to the next empty box.
+ * The way on, beside the way back: whoever fills in a house goes through it
+ * part by part. It bears the name of what comes, since „next” on the card
+ * already leads to the next empty box.
  */
-function onward(next, where) {
-  const node = el('button', { type: 'button', class: `vn-next is-${where}`, 'aria-label': `Volgende: ${next.title}` }, [el('span', { class: 'vn-next-name', text: next.title }), el('span', { class: 'vn-next-sign', 'aria-hidden': 'true' })]);
+function onward(next) {
+  const node = el('button', { type: 'button', class: 'vn-next', 'aria-label': `Volgende: ${next.title}` }, [el('span', { class: 'vn-next-name', text: next.title }), el('span', { class: 'vn-next-sign', 'aria-hidden': 'true' })]);
   node.addEventListener?.('click', next.onNext);
   return node;
 }
@@ -47,7 +47,7 @@ function onward(next, where) {
 export function screen(kids, { to = 'Terug', onBack, next = null }) {
   const back = el('button', { type: 'button', class: 'vn-back', 'aria-label': `Terug${to === 'Terug' ? '' : ` naar ${to}`}` }, [el('span', { class: 'vn-back-sign', 'aria-hidden': 'true' }), to]);
   back.addEventListener?.('click', onBack);
-  const node = el('div', { class: 'vn-screen' }, [el('div', { class: 'vn-ways' }, [back, next ? onward(next, 'top') : null]), ...[].concat(kids), next ? onward(next, 'end') : null]);
+  const node = el('div', { class: 'vn-screen' }, [el('div', { class: 'vn-ways' }, [back, next ? onward(next) : null]), ...[].concat(kids)]);
   BACK.set(node, onBack);
   return node;
 }

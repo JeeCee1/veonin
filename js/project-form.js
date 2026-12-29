@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.182.0
+/* Veonin — js/project-form.js — v0.185.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -458,6 +458,9 @@ function slowHouseFields(project, redraw) {
   return out;
 }
 
+/** The years the German station figures were measured in. */
+const yearsOf = (project) => { const all = climateWindows(); return (all.find((w) => w.key === windowOf(project)) ?? all[0])?.label.replace('-', ' tot en met ') ?? '1995 tot en met 2012'; };
+
 /** Construction era lives on project.construction, which may not exist yet. */
 function constructionProxy(project) {
   const write = (patch) => {
@@ -480,7 +483,7 @@ const QUALIFIERS = [
 
 /** What is open per project. */
 const OPEN = new WeakMap();
-export function mountProjectForm(project, root, { onChange = null, onName = null } = {}) {
+export function mountProjectForm(project, root, { onChange = null } = {}) {
   if (!project) throw new Error('mountProjectForm: geen project');
   if (!root) throw new Error('mountProjectForm: geen doelelement');
 
@@ -511,13 +514,6 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
   });
   const field = (target, key, opts) => numberField(target, key, { ...opts, onChange: () => redraw() });
 
-  /** Left with a name another project has, it gets a number; not while typing. */
-  const nameField = () => {
-    const box = textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Angeren', onChange: changed });
-    box.querySelector?.('input')?.addEventListener('blur', () => { onName?.(); });
-    return box;
-  };
-
   /** Which part is open, as long as the app is. */
   const state = OPEN.get(project) ?? {};
   OPEN.set(project, state);
@@ -529,7 +525,6 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
     root.replaceChildren(sections(state, [
 
     part('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
-      nameField(),
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
         label: 'Land',
@@ -549,10 +544,9 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
         // One year, both tables. The two period lists it replaces had no
         // boundaries in common, so a band could never be derived from a band;
         // a year can be looked up in either.
-        hint: 'Het bouwjaar voedt twee dingen: de vuistregelcontrole naast de berekening, en de startwaarden '
-          + 'voor de constructies. Die twee tabellen delen hun periodegrenzen niet, dus het jaar wordt per '
-          + 'tabel opgezocht in plaats van overgenomen.'
-          + (project.country === COUNTRY.NL ? ' Het bepaalt ook het ventilatiedebiet (0,7 tot en met 1992, daarna 0,9 dm\u00b3/s per m\u00b2) en de luchtdichtheid.' : ''),
+        hint: project.country === COUNTRY.DE
+          ? 'Hiermee vergelijkt Veonin je uitkomst met wat een huis van die leeftijd gewoonlijk vraagt.'
+          : 'Hieruit volgen de startwaarden voor de isolatie (knop Startwaarden invullen bij Constructies), de luchtdichtheid en het ventilatiedebiet: 0,7 dm\u00b3/s per m\u00b2 tot en met 1992, daarna 0,9.',
         onChange: redraw,
       }),
       selectField(construction, 'qualifier', QUALIFIERS, {
@@ -564,6 +558,17 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
         onChange: redraw,
       }),
       ...eraPanel(project),
+      field(project.design, 'groundLevel', {
+        label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
+        hint: 'Gemeten vanaf de vloer van de onderste verdieping. Leeg of 0: geen kelder.',
+        tip: {
+          title: 'Hoogte van het maaiveld',
+          body: 'Hoe hoog de grond buiten ligt boven de vloer van de onderste verdieping. Hieruit volgt welk deel van een kelderwand in de grond zit.',
+          range: 'Een kelder van 2,4 m die helemaal in de grond zit: 2,4. Steekt dezelfde kelder 1 m boven de grond uit: 1,4.',
+          source: 'EN ISO 13370 voor het deel onder maaiveld.',
+          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte.',
+        },
+      }),
     ]),
 
     part('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
@@ -578,28 +583,47 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
       })] : []),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
+      design('outdoorDesignTemp', {
+        needed: needs.has('project:outdoorDesignTemp') && 'project:outdoorDesignTemp',
+        label: 'Buiten op de koudste dag', unit: '°C',
+        // Said per country, because the two work differently and an
+        // unconditional note about the Netherlands is noise on a German job.
+        note: project.country !== COUNTRY.DE && project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? { warn: 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm.' } : null,
+        hint: project.country === COUNTRY.DE
+          ? `Grijs volgt uit de postcode, uit openbare metingen over ${yearsOf(project)}. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.`
+          : `Landelijk −10,0 °C, een vast getal uit ISSO 51 en niet van één jaar${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
+        tip: project.country === COUNTRY.DE
+          ? {
+            title: 'Per postcodegebied',
+            body: 'DIN/TS 12831-1:2020 maakt van elk postcodegebied een referentiegebied — 524 referentielocaties die '
+              + 'tot 8 199 gebieden zijn uitgewerkt, op één decimaal, met mildere waarden in stadscentra.',
+            source: 'DIN/TS 12831-1:2020, nationale bijlage',
+            range: 'Die tabel ís de norm, dus hij zit niet in deze app. Zoek de waarde op en vul hem hier in.',
+            consequence: 'Voor de hoogte van de locatie boven zeeniveau kent dezelfde norm een Höhenkorrektur. Die zit '
+              + 'niet in deze app: verwerk hem in de waarde die je hier invult.',
+          }
+          : {
+            title: 'Eén landelijke basis',
+            body: 'ISSO werkt met één landelijke basis van −10,0 °C, gecorrigeerd met de tijdconstante van het gebouw. '
+              + 'Een zwaar, traag gebouw mag een mildere waarde aanhouden dan een licht gebouw; de correctie loopt in de '
+              + 'orde van enkele kelvin (bijvoorbeeld −10,0 + 1,5 K → −8,5 °C).',
+            source: 'ISSO 51 — niet in bezit; de werkwijze is uit tweede hand',
+            range: 'De postcode doet hiervoor niet mee.',
+          },
+      }),
+      ...(project.country === COUNTRY.NL ? slowHouseFields(project, redraw) : []),
+      el('p', { class: 'vv-sub', text: 'Vloeren en muren aan de grond' }),
       design('annualMeanTemp', {
-        label: 'Jaargemiddelde buitentemperatuur', unit: '\u00b0C',
+        label: 'Grond, gemiddeld over het jaar', unit: '\u00b0C',
         needed: needs.has('project:annualMeanTemp') && 'project:annualMeanTemp',
         tip: {
-          why: 'Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
+          why: 'De gemiddelde buitentemperatuur over een heel jaar. Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
           source: project.country === COUNTRY.DE
-            ? 'Gemeten uit dezelfde stations, hetzelfde venster en dezelfde dagen als de ontwerpbuitentemperatuur, dus de twee komen uit \u00e9\u00e9n monster.'
-            : 'ISSO 51:2023: 10,5 \u00b0C voor het hele land (in 2017 nog 9 \u00b0C). Gelezen in een presentatie van Vabi, niet in de norm zelf.',
+            ? `Gemiddelde van het dichtstbijzijnde weerstation over ${yearsOf(project)}, dezelfde jaren als de koudste dag.`
+            : 'ISSO 51, uitgave 2023: 10,5 \u00b0C voor het hele land, een vast getal en niet van \u00e9\u00e9n jaar. In de uitgave van 2017 was het 9 \u00b0C. Ter vergelijking: De Bilt was 10,5 \u00b0C gemiddeld over 1991 tot en met 2020 (KNMI). Het normgetal is gelezen in een presentatie van Vabi, niet in de norm zelf.',
           consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
         },
         onChange: () => redraw({ keepFocus: true }),
-      }),
-      field(project.design, 'groundLevel', {
-        label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
-        hint: 'Gemeten vanaf de vloer van de onderste verdieping. Leeg of 0: geen kelder.',
-        tip: {
-          title: 'Hoogte van het maaiveld',
-          body: 'Hoe hoog de grond buiten ligt boven de vloer van de onderste verdieping. Hieruit volgt welk deel van een kelderwand in de grond zit.',
-          range: 'Een kelder van 2,4 m die helemaal in de grond zit: 2,4. Steekt dezelfde kelder 1 m boven de grond uit: 1,4.',
-          source: 'EN ISO 13370 voor het deel onder maaiveld.',
-          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte.',
-        },
       }),
       design('groundFactor', {
         label: 'Factor jaarschommeling grond', unit: '',
@@ -622,37 +646,8 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
             + 'Weet je dat het water dieper dan een meter onder de vloer staat, vul dan 1 in.',
         },
       }),
-      design('outdoorDesignTemp', {
-        needed: needs.has('project:outdoorDesignTemp') && 'project:outdoorDesignTemp',
-        label: 'Buitentemperatuur', unit: '°C',
-        // Said per country, because the two work differently and an
-        // unconditional note about the Netherlands is noise on a German job.
-        note: project.country !== COUNTRY.DE && project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? { warn: 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm.' } : null,
-        hint: project.country === COUNTRY.DE
-          ? 'Grijs volgt uit de postcode, uit openbare metingen. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.'
-          : `Landelijk −10,0 °C${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
-        tip: project.country === COUNTRY.DE
-          ? {
-            title: 'Per postcodegebied',
-            body: 'DIN/TS 12831-1:2020 maakt van elk postcodegebied een referentiegebied — 524 referentielocaties die '
-              + 'tot 8 199 gebieden zijn uitgewerkt, op één decimaal, met mildere waarden in stadscentra.',
-            source: 'DIN/TS 12831-1:2020, nationale bijlage',
-            range: 'Die tabel ís de norm, dus hij zit niet in deze app. Zoek de waarde op en vul hem hier in.',
-            consequence: 'Voor de hoogte van de locatie boven zeeniveau kent dezelfde norm een Höhenkorrektur. Die zit '
-              + 'niet in deze app: verwerk hem in de waarde die je hier invult.',
-          }
-          : {
-            title: 'Eén landelijke basis',
-            body: 'ISSO werkt met één landelijke basis van −10,0 °C, gecorrigeerd met de tijdconstante van het gebouw. '
-              + 'Een zwaar, traag gebouw mag een mildere waarde aanhouden dan een licht gebouw; de correctie loopt in de '
-              + 'orde van enkele kelvin (bijvoorbeeld −10,0 + 1,5 K → −8,5 °C).',
-            source: 'ISSO 51 — niet in bezit; de werkwijze is uit tweede hand',
-            range: 'De postcode doet hiervoor niet mee.',
-          },
-      }),
-      ...(project.country === COUNTRY.NL ? slowHouseFields(project, redraw) : []),
     ]),
-    part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor == null ? null : `opwarmen ${showNumber(d.reheatFactor)} W/m²`, d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
+    part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor > 0 ? `opwarmen na de nacht ${showNumber(d.reheatFactor)} W/m²` : d.setbackK > 0 ? `nachtverlaging ${showNumber(d.setbackK)} K` : 'geen nachtverlaging', d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
       field(project.design, 'setbackK', {
         label: 'Hoeveel graden koeler \u2019s nachts', unit: 'K', placeholder: '0',
         hint: 'Nachtverlaging. Leeg of 0: dag en nacht dezelfde temperatuur, dan is er geen opwarmtoeslag.',
@@ -758,19 +753,18 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
 /**
  * What the year resolved to, in both tables.
  *
- * Shown because the resolution is not obvious and occasionally refuses: the
- * fabric table has nothing before 1965, nothing over 2004-2011 and nothing
- * after 2021, and a year that lands in one of those holes gets no starting
- * values at all. Silence there would read as the feature being broken.
+ * Shown because it occasionally refuses: the fabric table has nothing before
+ * 1965. What is said then is what happens and what to do, not why the table is
+ * as it is.
  */
 function eraPanel(project) {
   const year = project.construction?.year ?? null;
   const qualifier = project.construction?.qualifier ?? null;
   if (year == null && qualifier == null) return [];
   const r = erasForYear(year, { qualifier, country: project.country });
-  const lines = r.findings.map((f) => el('p', { class: 'vf-hint', text: t(f.code, f.params ?? {}) }));
+  const lines = r.findings.map((f) => (f.severity === SEVERITY.INFORMATIONAL ? about(t(f.code, f.params ?? {})) : el('p', { class: 'vf-hint', text: t(f.code, f.params ?? {}) })));
   if (r.fabric) {
-    lines.push(about(`Startwaarden voor de constructies komen uit ${fabricLabel(r.fabric)}.`));
+    lines.push(el('p', { class: 'vf-hint', text: `Isolatie uit die tijd (${fabricLabel(r.fabric)}) kun je laten invullen bij Ruimten, Constructies.` }));
   }
   return lines;
 }

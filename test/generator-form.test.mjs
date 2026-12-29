@@ -96,7 +96,7 @@ check('and back brings the list, with the new value', seen().length === 0 && /^E
   check('...and all of it closed again', seen().length === 0);
 }
 {
-  const on = () => [...root.querySelectorAll('.vn-next.is-top')].find((b) => !b.closest('[hidden]'));
+  const on = () => [...root.querySelectorAll('.vn-next')].find((b) => !b.closest('[hidden]'));
   press('Woning');
   const names = ['Woning'];
   while (on()) { on().click(); names.push(seen().join()); }
@@ -104,7 +104,7 @@ check('and back brings the list, with the new value', seen().length === 0 && /^E
   back();
   check('and back is still the list', seen().length === 0);
 }
-check('an explanation is behind the i, not on the page', !/startwaarden voor de constructies\. Die twee tabellen/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /voedt twee dingen/.test(field('Bouwjaar').textContent)));
+check('an explanation is behind the i, not on the page', !/ventilatiedebiet: 0,7/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /ventilatiedebiet: 0,7/.test(field('Bouwjaar').textContent)));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

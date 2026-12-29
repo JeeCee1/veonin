@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.189.0
+/* Veonin — js/app.js — v0.191.3
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -273,6 +273,8 @@ function refreshStrip() {
     }
   } catch (err) {
     strip.textContent = `Kon de status niet bepalen: ${err.message}`;
+    // The figure in the bar is from before what went wrong.
+    showLoss?.(null);
   }
 }
 

@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.182.0
+/* Veonin — js/usage-view.js — v0.191.3
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -26,6 +26,17 @@ function dateField(usage, key, label, onChange) {
   const input = el('input', { type: 'date', class: 'vf-input', value: usage[key] ?? '', max: iso(new Date()), 'aria-label': label });
   input.addEventListener?.('change', () => { usage[key] = input.value || null; onChange(); });
   return el('div', { class: 'vf-field' }, [withTip(el('label', { text: label }), null, label), el('div', { class: 'vf-control' }, [input])]);
+}
+
+/** Why the heat loss at the top of the app is another figure than the one compared here. */
+function whyMore(house, calculated, kW) {
+  // The Dutch norm adds the posts up as squares, so there they are named without a figure.
+  const cold = house.parts.transmission + house.parts.ventilation - calculated;
+  const parts = [
+    house.parts.reheat > 50 ? house.simultaneity ? 'de opwarmtoeslag' : `de opwarmtoeslag van ${kW(house.parts.reheat)} kW` : null,
+    cold > 50 ? house.simultaneity ? 'doordat daar alle ruimten warm zijn' : `${kW(cold)} kW doordat daar alle ruimten warm zijn` : null,
+  ].filter(Boolean);
+  return parts.length ? `Het warmteverlies van het huis is ${kW(house.watts)} kW. Dat is meer dan hier, door ${parts.join(' en ')}.` : `Het warmteverlies van het huis is ${kW(house.watts)} kW.`;
 }
 
 export function mountUsageView(project, root, { onChange = null, fetcher = undefined } = {}) {
@@ -66,7 +77,8 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
     if (missing) { answer.replaceChildren(el('p', { class: 'vf-hint', text: missing })); return; }
     if (busy) { answer.replaceChildren(el('p', { class: 'vf-hint', text: 'Buitentemperaturen ophalen…' })); return; }
     if (failed && !usage.weather) { answer.replaceChildren(el('p', { class: 'vf-hint vf-warn', text: 'De buitentemperaturen waren niet op te halen. Controleer de postcode en de internetverbinding, en of de periode in het verleden ligt.' })); return; }
-    const r = usageCheck(project, usage, usage.weather, buildingHeatLoad(project));
+    const house = buildingHeatLoad(project);
+    const r = usageCheck(project, usage, usage.weather, house);
     const kW = (w) => showNumber(Number((w / 1000).toFixed(1)));
     const row = (name, value) => el('tr', {}, [explain(el('td', { text: name }), name), el('td', { class: 'vf-used', text: value })]);
     answer.replaceChildren(...[
@@ -78,6 +90,8 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         r.calculated == null ? null : row(Object.keys(usage.cold ?? {}).length ? 'Berekend, met de koude ruimten' : 'Berekend: muren, glas en lucht', `${kW(r.calculated)} kW`),
       ].filter(Boolean))]),
       ...r.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'not-recommended' ? ' vf-warn' : ''}`, text: `${t(f.code, f.params)}.` })),
+      r.calculated == null ? null : el('p', { class: 'vf-hint', text: `Zo komt het percentage tot stand: ${kW(r.calculated)} kW berekend, gedeeld door ${kW((r.low + r.high) / 2)} kW, het midden tussen ${kW(r.low)} en ${kW(r.high)}.` }),
+      r.calculated == null ? null : el('p', { class: 'vf-hint', text: whyMore(house, r.calculated, kW) }),
       usage.weather ? el('p', { class: 'vf-hint', text: `Buitentemperatuur van ${usage.weather.days} dagen: Open-Meteo.com (CC BY 4.0).` }) : null,
     ].filter(Boolean));
   }

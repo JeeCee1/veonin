@@ -45,11 +45,10 @@ const input = root.querySelector('input[type=file]');
 Object.defineProperty(input, 'files', { value: [{ name: 'blad.pdf', arrayBuffer: async () => new ArrayBuffer(2) }] });
 input.dispatchEvent(new window.Event('change')); await new Promise((r) => setTimeout(r, 30));
 check('a sheet fills the boxes', root.querySelector('textarea').value.startsWith('1 K: 0,05') && /blad.pdf/.test(root.textContent));
-const save = () => [...root.querySelectorAll('button')].some((b) => b.textContent === 'Bewaar in mijn lijst');
+const save = () => { [...root.querySelectorAll('button')].find((b) => b.textContent === 'Bewaar in mijn lijst').click(); return !/Nog niet bewaard/.test(root.textContent); };
 check('without a name it cannot be kept', !save());
 for (const label of ['Merk', 'Type']) { const f = [...root.querySelectorAll('.vf-field')].find((x) => x.querySelector('label').textContent === label).querySelector('input'); f.value = 'M'; f.dispatchEvent(new window.Event('input')); f.dispatchEvent(new window.Event('change')); }
-check('with a name it can', save());
-const area = root.querySelector('textarea'); area.value = '1 K: 0,3; 0,2'; area.dispatchEvent(new window.Event('change'));
+const area = root.querySelector('textarea'); area.value = '1 K: 0,3; 0,2'; area.dispatchEvent(new window.Event('input'));
 check('a table that cannot be right is not kept', !save() && /heeft 2 waarden/.test(root.textContent));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

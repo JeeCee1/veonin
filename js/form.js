@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.160.0
+/* Veonin — js/form.js — v0.163.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -216,9 +216,17 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
       // Excluding the field that just blurred, and only that one: tabbing to
       // another box must still defer rather than pull it out from under you.
       const go = () => rebuildKeepingFocus(root, state.build, { ignore: active });
-      if (onward) setTimeout(go, 0); else go();
+      // Off to a button: rebuilt now, it would be gone before it was pressed.
+      const pressed = /^(BUTTON|A|SUMMARY)$/.test(next?.tagName ?? '') && root.contains?.(next);
+      if (pressed) {
+        let done = false;
+        const after = () => { if (done) return; done = true; setTimeout(go, 0); };
+        next.addEventListener('click', after, { once: true });
+        setTimeout(after, 400);
+      } else if (onward) setTimeout(go, 0); else go();
     };
-    const onEnter = (e) => { if (e.key === 'Enter') run(); };
+    // In a box of several lines Enter is a new line, not the end.
+    const onEnter = (e) => { if (e.key === 'Enter' && active.tagName !== 'TEXTAREA') run(); };
     state.run = run;
     state.onEnter = onEnter;
     PENDING.set(active, state);

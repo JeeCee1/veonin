@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.162.0
+/* Veonin — js/app.js — v0.163.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -23,6 +23,7 @@
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
 import { attachValves, loadLibrary, valves } from './valve-library.js';
 import { mountDatasheetView } from './datasheet-view.js';
+import { mountSync } from './sync-view.js';
 import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
 import { leadNode, leadTo } from './lead-to-field.js';
@@ -43,7 +44,7 @@ import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
-import { saveProjectWithHistory, listProjects, loadProject, everyProject } from './project-store.js';
+import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable } from './project-store.js';
 import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject } from './project.js';
 import { demoProject } from './demo-project.js';
@@ -57,6 +58,7 @@ let project = demoProject();
 let projectId = null;
 let shell = null;
 let bar = null;
+let sync = null;
 /** The floor plan panel, which lists rooms that other tabs can change. */
 let planImport = null;
 
@@ -65,6 +67,7 @@ const autosaver = createAutosaver({
     const result = await saveProjectWithHistory(p, { id: projectId });
     if (result.id) projectId = result.id;
     if (bar) await bar.refresh(result.id);
+    sync?.soon();
     return result;
   },
   onState: (s) => { if (bar) bar.setSaveState(s); },
@@ -372,7 +375,22 @@ function start() {
   } });
 
   refreshStrip();
-  loadLibrary().catch(() => {}).then(openMostRecent).then(async () => sweepPictures(await everyProject())).catch(() => {});
+  const syncRoot = document.getElementById('sync-bar');
+  if (syncRoot) {
+    sync = mountSync(syncRoot, {
+      openId: () => projectId,
+      // Only what waits to be written: a plain save would count as a change.
+      flush: async () => { if (autosaver.pending) await autosaver.flush(project); },
+      onChanged: async (record) => {
+        // Typed since it was fetched: that is saved, and the next round sees both.
+        if (autosaver.pending) return;
+        const { project: next } = fromStorable(structuredClone(record), valves);
+        if (next) setProject(next, record.id);
+      },
+      onDone: async () => { attachValves(project); if (bar) await bar.refresh(projectId); if (projectId == null) await openMostRecent(); },
+    });
+  }
+  loadLibrary().catch(() => {}).then(openMostRecent).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.

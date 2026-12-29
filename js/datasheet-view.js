@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.162.0
+/* Veonin — js/datasheet-view.js — v0.163.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -9,7 +9,7 @@
  */
 
 import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from './datasheet-table.js';
-import { button, el, numberField, selectField, textField } from './form.js';
+import { button, el, numberField, rebuildKeepingFocus, selectField, textField } from './form.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
 import { validateValve } from './valves.js';
@@ -21,6 +21,7 @@ const CHECK_NL = {
   'row-widths': 'Aantal waarden', 'settings-unique': 'Standen', 'kvs-present': 'Rij helemaal open', 'rows-rising': 'Kv loopt op',
   'step-plausibility': 'Stappen', 'kv-rises-with-xp': 'Volgorde van de rijen',
 };
+const NOT_YET = 'Nog niet bewaard: hieronder staat wat er nog niet klopt of ontbreekt.';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function mountDatasheetView(root, { onChange = null, read = extractText } = {}) {
@@ -53,15 +54,18 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
   function use(table) { form.settings = settingsText(table.settings); form.rows = rowsText(table.rows); }
 
   function valveFields(redraw) {
-    const table = readTable(form);
-    const valve = valveFrom(form, table);
+    const judge = () => {
+      const table = readTable(form);
+      const valve = valveFrom(form, table);
+      const checks = table.problems.length ? [] : validateValve(valve).checks.filter((c) => !c.pass);
+      const named = Boolean(valve.brand && valve.model);
+      return { table, valve, checks, named, ready: named && !table.problems.length && !checks.some((c) => FATAL.has(c.id)) };
+    };
+    const { table, checks, named } = judge();
     const typed = form.settings || form.rows;
-    const checks = table.problems.length ? [] : validateValve(valve).checks.filter((c) => !c.pass);
-    const named = Boolean(valve.brand && valve.model);
-    const ready = named && !table.problems.length && !checks.some((c) => FATAL.has(c.id));
-    const area = el('textarea', { class: 'vf-input vf-table-text', rows: '5', id: 'vf-kv-rows', autocapitalize: 'off', spellcheck: 'false', placeholder: '1 K: kv; kv; kv\n2 K: kv; kv; kv\nopen: kv; kv; kv' });
+    const area = el('textarea', { class: 'vf-input vf-table-text', rows: '5', id: 'vf-kv-rows', 'data-focus-key': 'rows|kv', autocapitalize: 'off', spellcheck: 'false', placeholder: '1 K: kv; kv; kv\n2 K: kv; kv; kv\nopen: kv; kv; kv' });
     area.value = form.rows ?? '';
-    area.addEventListener?.('change', () => { form.rows = area.value; redraw(); });
+    area.addEventListener?.('input', () => { form.rows = area.value; redraw(); });
     return [
       found.tables.length > 1 ? selectField({ get at() { return null; }, set at(v) { if (v != null) use(found.tables[Number(v)]); } }, 'at',
         found.tables.map((x, i) => ({ value: String(i), label: `Tabel ${i + 1}, pagina ${x.page ?? 1}: ${x.rows.length} rijen` })), {
@@ -79,19 +83,24 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
       ...(typed ? said(table.problems) : []),
       ...checks.map((c) => hint(`${CHECK_NL[c.id] ?? c.id}: ${t(c.code, c.params)}.`, true)),
       typed && !named ? hint('Vul merk en type in om te bewaren.') : null,
-      ready ? button('Bewaar in mijn lijst', async () => {
+      button('Bewaar in mijn lijst', async () => {
+        const { valve, ready } = judge();
+        if (!ready) { notice = NOT_YET; draw(); return; }
         await keepValve(valve);
         notice = `${[valve.brand, valve.model, valve.size].filter(Boolean).join(' ')} staat in je lijst. Kies hem op Groepen, bij Ventiel.`;
         form = blank(); found = { tables: [], notes: [], file: null };
         onChange?.(); draw();
-      }) : null,
+      }),
     ];
   }
 
   function manifoldFields(redraw) {
-    const manifoldKv = Object.fromEntries(['turns', 'meter', 'valve', 'scale'].map((k) => [k, form[k] ?? null]));
-    const typed = Object.values(manifoldKv).some((v) => v != null);
-    const problems = manifoldProblems({ name: form.name, manifoldKv });
+    const judge = () => {
+      const manifoldKv = Object.fromEntries(['turns', 'meter', 'valve', 'scale'].map((k) => [k, form[k] ?? null]));
+      return { manifoldKv, problems: manifoldProblems({ name: form.name, manifoldKv }) };
+    };
+    const { manifoldKv: now, problems } = judge();
+    const typed = form.name || Object.values(now).some((v) => v != null);
     return [
       textField(form, 'name', { label: 'Naam', placeholder: 'Merk en type', onChange: redraw }),
       textField(form, 'turns', { label: 'Kv flowmeter per slag', placeholder: 'slagen: kv; slagen: kv', onChange: redraw, hint: 'Geteld vanaf dicht.' }),
@@ -99,12 +108,14 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
       numberField(form, 'valve', { label: 'Kv afsluiter in de retour', unit: 'm³/h', min: 0, onChange: redraw }),
       numberField(form, 'scale', { label: 'Schaal van de flowmeter tot', unit: 'l/min', min: 0, onChange: redraw }),
       ...(typed ? said(problems.map((code) => ({ code }))) : []),
-      typed && !problems.length ? button('Bewaar in mijn lijst', async () => {
+      button('Bewaar in mijn lijst', async () => {
+        const { manifoldKv, problems: left } = judge();
+        if (left.length) { notice = NOT_YET; draw(); return; }
         await keepManifold({ name: form.name.trim(), manifoldKv });
         notice = `${form.name.trim()} staat in je lijst. Kies hem op Schema, bij Vloerkringen inregelen.`;
         form = blank(); found = { tables: [], notes: [], file: null };
         onChange?.(); draw();
-      }) : null,
+      }),
     ];
   }
 
@@ -129,7 +140,8 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
   function draw() {
     const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'Datablad (PDF)' });
     file.addEventListener?.('change', () => { const f = file.files?.[0]; if (f) open(f).catch(() => { notice = null; found = { tables: [], notes: [{ code: 'pdf.unreadable', params: {} }], file: null }; draw(); }); });
-    const redraw = () => { notice = null; draw(); };
+    // Boxes report every letter; what is being typed in stays put.
+    const redraw = () => { notice = null; rebuildKeepingFocus(root, draw); };
     root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
       el('h2', { text: 'Datablad van een ventiel of verdeler' }),
       hint('Kies de PDF van de fabrikant, of vul de tabel zelf in. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten en blijft op dit apparaat.'),

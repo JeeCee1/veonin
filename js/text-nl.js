@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.162.0
+// Veonin — js/text-nl.js — v0.163.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -657,6 +657,14 @@ const T = {
   'parse.xpNotFound': (p) =>
     `bij ${p.rows} ${p.rows === 1 ? 'rij' : 'rijen'} is geen xp-aanduiding gevonden; vul die met de hand aan`,
 
+  'sync.offline': () => 'geen verbinding met Dropbox; straks opnieuw',
+  'sync.busy': () => 'Dropbox is even druk; straks opnieuw',
+  'sync.linkRefused': () => 'Dropbox accepteert de koppeling niet. Controleer de app key en vraag een nieuwe code',
+  'sync.noPermission': () => 'de app bij Dropbox mist een recht. Zet op het tabblad Permissions de drie rechten aan en koppel daarna opnieuw',
+  'sync.full': () => 'je Dropbox is vol',
+  'sync.notFound': () => 'een bestand in Dropbox is verdwenen; probeer het opnieuw',
+  'sync.changedMeanwhile': () => 'een ander apparaat was net bezig; probeer het opnieuw',
+  'sync.failed': () => 'gelijk maken lukte niet',
   'sheet.settingsMissing': () => 'de standen op de kop zijn niet gevonden; neem ze over van het blad',
   'sheet.rowUnread': (p) => `regel ${nf(p.row)} is niet te lezen. Schrijf bijvoorbeeld „2 K: ” met daarachter de kv-waarden, gescheiden door een puntkomma`,
   'sheet.rowsMissing': () => 'er staan nog geen kv-waarden',

@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.159.0
+/* Veonin — js/project-store.js — v0.163.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -310,8 +310,14 @@ export async function restoreVersion(id, valveLibrary = []) {
   return fromStorable(entry.record, valveLibrary);
 }
 
+/** Told of a deletion by hand; sync.js listens, which this file cannot import. */
+let markGone = null;
+export const onDeletion = (fn) => { markGone = fn; };
+
 /** Every version of a project goes when the project does. */
-export async function deleteProjectWithHistory(id) {
+export async function deleteProjectWithHistory(id, { mark = true } = {}) {
+  // Elsewhere it may only go when someone wanted it gone here.
+  if (mark) markGone?.(id);
   for (const v of await listVersions(id)) await remove(HISTORY_STORE, v.id);
   return deleteProject(id);
 }

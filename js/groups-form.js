@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.183.0
+/* Veonin — js/groups-form.js — v0.184.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -700,6 +700,9 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     }
 
     const level = supplyFor(project, group);
+    const order = perStorey(project).flatMap((x) => x.groups);
+    const on = order[order.indexOf(group) + 1] ?? null;
+    const next = on ? { title: on.name ?? on.id, onNext: () => go(on.id) } : null;
     const parts = sections(view.part, [
       { value: level.supply == null ? null : `${showNumber(level.supply)} / ${showNumber(level.ret)} \u00b0C`, node: fieldset('Groep', [
         textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
@@ -765,7 +768,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
       ]) },
       ...emitterPanel(project, group, redraw).map((node) => ({ node, value: group.floorHeating != null && node.querySelector?.('legend')?.textContent !== 'Afgifte' ? null : kindOfGroup({ emitter: group.emitter }) })),
       { node: valvePanel(project, group, library, redraw), value: group.valve ? `${group.valve.definition.brand} ${group.valve.definition.model}` : 'geen' },
-    ], { to: group.name ?? group.id });
+    ], { to: group.name ?? group.id, after: on ? { title: on.name ?? on.id, onNext: () => { go(on.id); view.part.open = 'Groep'; draw(); } } : null });
 
     root.replaceChildren(screen([
       el('div', { class: 'vn-home-head' }, [el('h2', { text: group.name ?? group.id }), button('Verwijderen', () => {
@@ -774,7 +777,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         redraw();
       })]),
       parts.node,
-    ], { to: 'Groepen', onBack: () => go(null) }));
+    ], { to: 'Groepen', onBack: () => go(null), next }));
   }
 
   draw();

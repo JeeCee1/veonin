@@ -95,6 +95,15 @@ check('and back brings the list, with the new value', seen().length === 0 && /^E
   closeScreens(root);
   check('...and all of it closed again', seen().length === 0);
 }
+{
+  const on = () => [...root.querySelectorAll('.vn-next.is-top')].find((b) => !b.closest('[hidden]'));
+  press('Woning');
+  const names = ['Woning'];
+  while (on()) { on().click(); names.push(seen().join()); }
+  check('from each part to the next, up to the last', names.join('|') === Object.keys(rows()).join('|'), names.join('|'));
+  back();
+  check('and back is still the list', seen().length === 0);
+}
 check('an explanation is behind the i, not on the page', !/startwaarden voor de constructies\. Die twee tabellen/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /voedt twee dingen/.test(field('Bouwjaar').textContent)));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

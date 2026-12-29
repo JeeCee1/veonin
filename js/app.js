@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.183.0
+/* Veonin — js/app.js — v0.184.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -239,8 +239,8 @@ function offerUpdate(served) {
 async function reportStaleness() {
   const served = await checkForUpdate();
   if (served == null) return;
-  const node = document.getElementById('app-version');
-  if (node) { node.textContent = `v${APP_VERSION} — versie ${served} wordt geladen`; node.parentElement?.classList.remove('vn-unseen'); }
+  const node = document.getElementById('app-update');
+  if (node) node.textContent = `Versie ${served} wordt geladen…`;
   // Usually the page is gone before this. If not, it can be pressed.
   setTimeout(() => offerUpdate(served), 15000);
   console.warn(`[veonin] draait v${APP_VERSION}, server heeft v${served}`);

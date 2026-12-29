@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.183.0
+/* Veonin — js/rooms-form.js — v0.184.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -1392,6 +1392,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     const depth = () => (view.room != null ? 2 : view.storey != null ? 1 : 0);
     const go = (to) => {
       const from = depth();
+      if ('storey' in to && to.storey !== view.storey) view.part.open = null;
       view.tops = { ...view.tops, [from]: globalThis.scrollY ?? 0 };
       Object.assign(view, to);
       pendingDelete = null;
@@ -1507,13 +1508,18 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         emitter: () => (serving.length ? serving.map((g) => (g.floorHeating != null ? 'vloer' : 'radiator')).filter((x, k, all) => all.indexOf(x) === k).join(' en ') : 'geen'),
       };
       const open = shown.find((g) => g.value === view.group) ?? null;
+      const on = here[here.indexOf(room) + 1] ?? null;
+      // After the last settings of a room come those of the next.
+      const step = shown[shown.indexOf(open) + 1] ?? null;
+      const next = open && step ? { title: step.label, onNext: () => go({ group: step.value }) }
+        : on ? { title: on.name ?? on.id, onNext: () => go({ room: on.id, group: open ? ROOM_GROUPS[0].value : null }) } : null;
       root.replaceChildren(open
-        ? screen([confirming, fieldset(open.label, contents[open.value]())].filter(Boolean), { to: nameOfRoom, onBack: () => go({ group: null }) })
+        ? screen([confirming, fieldset(open.label, contents[open.value]())].filter(Boolean), { to: nameOfRoom, onBack: () => go({ group: null }), next })
         : screen([
           el('div', { class: 'vn-home-head' }, [el('h2', { text: nameOfRoom }), drop]),
           confirming,
           rowList(shown.map((g) => ({ key: g.value, title: g.label, value: says[g.value](), needed: roomNeeds(room, g.fields), onOpen: () => go({ group: g.value }) }))),
-        ].filter(Boolean), { to: storey?.name ?? ((project.storeys ?? []).length ? 'Zonder verdieping' : 'Ruimten'), onBack: () => go({ room: null, group: null }) }));
+        ].filter(Boolean), { to: storey?.name ?? ((project.storeys ?? []).length ? 'Zonder verdieping' : 'Ruimten'), onBack: () => go({ room: null, group: null }), next }));
       return;
     }
 
@@ -1527,6 +1533,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     // One storey, or the rooms on none while there are storeys.
     if (view.storey != null && storeys.length) {
       const name = storey ? storey.name ?? storey.id : 'Zonder verdieping';
+      const above = storeys[storeys.indexOf(storey) + 1] ?? null;
+      const next = storey && above ? { title: above.name ?? above.id, onNext: () => go({ storey: above.id }) } : null;
       const page = sections(view.part, [
         ...(storey ? [
           partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`),
@@ -1538,7 +1546,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         subheading('Ruimten', null, storey ? [addRoom] : []),
         here.length ? roomList(here) : el('p', { class: 'vv-empty', text: 'Nog geen ruimten op deze verdieping. Voeg er een toe.' }),
       ], { to: name });
-      root.replaceChildren(screen([el('div', { class: 'vn-home-head' }, [el('h2', { text: name })]), page.node], { to: 'Ruimten', onBack: () => go({ storey: null }) }));
+      root.replaceChildren(screen([el('div', { class: 'vn-home-head' }, [el('h2', { text: name })]), page.node], { to: 'Ruimten', onBack: () => go({ storey: null }), next }));
       return;
     }
 

@@ -79,6 +79,20 @@ console.log('\nfrom the house, to a storey, to a room');
   check('coming back to the tab finds the same room and settings', form.selected === 'd' && legends().includes('Plattegrond'));
 }
 
+console.log('\nfrom one room on to the next');
+{
+  const p = house();
+  const form = mountRoomsForm(p, root);
+  const on = () => root.querySelector('.vn-next.is-top');
+  tap('bg'); tap('a'); tap('air');
+  on().click();
+  check('the next settings of the same room', legends().join() === 'Afgifte' && form.selected === 'a');
+  on().click();
+  check('after the last, the first of the next room', legends().join() === 'Algemeen' && form.selected === 'b');
+  back();
+  check('the last room of a storey has none after it', !on());
+}
+
 console.log('\nwhat a row hides is counted on the row');
 {
   const p = house();

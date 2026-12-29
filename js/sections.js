@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.182.0
+/* Veonin — js/sections.js — v0.184.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -32,11 +32,22 @@ export function rowList(rows) {
   }));
 }
 
-/** One screen, with the way back on top. `to` names where back leads. */
-export function screen(kids, { to = 'Terug', onBack }) {
+/**
+ * The way on, on top beside the way back and again under the last box: whoever
+ * fills in a house goes through it part by part. It bears the name of what
+ * comes, since \u201enext\u201d on the card already leads to the next empty box.
+ */
+function onward(next, where) {
+  const node = el('button', { type: 'button', class: `vn-next is-${where}`, 'aria-label': `Volgende: ${next.title}` }, [el('span', { class: 'vn-next-name', text: next.title }), el('span', { class: 'vn-next-sign', 'aria-hidden': 'true' })]);
+  node.addEventListener?.('click', next.onNext);
+  return node;
+}
+
+/** One screen, with the way back on top. `to` names where back leads, `next` is { title, onNext }. */
+export function screen(kids, { to = 'Terug', onBack, next = null }) {
   const back = el('button', { type: 'button', class: 'vn-back', 'aria-label': `Terug${to === 'Terug' ? '' : ` naar ${to}`}` }, [el('span', { class: 'vn-back-sign', 'aria-hidden': 'true' }), to]);
   back.addEventListener?.('click', onBack);
-  const node = el('div', { class: 'vn-screen' }, [back, ...[].concat(kids)]);
+  const node = el('div', { class: 'vn-screen' }, [el('div', { class: 'vn-ways' }, [back, next ? onward(next, 'top') : null]), ...[].concat(kids), next ? onward(next, 'end') : null]);
   BACK.set(node, onBack);
   return node;
 }
@@ -47,9 +58,9 @@ export function screen(kids, { to = 'Terug', onBack }) {
  * `items` are parts, { node, title, value, shown }, or plain nodes that stand
  * on the home itself, between the lists. The title is that of the part's own
  * heading unless given. `state` keeps which is open, so that it outlives a
- * rebuild. Gives the node, and `look` to count and read the values again.
+ * rebuild. `after`, { title, onNext }, is what follows the last part. Gives the node, and `look` to count and read the values again.
  */
-export function sections(state, items, { to = 'Terug' } = {}) {
+export function sections(state, items, { to = 'Terug', after = null } = {}) {
   const parts = items.filter((x) => x != null && x.node != null).map((x) => ({ ...x, title: x.title ?? headingOf(x.node) }));
   const home = el('div', { class: 'vn-home' });
   const show = (title) => {
@@ -58,11 +69,14 @@ export function sections(state, items, { to = 'Terug' } = {}) {
     settle();
     scrollTo(title == null ? state.top ?? 0 : 0);
   };
-  for (const p of parts) {
-    p.screen = screen(p.node, { to, onBack: () => show(null) });
-    OPEN.set(p.screen, () => { state.open = p.title; settle(); });
-  }
   const isShown = (p) => p.shown == null || p.shown();
+  parts.forEach((p, i) => {
+    // To the next that is there; from one to the other the list keeps its place.
+    const on = parts.slice(i + 1).find(isShown);
+    const next = on ? { title: on.title, onNext: () => { state.open = on.title; settle(); scrollTo(0); } } : after;
+    p.screen = screen(p.node, { to, onBack: () => show(null), next });
+    OPEN.set(p.screen, () => { state.open = p.title; settle(); });
+  });
 
   /** The list as it now stands, and only what is open in view. */
   function settle() {

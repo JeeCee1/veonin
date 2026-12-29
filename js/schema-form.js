@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.160.0
+/* Veonin — js/schema-form.js — v0.169.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -15,7 +15,8 @@ import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf
 import { PIPE_SYSTEMS } from './pipes.js';
 import { createPipeRun, GENERATOR, groupPipeComplete } from './pipe-network.js';
 import { solveProject } from './balancing.js';
-import { schemaSvg, sizeLabel } from './schema-svg.js';
+import { schemaSvg, zoneLegend, sizeLabel } from './schema-svg.js';
+import { zoneMarks, zonesOf } from './zoning.js';
 import { separates } from './separation.js';
 import { fromKPa, toKPa } from './hydraulics.js';
 import { SEVERITY } from './valves.js';
@@ -305,7 +306,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
 
     root.replaceChildren(...[
       el('p', { class: 'vn-lead', text: 'Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen.' }),
-      all.length ? schemaSvg(net.rows, { onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
+      zoneLegend(zonesOf(project).zones),
+      all.length ? schemaSvg(net.rows, { zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Maak ze op het tabblad Groepen.' }),
       ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
       ...pumps.map((d) => el('p', { class: 'vv-kv', text:

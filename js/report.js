@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.168.0
+/* Veonin — js/report.js — v0.169.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -41,7 +41,7 @@ import { pumpData, recommendMode } from './pump.js';
 import { capacityCheck, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
-import { zoneConfigurationCheck, generatorSupplyForZones } from './zoning.js';
+import { zoneConfigurationCheck, zoneMarks, zonesOf, generatorSupplyForZones } from './zoning.js';
 
 /**
  * How old valve data may be before it is called into question — but ONLY when
@@ -391,6 +391,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   if (solved.network?.usesPipes || (project.distributors ?? []).length) {
     optional.network = {
       rows: solved.network.rows,
+      zones: zonesOf(project).zones,
+      zoneMarks: zoneMarks(project),
       domains: solved.domains ?? [],
       findings: solved.networkFindings ?? [],
     };

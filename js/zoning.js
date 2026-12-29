@@ -1,4 +1,4 @@
-/* Veonin — js/zoning.js — v0.168.0
+/* Veonin — js/zoning.js — v0.169.0
  * Zones at different supply temperatures, and what that requires.
  *
  * A house with radiators and a heated floor has two temperature regimes, and
@@ -98,6 +98,30 @@ export function zonesOf(project) {
       ? [{ code: 'zone.groupWithoutSupply', severity: SEVERITY.NOT_PERMITTED, params: {} }]
       : [],
   };
+}
+
+/**
+ * Which zone each group is in, and each manifold whose groups all share one:
+ * Map('group:id' -> index). Empty with a single zone, when there is nothing to tell apart.
+ */
+export function zoneMarks(project) {
+  const marks = new Map();
+  const { zones } = zonesOf(project);
+  if (zones.length < 2) return marks;
+  for (const z of zones) for (const m of z.members) marks.set(`group:${m.id}`, z.index);
+  const nodes = project.distributors ?? [];
+  const under = (id, seen = new Set()) => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [...project.groups.filter((g) => g.distributorId === id).map((g) => marks.get(`group:${g.id}`)),
+      ...nodes.filter((n) => n.parentId === id).flatMap((n) => under(n.id, seen))];
+  };
+  for (const n of nodes) {
+    const all = new Set(under(n.id));
+    const [only] = all;
+    if (all.size === 1 && only != null) marks.set(`distributor:${n.id}`, only);
+  }
+  return marks;
 }
 
 /**
@@ -212,7 +236,7 @@ export function zoneConfigurationCheck(project) {
     findings.push({
       code: 'zone.needsHydraulicSeparation',
       severity: SEVERITY.NOT_RECOMMENDED,
-      params: { count: zones.length, temperatures: zones.map((z) => z.supplyDesign) },
+      params: { count: zones.length, zones: zones.map((z) => ({ supply: z.supplyDesign, groups: z.groups })) },
     });
   }
 

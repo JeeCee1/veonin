@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.167.0
+/* Veonin — js/results-view.js — v0.169.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -36,7 +36,7 @@ import { LAYER_NL, signed } from './norm-basis.js';
 import { groupFindings } from './finding-groups.js';
 import { t, SEVERITY_LABEL } from './text-nl.js';
 import { attachTooltip } from './tooltip.js';
-import { schemaSvg } from './schema-svg.js';
+import { schemaSvg, zoneLegend } from './schema-svg.js';
 import { SEVERITY } from './valves.js';
 
 const BAND_ORDER = [SEVERITY.NOT_PERMITTED, 'unclassified', SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORMATIONAL];
@@ -423,7 +423,8 @@ function networkSection(report) {
   if (!net) return null;
   const pumps = net.domains.filter((pump) => pump.headKPa != null);
   return section('Strangschema', [
-    schemaSvg(net.rows, { index: pumps.map((pump) => pump.indexId) }),
+    zoneLegend(net.zones ?? []),
+    schemaSvg(net.rows, { zones: net.zoneMarks, index: pumps.map((pump) => pump.indexId) }),
     ...pumps.map((pump) => el('p', { class: 'vv-kv', text: `${pump.name ? `Pomp ${pump.name}` : 'Hoofdpomp'}: ${num(pump.headKPa, 1)} kPa`
       + `${pump.flow == null ? '' : ` bij ${num(pump.flow * 1000)} l/h`}, maatgevend ${pump.indexCircuit}` })),
     ...net.findings.map((f) => findingNode({ ...f, where: 'network' }, { showWhere: false })),

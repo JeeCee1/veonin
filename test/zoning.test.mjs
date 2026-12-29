@@ -6,6 +6,8 @@ import {
   feeding, zonesOf, mixedEmitterCheck, zoneConfigurationCheck, generatorSupplyForZones,
 } from '../js/zoning.js';
 import { createProject, createRoom, createGroup, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, BALANCING_METHOD } from '../js/project.js';
+import { zoneMarks } from '../js/zoning.js';
+import { t } from '../js/text-nl.js';
 import { MEAN_BASIS, outputAt } from '../js/emitter.js';
 import { SEVERITY, PROVENANCE } from '../js/valves.js';
 
@@ -127,6 +129,14 @@ console.log('\nwhether the zones can coexist as configured');
   const noSep = zoneConfigurationCheck(twoZoneProject());
   check('without hydraulic separation stated, two zones are flagged',
     codes(noSep.findings).includes('zone.needsHydraulicSeparation'));
+  const text = t('zone.needsHydraulicSeparation', noSep.findings.find((f) => f.code === 'zone.needsHydraulicSeparation').params);
+  check('...naming the groups of each', twoZoneProject().groups.every((g) => text.includes(g.name)) && text.includes('Zone 1, 55') && text.includes('Zone 2, 35'), text);
+  const marked = twoZoneProject();
+  marked.distributors = [{ id: 'm', name: 'M', parentId: null, kind: 'manifold' }, { id: 'mix', name: 'X', parentId: null, kind: 'manifold' }];
+  const cool = marked.groups.find((g) => g.supplyDesign === 35 || g.floorHeating) ?? marked.groups[1];
+  cool.distributorId = 'm';
+  check('every group has a zone, and so has a manifold with one kind', zoneMarks(marked).size === marked.groups.length + 1 && zoneMarks(marked).get('distributor:m') === zoneMarks(marked).get(`group:${cool.id}`));
+  check('an empty manifold has none', !zoneMarks(marked).has('distributor:mix'));
   check('...as a recommendation, since a low-loss header is not the only answer',
     noSep.findings.find((f) => f.code === 'zone.needsHydraulicSeparation').severity === SEVERITY.NOT_RECOMMENDED);
   check('...but it is still a valid configuration', noSep.ok === true);

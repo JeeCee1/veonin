@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.168.0
+/* Veonin — js/generator-form.js — v0.169.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -121,11 +121,11 @@ const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project:
 function zonesPart(zones, go) {
   if (zones.length < 2) return '';
   return fieldset(`Temperatuurzones (${zones.length})`, [
-    el('p', { class: 'vf-hint', text: 'Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema staat de temperatuur bij elke groep.' }),
+    el('p', { class: 'vf-hint', text: 'Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema heeft elke zone een eigen kleur.' }),
     ...zones.flatMap((z) => {
       const reasons = [...new Map(z.members.map((m) => [`${m.by}${m.from ?? ''}`, m])).values()];
       return [
-        el('p', { class: 'vv-sub', text: `${showNumber(z.supplyDesign)} °C: ${z.members.length} ${z.members.length === 1 ? 'groep' : 'groepen'}` }),
+        el('p', { class: 'vv-sub', text: `Zone ${z.index + 1}, ${showNumber(z.supplyDesign)} °C: ${z.members.length} ${z.members.length === 1 ? 'groep' : 'groepen'}` }),
         el('p', { class: 'vf-hint', text: z.members.map((m) => m.name).join(', ') }),
         el('p', { class: 'vf-hint', text: `Volgt uit: ${reasons.map((m) => BY_NL[m.by] ?? `${m.from}, die het water zo koel mengt op Schema`).join('; ')}.` }),
         go && z.members.some((m) => m.by === 'own') ? button(`Naar ${z.members.find((m) => m.by === 'own').name}`, () => go({ scope: 'group', id: z.members.find((m) => m.by === 'own').id, field: 'supplyDesign' })) : null,

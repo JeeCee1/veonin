@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.168.0
+/* Veonin — js/schema-svg.js — v0.169.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -82,7 +82,7 @@ function symbol(row, x, y) {
 }
 
 /** The drawing. `onPick(row)` makes the rows clickable; `index` names the governing circuits. */
-export function schemaSvg(rows, { onPick = null, selected = null, index = [] } = {}) {
+export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map() } = {}) {
   // Down the column; every storey in a box of its own.
   let y = 2;
   const boxes = [];
@@ -123,11 +123,17 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [] } =
     const textX = x + 22;
     const chars = Math.floor((WIDTH - textX) / 7.4);
     g.appendChild(s('rect', { class: 'vs-hit', x: x + 14, y: y - ROW / 2 + 2, width: WIDTH - x - 18, height: ROW - 4, rx: 6 }));
+    const zone = zones.get(`${row.kind}:${row.id}`);
     g.appendChild(symbol(row, x, y));
+    if (zone != null) {
+      // Colour and number: the colour alone says nothing to who cannot tell them apart.
+      g.appendChild(s('rect', { class: `vs-zone is-z${zone % 6}`, x: WIDTH - 52, y: y + 2, width: 48, height: 15, rx: 7 }));
+      g.appendChild(s('text', { class: 'vs-zone-text', x: WIDTH - 28, y: y + 13, 'text-anchor': 'middle' }, `zone ${zone + 1}`));
+    }
     const governs = row.kind === 'group' && index.includes(row.id);
     g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? 'Opwekker' : row.name, governs ? chars - 13 : chars)));
     if (governs) g.appendChild(s('text', { class: 'vs-note', x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, 'maatgevend'));
-    g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), chars + 6)));
+    g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), zone == null ? chars + 6 : chars - 3)));
     if (onPick && row.id != null) {
       g.setAttribute('role', 'button');
       g.setAttribute('tabindex', '0');
@@ -138,4 +144,18 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [] } =
     root.appendChild(g);
   });
   return root;
+}
+
+/** What the zone colours stand for: [{ index, supplyDesign, groups }] as small labels. */
+export function zoneLegend(zones) {
+  if (zones.length < 2) return null;
+  const box = document.createElement('p');
+  box.className = 'vs-legend';
+  for (const z of zones) {
+    const item = document.createElement('span');
+    item.className = `vs-legend-item is-z${z.index % 6}`;
+    item.textContent = `Zone ${z.index + 1}: ${n(z.supplyDesign, 1)} \u00b0C, ${z.groups.length} ${z.groups.length === 1 ? 'groep' : 'groepen'}`;
+    box.appendChild(item);
+  }
+  return box;
 }

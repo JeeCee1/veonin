@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.177.0
+/* Veonin — js/app.js — v0.180.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -45,7 +45,7 @@ import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
-import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable } from './project-store.js';
+import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
 import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject } from './project.js';
 import { demoProject } from './demo-project.js';
@@ -58,6 +58,8 @@ const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
 /** The project under edit. Replaced when another is opened or restored. */
 let project = demoProject();
 let projectId = null;
+/** The id each project is stored under: one can still be waiting to be saved when another is opened. */
+const IDS = new WeakMap();
 let shell = null;
 let bar = null;
 let sync = null;
@@ -66,9 +68,11 @@ let planImport = null;
 
 const autosaver = createAutosaver({
   save: async (p) => {
-    const result = await saveProjectWithHistory(p, { id: projectId });
-    if (result.id) projectId = result.id;
-    if (bar) await bar.refresh(result.id);
+    // Of the project that is saved, which may no longer be the one on screen.
+    const result = await saveProjectWithHistory(p, { id: IDS.get(p) ?? null });
+    if (result.id) IDS.set(p, result.id);
+    if (p === project && result.id) projectId = result.id;
+    if (bar) await bar.refresh(projectId);
     sync?.soon();
     return result;
   },
@@ -277,6 +281,32 @@ function speakOf(country) {
   return true;
 }
 
+/** Another project has this name: this one gets a number behind it. */
+async function ownName() {
+  const [mine, name] = [project, project.name];
+  const free = await nameFor(name, projectId).catch(() => name);
+  if (free === name || project !== mine || project.name !== name || !name) return;
+  project.name = free;
+  changed();
+  shell?.refresh('project');
+  bar?.say(`Er is al een project „${name}”. Dit heet nu „${free}”.`);
+}
+
+/** Make this the open project and keep it at once, under a name of its own. */
+async function begin(next, id = null) {
+  if (autosaver.pending) await autosaver.flush(project);
+  next.name = await nameFor(next.name, id).catch(() => next.name);
+  setProject(next, id);
+  await autosaver.flush(project);
+}
+async function openStored(id) {
+  if (autosaver.pending) await autosaver.flush(project);
+  const { project: next } = await loadProject(id, valves);
+  if (!next) return;
+  setProject(next, id);
+  await bar?.refresh(id);
+}
+
 /** Opening or restoring replaces the project and redraws everything. */
 function setProject(next, id = null) {
   // An older save may hold a roof or a ground level that nothing had applied.
@@ -285,6 +315,7 @@ function setProject(next, id = null) {
   fillAssumed(next);
   project = next;
   projectId = id;
+  if (id) IDS.set(next, id);
   speakOf(project.country);
   refreshStrip();
   if (shell) shell.refresh();
@@ -296,7 +327,7 @@ const toField = (target) => leadTo(project, target, { shell, forms, panelOf: (id
 
 function tabs() {
   return [
-    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
+    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed, onName: ownName }) },
     { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
     {
       id: 'groepen',
@@ -347,7 +378,9 @@ function tabs() {
         });
         mountImportView(printout, {
           country: project.country,
-          onAdopt: (next) => { setProject(next); if (shell) shell.select('ruimten'); },
+          projects: listProjects,
+          onAdopt: async (next, id) => { await begin(next, id); shell?.select('ruimten'); },
+          onOpen: async (id) => { await openStored(id); shell?.select('ruimten'); },
         });
       },
     },
@@ -368,17 +401,11 @@ function start() {
       library: valves,
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
-      onNew: async () => {
-        setProject(createProject({ name: 'Nieuw project' }), null);
-        await autosaver.flush(project);
-      },
-      onDuplicate: async () => {
-        // A copy to experiment in. It gets a new id by having none, so the
-        // original is left exactly as it was.
-        setProject({ ...project, name: `${project.name ?? 'Project'} (kopie)` }, null);
-        await autosaver.flush(project);
-      },
-      onDeleted: () => setProject(demoProject(), null),
+      onNew: () => begin(createProject({ name: 'Nieuw project' })),
+      // A copy to experiment in. It gets a new id by having none, so the
+      // original is left exactly as it was.
+      onDuplicate: () => begin({ ...structuredClone(project), id: undefined, importedFrom: null, name: `${project.name ?? 'Project'} (kopie)` }),
+      onDeleted: async () => { setProject(demoProject(), null); await openMostRecent(); },
       flush: async () => { await autosaver.flush(project); return projectId; },
     });
   }
@@ -409,7 +436,7 @@ function start() {
       onDone: async () => { attachValves(project); if (bar) await bar.refresh(projectId); if (projectId == null) await openMostRecent(); },
     });
   }
-  loadLibrary().catch(() => {}).then(openMostRecent).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
+  loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.

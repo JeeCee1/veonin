@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.175.0
+/* Veonin — js/project-store.js — v0.180.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -27,6 +27,9 @@ import { createDistributor } from './distributors.js';
 import {
   BALANCING_METHOD, SCHEMA, createProject, createRoom, createGroup, createStorey, canonicalRoomType, VENTILATION_CONCEPT,
 } from './project.js';
+import { thisDevice } from './device.js';
+import { printOf } from './project-file.js';
+import { apartByName, freeName } from './project-names.js';
 import { put, get, getAll, remove } from './storage.js';
 import { SEVERITY } from './valves.js';
 
@@ -197,8 +200,11 @@ export function migrate(record) {
 export async function saveProject(project, options = {}) {
   const { record, findings } = toStorable(project, options);
   if (record == null) return { id: null, findings };
+  // Saving is not changing: when and where stay as they were unless something is different.
+  const was = await get(STORE, record.id);
+  record.edited = was != null && printOf(was) === printOf(record) ? was.edited ?? null : { at: record.savedAt, by: thisDevice() };
   await put(STORE, record);
-  return { id: record.id, savedAt: record.savedAt, findings: [] };
+  return { id: record.id, savedAt: record.savedAt, edited: record.edited, findings: [] };
 }
 
 export async function loadProject(id, valveLibrary = []) {
@@ -213,9 +219,22 @@ export async function listProjects() {
     name: r.project?.name ?? null,
     country: r.project?.country ?? null,
     savedAt: r.savedAt,
+    edited: r.edited ?? null,
+    importedFrom: r.project?.importedFrom?.id ?? null,
     rooms: r.project?.rooms?.length ?? 0,
     groups: r.project?.groups?.length ?? 0,
   }));
+}
+
+/** This name when no other project has it, else one with a number. */
+export async function nameFor(name, ownId = null) {
+  return freeName(name, (await listProjects()).filter((p) => p.id !== ownId).map((p) => p.name));
+}
+/** Projects from before names were kept apart. Returns the new names. */
+export async function separateNames() {
+  const changed = apartByName(await getAll(STORE));
+  for (const r of changed) await put(STORE, r);
+  return changed.map((r) => r.project.name);
 }
 
 export const deleteProject = (id) => remove(STORE, id);
@@ -260,6 +279,7 @@ export async function saveProjectWithHistory(project, options = {}) {
 
   const { record } = toStorable(project, { id: result.id, now });
   if (record == null) return { ...result, versioned: false };
+  record.edited = result.edited;
   await put(HISTORY_STORE, {
     id: `${result.id}@${now.toISOString()}`,
     projectId: result.id,
@@ -290,6 +310,7 @@ export async function listVersions(projectId) {
       id: v.id,
       projectId: v.projectId,
       savedAt: v.savedAt,
+      edited: v.record?.edited ?? null,
       rooms: v.record?.project?.rooms?.length ?? 0,
       groups: v.record?.project?.groups?.length ?? 0,
     }));

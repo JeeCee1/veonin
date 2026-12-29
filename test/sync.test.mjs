@@ -156,6 +156,12 @@ check('kept what stands there: nothing goes up, so the other still has its own',
 b.edit('q', { profile: 'z' }); await b.sync();
 check('the choice travels with the next change and answers it there', say(await c.sync()) === 'merged:A' && c.projects.get('q').project.profile === 'z');
 
+// The same name on two devices.
+a.make('n1', { name: 'Zelfde' }); b.make('n2', { name: 'Zelfde' }); await a.sync(); const twice = await b.sync(); await b.sync(); await a.sync(); await b.sync(); await a.sync();
+const named = (d) => ['n1', 'n2'].map((k) => d.projects.get(k).project.name).join();
+check('two projects of one name: one gets a number, the same on both', twice.renamed.join() === 'Zelfde (2)' && named(a) === 'Zelfde,Zelfde (2)' && named(b) === named(a), [named(a), named(b)].join(' / '));
+uploads = []; await a.sync(); await b.sync(); check('and then it rests too', uploads.length === 0, uploads.join());
+
 // Days without a connection, on both.
 const huis = createProject({ name: 'offline', country: 'NL' }); huis.rooms.push(createRoom({ id: 'r1', name: 'Keuken' })); a.make('off', huis); await a.sync(); await b.sync();
 const online = remote.list; remote.list = async () => { throw Object.assign(new Error('x'), { code: 'sync.offline' }); };

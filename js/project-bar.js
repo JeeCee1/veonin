@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.179.2
+/* Veonin — js/project-bar.js — v0.180.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is
@@ -24,6 +24,7 @@
 
 import { el } from './form.js';
 import { t } from './text-nl.js';
+import { editedText } from './device.js';
 import { describe } from './persistence.js';
 import {
   listProjects, loadProject, listVersions, restoreVersion, deleteProjectWithHistory,
@@ -68,6 +69,8 @@ export function mountProjectBar(root, {
   let saveState = { state: 'idle', lastSavedAt: null };
   let id = currentId;
   let notice = null;
+  /** Asked once more before a project goes. */
+  let sure = false;
 
   async function reload() {
     try {
@@ -85,7 +88,7 @@ export function mountProjectBar(root, {
       return el('p', { class: 'vn-hint', text: 'Nog geen eerdere versies van dit project.' });
     }
     return el('ul', { class: 'vp-versions' }, versions.map((v) => el('li', {}, [
-      el('span', { class: 'vp-when', text: when(v.savedAt) }),
+      el('span', { class: 'vp-when', text: `${when(v.savedAt)}${v.edited?.by?.name ? ` op ${v.edited.by.name}` : ''}` }),
       el('span', { class: 'vf-used', text: `${v.rooms} ruimten, ${v.groups} groepen` }),
       button('Terughalen', async () => {
         const { project, findings } = await restoreVersion(v.id, library);
@@ -164,12 +167,14 @@ export function mountProjectBar(root, {
           return;
         }
         id = picker.value;
+        sure = false;
         notice = findings.length ? findings.map((f) => t(f.code, f.params ?? {})).join(' ') : null;
         if (onOpen) onOpen(project, id);
         await reload();
       });
     }
 
+    const mine = projects.find((p) => p.id === id) ?? null;
     const marker = describe(saveState);
     const failed = saveState.state === 'failed';
 
@@ -194,18 +199,29 @@ export function mountProjectBar(root, {
           showVersions = !showVersions;
           draw();
         }),
-        projects.length > 1 ? button('Verwijderen', async () => {
-          await deleteProjectWithHistory(id);
-          id = null;
-          if (onDeleted) onDeleted();
-          await reload();
-        }) : null,
+        projects.length > 1 ? button('Verwijderen', () => { sure = true; notice = null; draw(); }) : null,
         el('span', {
           class: `vp-marker${failed ? ' is-failed' : ''}`,
           role: 'status', 'aria-live': 'polite',
           text: t(marker.code, marker.params),
         }),
       ]),
+      sure ? el('div', { class: 'vf-confirm', role: 'alert' }, [
+        el('p', { class: 'vf-confirm-text', text: `„${mine?.name ?? 'Dit project'}” verwijderen? Ook ${versions.length === 1 ? 'de eerdere versie gaat' : `de ${versions.length} eerdere versies gaan`} weg, en met Dropbox verdwijnt het van je andere apparaten. Dit is niet terug te draaien.` }),
+        el('div', { class: 'vf-rowbar' }, [
+          button('Ja, verwijderen', async () => {
+            sure = false;
+            // What still waits to be saved would bring it back.
+            await flush?.();
+            await deleteProjectWithHistory(id);
+            id = null;
+            if (onDeleted) await onDeleted();
+            await reload();
+          }),
+          button('Nee, houden', () => { sure = false; draw(); }),
+        ]),
+      ]) : null,
+      editedText(mine?.edited) ? el('p', { class: 'vn-hint', text: `Laatst gewijzigd: ${editedText(mine.edited)}.` }) : null,
       notice ? el('p', { class: 'vn-hint vp-notice', text: notice }) : null,
       versionList(),
     ].filter((n) => n != null));
@@ -217,6 +233,8 @@ export function mountProjectBar(root, {
   return {
     /** Called by the autosaver on every state change. */
     setSaveState(next) { saveState = next; draw(); },
+    /** Something to say about the project that is open. */
+    say(text) { notice = text; draw(); },
     /** Called after a save, so a new id and a new version are picked up. */
     async refresh(nextId = null) { if (nextId) id = nextId; await reload(); },
     get id() { return id; },

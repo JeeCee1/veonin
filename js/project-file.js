@@ -1,4 +1,4 @@
-/* Veonin — js/project-file.js — v0.178.0
+/* Veonin — js/project-file.js — v0.180.0
  * A project as one file: to keep, and to take to another device.
  *
  * Everything lives in this browser, so another device sees nothing of it and a
@@ -14,7 +14,7 @@
  */
 
 import { get, put } from './storage.js';
-import { fromStorable, HISTORY_STORE, STORE } from './project-store.js';
+import { fromStorable, HISTORY_STORE, nameFor, STORE } from './project-store.js';
 import { filesOf, getPicture, putPicture } from './plan-library.js';
 import { APP_VERSION } from './version.js';
 
@@ -111,6 +111,7 @@ export async function takeIn(text, library = []) {
     const id = `${record.id}-${Date.now().toString(36)}`;
     record = { ...record, id, project: { ...record.project, id, name: `${record.project.name ?? 'Project'} (uit bestand)` } };
   }
+  if (done !== 'same') record = { ...record, project: { ...record.project, name: await nameFor(record.project.name, record.id) } };
   if (done === 'replace') await put(HISTORY_STORE, { id: `${here.id}@${here.savedAt}`, projectId: here.id, savedAt: here.savedAt, record: here });
   if (done !== 'same') await put(STORE, record);
   remember(record.id, record);

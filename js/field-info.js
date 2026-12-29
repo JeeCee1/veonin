@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.179.1
+/* Veonin — js/field-info.js — v0.180.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -257,6 +257,7 @@ export const FIELDS = Object.freeze({
   'Daarvan voor warm water en koken': ['Het deel dat niet naar de verwarming ging.', null, 'Gaat van het verbruik af.'],
   'Gemiddeld rendement (SCOP)': ['Hoeveel warmte de warmtepomp maakt uit één deel stroom.', 'EN 14825 voor de opgave van de fabrikant.', 'Warmte = stroom × SCOP.'],
   'Rendement van de ketel': ['Welk deel van het gas als warmte in het water komt.', 'Op bovenwaarde.', 'Warmte = gas × rendement.'],
+  'Naam van dit apparaat': ['Hoe dit apparaat heet bij de laatste wijziging van een project.', null, 'Een browser geeft de echte naam niet door. Leeg staat er het soort apparaat. Een andere browser op hetzelfde apparaat telt als een ander apparaat.'],
   'App key': ['De code van je eigen app bij Dropbox.', null, 'Dezelfde sleutel op elk apparaat. Hij gaat niet mee met Dropbox of met een projectbestand.'],
   'Code van Dropbox': ['De code die Dropbox toont nadat je toestemming geeft.', null, 'Eén keer nodig per apparaat.'],
 });

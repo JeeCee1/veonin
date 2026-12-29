@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.179.0
+/* Veonin — js/project-form.js — v0.180.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -504,7 +504,7 @@ function missingPanel(project) {
   return list;
 }
 
-export function mountProjectForm(project, root, { onChange = null } = {}) {
+export function mountProjectForm(project, root, { onChange = null, onName = null } = {}) {
   if (!project) throw new Error('mountProjectForm: geen project');
   if (!root) throw new Error('mountProjectForm: geen doelelement');
 
@@ -543,6 +543,13 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
   });
   const field = (target, key, opts) => numberField(target, key, { ...opts, onChange: () => redraw() });
 
+  /** Left with a name another project has, it gets a number; not while typing. */
+  const nameField = () => {
+    const box = textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Angeren', onChange: changed });
+    box.querySelector?.('input')?.addEventListener('blur', () => { onName?.(); });
+    return box;
+  };
+
   /** What is folded, per section, as long as the app is open. */
   const open = OPEN.get(project) ?? new Map();
   OPEN.set(project, open);
@@ -570,7 +577,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     status,
 
     fold('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
-      textField(project, 'name', { label: 'Naam', placeholder: 'Bijvoorbeeld: Angeren', onChange: changed }),
+      nameField(),
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
         label: 'Land',

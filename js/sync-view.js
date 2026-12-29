@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.173.0
+/* Veonin — js/sync-view.js — v0.180.0
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -10,6 +10,7 @@
 
 import { askUrl, download, isLinked, link, linkOf, list, unlink, upload } from './dropbox.js';
 import { button, el, selectField, textField } from './form.js';
+import { editedText, givenName, kindOfDevice, nameDevice } from './device.js';
 import { describeConflict, describeTook } from './merge-text.js';
 import { getPicture, putPicture } from './plan-library.js';
 import { HISTORY_STORE, STORE, deleteProjectWithHistory } from './project-store.js';
@@ -74,11 +75,12 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         got.down.length ? `Bijgewerkt: ${names(got.down)}.` : null,
         ...got.merged.map((m) => { const what = describeTook(m); return `Samengevoegd: „${m.name}”${what ? `, ${what}` : ''}.`; }),
         got.asks.length ? `Kies wat geldt bij ${names(got.asks.map((a) => a.name))}. Tot dan blijven beide versies bestaan.` : null,
+        got.renamed.length ? `Had dezelfde naam als een ander project en heet nu: ${names(got.renamed)}.` : null,
         got.gone.length ? `Elders verwijderd: ${names(got.gone)}.` : null,
         got.newer.length ? `Van een nieuwere Veonin, werk eerst de app bij: ${names(got.newer)}.` : null,
       ].filter(Boolean).join(' ');
       say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0);
-      if (got.down.length || got.merged.length || got.gone.length || more) await onDone?.();
+      if (got.down.length || got.merged.length || got.gone.length || got.renamed.length || more) await onDone?.();
     } catch (err) { wrong(err); } finally {
       busy = false;
       if (again || more) { again = false; timer = setTimeout(() => round(), 1000); }
@@ -95,7 +97,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     const all = (side) => { for (const c of ask.conflicts) picks[c.sign] = side; draw(); };
     return el('div', { class: 'vf-set' }, [
       el('p', { class: 'vv-sub', text: `„${ask.name}”: ${ask.conflicts.length === 1 ? 'één verschil' : `${ask.conflicts.length} verschillen`} om te kiezen` }),
-      el('p', { class: 'vf-hint', text: `${ask.copy ? `Dit project staat er twee keer; „${ask.copy}” is hieronder het andere apparaat. ` : ''}${ask.based ? 'De rest voegt Veonin zelf samen.' : 'Veonin weet niet wat er het laatst gelijk was, dus hij vraagt elk verschil.'} Dit apparaat: ${at(ask.savedAt.mine)}. Ander apparaat: ${at(ask.savedAt.theirs)}.` }),
+      el('p', { class: 'vf-hint', text: `${ask.copy ? `Dit project staat er twee keer; „${ask.copy}” is hieronder het andere apparaat. ` : ''}${ask.based ? 'De rest voegt Veonin zelf samen.' : 'Veonin weet niet wat er het laatst gelijk was, dus hij vraagt elk verschil.'} Dit apparaat: ${editedText(ask.edited?.mine) ?? at(ask.savedAt.mine)}. Ander apparaat: ${editedText(ask.edited?.theirs) ?? at(ask.savedAt.theirs)}.` }),
       ask.conflicts.length > 1 ? el('div', { class: 'vf-rowbar' }, [button('Alles van dit apparaat', () => all('mine')), button('Alles van het andere apparaat', () => all('theirs'))]) : null,
       ...ask.conflicts.map((c) => {
         const { about, options } = describeConflict(c, ask);
@@ -151,6 +153,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
       ]),
       shown ? el('div', { class: 'vf-set' }, linked ? [
         el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
+        textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
         el('div', { class: 'vf-rowbar' }, [
           button('Nu gelijk maken', () => round()),
           button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; state = { text: null, warn: false }; draw(); }),

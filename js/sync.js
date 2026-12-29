@@ -1,4 +1,4 @@
-/* Veonin — js/sync.js — v0.178.0
+/* Veonin — js/sync.js — v0.180.0
  * Keeping projects equal between devices, through a folder both can reach.
  *
  * Of every project this device remembers what stood there when it was last
@@ -23,6 +23,7 @@
  */
 
 import { mergeProjects, sameValue } from './merge.js';
+import { apartByName, freeName } from './project-names.js';
 import { filesOf } from './plan-library.js';
 import { printOf } from './project-file.js';
 import { fromStorable, onDeletion } from './project-store.js';
@@ -67,7 +68,7 @@ export function copiesIn(records) {
 export async function syncRound({ remote, store, openId = () => null, settle = null, changed = null, picks = {}, now = () => new Date() }) {
   const state = load();
   const files = await remote.list();
-  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], again: false };
+  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], renamed: [], again: false };
   const leaving = new Set();
   const nameOf = (r) => r.project?.name ?? r.id;
   /** What is equal from here on. The contents first: without those of this print nothing is merged. */
@@ -99,7 +100,8 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     await store.put(record);
     return !(onScreen && (await changed?.(record)) === false);
   }
-  const asRecord = (record, project) => ({ ...record, savedAt: now().toISOString(), project: { ...project, id: record.id } });
+  const latest = (a, b) => ((a?.at ?? '') > (b?.at ?? '') ? a : b ?? a) ?? null;
+  const asRecord = (record, project, other) => ({ ...record, savedAt: now().toISOString(), edited: latest(record.edited, other?.edited), project: { ...project, id: record.id } });
 
   /** Both changed. What cannot be settled is asked and nothing is written. */
   async function both(mine, file, rev) {
@@ -108,7 +110,8 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     const base = await baseOf(mine.id);
     if (picks[mine.id] === 'both') {
       const id = `${record.id}-${now().getTime().toString(36)}`;
-      const copy = { ...record, id, project: { ...record.project, id, name: `${nameOf(record)} (ander apparaat)`, apart: true } };
+      const names = (await store.records()).map(nameOf);
+      const copy = { ...record, id, project: { ...record.project, id, name: freeName(`${nameOf(record)} (ander apparaat)`, names), apart: true } };
       await store.put(copy);
       await send(copy, null);
       await send(mine, rev);
@@ -118,13 +121,13 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     const before = new Set((last?.settled ?? []).map(choice));
     const got = mergeProjects({ base: base?.project ?? null, mine: mine.project, theirs: record.project, picks: picks[mine.id] ?? {}, recalc: store.recalc,
       settled: (file.settled ?? []).filter((c) => !before.has(choice(c))), now: now().toISOString() });
-    if (got.conflicts.length) { out.asks.push({ id: mine.id, name: nameOf(mine), based: base != null, conflicts: got.conflicts, mine: mine.project, theirs: got.theirs, savedAt: { mine: mine.savedAt, theirs: record.savedAt } }); return; }
+    if (got.conflicts.length) { out.asks.push({ id: mine.id, name: nameOf(mine), based: base != null, conflicts: got.conflicts, mine: mine.project, theirs: got.theirs, savedAt: { mine: mine.savedAt, theirs: record.savedAt }, edited: { mine: mine.edited, theirs: record.edited } }); return; }
     // Both to the versions before they become one.
     await store.keepVersion(mine);
     await store.keepVersion(record);
     const settled = [...new Map([...(last?.settled ?? []), ...(file.settled ?? []), ...got.settled].map((c) => [choice(c), c])).values()].slice(-200);
     const same = equal(got.project, record.project);
-    const merged = same ? record : asRecord(mine, got.project);
+    const merged = same ? record : asRecord(mine, got.project, record);
     if (!(await replace(merged))) return;
     // Equal to what stands there first: should sending fail, only this side has changed since.
     await known(record.id, rev, record, settled);
@@ -170,10 +173,10 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
       if (picks[ask] === 'both') { await replace({ ...copy, savedAt: now().toISOString(), project: { ...copy.project, apart: true } }); out.again = true; continue; }
       const theirs = { ...copy.project, id: main.project.id, name: main.project.name };
       const got = mergeProjects({ base: null, mine: main.project, theirs, picks: picks[ask] ?? {}, recalc: store.recalc, now: now().toISOString() });
-      if (got.conflicts.length) { out.asks.push({ id: ask, name: nameOf(main), copy: nameOf(copy), based: false, conflicts: got.conflicts, mine: main.project, theirs: got.theirs, savedAt: { mine: main.savedAt, theirs: copy.savedAt } }); continue; }
+      if (got.conflicts.length) { out.asks.push({ id: ask, name: nameOf(main), copy: nameOf(copy), based: false, conflicts: got.conflicts, mine: main.project, theirs: got.theirs, savedAt: { mine: main.savedAt, theirs: copy.savedAt }, edited: { mine: main.edited, theirs: copy.edited } }); continue; }
       await store.keepVersion(main);
       await store.keepVersion({ ...copy, id: main.id });
-      const merged = asRecord(main, got.project);
+      const merged = asRecord(main, got.project, copy);
       const shown = openId();
       if (!(await replace(merged, shown === main.id || shown === copy.id))) { out.again = true; continue; }
       await store.remove(copy.id);
@@ -211,6 +214,8 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     if (path.startsWith('/projecten/') && !here.has(path) && revs.get(path) !== rev) await take(path, rev, null);
   }
   await copies();
+  // Two projects with one name can come from two devices.
+  for (const r of apartByName(await store.records())) if (await replace(r)) { out.renamed.push(nameOf(r)); out.again = true; }
 
   // Your own valves and manifolds: each on its own, the last one kept wins.
   const mine = await store.library();

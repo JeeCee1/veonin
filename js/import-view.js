@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.158.0
+ * Veonin — js/import-view.js — v0.180.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *
@@ -30,6 +30,8 @@
 
 import { el, button } from './form.js';
 import { findingNode, findingNodes } from './results-view.js';
+import { editedText } from './device.js';
+import { fingerprint } from './plan-library.js';
 import { extractText } from './pdf-import.js';
 import { importDanBasic, DIALECT } from './danbasic-import.js';
 import { toProject } from './danbasic-project.js';
@@ -46,8 +48,10 @@ const ORDER = [SEVERITY.NOT_PERMITTED, SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORM
  *   accepts the import; this is the only path that changes anything.
  * @param {string|null} opts.country  the country of the open project, offered
  *   as the default because a printout does not state one.
+ * @param {() => Promise<object[]>} opts.projects  what is stored, to see whether
+ *   this file is there already; opts.onOpen(id) opens one of them.
  */
-export function mountImportView(root, { onAdopt = null, country = null } = {}) {
+export function mountImportView(root, { onAdopt = null, country = null, projects = async () => [], onOpen = null, read = extractText } = {}) {
   if (!root) throw new Error('mountImportView: geen doelelement');
 
   const result = el('div', {});
@@ -64,7 +68,8 @@ export function mountImportView(root, { onAdopt = null, country = null } = {}) {
     result.replaceChildren(el('p', { class: 'vf-hint' }, ['Bezig met lezen…']));
     try {
       const data = new Uint8Array(await chosen.arrayBuffer());
-      const extracted = await extractText(data);
+      const mark = await fingerprint(chosen);
+      const extracted = await read(data);
       if (!extracted.pages) {
         result.replaceChildren(findingList(extracted.findings));
         return;
@@ -74,8 +79,14 @@ export function mountImportView(root, { onAdopt = null, country = null } = {}) {
         result.replaceChildren(findingList(imported.findings));
         return;
       }
-      const converted = toProject(imported, { country: countrySelect.value, name: chosen.name.replace(/\.pdf$/i, '') });
-      result.replaceChildren(preview(imported, converted, onAdopt));
+      const name = chosen.name.replace(/\.pdf$/i, '');
+      const converted = toProject(imported, { country: countrySelect.value, name });
+      if (mark) converted.project.importedFrom = { id: mark, name: chosen.name };
+      // The same file by its contents; from before that was kept, by its name.
+      const all = await projects().catch(() => []);
+      const same = all.filter((p) => mark != null && p.importedFrom === mark);
+      const known = same.length ? same : all.filter((p) => p.importedFrom == null && p.name?.replace(/ \(\d+\)$/, '') === name);
+      result.replaceChildren(...[known.length ? already(known, same.length > 0, onOpen) : null, preview(imported, converted, { onAdopt, id: known.length || !mark ? null : `import-${mark.slice(5, 29)}`, again: known.length > 0 })].filter(Boolean));
     } catch (e) {
       // A broken file is a normal thing to be handed, not a crash.
       result.replaceChildren(findingNode({
@@ -87,8 +98,8 @@ export function mountImportView(root, { onAdopt = null, country = null } = {}) {
   root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
     el('h2', {}, ['Bestaand DanBasic-project inlezen']),
     el('p', { class: 'vf-hint' }, [
-      'Kies de PDF-afdruk van een DanBasic-project. Veonin leest hem, laat zien wat eruit kwam en '
-      + 'vervangt pas iets nadat je het hebt goedgekeurd.',
+      'Kies de PDF-afdruk van een DanBasic-project. Veonin leest hem en laat zien wat eruit kwam. '
+      + 'Pas als je hem overneemt komt hij bij je projecten.',
     ]),
     el('label', { class: 'vf-field' }, [
       el('span', {}, ['Land van het project']),
@@ -104,8 +115,19 @@ export function mountImportView(root, { onAdopt = null, country = null } = {}) {
   return root;
 }
 
+/** This file was read before: what there is, to open it. */
+function already(known, sure, onOpen) {
+  return el('div', { class: 'vf-confirm', role: 'alert' }, [
+    el('p', { class: 'vf-confirm-text', text: `${sure ? 'Dit bestand is al ingelezen' : 'Er is al een project met deze naam'}. Open wat er staat om daarin verder te werken.` }),
+    ...known.map((p) => el('div', { class: 'vf-rowbar' }, [
+      button(`Openen: ${p.name}`, () => onOpen?.(p.id)),
+      el('span', { class: 'vf-hint', text: [`${p.rooms} ${p.rooms === 1 ? 'ruimte' : 'ruimten'}`, editedText(p.edited) ? `laatst gewijzigd ${editedText(p.edited)}` : null].filter(Boolean).join(', ') }),
+    ])),
+  ]);
+}
+
 /** What came out of the file, before anything is adopted. */
-function preview(imported, converted, onAdopt) {
+function preview(imported, converted, { onAdopt, id, again }) {
   const { project } = converted;
   const radiatorGroups = project.groups.filter((g) => g.emitter).length;
   const floorGroups = project.groups.filter((g) => g.floorHeating).length;
@@ -140,10 +162,10 @@ function preview(imported, converted, onAdopt) {
   kids.push(findingList(imported.findings.concat(converted.findings)));
 
   kids.push(el('p', { class: 'vf-hint' }, [
-    'Overnemen vervangt het project dat nu open staat. Dat kan niet ongedaan gemaakt worden, '
-    + 'dus sla eerst op als je het huidige project wilt houden.',
+    again ? 'Je kunt het bestand ook nog een keer inlezen. Dan begin je opnieuw, in een apart project met een nummer achter de naam.'
+      : 'Overnemen maakt er een project van en opent het. Het project dat nu open staat blijft bewaard.',
   ]));
-  kids.push(button('Dit project overnemen', () => {
+  kids.push(button(again ? 'Toch opnieuw inlezen' : 'Dit project overnemen', () => {
     /**
      * The findings used to live and die in this panel, so everything the
      * import had to say about the printout was gone the moment the project
@@ -161,7 +183,7 @@ function preview(imported, converted, onAdopt) {
       params: f.params ?? {},
       dismissed: false,
     }));
-    if (onAdopt) onAdopt(project);
+    if (onAdopt) onAdopt(project, id);
   }));
 
   return el('div', {}, kids);

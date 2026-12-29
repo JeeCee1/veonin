@@ -1,4 +1,4 @@
-/* Veonin — js/pipes.js — v0.70.1
+/* Veonin — js/pipes.js — v0.170.0
  * Pipe pressure loss: friction along the run, and fittings.
  *
  *   dp = R · l + Z        R = (lambda/d) · (rho/2) · v²   [Pa/m]
@@ -371,6 +371,10 @@ export const PIPE_SYSTEMS = Object.freeze([
   Object.freeze({
     id: 'copper', label: 'Koper', material: 'copper',
     sizes: ['15.0x1.0', '18.0x1.0', '22.0x1.0', '28.0x1.2', '35.0x1.5'],
+  }),
+  Object.freeze({
+    id: 'steelThin', label: 'Staal, dunwandig (EN 10305-3)', material: 'steelSeamless',
+    sizes: ['12.0x1.2', '15.0x1.2', '18.0x1.2', '22.0x1.5', '28.0x1.5', '35.0x1.5', '42.0x1.5'],
   }),
   Object.freeze({
     id: 'steelThreaded', label: 'Staal, draad (EN 10255)', material: 'steelThreaded',

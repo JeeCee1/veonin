@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.165.0
+/* Veonin — js/heatload.js — v0.170.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -95,6 +95,8 @@ export const ADJACENCY = Object.freeze({
  */
 /** Temperature of a neighbouring dwelling, °C. ISSO 51:2023 §2.7.2, erratum. */
 export const NL_NEIGHBOUR_DWELLING_TEMP = 17;
+/** The same for Germany, °C. An estimate: no source at hand gives the figure of DIN/TS 12831-1. */
+export const DE_NEIGHBOUR_DWELLING_TEMP = 15;
 
 export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, country = null } = {}) {
   // The air at this surface, where it differs from the room's; air-layers.js.
@@ -117,7 +119,7 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
     case ADJACENCY.HEATED_NEIGHBOUR:
     case ADJACENCY.UNHEATED: {
       const tu = element.adjacency === ADJACENCY.NEIGHBOUR_DWELLING
-        ? (element.neighbourTemp ?? (country === 'NL' ? NL_NEIGHBOUR_DWELLING_TEMP : null))
+        ? (element.neighbourTemp ?? ({ NL: NL_NEIGHBOUR_DWELLING_TEMP, DE: DE_NEIGHBOUR_DWELLING_TEMP }[country] ?? null))
         : element.neighbourTemp ?? element.unheatedTemp ?? unheatedTemp;
       if (tu == null || indoorTemp == null || outdoorDesignTemp == null) return null;
       if (indoorTemp <= outdoorDesignTemp) return null;
@@ -503,7 +505,9 @@ export function buildingHeatLoad(project) {
     ventilation: air.house,
     findings: [...spaceFindings, ...air.findings, ...floors.findings,
       ...(design.country === 'NL' && layers.size < rooms.length ? [{ code: 'heat.noSystemForLayers', severity: SEVERITY.INFORMATIONAL, params: { rooms: rooms.filter((r) => r.layers == null).map((r) => r.room) } }] : []), ...(nl && nl.neighbour !== 0
-      ? [{ code: 'heat.neighbourFactorAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: NL_NEIGHBOUR_DWELLING_TEMP } }] : [])],
+      ? [{ code: 'heat.neighbourFactorAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: NL_NEIGHBOUR_DWELLING_TEMP } }] : []),
+      ...(design.country === 'DE' && (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === ADJACENCY.NEIGHBOUR_DWELLING && e.neighbourTemp == null))
+        ? [{ code: 'heat.neighbourTempAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: DE_NEIGHBOUR_DWELLING_TEMP } }] : [])],
     unheatedSpaces: spaceTemps,
   };
 }

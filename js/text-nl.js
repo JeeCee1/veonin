@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.169.0
+// Veonin — js/text-nl.js — v0.170.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -601,12 +601,17 @@ const T = {
     `de scheidingsconstructie \u201c${p.element}\u201d in ${p.room} mist oppervlakte, U-waarde of temperatuurcorrectiefactor; zonder die drie kan de transmissie van deze ruimte niet worden berekend`,
   'vent.noMinimumForType': (p) =>
     `voor ruimtetype \u201c${p.type}\u201d (${p.room}) is geen minimale luchtwisseling bekend; vul die met de hand in`,
+  'fit.baseMissing': () => 'kies eerst het soort verbinding',
+  'fit.sizesUnread': () => 'de buitenmaten zijn niet te lezen. Schrijf ze van klein naar groot met een puntkomma ertussen',
+  'fit.partUnknown': (p) => `regel ${p.row} begint niet met een onderdeel dat Veonin kent, gevolgd door een dubbele punt`,
+  'fit.rowWidth': (p) => `regel ${p.row} hoort ${p.want} ${p.want === 1 ? 'getal' : 'getallen'} te hebben, één per buitenmaat. Een streepje mag`,
+  'fit.noRows': () => 'er staat nog geen enkel onderdeel met zeta-waarden',
   'hp.watersMissing': () => 'de watertemperaturen ontbreken',
   'hp.watersUnread': () => 'de watertemperaturen lopen niet op van laag naar hoog, of liggen niet tussen 20 en 80 \u00b0C',
   'hp.rowUnread': (p) => `regel ${p.row} is niet te lezen. Schrijf: buitentemperatuur, dubbele punt, en de getallen met een puntkomma ertussen`,
   'hp.rowWidth': (p) => `regel ${p.row} heeft ${p.got} ${p.got === 1 ? 'getal' : 'getallen'}, en er zijn ${p.want} watertemperaturen`,
   'hp.rowTwice': (p) => `${nf(p.out)} \u00b0C buiten staat er twee keer`,
-  'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${nf(f.value)}`).join(', ')}`,
+  'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${typeof f.value === 'number' ? nf(f.value) : CHOICE_NL[f.value] ?? f.value}`).join(', ')}`,
   'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
   'need.pipe': (p) => `leiding naar ${p.group}: buissoort, maat of lengte`,
   'need.reheatFactor': () =>
@@ -746,6 +751,7 @@ const T = {
   'heat.floorLossNl': (p) => `vloerverwarming verliest ${nf(p.watts)} W naar grond, kruipruimte of buiten. Volgens ISSO 51 telt dat niet voor de ruimte maar wel voor de opwekker; de vloer zelf staat daarom op nul in het warmteverlies van de ruimte. De percentages (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
   'heat.floorLossDe': (p) => `vloerverwarming verliest ${nf(p.watts)} W extra naar beneden, omdat de vloer warmer is dan de ruimte. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis; dat komt bovenop de Norm-Heizlast en telt voor de opwekker en het debiet`,
   'heat.floorRcWithSoil': (p) => `${p.room}: de U van de vloer bevat de grond al, dus de eigen isolatie van de vloer is niet te zien en het verlies van de vloerverwarming komt eerder te laag uit. Vul de U van de vloer zelf in, zonder de grond`,
+  'heat.neighbourTempAssumed': (p) => `voor de buurwoning is ${nf(p.temp)} \u00b0C aangehouden. Dat is een schatting, geen waarde uit DIN/TS 12831-1. Weet je het beter, vul de temperatuur dan in bij de muur`,
   'heat.neighbourFactorAssumed': (p) => `verlies naar de buurwoning (${nf(p.temp)} \u00b0C) telt volledig mee. ISSO 51 heeft een factor naar het aantal buren die het lager kan maken; die tabel is niet in bezit`,
   'temp.assumedNotNorm': (p) => `${nf(p.temp)} \u00b0C is aangenomen en komt niet uit een norm`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
@@ -1461,7 +1467,11 @@ const T = {
 };
 
 /** Render a code with its parameters into Dutch. Unknown codes surface, never silently vanish. */
+const CHOICE_NL = {
+  natural: 'natuurlijk', exhaust: 'afzuiging', false: 'nee', true: 'ja', pitched: 'schuin dak', end: 'hoekwoning', detached: 'vrijstaand', 'two-pipe': 'tweepijps',
+};
 const ASSUMED_NL = {
+  ventilationConcept: 'ventilatie', heatRecovery: 'warmteterugwinning', facadeVents: 'roosters', dwellingType: 'woningtype', dwellingPosition: 'ligging', topology: 'systeem',
   outdoorDesignTemp: 'buitentemperatuur', annualMeanTemp: 'jaargemiddelde buiten', groundFactor: 'factor jaarschommeling grond',
   groundwaterFactor: 'grondwaterfactor', reheatFactor: 'opwarmtoeslag', unheatedTemp: 'onverwarmde ruimte', thermalBridgeSurcharge: 'koudebruggentoeslag',
 };

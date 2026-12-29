@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.167.0
+/* Veonin — js/datasheet-view.js — v0.170.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -10,10 +10,14 @@
 
 import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from './datasheet-table.js';
 import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip } from './form.js';
+import { readDiagrams } from './diagram-file.js';
+import { kvText } from './diagram-read.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
 import { validateValve } from './valves.js';
-import { dropFromLibrary, keepManifold, keepValve, KIND, manifoldProblems, manifolds, ownValves } from './valve-library.js';
+import { FITTING_ROWS, fittingText, readFitting } from './pipe-parts.js';
+import { jointsFor } from './pipe-system-form.js';
+import { dropFromLibrary, fittings, keepFitting, keepManifold, keepValve, KIND, manifoldProblems, manifolds, ownValves } from './valve-library.js';
 
 /** These make a table unusable; the other checks are for the reader to weigh. */
 const FATAL = new Set(['row-widths', 'settings-unique', 'rows-rising']);
@@ -24,9 +28,9 @@ const CHECK_NL = {
 const NOT_YET = 'Nog niet bewaard: hieronder staat wat er nog niet klopt of ontbreekt.';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function mountDatasheetView(root, { onChange = null, read = extractText } = {}) {
+export function mountDatasheetView(root, { onChange = null, read = extractText, diagrams = readDiagrams } = {}) {
   if (!root) throw new Error('mountDatasheetView: geen doelelement');
-  const blank = () => ({ kind: KIND.VALVE, brand: null, model: null, size: null, settings: null, rows: null, name: null, turns: null, meter: null, valve: null, scale: null });
+  const blank = () => ({ kind: KIND.VALVE, brand: null, model: null, size: null, base: null, sizes: null, zetas: null, settings: null, rows: null, name: null, turns: null, meter: null, valve: null, scale: null });
   let form = blank();
   let found = { tables: [], notes: [], file: null };
   let notice = null;
@@ -42,13 +46,20 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
     const each = pages.map((p) => tablesIn(p.text, p.page));
     const tables = each.flatMap((x) => x.tables);
     const turns = pages.map((p) => turnsIn(p.text)).find(Boolean) ?? null;
-    const diagram = !tables.length && each.some((x) => x.shape === 'diagram');
+    const drawn = tables.length || turns ? [] : (await diagrams(file, { onPage: (n, of) => { if (n % 5 === 0 || n === of) { notice = `Grafieken zoeken, pagina ${n} van ${of}\u2026`; draw(); } } }).catch(() => [])).filter((d) => d.kind === 'kv');
+    notice = null;
+    const diagram = !tables.length && !drawn.length && each.some((x) => x.shape === 'diagram');
     const notes = [...got.findings];
-    if (pages.length && !tables.length && !turns && !notes.some((f) => f.code === 'pdf.noTextLayer')) notes.push({ code: diagram ? 'parse.diagramOnly' : 'parse.nothingFound', params: {} });
+    if (pages.length && !tables.length && !turns && !drawn.length && !notes.some((f) => f.code === 'pdf.noTextLayer')) notes.push({ code: diagram ? 'parse.diagramOnly' : 'parse.nothingFound', params: {} });
     if (tables.length) notes.push(...each.flatMap((x) => x.findings.filter((f) => f.code !== 'parse.multipleTables')));
     found = { tables, notes, file: file.name };
     form = { ...blank(), kind: turns && !tables.length ? KIND.MANIFOLD : KIND.VALVE, turns };
     if (tables.length) use(tables[0]);
+    if (drawn.length) {
+      const got1 = kvText(drawn[0]);
+      form.settings = got1.settings; form.rows = got1.rows;
+      found.drawn = { page: drawn[0].page, count: drawn[0].kvs.length, named: got1.named };
+    }
     draw();
   }
   function use(table) { form.settings = settingsText(table.settings); form.rows = rowsText(table.rows); }
@@ -119,10 +130,34 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
     ];
   }
 
+  function fittingFields(redraw) {
+    const now = readFitting(form);
+    const typed = form.sizes || form.zetas;
+    const area = el('textarea', { class: 'vf-input vf-table-text', rows: '6', id: 'vf-zeta-rows', 'data-focus-key': 'zetas|kv', autocapitalize: 'off', spellcheck: 'false', placeholder: Object.values(FITTING_ROWS).map((n) => `${n}: \u03b6; \u03b6; \u03b6`).join('\n') });
+    area.value = form.zetas ?? '';
+    area.addEventListener?.('input', () => { form.zetas = area.value; redraw(); });
+    return [
+      textField(form, 'name', { label: 'Naam', placeholder: 'Merk en systeem', onChange: redraw }),
+      selectField(form, 'base', [...jointsFor('multilayer'), ...jointsFor('copper')], { label: 'Verbindingen', onChange: redraw, hint: 'Het soort. Voor een onderdeel dat het blad niet noemt telt de richtwaarde van dit soort.' }),
+      textField(form, 'sizes', { label: 'Buitenmaten', placeholder: '16; 20; 26; 32', onChange: redraw, hint: 'In mm, in de volgorde van de getallen hieronder.' }),
+      el('div', { class: 'vf-field' }, [withTip(el('label', { for: 'vf-zeta-rows', text: 'Zeta per onderdeel' }), null, 'Zeta per onderdeel'), area,
+        hint(`Eén regel per onderdeel, met een getal per maat. Onderdelen: ${Object.values(FITTING_ROWS).join(', ')}. \u201eSamen\u201d is waar twee stromen bij elkaar komen, in de retour.`)]),
+      ...(typed ? said(now.problems) : []),
+      button('Bewaar in mijn lijst', async () => {
+        const { fitting, problems } = readFitting(form);
+        if (problems.length || !form.name?.trim()) { notice = NOT_YET; draw(); return; }
+        await keepFitting({ name: form.name.trim(), fitting });
+        notice = `${form.name.trim()} staat in je lijst. Kies hem bij Verbindingen, op Project, Ruimten of Schema.`;
+        form = blank(); onChange?.(); draw();
+      }),
+    ];
+  }
+
   /** What is kept, with a way to correct it and one to take it out. */
   function kept() {
     const rows = [
       ...ownValves().map((v) => ({ id: v.id, name: [v.brand, v.model, v.size].filter(Boolean).join(' '), what: 'Ventiel', edit: () => { form = { ...blank(), brand: v.brand, model: v.model, size: v.size }; use(v); } })),
+      ...fittings.map((f) => ({ id: f.id, name: f.name, what: 'Fittingen', edit: () => { form = { ...blank(), kind: KIND.FITTING, name: f.name, ...fittingText(f.fitting) }; } })),
       ...manifolds.map((m) => ({ id: m.id, name: m.name, what: 'Verdeler', edit: () => { form = { ...blank(), ...m.manifoldKv, kind: KIND.MANIFOLD, name: m.name }; } })),
     ];
     if (!rows.length) return [];
@@ -143,16 +178,17 @@ export function mountDatasheetView(root, { onChange = null, read = extractText }
     // Boxes report every letter; what is being typed in stays put.
     const redraw = () => { notice = null; rebuildKeepingFocus(root, draw); };
     root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
-      el('h2', { text: 'Datablad van een ventiel of verdeler' }),
+      el('h2', { text: 'Datablad van een ventiel, verdeler of fitting' }),
       hint('Kies de PDF van de fabrikant, of vul de tabel zelf in. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten en blijft op dit apparaat.'),
       el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF)' }), null, 'Datablad (PDF)'), file]),
       notice ? el('p', { class: 'vf-hint', role: 'status', text: notice }) : null,
       found.file ? hint(`Gelezen: ${found.file}.`) : null,
       ...said(found.notes),
+      found.drawn ? hint(`Uit de grafiek op pagina ${found.drawn.page}: ${found.drawn.count} lijnen. ${found.drawn.named ? 'De standen stonden bij de lijnen.' : 'Bij de lijnen stonden geen standen die Veonin kan lezen; vul die hieronder zelf in, van dicht naar open.'} Een grafiek zegt niet altijd bij welke regeldifferentie hij hoort. Staat er bijvoorbeeld 2 K bij, vervang dan \u201eopen\u201d door \u201e2 K\u201d. Reken één lijn na met het blad.`) : null,
       selectField({ get k() { return form.kind; }, set k(v) { form.kind = v ?? KIND.VALVE; } }, 'k', [
-        { value: KIND.VALVE, label: 'Radiatorventiel of inregelventiel' }, { value: KIND.MANIFOLD, label: 'Verdeler met flowmeters' },
+        { value: KIND.VALVE, label: 'Radiatorventiel of inregelventiel' }, { value: KIND.MANIFOLD, label: 'Verdeler met flowmeters' }, { value: KIND.FITTING, label: 'Fittingen van een leidingsysteem' },
       ], { label: 'Waarvan', onChange: redraw }),
-      ...(form.kind === KIND.MANIFOLD ? manifoldFields(redraw) : valveFields(redraw)),
+      ...(form.kind === KIND.FITTING ? fittingFields(redraw) : form.kind === KIND.MANIFOLD ? manifoldFields(redraw) : valveFields(redraw)),
       ...kept(),
     ].filter(Boolean)));
   }

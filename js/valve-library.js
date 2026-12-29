@@ -1,4 +1,4 @@
-/* Veonin — js/valve-library.js — v0.168.0
+/* Veonin — js/valve-library.js — v0.170.0
  * Your own valves and manifolds, on this device and for every project.
  *
  * What a data sheet says is the maker's, so none of it is in this repository
@@ -16,17 +16,19 @@ import { turnTable } from './pipe-network.js';
 import { getAll, put, remove } from './storage.js';
 
 const STORE = 'valves';
-export const KIND = Object.freeze({ VALVE: 'valve', MANIFOLD: 'manifold', HEAT_PUMP: 'heat-pump' });
+export const KIND = Object.freeze({ VALVE: 'valve', MANIFOLD: 'manifold', HEAT_PUMP: 'heat-pump', FITTING: 'fitting' });
 
 export const valves = [...EXAMPLE_VALVES];
 export const manifolds = [];
 export const heatPumps = [];
+export const fittings = [];
 
 /** Put what was stored into the lists, in place: everyone holds the same array. */
 export function fillLibrary(records) {
   const own = records.filter((r) => !r.deleted);
   valves.splice(0, valves.length, ...EXAMPLE_VALVES, ...own.filter((r) => r.kind === KIND.VALVE).map((r) => r.valve));
   manifolds.splice(0, manifolds.length, ...own.filter((r) => r.kind === KIND.MANIFOLD).map((r) => ({ id: r.id, name: r.name, manifoldKv: r.manifoldKv })));
+  fittings.splice(0, fittings.length, ...own.filter((r) => r.kind === KIND.FITTING).map((r) => ({ id: r.id, name: r.name, fitting: r.fitting })));
   heatPumps.splice(0, heatPumps.length, ...own.filter((r) => r.kind === KIND.HEAT_PUMP).map((r) => ({ id: r.id, name: r.name, chart: r.chart })));
 }
 export async function loadLibrary() { fillLibrary(await getAll(STORE)); }
@@ -50,6 +52,12 @@ export async function keepManifold({ name, manifoldKv }, now = new Date()) {
 export async function keepHeatPump({ name, chart }, now = new Date()) {
   const id = `heat-pump-${slug(name)}`;
   await put(STORE, { id, kind: KIND.HEAT_PUMP, savedAt: now.toISOString(), name, chart });
+  await loadLibrary();
+  return id;
+}
+export async function keepFitting({ name, fitting }, now = new Date()) {
+  const id = `fitting-${slug(name)}`;
+  await put(STORE, { id, kind: KIND.FITTING, savedAt: now.toISOString(), name, fitting });
   await loadLibrary();
   return id;
 }

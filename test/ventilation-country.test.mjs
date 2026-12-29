@@ -360,7 +360,10 @@ console.log('\nNL: losses that do not coincide are added as squares');
   check('...squared with the ventilation', near(n.watts, 570 + 1048.8 + Math.hypot(505.44, 15), 1e-6), String(n.watts));
   check('...and its assumed factor is reported', codes(n.findings).includes('heat.neighbourFactorAssumed'));
   p.country = 'DE'; p.design.facadeVents = false;
-  check('Germany has no such figure and refuses it', buildingHeatLoad(p).watts === null);
+  const de = buildingHeatLoad(p);
+  check('Germany takes an estimate and says so', de.watts > 0 && codes(de.findings).includes('heat.neighbourTempAssumed'));
+  p.rooms[0].envelope.at(-1).neighbourTemp = 18;
+  check('...until it is filled in', buildingHeatLoad(p).watts < de.watts && !codes(buildingHeatLoad(p).findings).includes('heat.neighbourTempAssumed'));
 }
 
 console.log('\nair from a warmer room');

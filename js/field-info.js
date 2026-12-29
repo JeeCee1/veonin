@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.168.0
+/* Veonin — js/field-info.js — v0.170.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -228,6 +228,8 @@ export const FIELDS = Object.freeze({
   'Kv per stand': ['Hoeveel water het ventiel per stand doorlaat.', NONE, KV],
   Tabel: ['Welke tabel uit het datablad de kv-waarden bevat.', NONE, 'Standen op de kop, kv in de cellen.'],
   Waarvan: ['Of dit een ventiel of een verdeler is.', NONE, 'Bepaalt op welk tabblad je hem kunt kiezen.'],
+  Buitenmaten: ['De buismaten waarvoor de fabrikant getallen geeft.', NONE, 'Een maat ertussen telt als de kleinere: 26 mm als 25.'],
+  'Zeta per onderdeel': ['Hoe sterk elk onderdeel het water afremt.', NONE, ZETA],
   Merk: ['De fabrikant.', NAME, 'Doet niet mee aan de berekening.'],
   Type: ['Typenaam van het product.', NAME, 'Doet niet mee aan de berekening.'],
   'Standen op de kop': ['De standen waarin je het ventiel kunt zetten.', NONE, 'Bij elke stand hoort een kv. De stand volgt uit het debiet en de druk die over is.'],

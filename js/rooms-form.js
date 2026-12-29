@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.164.0
+/* Veonin — js/rooms-form.js — v0.170.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -124,7 +124,7 @@ const ADJACENCIES = [
   { value: ADJACENCY.SAME_TEMPERATURE, label: 'Even warme ruimte — telt niet mee' },
   { value: ADJACENCY.UNHEATED, label: 'Onverwarmde ruimte' },
   { value: ADJACENCY.HEATED_NEIGHBOUR, label: 'Ruimte met andere temperatuur' },
-  { value: ADJACENCY.NEIGHBOUR_DWELLING, label: 'Buurwoning — 17 °C, alleen Nederland' },
+  { value: ADJACENCY.NEIGHBOUR_DWELLING, label: 'Buurwoning' },
   { value: ADJACENCY.GROUND, label: 'Grond — volgt het jaargemiddelde' },
   { value: ADJACENCY.CUSTOM, label: 'Eigen temperatuurcorrectiefactor' },
 ];

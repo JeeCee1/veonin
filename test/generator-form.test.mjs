@@ -73,10 +73,15 @@ check('six sections', Object.keys(heads()).join('|') === 'Woning|Klimaat en gron
 check('water is no longer asked here', !field('Aanvoer ontwerp') && !field('Wat zit ertussen'));
 check('complete is folded, with what it says', heads()['Systeem en inregelen'].open === false && heads()['Systeem en inregelen'].querySelector('summary').textContent === 'Tweepijps, Geen — constant debiet');
 const q = createProject({ name: 'y', country: 'NL' }); mountProjectForm(q, root);
-check('missing is open, and says how many', Object.values(heads()).every((d) => d.open === d.querySelectorAll('.is-needed').length > 0) && /nodig/.test(heads().Ventilatie.querySelector('summary').textContent));
-const topology = field('Systeem').querySelector('select'); topology.value = 'two-pipe'; topology.dispatchEvent(new window.Event('change'));
+check('missing is open, and says how many', Object.values(heads()).every((d) => d.open === d.querySelectorAll('.is-needed').length > 0) && /nodig/.test(heads().Woning.querySelector('summary').textContent));
+const system = field('Systeem').querySelector('select');
+check('a choice nobody made is grey', system.className.includes('is-derived') && system.value === 'two-pipe' && q.design.assumed.topology);
+system.value = 'one-pipe'; system.dispatchEvent(new window.Event('change'));
 mountProjectForm(q, root);
-check('it stays open once the last box is filled in', heads()['Systeem en inregelen'].open === true && q.design.topology === 'two-pipe');
+check('made, it is no longer', q.design.topology === 'one-pipe' && !q.design.assumed.topology && !field('Systeem').querySelector('select').className.includes('is-derived'));
+q.construction = { year: 1985, qualifier: null };
+mountProjectForm(q, root);
+check('it stays open once the last box is filled in', heads().Woning.open === true);
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

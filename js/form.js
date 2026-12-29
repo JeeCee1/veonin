@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.167.0
+/* Veonin — js/form.js — v0.170.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -276,9 +276,9 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
  * and a checkbox that starts unticked would silently mean "no". So this is a
  * select with an empty option, drawn as a field like the others.
  */
-export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', onChange = null, needed = false } = {}) {
+export function booleanField(target, key, { label, hint = null, tip = null, yes = 'Ja', no = 'Nee', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
-  const select = el('select', { id, class: 'vf-input' });
+  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
   const current = target?.[key];
   for (const [value, text] of [['', '— nog niet besloten —'], ['true', yes], ['false', no]]) {
     const option = el('option', { value, text });
@@ -376,9 +376,9 @@ export function textField(target, key, { label, hint = null, placeholder = null,
  * decided" is a real state that the project model represents as null. A
  * select that cannot express it would force a choice the user has not made.
  */
-export function selectField(target, key, options, { label, hint = null, tip = null, emptyLabel = '— nog niet gekozen —', onChange = null, needed = false } = {}) {
+export function selectField(target, key, options, { label, hint = null, tip = null, emptyLabel = '— nog niet gekozen —', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
-  const select = el('select', { id, class: 'vf-input' });
+  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
   const all = [{ value: '', label: emptyLabel }, ...options];
   for (const option of all) {
     select.appendChild(el('option', { value: option.value, text: option.label }));

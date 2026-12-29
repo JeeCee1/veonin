@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system-form.js — v0.160.0
+/* Veonin — js/pipe-system-form.js — v0.170.0
  * The pipe of a project, a storey or a room: three or four fields that show, in
  * the empty choice, what they follow.
  *
@@ -6,20 +6,42 @@
  */
 
 import { el, selectField } from './form.js';
-import { isPlastic, JOINT } from './pipe-parts.js';
+import { isPlastic, JOINT, jointsOn } from './pipe-parts.js';
 import { createPiping, settle } from './pipe-system.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { sizeLabel } from './schema-svg.js';
+import { fittings } from './valve-library.js';
 
-export const JOINTS = [{ value: JOINT.PRESS, label: 'Pers- of insteekfitting: vernauwt de buis' }, { value: JOINT.SLEEVE, label: 'Schuifhuls: buis eerst opgerekt' }];
-const JOINT_SHORT = { press: 'persfitting', sleeve: 'schuifhuls' };
+const JOINT_NL = {
+  [JOINT.PRESS]: ['Pers- of insteekfitting: vernauwt de buis', 'persfitting'],
+  [JOINT.FLOW]: ['Persfitting, ruim van binnen', 'ruime persfitting'],
+  [JOINT.SLEEVE]: ['Schuifhuls: buis eerst opgerekt', 'schuifhuls'],
+  [JOINT.METAL]: ['Draad, las of soldeer', 'draad, las of soldeer'],
+  [JOINT.METAL_PRESS]: ['Persfitting voor metaal', 'persfitting'],
+  [JOINT.COMPRESSION]: ['Knelkoppeling', 'knelkoppeling'],
+};
+export const jointsFor = (system) => jointsOn({ system }).map((value) => ({ value, label: JOINT_NL[value][0] }));
+/** 'schuifhuls', or the name of your own fitting. */
+export const jointName = (joint) => (joint && typeof joint === 'object' ? joint.name : JOINT_NL[joint]?.[1] ?? null);
+
+/** Kinds first, then your own fittings that sit on this kind of pipe. The figures go into the project. */
+export function jointField(target, system, options) {
+  const now = target.joint;
+  const own = fittings.filter((f) => jointsOn({ system }).includes(f.fitting.base)).map((f) => ({ value: f.id, label: f.name }));
+  // One from another device, or taken out of the list: the project still has it.
+  if (now && typeof now === 'object' && !own.some((o) => o.value === now.id)) own.push({ value: now.id, label: now.name });
+  return selectField({
+    get joint() { return now && typeof now === 'object' ? now.id : now ?? null; },
+    set joint(v) { const f = fittings.find((x) => x.id === v); target.joint = f ? { id: f.id, name: f.name, ...f.fitting } : v === now?.id ? now : v; },
+  }, 'joint', [...jointsFor(system), ...own], { label: 'Verbindingen', ...options });
+}
 export const systemLabel = (id) => PIPE_SYSTEMS.find((s) => s.id === id)?.label ?? null;
 export const sizesOf = (system) => (PIPE_SYSTEMS.find((s) => s.id === system)?.sizes ?? []).map((x) => ({ value: x, label: sizeLabel({ size: x }) }));
 
 /** 'Meerlaags (alu-kern), schuifhuls, 16×2'. */
 export function pipeText({ system, joint, size } = {}) {
   if (system == null) return 'nog niet gekozen';
-  return [systemLabel(system), isPlastic({ system }) ? JOINT_SHORT[joint ?? JOINT.PRESS] : null, size ? sizeLabel({ size }) : null].filter(Boolean).join(', ');
+  return [systemLabel(system), jointName(joint ?? (isPlastic({ system }) ? JOINT.PRESS : null)), size ? sizeLabel({ size }) : null].filter(Boolean).join(', ');
 }
 
 /** Fields for one level. `above` are the levels it falls back on, nearest first. */
@@ -38,7 +60,7 @@ export function pipingFields(owner, above, { manifold = true, needs = null, redr
   const ask = (key) => needs?.has(`project:${key}`) && `project:${key}`;
   return [
     selectField(set('system'), 'system', PIPE_SYSTEMS.map((s) => ({ value: s.id, label: s.label })), { label: 'Buissoort', needed: ask('pipeSystem'), emptyLabel: up.from ? `Volgt ${up.from}: ${systemLabel(up.system)}` : '\u2014 nog niet gekozen \u2014', onChange: () => redraw() }),
-    system && isPlastic({ system }) ? selectField(set('joint'), 'joint', JOINTS, { label: 'Verbindingen', emptyLabel: up.from && same && up.joint ? follows(JOINT_SHORT[up.joint]) : 'Reken met persfittingen', onChange: () => redraw() }) : null,
+    system ? jointField(set('joint'), system, { emptyLabel: up.from && same && up.joint ? follows(jointName(up.joint)) : `Reken met ${jointName(jointsOn({ system })[0])}`, onChange: () => redraw() }) : null,
     system ? selectField(set('size'), 'size', sizesOf(system), { label: 'Maat naar radiatoren', needed: ask('pipeSize'), emptyLabel: follows(up.size && sizeLabel({ size: up.size })), onChange: () => redraw() }) : null,
     system && manifold ? selectField(set('manifoldSize'), 'manifoldSize', sizesOf(system), { label: 'Maat naar verdelers', needed: ask('manifoldSize'), emptyLabel: follows(wide.size && sizeLabel({ size: wide.size })), onChange: () => redraw() }) : null,
   ].filter(Boolean);

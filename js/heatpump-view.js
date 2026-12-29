@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.168.0
+/* Veonin — js/heatpump-view.js — v0.170.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -8,6 +8,8 @@
 import { button, el, explain, fieldset, numberField, selectField, showNumber, textField, withTip } from './form.js';
 import { mountGraph } from './graph-reading.js';
 import { against, pumpAt, pumpTablesIn, readChart, withoutPoint, withPoint } from './heatpump-table.js';
+import { readDiagrams } from './diagram-file.js';
+import { pumpText } from './diagram-read.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
 import { dropFromLibrary, heatPumps, keepHeatPump } from './valve-library.js';
@@ -17,7 +19,7 @@ const hint = (text, warn = false) => el('p', { class: `vf-hint${warn ? ' vf-warn
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** `redraw` rebuilds the tab; `read` and `open` are there for the tests. */
-export function heatPumpPart(project, { view, redraw, report, loadW, read = extractText }) {
+export function heatPumpPart(project, { view, redraw, report, loadW, read = extractText, diagrams = readDiagrams }) {
   const chart = () => project.generator?.chart ?? BLANK;
   const write = (next) => {
     const full = { ...BLANK, ...next };
@@ -32,7 +34,18 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     try {
       const got = await read(new Uint8Array(await file.arrayBuffer()));
       view.tables = (got.pages ?? []).flatMap((p) => pumpTablesIn(p.text, p.page));
-      view.note = view.tables.length ? null
+      view.drawn = null;
+      if (!view.tables.length) {
+        view.note = 'Geen tabel gevonden. Grafieken zoeken\u2026'; redraw();
+        const drawn = (await diagrams(file).catch(() => [])).filter((d) => d.kind === 'pump');
+        if (drawn.length) {
+          const text = drawn.map((d) => ({ page: d.page, ...pumpText(d) }));
+          const power = text.find((x) => x.power); const cop = text.find((x) => x.cop && (!power || x.count === power.count));
+          adopt({ waters: power?.waters ?? cop?.waters ?? null, power: power?.power ?? null, cop: cop?.cop ?? null });
+          view.drawn = { pages: [...new Set([power, cop].filter(Boolean).map((x) => x.page))], named: Boolean(power?.waters ?? cop?.waters) };
+        }
+      }
+      view.note = view.tables.length || view.drawn ? null
         : got.findings.length ? `${cap(t(got.findings[0].code, got.findings[0].params ?? {}))}.`
           : 'Hierin staat geen tabel die Veonin herkent. Vul hem hieronder zelf in, of lees een grafiek af.';
       if (view.tables.length) adopt(view.tables[0]);
@@ -73,6 +86,7 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     own,
     el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad van de warmtepomp (PDF)' }), null, 'Datablad van de warmtepomp (PDF)'), file]),
     view.note ? el('p', { class: 'vf-hint', role: 'status', text: view.note }) : null,
+    view.drawn ? hint(`Uit de grafiek op pagina ${view.drawn.pages.join(' en ')} van ${view.file}. ${view.drawn.named ? '' : 'Bij de lijnen stond geen watertemperatuur; vul die zelf in, van laag naar hoog. '}Reken één punt na met het blad.`) : null,
     view.tables?.length ? hint(`Gelezen uit ${view.file}. Vergelijk de getallen hieronder met het blad.`) : null,
     view.tables?.length > 1 ? selectField({ get v() { return null; }, set v(i) { if (i != null) adopt(view.tables[Number(i)]); } }, 'v',
       view.tables.map((x, i) => ({ value: String(i), label: `Tabel ${i + 1}, pagina ${x.page ?? 1}: water ${x.waters}` })),

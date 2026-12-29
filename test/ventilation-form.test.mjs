@@ -146,10 +146,11 @@ console.log('\nwhat the calculation asks, a form offers');
     ['NL', 'balanced', {}], ['NL', 'per-room', {}], ['DE', 'exhaust', {}], ['DE', 'balanced', {}], ['DE', 'natural', { airtightnessClass: 'E' }],
   ]) {
     const p = project(country, concept, { ...design, topology: 'two-pipe', thermalBridgeSurcharge: 0 }, null);
-    const wanted = [...neededFields(p)].filter((k) => k.startsWith('project:')).length;
+    // Mounting fills in what may be assumed; what is left is asked.
     mountProjectForm(p, root);
+    const wanted = [...neededFields(p)].filter((k) => k.startsWith('project:')).length;
     const marked = root.querySelectorAll('.is-needed').length;
-    check(`${country} ${concept}: ${wanted} needed, ${marked} marked`, wanted === marked && wanted > 0);
+    check(`${country} ${concept}: ${wanted} needed, ${marked} marked`, wanted === marked);
   }
 }
 

@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.167.0
+/* Veonin — js/project-form.js — v0.170.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -160,6 +160,8 @@ function ventilationFields(project, { air, needs, redraw }) {
   const concept = conceptOf(project);
   const said = (text) => el('p', { class: 'vf-hint', text });
   const recovers = hasHeatRecovery(project) === true;
+  /** A choice nobody made yet: grey, until it is made. */
+  const chosen = (key) => ({ derived: d.assumed?.[key] === true, onChange: () => { typedDesign(project, key); redraw(); } });
 
   const fields = [
     selectField({
@@ -181,7 +183,7 @@ function ventilationFields(project, { air, needs, redraw }) {
             + 'Mechanische toevoer (B en D): infiltratie komt er bovenop.'
           : 'Roosters en warmteterugwinning zijn eigenschappen van het systeem en worden hieronder apart gevraagd.',
       },
-      onChange: redraw,
+      ...chosen('ventilationConcept'),
     }),
   ];
 
@@ -189,11 +191,11 @@ function ventilationFields(project, { air, needs, redraw }) {
     const derived = nlAirtightness({ ...project, design: { ...d, airtightness: null } });
     fields.push(
       selectField(d, 'dwellingType', DWELLING_TYPES, {
-        needed: needs.has('project:dwellingType') && 'project:dwellingType', label: 'Woningtype', onChange: redraw,
+        needed: needs.has('project:dwellingType') && 'project:dwellingType', label: 'Woningtype', ...chosen('dwellingType'),
         hint: 'Bepaalt met de ligging en het bouwjaar de luchtdichtheid, zolang er niet gemeten is.',
       }),
       selectField(d, 'dwellingPosition', DWELLING_POSITIONS, {
-        needed: needs.has('project:dwellingPosition') && 'project:dwellingPosition', label: 'Ligging', onChange: redraw,
+        needed: needs.has('project:dwellingPosition') && 'project:dwellingPosition', label: 'Ligging', ...chosen('dwellingPosition'),
         hint: 'Meer buitengevel betekent meer kieren.',
       }),
       numberField(air, 'qv10', {
@@ -269,7 +271,7 @@ function ventilationFields(project, { air, needs, redraw }) {
           body: 'Een rooster is een opening die altijd doorlaat, ook met de ramen dicht. De norm telt dat op bij de lek van de schil.',
           consequence: 'Leeg telt niet als nee: een vergeten rooster zou de last te laag maken.',
         },
-        onChange: redraw,
+        ...chosen('facadeVents'),
       }) : null,
     );
   }
@@ -279,7 +281,7 @@ function ventilationFields(project, { air, needs, redraw }) {
       needed: needs.has('project:heatRecovery') && 'project:heatRecovery',
       label: 'Warmteterugwinning (WTW)',
       hint: 'De afgevoerde lucht verwarmt de toevoerlucht voor.',
-      onChange: redraw,
+      ...chosen('heatRecovery'),
     }));
   }
   const unit = (concept === VENTILATION_CONCEPT.BALANCED && recovers) || (nl && concept === VENTILATION_CONCEPT.PER_ROOM);
@@ -754,7 +756,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         hint: project.design?.topology === TOPOLOGY.ONE_PIPE
           ? 'Eenpijps kan de voorinstelmethode niet gebruiken.'
           : null,
-        onChange: changed,
+        derived: project.design.assumed?.topology === true,
+        onChange: () => { typedDesign(project, 'topology'); redraw(); },
       }),
       numberField({ get cm() { return project.design.loopSpacingM == null ? null : Number((project.design.loopSpacingM * 100).toFixed(1)); }, set cm(v) { project.design.loopSpacingM = v > 0 ? v / 100 : null; } }, 'cm', {
         label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '15', onChange: () => redraw({ keepFocus: true }),

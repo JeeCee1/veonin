@@ -1,4 +1,4 @@
-/* Veonin — js/norm-basis.js — v0.167.0
+/* Veonin — js/norm-basis.js — v0.170.0
  * Which norm each step of the calculation rests on, per country.
  *
  * One norm per country is the goal. This list says how far that is, and it is
@@ -32,6 +32,7 @@ export const NORM_STEPS = Object.freeze({
   DE: Object.freeze([
     step('Verlies door muren, dak en vloer', 'EN 12831-1:2017', STATE.SECOND),
     step('Binnentemperaturen', 'DIN/TS 12831-1:2020, tabel 32, via vakboeken', STATE.SECOND),
+    step('Aangrenzende woning, 15 °C', 'Schatting; geen bron gevonden', STATE.OTHER),
     step('Bijkeuken en berging, 20 °C', 'Aanname; de tabel noemt ze niet', STATE.OTHER),
     step('Factoren voor de grond', 'EN 12831-1:2017, formule 8', STATE.SECOND),
     step('Koudebruggentoeslag', 'DIN/TS 12831-1:2020, tabel 2', STATE.SECOND),

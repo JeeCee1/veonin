@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-parts.js — v0.159.0
+/* Veonin — js/pipe-parts.js — v0.170.0
  * What sits in a pipe: bends and tees by zeta, filters and meters by kv.
  *
  * Without a list a pipe gets a flat share on top for its bends. As soon as one
@@ -7,8 +7,9 @@
  *
  * ZETA DEPENDS ON THE JOINT. A press or insert fitting sits inside the pipe and
  * narrows it, most in the small sizes. With a sleeve the end of the pipe is
- * widened first and the bore stays as it was; that takes less than half. Copper
- * and steel are lower still. The guides are round figures per kind of joint,
+ * widened first and the bore stays as it was; that takes less than half. Some
+ * press fittings are made wide inside and come close to that. Copper and steel
+ * are lower still; a compression fitting turns sharper than a pressed one. The guides are round figures per kind of joint,
  * not of a make, and shown in grey: a figure from the data sheet goes first.
  *
  * A TEE IN THE RETURN is another thing than one in the supply. Where two flows
@@ -21,8 +22,17 @@
 
 import { COMPONENT, componentLoss } from './components.js';
 
-export const JOINT = Object.freeze({ PRESS: 'press', SLEEVE: 'sleeve', METAL: 'metal' });
+export const JOINT = Object.freeze({ PRESS: 'press', SLEEVE: 'sleeve', FLOW: 'flow', METAL: 'metal', METAL_PRESS: 'metal-press', COMPRESSION: 'compression' });
 
+/** Press fittings of which the inside is wide, by outside diameter, mm. */
+const FLOW_BY_SIZE = Object.freeze({
+  elbow: { 16: 4, 20: 1.5, 25: 1.2, 32: 1.2 },
+  teeBranch: { 16: 4, 20: 2.2, 25: 1.8, 32: 1.7 },
+  teeThrough: { 16: 2, 20: 1, 25: 0.8, 32: 0.6 },
+  joinBranch: { 16: 10, 20: 5, 25: 3.5, 32: 3 },
+  joinThrough: { 16: 17, 20: 8, 25: 5, 32: 4 },
+  coupling: { 16: 2.5, 20: 1, 25: 0.7, 32: 0.7 },
+});
 /** Guides per joint; for press fittings by outside diameter, mm. */
 const PRESS_BY_SIZE = Object.freeze({
   elbow: { 16: 7, 20: 5, 25: 4, 32: 3.5 },
@@ -33,14 +43,14 @@ const PRESS_BY_SIZE = Object.freeze({
   coupling: { 16: 2, 20: 1, 25: 0.8, 32: 0.5 },
 });
 export const ZETA_PARTS = Object.freeze({
-  elbow: { metal: 1.3, sleeve: 3.5 },
-  bend: { metal: 0.3, sleeve: 0.3, press: 0.3 },
-  teeBranch: { metal: 1.3, sleeve: 3.7 },
-  teeThrough: { metal: 0.3, sleeve: 0.8 },
-  joinBranch: { metal: 1.5, sleeve: 8 },
-  joinThrough: { metal: 1, sleeve: 15 },
-  coupling: { metal: 0, sleeve: 0.5 },
-  tap: { metal: 0.2, sleeve: 0.2, press: 0.2 },
+  elbow: { metal: 1.3, 'metal-press': 0.5, compression: 1.5, sleeve: 3.5 },
+  bend: { metal: 0.3, 'metal-press': 0.3, compression: 0.3, sleeve: 0.3, press: 0.3, flow: 0.3 },
+  teeBranch: { metal: 1.3, 'metal-press': 2, compression: 1.5, sleeve: 3.7 },
+  teeThrough: { metal: 0.3, 'metal-press': 0.8, compression: 0.5, sleeve: 0.8 },
+  joinBranch: { metal: 1.5, 'metal-press': 1.5, compression: 2, sleeve: 8 },
+  joinThrough: { metal: 1, 'metal-press': 3, compression: 1.5, sleeve: 15 },
+  coupling: { metal: 0, 'metal-press': 0.4, compression: 0.3, sleeve: 0.5 },
+  tap: { metal: 0.2, 'metal-press': 0.2, compression: 0.2, sleeve: 0.2, press: 0.2, flow: 0.2 },
 });
 /** These differ too much to guess: without a kv they do not count. */
 export const KV_PARTS = Object.freeze([
@@ -48,20 +58,56 @@ export const KV_PARTS = Object.freeze([
 ]);
 
 export const isPlastic = (pipe) => pipe?.system === 'plastic' || pipe?.system === 'multilayer';
-/** Plastic is taken as pressed until someone says it is widened: the heavier one. */
-export const jointOf = (pipe) => (isPlastic(pipe) ? (pipe.joint === JOINT.SLEEVE ? JOINT.SLEEVE : JOINT.PRESS) : JOINT.METAL);
+const [PLASTIC, METALS] = [[JOINT.PRESS, JOINT.FLOW, JOINT.SLEEVE], [JOINT.METAL, JOINT.METAL_PRESS, JOINT.COMPRESSION]];
+/** The kinds that can sit on this pipe. */
+export const jointsOn = (pipe) => (isPlastic(pipe) ? PLASTIC : METALS);
+const kindOf = (joint) => (joint && typeof joint === 'object' ? joint.base : joint);
+/**
+ * The kind of joint. Plastic is taken as pressed until someone says otherwise:
+ * the heaviest one. A joint is a kind, or your own fitting: { id, name, base, sizes, zeta }.
+ */
+export const jointOf = (pipe) => { const own = jointsOn(pipe); const k = kindOf(pipe?.joint); return own.includes(k) ? k : own[0]; };
+
+/** The column for a pipe: the size below, 26 mm counts as 25, an unknown size as the smallest. */
+const sizeAt = (sizes, pipe) => { const mm = Number.parseFloat(pipe.size); return sizes.filter((x) => x <= mm + 0.5).at(-1) ?? sizes[0]; };
 
 export function zetaGuide(kind, pipe) {
   const joint = jointOf(pipe);
+  const own = pipe?.joint && typeof pipe.joint === 'object' && pipe.joint.base === joint ? pipe.joint : null;
+  if (own?.zeta[kind]) {
+    const known = own.sizes.filter((x, i) => own.zeta[kind][i] != null);
+    if (known.length) return own.zeta[kind][own.sizes.indexOf(sizeAt(known, pipe))];
+  }
   const flat = ZETA_PARTS[kind]?.[joint];
-  if (flat != null || joint !== JOINT.PRESS) return flat ?? null;
-  const table = PRESS_BY_SIZE[kind];
-  if (!table) return null;
-  // The size below: 26 mm counts as 25. An unknown size as the smallest.
-  const size = Number.parseFloat(pipe.size);
-  const sizes = Object.keys(table).map(Number);
-  return table[sizes.filter((x) => x <= size + 0.5).at(-1) ?? sizes[0]];
+  if (flat != null) return flat;
+  const table = { [JOINT.PRESS]: PRESS_BY_SIZE, [JOINT.FLOW]: FLOW_BY_SIZE }[joint]?.[kind];
+  return table ? table[sizeAt(Object.keys(table).map(Number), pipe)] : null;
 }
+
+/** The parts a maker gives a zeta for, as they are typed. */
+export const FITTING_ROWS = Object.freeze({ elbow: 'bocht', teeBranch: 'T aftakking', teeThrough: 'T rechtdoor', joinBranch: 'samen aftakking', joinThrough: 'samen rechtdoor', coupling: 'koppeling' });
+const figure = (x) => (/^\d+([.,]\d+)?$/.test(x) ? Number(x.replace(',', '.')) : null);
+const cells = (text) => String(text ?? '').split(/;|\s+/).map((x) => x.trim()).filter(Boolean);
+/** The boxes to a fitting: { fitting: { base, sizes, zeta }, problems }. */
+export function readFitting({ base, sizes, zetas }) {
+  const problems = [];
+  const mm = cells(sizes).map(figure);
+  if (!base) problems.push({ code: 'fit.baseMissing', params: {} });
+  if (!mm.length || mm.some((x, i) => x == null || (i && x <= mm[i - 1]))) problems.push({ code: 'fit.sizesUnread', params: {} });
+  const zeta = {};
+  String(zetas ?? '').split(/\n/).map((x) => x.trim()).filter(Boolean).forEach((line, i) => {
+    const [, head, tail] = /^([^:]*):(.*)$/.exec(line) ?? [];
+    const kind = Object.keys(FITTING_ROWS).find((k) => FITTING_ROWS[k].toLowerCase() === head?.trim().toLowerCase());
+    const row = cells(tail).map((x) => (/^[-\u2013]$/.test(x) ? null : figure(x) ?? NaN));
+    if (!kind) problems.push({ code: 'fit.partUnknown', params: { row: i + 1 } });
+    else if (row.length !== mm.length || row.some(Number.isNaN)) problems.push({ code: 'fit.rowWidth', params: { row: i + 1, want: mm.length } });
+    else zeta[kind] = row;
+  });
+  if (!Object.keys(zeta).length && !problems.some((x) => x.params.row)) problems.push({ code: 'fit.noRows', params: {} });
+  return { fitting: { base, sizes: mm, zeta }, problems };
+}
+const nl = (x) => (x == null ? '\u2013' : String(x).replace('.', ','));
+export const fittingText = ({ base, sizes, zeta }) => ({ base, sizes: sizes.map(nl).join('; '), zetas: Object.entries(zeta).map(([k, row]) => `${FITTING_ROWS[k]}: ${row.map(nl).join('; ')}`).join('\n') });
 const counted = (pipe) => (pipe?.parts ?? []).filter((x) => x.count > 0);
 
 /** Zeta of all bends and the like together, or null when none is listed. */

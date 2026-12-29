@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.159.0
+/* Veonin — js/project.js — v0.160.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -284,6 +284,8 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * is balanced one way.
        */
       balancingMethod: null,
+      /** The pipe of the whole house, see pipe-system.js. Storeys and rooms may have their own. */
+      piping: null,
       /** Groups without a method of their own follow this one; see fillDefaults. */
       methodFollows: true,
       /**
@@ -997,7 +999,7 @@ export function missingInputs(project) {
   need(touchesGround && project.design.annualMeanTemp == null, 'need.annualMeanTemp', {}, { scope: 'project', field: 'annualMeanTemp' });
   need(touchesGround && project.design.groundFactor == null, 'need.groundFactor', {}, { scope: 'project', field: 'groundFactor' });
   need(touchesGround && project.design.groundwaterFactor == null, 'need.groundwaterFactor', {}, { scope: 'project', field: 'groundwaterFactor' });
-  need(project.rooms.length === 0, 'need.rooms');
+  need(project.rooms.length === 0, 'need.rooms', {}, { scope: 'rooms', field: 'add' });
 
   for (const r of project.rooms) {
     const who = r.name ?? r.id ?? '?';
@@ -1009,8 +1011,8 @@ export function missingInputs(project) {
       // height marks the storey too, since one entry there clears every
       // room on that floor.
       [r.area == null ? { scope: 'room', id: r.id, field: 'area' } : null,
-        effectiveHeight(project, r) == null ? { scope: 'room', id: r.id, field: 'height' } : null,
         effectiveHeight(project, r) == null && r.storeyId != null ? { scope: 'storey', id: r.storeyId, field: 'height' } : null,
+        effectiveHeight(project, r) == null ? { scope: 'room', id: r.id, field: 'height' } : null,
       ].filter(Boolean));
     need(r.envelope.some((e) => e.derived === 'roof' && e.construction == null), 'need.roofConstruction', { room: who },
       { scope: 'storey', id: r.storeyId, field: 'roofConstruction' });
@@ -1024,7 +1026,7 @@ export function missingInputs(project) {
   for (const g of project.groups) {
     const who = g.name ?? g.id ?? '?';
     need(effectiveMethod(project, g) == null, 'need.groupMethod', { group: who },
-      [{ scope: 'group', id: g.id, field: 'method' }, { scope: 'project', field: 'balancingMethod' }]);
+      [{ scope: 'project', field: 'balancingMethod' }, { scope: 'group', id: g.id, field: 'method' }]);
     /**
      * A FLOOR CIRCUIT'S EMITTER IS THE FLOOR, and asking for a radiator
      * instead was most of what made an imported project look unfinished.
@@ -1042,9 +1044,9 @@ export function missingInputs(project) {
       // kh replaces the pair, where a system sheet gives one.
       const byTable = g.floorHeating.kh != null;
       need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who }, { scope: 'group', id: g.id, field: 'spacingM' });
-      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who }, [{ scope: 'group', id: g.id, field: 'coveringR' }, ...(project.storeys ?? []).map((st) => ({ scope: 'storey', id: st.id, field: 'coveringR' }))]);
+      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who }, [...(project.storeys ?? []).filter((st) => project.rooms.some((r) => r.storeyId === st.id && g.rooms.includes(r.id))).map((st) => ({ scope: 'storey', id: st.id, field: 'coveringR' })), { scope: 'group', id: g.id, field: 'coveringR' }]);
     }
-    need(g.rooms.length === 0, 'need.groupRooms', { group: who });
+    need(g.rooms.length === 0, 'need.groupRooms', { group: who }, { scope: 'group', id: g.id, field: 'rooms' });
   }
   return out;
 }

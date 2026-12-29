@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.142.0
+/* Veonin — js/form.js — v0.160.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -115,7 +115,8 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
+  // `needed` may be the key of the field, so that a remark can lead here.
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -269,7 +270,7 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -340,7 +341,7 @@ export function textField(target, key, { label, hint = null, placeholder = null,
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [input]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -371,7 +372,7 @@ export function selectField(target, key, options, { label, hint = null, tip = nu
       if (onChange) onChange(target[key]);
     });
   }
-  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}` }, [
+  return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip),
     el('div', { class: 'vf-control' }, [select]),
     hint ? el('p', { class: 'vf-hint', text: hint }) : null,
@@ -390,6 +391,9 @@ export function fieldset(legend, kids) {
  * A helper that three callers want is a shared helper, not three copies that
  * drift apart.
  */
+/** Something that is no single box, marked as one. */
+export const neededBox = (key, label, kids = []) => el('div', { class: 'vf-field is-needed', 'data-field': key }, [el('label', { text: label }), ...kids]);
+
 export function button(label, onClick) {
   const node = el('button', { type: 'button', class: 'vf-button' }, [label]);
   if (node.addEventListener) node.addEventListener('click', onClick);

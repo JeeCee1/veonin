@@ -1,4 +1,4 @@
-/* Veonin — js/manifold-balance.js — v0.157.0
+/* Veonin — js/manifold-balance.js — v0.160.0
  * How much water each floor circuit needs, and how far to throttle it.
  *
  * ONE SUPPLY TEMPERATURE, MANY ROOMS. A room that asks less per m² does not get
@@ -161,7 +161,7 @@ export function balanceLoops(project) {
     if (m3PerHour == null) return row;
     row.lpm = m3PerHour * 1000 / 60;
     row.faint = row.lpm < LEAST_READABLE;
-    const pipe = pipeOf(g);
+    const pipe = pipeOf(g, project);
     const length = fh.lengthM == null ? null : fh.lengthM + 2 * (g.pipeRun?.lengthM ?? 0);
     if (pipeComplete(pipe, length)) row.dp = pipeLoss({ pipe, flow: m3PerHour, temperature: (supply + ret) / 2, waterLength: length }).dp ?? null;
     // The open manifold resists too, most where most water goes.

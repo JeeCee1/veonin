@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.159.0
+/* Veonin — js/results-view.js — v0.160.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -120,10 +120,11 @@ export function findingNode(f, { showWhere = true } = {}) {
 }
 
 /** One remark with everything it is about. */
-function groupNode(g, { showWhere = true } = {}) {
+function groupNode(g, { showWhere = true, lead = null } = {}) {
   return el('div', { class: 'vr-finding' }, [
     el('p', { class: 'vr-finding-head' }, [sevBadge(g.severity), showWhere && g.section ? el('span', { class: 'vr-where', text: g.section }) : null]),
     el('p', { class: 'vr-finding-text', text: g.text }),
+    lead?.(g) ?? null,
   ]);
 }
 export const findingNodes = (findings, options) => groupFindings(findings).map((g) => groupNode(g, options));
@@ -136,7 +137,7 @@ function section(title, kids, id = null) {
 // Sections
 // ---------------------------------------------------------------------------
 
-function verdictSection(report) {
+function verdictSection(report, lead) {
   const ok = report.signable === true;
   const kids = [
     el('p', {
@@ -152,7 +153,7 @@ function verdictSection(report) {
   // Blockers belong where they are seen, not three tables further down.
   const blocking = [...(report.findings[SEVERITY.NOT_PERMITTED] ?? []), ...(report.findings.unclassified ?? [])];
   if (blocking.length) {
-    const nodes = findingNodes(blocking);
+    const nodes = findingNodes(blocking, { lead });
     kids.push(el('p', { class: 'vv-sub', text: `Wat het tegenhoudt (${nodes.length})` }), ...nodes);
   }
   return section('Resultaat', kids, 'vr-resultaat');
@@ -491,12 +492,12 @@ function wireToggles(root) {
  * Returns the sections it rendered, by name, so a test can assert on what
  * appeared without reading the DOM back out.
  */
-export function mountResultsView(report, root) {
+export function mountResultsView(report, root, { lead = null } = {}) {
   if (!report) throw new Error('mountResultsView: geen rapport');
   if (!root) throw new Error('mountResultsView: geen doelelement');
 
   const sections = [
-    ['verdict', verdictSection(report)],
+    ['verdict', verdictSection(report, lead)],
     ['heatLoad', heatLoadSection(report)],
     ['balancing', balancingSection(report)],
     ['network', networkSection(report)],

@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.156.1
+/* Veonin — js/app.js — v0.160.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -23,6 +23,7 @@
 import { APP_VERSION, APP_NAME, APP_LONG_NAME } from './version.js';
 import { EXAMPLE_VALVES } from './examples.js';
 import { mountTabs } from './tabs.js';
+import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
 import { mountRoomsForm } from './rooms-form.js';
@@ -270,20 +271,23 @@ function setProject(next, id = null) {
   if (shell) shell.refresh();
 }
 
+/** The mounted tabs, for the report to lead to. */
+const forms = {};
+
 function tabs() {
   return [
     { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
-    { id: 'ruimten', label: 'Ruimten', render: (panel) => mountRoomsForm(project, panel, { onChange: changed }) },
+    { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
     {
       id: 'groepen',
       label: 'Groepen',
-      render: (panel) => mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }),
+      render: (panel) => { forms.groepen = mountGroupsForm(project, panel, { library: EXAMPLE_VALVES, onChange: changed }); },
     },
     { id: 'schema', label: 'Schema', render: (panel) => {
       const [scheme, loops, balance] = [1, 2, 3].map(() => document.createElement('div'));
       panel.replaceChildren(scheme, loops, balance);
       let setting = null;
-      const drawScheme = () => mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); } });
+      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); } }); };
       let circuits = null;
       drawScheme();
       circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); } });
@@ -296,7 +300,7 @@ function tabs() {
       mountDesignView(project, design);
       mountUsageView(project, usage, { onChange: changed });
     } },
-    { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel) },
+    { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) })) }) },
     /**
      * Importing sits next to the reference material rather than among the
      * working tabs, because it is something you do once at the start and then

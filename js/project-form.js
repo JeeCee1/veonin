@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.180.0
+/* Veonin — js/project-form.js — v0.181.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -23,13 +23,12 @@ import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { timeConstant } from './time-constant.js';
 import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, windowOf } from './assumed-design.js';
-import { openFields, openRemarks } from './blocking-fields.js';
+import { openFields } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
   nlAirtightness, deWindFactor, supplyTemperature, impliedEfficiency, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
 } from './ventilation.js';
-import { groupFindings } from './finding-groups.js';
 import { t } from './text-nl.js';
 import { designTempForPostcode, climateWindows, windowAge } from './design-temp.js';
 
@@ -484,42 +483,16 @@ const QUALIFIERS = [
   { value: QUALIFIER.PASSIVHAUS, label: 'Passiefhuis' },
 ];
 
-/** What the project still lacks, in its own words. */
 /** Folded sections per project. */
 const OPEN = new WeakMap();
-const LISTED = new WeakMap();
-
-function missingPanel(project) {
-  const missing = openRemarks(project);
-  if (!missing.length) {
-    return el('p', { class: 'vv-verdict is-ok', text: 'Alles wat nodig is, is ingevuld' });
-  }
-  const groups = groupFindings(missing);
-  const list = el('details', { class: 'vf-missing vf-fold' }, [
-    el('summary', { class: 'is-needed-text', text: `Nog nodig in het hele project: ${groups.length} ${groups.length === 1 ? 'punt' : 'punten'}` }),
-    el('ul', { class: 'vf-missing-list' }, groups.map((g) => el('li', { text: g.text }))),
-  ]);
-  list.open = LISTED.get(project) === true;
-  list.addEventListener?.('toggle', () => LISTED.set(project, list.open));
-  return list;
-}
-
 export function mountProjectForm(project, root, { onChange = null, onName = null } = {}) {
   if (!project) throw new Error('mountProjectForm: geen project');
   if (!root) throw new Error('mountProjectForm: geen doelelement');
 
   const air = airtightnessProxy(project);
   const construction = constructionProxy(project);
-  const status = el('div', { class: 'vf-status' });
 
-  // Updating the missing-list is not the same as the user changing something.
-  // Calling onChange on mount made merely LOOKING at the tab schedule a save,
-  // so the marker said 'opgeslagen' before anything had been edited.
-  const refreshStatus = () => status.replaceChildren(missingPanel(project));
-  const changed = () => {
-    refreshStatus();
-    if (onChange) onChange(project);
-  };
+  const changed = () => { if (onChange) onChange(project); };
   // Several hints depend on values on this very tab — the country decides
   // what is said about the outdoor temperature, the storeys decide whether
   // the project epsilon is still used. `changed` only refreshes the status
@@ -574,7 +547,6 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
     const needs = openFields(project);
     return root.replaceChildren(
     el('p', { class: 'vn-lead', text: 'Wat de hele woning deelt. Tik een onderdeel aan om het te openen; waar iets ontbreekt staat het al open. Temperaturen van het water en de opwekker staan op het tabblad Opwekker.' }),
-    status,
 
     fold('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
       nameField(),
@@ -640,7 +612,7 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
         },
         onChange: () => redraw({ keepFocus: true }),
       }),
-      numberField(project.design, 'groundLevel', {
+      field(project.design, 'groundLevel', {
         label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
         hint: 'Gemeten vanaf de vloer van de onderste verdieping. Leeg of 0: geen kelder.',
         tip: {
@@ -800,9 +772,6 @@ export function mountProjectForm(project, root, { onChange = null, onName = null
   };
 
   render();
-
-  refreshStatus();
-  return { refresh: refreshStatus };
 }
 
 

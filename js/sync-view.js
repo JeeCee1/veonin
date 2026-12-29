@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.180.0
+/* Veonin — js/sync-view.js — v0.181.0
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -40,7 +40,7 @@ const store = {
 const clock = (d) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 const names = (all) => all.map((n) => `„${n}”`).join(', ');
 
-export function mountSync(root, { flush = null, openId = () => null, onChanged = null, onDone = null } = {}) {
+export function mountSync(root, { flush = null, openId = () => null, onChanged = null, onDone = null, onState = null } = {}) {
   let shown = false;
   let busy = false;
   let again = false;
@@ -53,7 +53,8 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
   let waiting = {};
   const chosen = {};
 
-  const say = (text, warn = false) => { state = { text, warn }; draw(); };
+  /** `news` is what happened to your projects, for who has the menu closed. */
+  const say = (text, warn = false, news = null) => { state = { text, warn, news }; draw(); };
   const wrong = (err) => {
     if (!err.code) console.warn('[veonin] dropbox', err);
     say(`${t(err.code ?? 'sync.failed', {})}.`, err.code !== 'sync.offline' && err.code !== 'sync.busy');
@@ -79,10 +80,10 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         got.gone.length ? `Elders verwijderd: ${names(got.gone)}.` : null,
         got.newer.length ? `Van een nieuwere Veonin, werk eerst de app bij: ${names(got.newer)}.` : null,
       ].filter(Boolean).join(' ');
-      say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0);
+      say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0, got.merged.length || got.renamed.length || got.gone.length ? said : null);
       if (got.down.length || got.merged.length || got.gone.length || got.renamed.length || more) await onDone?.();
     } catch (err) { wrong(err); } finally {
-      busy = false;
+      busy = false; draw();
       if (again || more) { again = false; timer = setTimeout(() => round(), 1000); }
     }
   }
@@ -146,11 +147,13 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
 
   function draw() {
     const linked = isLinked();
+    onState?.({ linked, text: state.text, warn: state.warn, news: state.news ?? null, busy, ask: linked ? asks.length : 0 });
     root.replaceChildren(...[
       el('div', { class: 'vp-bar' }, [
         button('Dropbox', () => { shown = !shown; draw(); }),
         el('span', { class: `vp-marker${state.warn ? ' is-failed' : ''}`, role: 'status', 'aria-live': 'polite', text: linked ? state.text ?? '' : state.warn ? state.text : 'niet gekoppeld' }),
       ]),
+      ...(linked ? asks.map(question) : []),
       shown ? el('div', { class: 'vf-set' }, linked ? [
         el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
         textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
@@ -159,7 +162,6 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
           button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; state = { text: null, warn: false }; draw(); }),
         ]),
       ] : linking()) : null,
-      ...(linked ? asks.map(question) : []),
     ].filter(Boolean));
   }
 

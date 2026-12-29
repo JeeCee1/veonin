@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.167.0
+/* Veonin — js/status-strip.js — v0.181.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -11,7 +11,7 @@
  * apart. It calculates nothing.
  *
  * It is worded as progress, not as failure. Early on, everything is incomplete
- * and that is normal — "14 van 23 ruimten compleet" is the honest reading of
+ * and that is normal — "14 van 23 ruimten klaar" is the honest reading of
  * that state, and nine red warnings is not.
  *
  * One presentation rule it must not break: when a room is blocked the building
@@ -72,22 +72,60 @@ export function statusOf(report) {
   };
 }
 
-export function mountStatusStrip(report, root) {
+/** Whether the list of what is needed stands open, as long as the page is there. */
+let listed = false;
+
+/**
+ * One card: what is still needed and the way there, or the outcome.
+ *
+ * `open` are the things still needed, in words. `onNext` leads to the next empty
+ * box, `onReport` to the remarks. Until v0.181.0 these were five boxes with a
+ * figure each, of which two said the same thing.
+ */
+export function mountStatusStrip(report, root, { open = [], onNext = null, onReport = null } = {}) {
   if (!report) throw new Error('mountStatusStrip: geen rapport');
   if (!root) throw new Error('mountStatusStrip: geen doelelement');
   const s = statusOf(report);
-
-  const item = (label, value, state) => el('div', { class: 'vr-stat', 'data-state': state ?? null }, [
+  const press = (label, act) => { const b = el('button', { type: 'button', class: 'vf-button', text: label }); b.addEventListener?.('click', act); return b; };
+  const figure = (label, value) => el('div', { class: 'vr-stat' }, [
     explain(el('span', { class: 'vr-stat-label', text: label }), label),
     el('span', { class: 'vr-stat-value', text: value }),
   ]);
+  const { complete, total } = s.rooms;
+  const kids = [];
 
-  root.replaceChildren(
-    item('Ruimten', `${num(s.rooms.complete)} van ${num(s.rooms.total)} compleet`, s.roomsDone ? 'ok' : 'progress'),
-    item('Warmteverlies', s.watts == null ? '—' : `${num(s.watts)} W`, s.watts == null ? 'progress' : 'ok'),
-    item('Opvoerhoogte', s.headKPa == null ? '—' : `${num(s.headKPa, 1)} kPa`, s.headKPa == null ? 'progress' : 'ok'),
-    item('Blokkerend', num(s.blocking), s.blocking === 0 ? 'ok' : 'blocked'),
-    item('Afgeraden', num(s.advisory), s.advisory === 0 ? 'ok' : 'warn'),
-  );
+  if (s.watts != null && total > 0) {
+    kids.push(el('div', { class: 'vr-figures' }, [
+      figure('Warmteverlies', `${num(s.watts)} W`),
+      figure('Opvoerhoogte', s.headKPa == null ? '—' : `${num(s.headKPa, 1)} kPa`),
+    ]));
+  }
+  if (open.length) {
+    const list = el('details', { class: 'vr-needed' }, [
+      el('summary', { text: `Nog nodig: ${open.length} ${open.length === 1 ? 'punt' : 'punten'}` }),
+      el('ul', { class: 'vf-missing-list' }, open.map((text) => el('li', { text }))),
+    ]);
+    if (listed) list.setAttribute('open', '');
+    list.addEventListener?.('toggle', () => { listed = list.open; });
+    kids.push(list);
+  } else if (total === 0) kids.push(el('p', { class: 'vr-line', text: 'Nog geen ruimten. Voeg ze toe bij Ruimten, of lees een plattegrond of afdruk in bij Meer.' }));
+  else if (s.watts == null) kids.push(el('p', { class: 'vr-line', text: 'Alles is ingevuld, maar het warmteverlies is nog niet te berekenen.' }));
+
+  if (total > 0 && complete < total) {
+    const done = el('div', { class: 'vr-progress', role: 'img', 'aria-label': `${complete} van ${total} ruimten klaar` }, [el('div', { class: 'vr-progress-done' })]);
+    done.children?.[0]?.style?.setProperty?.('width', `${Math.round(100 * complete / total)}%`);
+    kids.push(done);
+  }
+  const rest = [
+    total === 0 && open.length ? 'Nog geen ruimten' : null,
+    total > 0 && complete < total ? `${num(complete)} van ${num(total)} ruimten klaar` : null,
+    !open.length && s.blocking ? `${num(s.blocking)} ${s.blocking === 1 ? 'blokkerend punt' : 'blokkerende punten'}` : null,
+    s.watts != null && s.advisory ? `${num(s.advisory)} ${s.advisory === 1 ? 'aandachtspunt' : 'aandachtspunten'}` : null,
+  ].filter(Boolean).join(' \u00b7 ');
+  const act = open.length && onNext ? press('Volgende', onNext) : (s.blocking || s.advisory) && onReport ? press('Bekijken', onReport) : null;
+  if (rest || act) kids.push(el('div', { class: 'vr-foot' }, [el('span', { class: 'vr-rest', text: rest }), act]));
+
+  root.setAttribute?.('data-state', open.length || s.watts == null ? 'progress' : s.blocking ? 'blocked' : 'ok');
+  root.replaceChildren(...kids);
   return s;
 }

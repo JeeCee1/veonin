@@ -111,7 +111,14 @@ console.log('\nthe strip agrees with the report it was given');
   check('the strip counts exactly one blocking finding',
     s.blocking === complete.findings[SEVERITY.NOT_PERMITTED].length + complete.findings.unclassified.length,
     `${s.blocking}`);
-  check('the strip renders five stats', root.children.length === 5, `${root.children.length}`);
+  check('a complete house shows its two outcomes', root.textContent.includes('Warmteverlies') && root.textContent.includes('Opvoerhoogte'));
+  const asked = new Node('div');
+  mountStatusStrip(complete, asked, { open: ['Eerste', 'Tweede'], onNext: () => {} });
+  check('what is needed is counted, listed and led to', ['Nog nodig: 2 punten', 'Eerste', 'Tweede', 'Volgende'].every((w) => asked.textContent.includes(w)), asked.textContent);
+  const stuck = { ...complete, heatLoad: { ...complete.heatLoad, watts: null, blocked: [complete.heatLoad.rooms[0]] } };
+  const half = new Node('div');
+  mountStatusStrip(stuck, half, { open: ['Eerste'] });
+  check('an unknown total is left out, never 0 W', !/\b0 W/.test(half.textContent) && !half.textContent.includes('Warmteverlies'), half.textContent);
   // The separator is what this line is about, so the figure comes from the
   // report instead of being pinned to one version of the example house.
   const dutch = String(Math.round(complete.heatLoad.watts)).replace(/(\d)(?=\d{3}$)/, '$1.');

@@ -166,8 +166,26 @@ console.log('\nthe page boots without errors');
     check(`the element #${id} the scripts expect is present`,
       window.document.getElementById(id) != null);
   }
-  check('the status strip rendered its stats, outside the tabs',
-    (window.document.querySelectorAll('#status-strip .vr-stat').length ?? 0) === 5);
+  check('the status card says something, outside the tabs',
+    window.document.querySelector('#status-strip').textContent.trim().length > 0);
+  const near = () => [...window.document.querySelectorAll('.vt-tab.is-near')].map((t) => t.textContent.trim()).join();
+  const press = (name) => [...window.document.querySelectorAll('.vt-group')].find((g) => g.textContent.trim() === name).click();
+  check('four groups in the main menu', window.document.querySelectorAll('.vt-group').length === 4);
+  press('Verwarming');
+  check('a group shows its own tabs only', near() === 'Groepen,Schema,Opwekker', near());
+  window.document.querySelector('#vt-tab-schema').click();
+  press('Huis');
+  press('Verwarming');
+  check('...and comes back to the tab that was open in it', window.document.querySelector('#vt-tab-schema').getAttribute('aria-selected') === 'true');
+  press('Huis');
+  check('every tab is in a group', window.document.querySelectorAll('.vt-heading').length === 4 && [...window.document.querySelectorAll('.vt-tab')].length === 9);
+  const menu = window.document.querySelector('#project-menu');
+  check('the project menu starts closed', menu.hasAttribute('hidden'));
+  window.document.querySelector('.vp-name').click();
+  check('...opens on the name', !menu.hasAttribute('hidden'));
+  check('...and holds all that could be done before', ['Nieuw', 'Dupliceren', 'Bestand openen', 'Opslaan als bestand', 'Versies', 'Dropbox'].every((w) => menu.textContent.includes(w)), menu.textContent);
+  window.document.querySelector('.vp-name').click();
+  check('...and closes on it', menu.hasAttribute('hidden'));
   check('...and it is NOT inside a tab panel, so it survives switching',
     window.document.querySelector('.vt-panel #status-strip') == null);
 

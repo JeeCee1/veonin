@@ -63,6 +63,27 @@ const project = () => {
  */
 const LEAKS = /\b(null|undefined|NaN|\[object Object\])\b/;
 
+console.log('\nevery box on Project reports what is typed, or it would not be saved');
+{
+  // The ground level changed the project and told nobody: kept only if
+  // something else changed after it.
+  const root = document.createElement('div');
+  document.body.appendChild(root);
+  let told = 0;
+  mountProjectForm(project(), root, { onChange: () => { told += 1; } });
+  const count = root.querySelectorAll('input').length;
+  const silent = [];
+  for (let i = 0; i < count; i += 1) {
+    const box = root.querySelectorAll('input')[i];
+    if (!box) continue;
+    const label = root.querySelector(`label[for="${box.id}"]`)?.textContent ?? box.id;
+    const before = told;
+    if (box.type === 'checkbox') { box.checked = !box.checked; box.dispatchEvent(new window.Event('change', { bubbles: true })); } else { box.value = '1'; box.dispatchEvent(new window.Event('input', { bubbles: true })); }
+    if (told === before) silent.push(label);
+  }
+  check(`${count} boxes, none silent`, count > 5 && silent.length === 0, silent.join(', '));
+}
+
 console.log('\nno view prints a value name where a value should be');
 for (const [name, mount] of [
   ['Project', (root) => mountProjectForm(project(), root, {})],

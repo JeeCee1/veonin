@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.180.0
+/* Veonin — js/app.js — v0.181.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -26,6 +26,9 @@ import { mountDatasheetView } from './datasheet-view.js';
 import { mountSync } from './sync-view.js';
 import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
+import { icon } from './icons.js';
+import { groupFindings } from './finding-groups.js';
+import { openRemarks, openTargets } from './blocking-fields.js';
 import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
@@ -47,7 +50,7 @@ import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
 import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
 import { sweepPictures } from './plan-library.js';
-import { applyConstructions, createProject } from './project.js';
+import { applyConstructions, createProject, fieldKey } from './project.js';
 import { demoProject } from './demo-project.js';
 import { deriveGeometry } from './derived-geometry.js';
 import { buildReport } from './report.js';
@@ -223,12 +226,12 @@ async function checkForUpdate() {
  * they are on.
  */
 function offerUpdate(served) {
-  const node = document.getElementById('app-version');
+  const node = document.getElementById('app-update');
   if (!node) return;
   const press = document.createElement('button');
   Object.assign(press, { type: 'button', className: 'vn-update', textContent: `Versie ${served} laden` });
   press.addEventListener('click', () => { press.disabled = true; press.textContent = `Versie ${served} wordt geladen…`; loadNow(); });
-  node.replaceChildren(`v${APP_VERSION} `, press);
+  node.replaceChildren(press);
 }
 
 async function reportStaleness() {
@@ -249,7 +252,11 @@ function refreshStrip() {
   const strip = document.getElementById('status-strip');
   if (!strip) return;
   try {
-    mountStatusStrip(currentReport(), strip);
+    mountStatusStrip(currentReport(), strip, {
+      open: groupFindings(openRemarks(project)).map((g) => g.text),
+      onNext: nextField,
+      onReport: () => { shell?.select('rapport'); globalThis.scrollTo?.({ top: 0 }); },
+    });
   } catch (err) {
     strip.textContent = `Kon de status niet bepalen: ${err.message}`;
   }
@@ -325,6 +332,24 @@ function setProject(next, id = null) {
 const forms = {};
 const toField = (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) });
 
+/** The box after the one last led to: whoever skips one comes to the next. */
+let ledTo = null;
+function nextField() {
+  const all = [...new Map(openTargets(project).map((x) => [fieldKey(x), x])).entries()];
+  if (!all.length) return;
+  const at = all.findIndex(([key]) => key === ledTo);
+  const [key, target] = all[(at + 1) % all.length];
+  ledTo = key;
+  toField(target);
+}
+
+const GROUPS = [
+  { id: 'huis', label: 'Huis', icon: icon('house'), tabs: ['project', 'ruimten'] },
+  { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['groepen', 'schema', 'opwekker'] },
+  { id: 'resultaat', label: 'Resultaat', icon: icon('result'), tabs: ['ontwerp', 'rapport'] },
+  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens'] },
+];
+
 function tabs() {
   return [
     { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed, onName: ownName }) },
@@ -398,6 +423,7 @@ function start() {
   const barRoot = document.getElementById('project-bar');
   if (barRoot) {
     bar = mountProjectBar(barRoot, {
+      menu: document.getElementById('project-menu'), list: document.getElementById('project-list'), note: document.getElementById('project-note'),
       library: valves,
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
@@ -411,7 +437,7 @@ function start() {
   }
 
   const root = document.getElementById('tabs');
-  if (root) shell = mountTabs(tabs(), root, { onSelect: (id) => {
+  if (root) shell = mountTabs(tabs(), root, { groups: GROUPS, onSelect: (id) => {
     if (id === 'importeren') planImport?.redraw();
     // What another tab changed shows here too: what is followed, what is still needed.
     if (id === 'ruimten') forms.ruimten?.show();
@@ -423,6 +449,7 @@ function start() {
   const syncRoot = document.getElementById('sync-bar');
   if (syncRoot) {
     sync = mountSync(syncRoot, {
+      onState: (now) => bar?.setCloud(now),
       openId: () => projectId,
       // Only what waits to be written: a plain save would count as a change.
       flush: async () => { if (autosaver.pending) await autosaver.flush(project); },

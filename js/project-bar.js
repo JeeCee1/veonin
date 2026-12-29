@@ -1,5 +1,8 @@
-/* Veonin — js/project-bar.js — v0.180.0
+/* Veonin — js/project-bar.js — v0.181.0
  * The project bar: which project, whether it is saved, and what it was before.
+ *
+ * One line with the name. All that can be done with projects is behind it, since
+ * it is done now and then and stood in the way the rest of the time.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is
  * about the whole project rather than any one part of it, so it must not move
@@ -24,6 +27,7 @@
 
 import { el } from './form.js';
 import { t } from './text-nl.js';
+import { icon } from './icons.js';
 import { editedText } from './device.js';
 import { describe } from './persistence.js';
 import {
@@ -60,6 +64,7 @@ function when(iso) {
  */
 export function mountProjectBar(root, {
   library = [], currentId = null, onOpen = null, onNew = null, onDuplicate = null, onDeleted = null, flush = null,
+  menu = null, list = null, note = null,
 } = {}) {
   if (!root) throw new Error('mountProjectBar: geen doelelement');
 
@@ -71,6 +76,16 @@ export function mountProjectBar(root, {
   let notice = null;
   /** Asked once more before a project goes. */
   let sure = false;
+  /** Whether the menu is open, and how it stands with Dropbox: { linked, text, warn, news, busy, ask }. */
+  let shown = false;
+  let cloud = { linked: false, text: null, warn: false };
+  // Without places of their own, in a test for one, all of it stands in the bar.
+  const places = list && note ? null : [document.createElement('div'), document.createElement('div'), document.createElement('div')];
+  const [listAt, noteAt, barAt] = places ?? [list, note, root];
+  if (places) root.replaceChildren(barAt, noteAt, listAt);
+  const show = (on) => { shown = on; if (!on) { sure = false; showVersions = false; } if (menu) { if (on) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', ''); } draw(); };
+  globalThis.document?.addEventListener?.('keydown', (e) => { if (e.key === 'Escape' && shown) show(false); });
+  globalThis.document?.addEventListener?.('pointerdown', (e) => { if (shown && menu && !menu.contains(e.target) && !root.contains(e.target)) show(false); });
 
   async function reload() {
     try {
@@ -100,8 +115,8 @@ export function mountProjectBar(root, {
         // Loaded, not written: the current project stays stored until the
         // next save, so a restore chosen by mistake is itself undoable.
         notice = `Versie van ${when(v.savedAt)} teruggehaald. Nog niet opgeslagen.`;
+        show(false);
         if (onOpen) onOpen(project, id);
-        draw();
       }),
     ])));
   }
@@ -134,6 +149,7 @@ export function mountProjectBar(root, {
           older: 'Dit bestand is ouder dan wat hier staat. Het staat er nu naast, met „(uit bestand)” in de naam.',
           both: 'Dit project is hier én in het bestand gewijzigd. Beide zijn bewaard: die uit het bestand heet „(uit bestand)”.',
         }[got.done], ...missing].join(' ');
+        show(false);
         if (onOpen) onOpen(got.project, id);
         await reload();
         return;
@@ -149,30 +165,33 @@ export function mountProjectBar(root, {
   }
 
   function draw() {
-    const picker = el('select', { class: 'vf-input', id: 'vp-project-picker' });
     const options = projects.length
       ? projects
       : [{ id: id ?? 'nieuw', name: 'Niet opgeslagen', rooms: 0, groups: 0 }];
-    for (const p of options) {
-      picker.appendChild(el('option', { value: p.id, text: labelOf(p, options) }));
-    }
-    // Assigned, not set as an option attribute: see rooms-form's note.
-    if (id != null) picker.value = id;
-    if (picker.addEventListener) {
-      picker.addEventListener('change', async () => {
-        const { project, findings } = await loadProject(picker.value, library);
-        if (project == null) {
-          notice = findings.map((f) => t(f.code, f.params ?? {})).join(' ') || 'Kon dit project niet openen.';
-          draw();
-          return;
-        }
-        id = picker.value;
-        sure = false;
-        notice = findings.length ? findings.map((f) => t(f.code, f.params ?? {})).join(' ') : null;
-        if (onOpen) onOpen(project, id);
-        await reload();
-      });
-    }
+    const choose = async (wanted) => {
+      if (wanted === id) { show(false); return; }
+      const { project, findings } = await loadProject(wanted, library);
+      if (project == null) {
+        notice = findings.map((f) => t(f.code, f.params ?? {})).join(' ') || 'Kon dit project niet openen.';
+        draw();
+        return;
+      }
+      id = wanted;
+      notice = findings.length ? findings.map((f) => t(f.code, f.params ?? {})).join(' ') : null;
+      show(false);
+      if (onOpen) onOpen(project, id);
+      await reload();
+    };
+    const row = (p) => {
+      const here = p.id === id;
+      const node = el('button', { type: 'button', class: `vp-project${here ? ' is-here' : ''}`, 'data-project': p.id, 'aria-current': here ? 'true' : null }, [
+        el('span', { class: 'vp-project-sign' }, here ? [icon('check')] : []),
+        el('span', { class: 'vp-project-name', text: labelOf(p, options) }),
+        el('span', { class: 'vp-when', text: editedText(p.edited) ?? when(p.savedAt) }),
+      ]);
+      node.addEventListener?.('click', () => choose(p.id));
+      return node;
+    };
 
     const mine = projects.find((p) => p.id === id) ?? null;
     const marker = describe(saveState);
@@ -186,25 +205,39 @@ export function mountProjectBar(root, {
      * a styling oddity rather than an error, and no test looks at stray
      * text nodes. Seeing it needed opening the actual page.
      */
-    root.replaceChildren(...[
-      el('div', { class: 'vp-bar' }, [
-        el('label', { for: 'vp-project-picker', text: 'Project' }),
-        picker,
-        onNew ? button('Nieuw', async () => { await onNew(); await reload(); }) : null,
-        onDuplicate ? button('Dupliceren', async () => { await onDuplicate(); await reload(); },
+    const name = el('button', { type: 'button', class: 'vp-name', 'aria-expanded': String(shown), 'aria-controls': menu?.id ?? null }, [
+      el('span', { class: 'vp-name-text', text: mine?.name ?? options[0].name ?? 'Project' }), icon('down'),
+    ]);
+    name.addEventListener?.('click', () => show(!shown));
+    const said = cloud.linked ? `Dropbox: ${cloud.text ?? ''}` : 'Dropbox: niet gekoppeld';
+    const sign = cloud.linked || cloud.warn ? el('button', { type: 'button', class: `vp-cloud${cloud.warn || cloud.ask ? ' is-warn' : cloud.busy ? ' is-busy' : ''}`, 'aria-label': said, title: said }, [icon('cloud')]) : null;
+    sign?.addEventListener?.('click', () => show(!shown));
+    barAt.replaceChildren(...[
+      name,
+      el('span', { class: `vp-marker${failed ? ' is-failed' : ' vn-unseen'}`, role: 'status', 'aria-live': 'polite', text: t(marker.code, marker.params) }),
+      sign,
+    ].filter(Boolean));
+
+    const shut = button('Sluiten', () => { notice = null; draw(); });
+    const settle = button('Bekijken', () => show(true));
+    noteAt.replaceChildren(...[
+      notice ? el('div', { class: 'vp-note', role: 'status' }, [el('p', { text: notice }), shut]) : null,
+      (cloud.warn || cloud.ask) && cloud.text ? el('div', { class: 'vp-note is-warn', role: 'status' }, [el('p', { text: `Dropbox: ${cloud.text}` }), settle]) : null,
+    ].filter(Boolean));
+
+    listAt.replaceChildren(...[
+      el('div', { class: 'vp-projects' }, options.map(row)),
+      el('div', { class: 'vf-rowbar' }, [
+        onNew ? button('Nieuw', async () => { await onNew(); show(false); await reload(); }) : null,
+        onDuplicate ? button('Dupliceren', async () => { await onDuplicate(); show(false); await reload(); },
           { title: 'Een kopie om in te experimenteren zonder dit project te raken' }) : null,
-        button('Opslaan als bestand', toFile, { title: 'Reservekopie, of om op een ander apparaat te openen' }),
         ...opener(),
+        button('Opslaan als bestand', toFile, { title: 'Reservekopie, of om op een ander apparaat te openen' }),
         button(showVersions ? 'Versies verbergen' : `Versies (${versions.length})`, () => {
           showVersions = !showVersions;
           draw();
         }),
         projects.length > 1 ? button('Verwijderen', () => { sure = true; notice = null; draw(); }) : null,
-        el('span', {
-          class: `vp-marker${failed ? ' is-failed' : ''}`,
-          role: 'status', 'aria-live': 'polite',
-          text: t(marker.code, marker.params),
-        }),
       ]),
       sure ? el('div', { class: 'vf-confirm', role: 'alert' }, [
         el('p', { class: 'vf-confirm-text', text: `„${mine?.name ?? 'Dit project'}” verwijderen? Ook ${versions.length === 1 ? 'de eerdere versie gaat' : `de ${versions.length} eerdere versies gaan`} weg, en met Dropbox verdwijnt het van je andere apparaten. Dit is niet terug te draaien.` }),
@@ -215,14 +248,13 @@ export function mountProjectBar(root, {
             await flush?.();
             await deleteProjectWithHistory(id);
             id = null;
+            show(false);
             if (onDeleted) await onDeleted();
             await reload();
           }),
           button('Nee, houden', () => { sure = false; draw(); }),
         ]),
       ]) : null,
-      editedText(mine?.edited) ? el('p', { class: 'vn-hint', text: `Laatst gewijzigd: ${editedText(mine.edited)}.` }) : null,
-      notice ? el('p', { class: 'vn-hint vp-notice', text: notice }) : null,
       versionList(),
     ].filter((n) => n != null));
   }
@@ -233,6 +265,13 @@ export function mountProjectBar(root, {
   return {
     /** Called by the autosaver on every state change. */
     setSaveState(next) { saveState = next; draw(); },
+    /** How it stands with Dropbox. */
+    setCloud(next) {
+      // A merge or a removal is said once, on the page itself.
+      if (next.news && !next.warn && next.news !== cloud.news) notice = next.news;
+      cloud = next;
+      draw();
+    },
     /** Something to say about the project that is open. */
     say(text) { notice = text; draw(); },
     /** Called after a save, so a new id and a new version are picked up. */

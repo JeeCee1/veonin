@@ -1,4 +1,4 @@
-/* Veonin — js/tabs.js — v0.46.0
+/* Veonin — js/tabs.js — v0.181.0
  * The tab shell. Knows nothing about heating.
  *
  * Tabs present their contents as peers, and these are not peers: groups
@@ -7,6 +7,11 @@
  * That is why the status strip lives ABOVE the tabs and does not change with
  * the selection — one place that always says how far along the project is,
  * instead of a marker repeated on every tab.
+ *
+ * NINE TABS IN FOUR GROUPS. On a phone nine names took three lines before the
+ * page began. The groups stand at the bottom, under the thumb, and only the
+ * tabs of the open group stand above the page. A wide screen has room for all,
+ * in a column beside it. Which of the two is a matter of the style sheet.
  *
  * Only one panel is in the DOM's flow at a time. The others keep their nodes,
  * so a half-typed field is still there when you come back.
@@ -57,7 +62,7 @@ function el(tag, attrs = {}, kids = []) {
  * `printable` marks the one panel that paper is for. Exactly one should carry
  * it; if none does, nothing is hidden in print and the whole lot comes out.
  */
-export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) {
+export function mountTabs(tabs, root, { initial = null, onSelect = null, groups = null } = {}) {
   if (!Array.isArray(tabs) || !tabs.length) throw new Error('mountTabs: geen tabbladen');
   if (!root) throw new Error('mountTabs: geen doelelement');
 
@@ -67,8 +72,22 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) 
 
   const list = el('div', { class: 'vt-list', role: 'tablist', 'aria-label': 'Onderdelen' });
   const body = el('div', { class: 'vt-body' });
+  /** What was last open in each group, to come back to. */
+  const lastIn = new Map();
+  const groupOf = (id) => groups?.find((g) => g.tabs.includes(id)) ?? null;
+  const main = groups ? el('nav', { class: 'vt-main', 'aria-label': 'Hoofdmenu' }) : null;
+  const mains = new Map();
+
+  for (const g of groups ?? []) {
+    const press = el('button', { type: 'button', class: 'vt-group' }, [g.icon ?? null, el('span', { text: g.label })]);
+    press.addEventListener?.('click', () => { select(lastIn.get(g.id) ?? g.tabs[0]); toTop(); });
+    mains.set(g.id, press);
+    main.appendChild(press);
+  }
 
   for (const tab of tabs) {
+    const g = groupOf(tab.id);
+    if (g?.tabs[0] === tab.id) list.appendChild(el('span', { class: 'vt-heading', role: 'presentation', text: g.label }));
     const button = el('button', {
       type: 'button',
       class: 'vt-tab',
@@ -93,6 +112,8 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) 
   }
 
   let current = null;
+  /** Another page starts at its top. */
+  const toTop = () => { try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window to scroll */ } };
 
   function select(id, { focus = false } = {}) {
     const tab = tabs.find((t) => t.id === id);
@@ -105,9 +126,17 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) 
       button.setAttribute('aria-selected', String(on));
       button.setAttribute('tabindex', on ? '0' : '-1');
       button.classList.toggle('is-on', on);
+      if (groups) button.classList.toggle('is-near', groupOf(t.id) === groupOf(id));
       if (on) panel.removeAttribute('hidden');
       else panel.setAttribute('hidden', '');
     }
+    if (groups) {
+      const g = groupOf(id);
+      if (g) lastIn.set(g.id, id);
+      list.classList.toggle('is-single', (g?.tabs.length ?? 0) < 2);
+      for (const [key, press] of mains) { press.classList.toggle('is-on', key === g?.id); if (key === g?.id) press.setAttribute('aria-current', 'true'); else press.removeAttribute('aria-current'); }
+    }
+    root.setAttribute('data-tab', id);
     if (!rendered.has(id)) {
       rendered.add(id);
       try {
@@ -139,7 +168,7 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) 
   for (const tab of tabs) {
     const button = buttons.get(tab.id);
     if (!button.addEventListener) continue;
-    button.addEventListener('click', () => select(tab.id));
+    button.addEventListener('click', () => { select(tab.id); toTop(); });
     button.addEventListener('keydown', (event) => {
       const order = tabs.map((t) => t.id);
       const at = order.indexOf(current);
@@ -155,7 +184,7 @@ export function mountTabs(tabs, root, { initial = null, onSelect = null } = {}) 
     });
   }
 
-  root.replaceChildren(list, body);
+  root.replaceChildren(...[list, body, main].filter(Boolean));
 
   const wanted = [initial, recall(), tabs[0].id].find((id) => id && tabs.some((t) => t.id === id));
   select(wanted);

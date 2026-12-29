@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.167.0
+/* Veonin — js/design-view.js — v0.181.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -83,6 +83,9 @@ function headline(study) {
       .map((f) => el('p', { class: 'vd-reason', text: t(f.code, f.params ?? {}) })),
   ]);
 }
+
+/** A table wider than a phone slides in its own box, not the page with it. */
+const sliding = (table) => (table == null ? null : el('div', { class: 'vf-slide' }, [table]));
 
 function groupTable(study) {
   if (study.groups == null) return null;
@@ -177,7 +180,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
       design: { supplyDesign: state.supply, returnDesign: state.supply - state.spread },
     });
     const study = supplyStudy(trial, { spread: state.spread });
-    output.replaceChildren(...[headline(study), groupTable(study), tableLegend(study)].filter(Boolean));
+    output.replaceChildren(...[headline(study), sliding(groupTable(study)), tableLegend(study)].filter(Boolean));
     if (onChange) onChange(study, trial);
     return study;
   }

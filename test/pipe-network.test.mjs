@@ -80,8 +80,12 @@ console.log('\nmixing and pumps');
   check('above a mixing manifold the flow is 60 l/h', near(net.byId.get('distributor:v').flow, 0.06, 1e-9), net.byId.get('distributor:v').flow);
   check('the groups under it run on its water', net.byId.get('group:a').supply === 35 && net.byId.get('group:a').ret === 30);
   p.distributors[0].mixing.returnDesign = null;
-  check('without its return the flow is unknown, and that is asked',
+  check('without its return: the spread of the project', solveNetwork(p, flows).byId.get('group:a').ret === 35 - (p.design.supplyDesign - p.design.returnDesign) && !solveNetwork(p, flows).findings.some((f) => f.code === 'net.mixingReturnMissing'));
+  const { returnDesign } = p.design;
+  p.design.returnDesign = null;
+  check('nor that: the flow is unknown, and that is asked',
     solveNetwork(p, flows).byId.get('distributor:v').flow === null && solveNetwork(p, flows).findings.some((f) => f.code === 'net.mixingReturnMissing'));
+  p.design.returnDesign = returnDesign;
 
   p.distributors[0].mixing = null;
   p.distributors[0].pump = {};

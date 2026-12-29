@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.156.0
+/* Veonin — js/schema-form.js — v0.157.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -11,7 +11,7 @@
 import { drawnRooms, syncLoops } from './floor-loops.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
-import { createDistributor, distributorName } from './distributors.js';
+import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf } from './distributors.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { createPipeRun, GENERATOR, groupPipeComplete } from './pipe-network.js';
 import { solveProject } from './balancing.js';
@@ -21,6 +21,8 @@ import { fromKPa, toKPa } from './hydraulics.js';
 import { SEVERITY } from './valves.js';
 import { t } from './text-nl.js';
 import { roomPicker } from './groups-form.js';
+
+import { RETURN_TIP } from './return-tip.js';
 
 const VIEWS = new WeakMap();
 
@@ -172,7 +174,9 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         set v(x) { node.mixing = x == null && node.mixing?.returnDesign == null ? null : { returnDesign: null, ...node.mixing, supplyDesign: x }; },
       }, 'v', { label: 'Mengt terug naar', unit: '°C', hint: 'Leeg: geen menging, zelfde aanvoer als ervoor.', onChange: () => redraw() }),
       node.mixing?.supplyDesign != null ? numberField(node.mixing, 'returnDesign', {
-        label: 'Retour van dit deel', unit: '°C', needed: node.mixing.returnDesign == null, onChange: () => redraw(),
+        label: 'Retour van dit deel', unit: '°C', needed: mixingReturn(project, node).ret == null, onChange: () => redraw(),
+        placeholder: mixingReturn(project, node).derived ? showNumber(mixingReturn(project, node).ret) : null, tip: RETURN_TIP,
+        hint: mixingReturn(project, node).derived ? 'Grijs is het doel dat Veonin aanhoudt: het verschil van Project, bij vloerverwarming hoogstens 5 graden.' : null,
       }) : null,
       button('Verwijderen', () => removeNode(node)),
       el('p', { class: 'vf-hint', text: 'Wat eraan hangt schuift dan door naar het onderdeel erboven.' }),
@@ -182,6 +186,19 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   /** A circuit from the floor plan hangs where the plan says. */
   const drawnOn = (group) => (project.distributors ?? []).some((d) => d.id === group.distributorId && d.place != null)
     && (project.rooms ?? []).some((r) => Object.values(r.loops?.groups ?? {}).includes(group.id));
+
+  /** Up and down among what hangs beside it, as storeys go up and down. */
+  function orderPart(part) {
+    const peers = peersOf(project, part.kind, part.node).map((x) => x.node);
+    if (peers.length < 2) return null;
+    const at = peers.indexOf(part.node);
+    const move = (by) => { moveInScheme(project, part.kind, part.node, by); redraw(); };
+    return el('div', { class: 'vf-rowbar' }, [
+      at > 0 ? button('\u2191 Hoger in het schema', () => move(-1)) : null,
+      at < peers.length - 1 ? button('\u2193 Lager in het schema', () => move(1)) : null,
+      peers.some((x) => x.order != null) ? button('Volgorde terugzetten', () => { for (const x of peers) delete x.order; redraw(); }) : null,
+    ].filter(Boolean));
+  }
 
   function groupFields(group, solved) {
     group.pipeRun = group.pipeRun ?? createPipeRun();
@@ -245,6 +262,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       ]),
       part ? el('div', { class: 'vf-rowbar' }, [el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
       part ? fieldset(titleOf(part), [
+        orderPart(part),
         ...notes.map(warn),
         row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,
         ...(part.kind === 'group' ? groupFields(part.node, solved) : nodeFields(part.node)),

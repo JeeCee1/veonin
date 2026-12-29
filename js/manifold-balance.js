@@ -1,4 +1,4 @@
-/* Veonin — js/manifold-balance.js — v0.152.0
+/* Veonin — js/manifold-balance.js — v0.157.0
  * How much water each floor circuit needs, and how far to throttle it.
  *
  * ONE SUPPLY TEMPERATURE, MANY ROOMS. A room that asks less per m² does not get
@@ -187,7 +187,7 @@ export function balanceLoops(project) {
       r.turns = turnsFor(table, flow / Math.sqrt((flow / meterKv(holder)) ** 2 + r.burn / 100000));
     }
   }
-  rows.sort((a, b) => String(a.manifold ?? '').localeCompare(String(b.manifold ?? '')) || (a.number ?? 1e6) - (b.number ?? 1e6) || a.name.localeCompare(b.name));
+  rows.sort((a, b) => String(a.manifold ?? '').localeCompare(String(b.manifold ?? '')) || (a.group.order ?? 1e6) - (b.group.order ?? 1e6) || (a.number ?? 1e6) - (b.number ?? 1e6) || a.name.localeCompare(b.name));
   const { supplyDesign, returnDesign } = project.design ?? {};
   const spread = supplyDesign - returnDesign > 0 ? supplyDesign - returnDesign : 5;
   const running = rows.filter((r) => r.lpm > 0);

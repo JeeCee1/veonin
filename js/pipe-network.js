@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.156.0
+/* Veonin — js/pipe-network.js — v0.157.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -19,7 +19,7 @@
  */
 
 import { SEVERITY } from './valves.js';
-import { distributorName, distributorTree, portsOf } from './distributors.js';
+import { distributorName, distributorTree, mixingReturn, portsOf, siblingsOf } from './distributors.js';
 import { FITTING_METHOD, internalDiameter, PIPE_SYSTEMS, runLoss, SERVICE } from './pipes.js';
 import { supplyFor } from './project.js';
 
@@ -132,7 +132,7 @@ export function solveNetwork(project, flows) {
   const levelAt = (node) => {
     let n = node;
     while (n != null) {
-      if (n.mixing?.supplyDesign != null) return { supply: n.mixing.supplyDesign, ret: n.mixing.returnDesign ?? null };
+      if (n.mixing?.supplyDesign != null) return { supply: n.mixing.supplyDesign, ret: mixingReturn(project, n).ret };
       n = n.parentId == null ? null : tree.byId.get(n.parentId);
     }
     return project_;
@@ -151,7 +151,8 @@ export function solveNetwork(project, flows) {
     let into = below;
     if (node.mixing?.supplyDesign != null && below != null) {
       const up = parentLevel(node);
-      const { supplyDesign: s, returnDesign: r } = node.mixing;
+      const { supplyDesign: s } = node.mixing;
+      const { ret: r } = mixingReturn(project, node);
       if (up.supply == null || r == null) into = null;
       else if (up.supply > s && s > r) into = below * (s - r) / (up.supply - r);
     }
@@ -176,23 +177,17 @@ export function solveNetwork(project, flows) {
   };
   const push = (row) => { rows.push(row); if (row.id != null) byId.set(`${row.kind}:${row.id}`, row); return row; };
 
-  /** The storey, where the drawing does not show it: on the source, or beside
-   * circuits that mostly serve another one. */
-  const storeysOf = (g) => [...new Set((g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)?.storeyId).filter((x) => x != null))];
-  const storeyNote = (g, parentId) => {
-    if ((project.storeys ?? []).length < 2) return null;
-    const own = storeysOf(g);
-    if (!own.length) return null;
-    if (parentId != null) {
-      const count = new Map();
-      for (const id of (tree.groupsOf.get(parentId) ?? []).flatMap(storeysOf)) count.set(id, (count.get(id) ?? 0) + 1);
-      const most = Math.max(...count.values());
-      if (own.every((id) => count.get(id) === most)) return null;
-    }
-    return own.map((id) => project.storeys.find((x) => x.id === id)?.name ?? id).join(' + ');
+  // The drawing puts what belongs to one storey in one box, its `band`.
+  const bands = (project.storeys ?? []).length > 1;
+  const nameOfStorey = (id) => project.storeys.find((x) => x.id === id)?.name ?? id;
+  /** The storey of a circuit whose room is not on the storey of its box. */
+  const storeyNote = (g, band) => {
+    if (!bands || band == null) return null;
+    const own = [...new Set((g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)?.storeyId).filter((x) => x != null && x !== band))];
+    return own.length ? own.map(nameOfStorey).join(' + ') : null;
   };
 
-  const groupRow = (g, depth, parentId) => {
+  const groupRow = (g, depth, parentId, band) => {
     const level = supplyFor(project, g);
     const loop = loopLength(g);
     const oneWay = g.floorHeating != null ? g.pipeRun?.lengthM ?? null : runOf(g);
@@ -201,31 +196,29 @@ export function solveNetwork(project, flows) {
     push(measure({
       kind: 'group', id: g.id, name: nameOf(g), depth, parentId, flow: flows.get(g.id) ?? null, floor: g.floorHeating != null,
       rooms: (g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => r.name ?? r.id),
-      storey: storeyNote(g, parentId),
+      storey: storeyNote(g, band), band, bandName: band == null ? null : nameOfStorey(band),
       supply: level.supply, ret: level.ret, dp: null, findings: [], waterLength: water,
     }, pipeOf(g), level, water));
   };
-  const nodeRow = (n, depth) => {
+  const nodeRow = (n, depth, band) => {
     const level = parentLevel(n);
     const oneWay = runOf(n);
     push(measure({
       kind: 'distributor', id: n.id, name: distributorName(project, n), depth, parentId: n.parentId ?? null, tee: n.kind === 'tee',
+      band, bandName: band == null ? null : nameOfStorey(band),
       ports: portsOf(project, n), pump: n.pump != null, mixing: n.mixing?.supplyDesign != null ? { ...n.mixing } : null,
       flow: flowInto.get(n.id), flowBelow: flowBelow.get(n.id), dp: null, findings: [], waterLength: oneWay == null ? null : 2 * oneWay,
     }, n.branch, level, oneWay == null ? null : 2 * oneWay));
-    if (n.mixing?.supplyDesign != null && n.mixing.returnDesign == null) {
+    if (n.mixing?.supplyDesign != null && mixingReturn(project, n).ret == null) {
       rows.at(-1).findings.push({ code: 'net.mixingReturnMissing', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n) } });
     }
     const { used, ports, over } = portsOf(project, n);
     if (over) rows.at(-1).findings.push({ code: 'net.portsShort', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n), used, ports } });
-    for (const c of tree.childrenOf.get(n.id) ?? []) nodeRow(c, depth + 1);
-    for (const g of tree.groupsOf.get(n.id) ?? []) groupRow(g, depth + 1, n.id);
+    for (const x of siblingsOf(project, n.id)) (x.kind === 'group' ? groupRow(x.node, depth + 1, n.id, band) : nodeRow(x.node, depth + 1, band));
   };
   const flow = add([...tree.roots.map((r) => flowInto.get(r.id)), ...tree.orphans.map((g) => flows.get(g.id) ?? null)]);
   push({ kind: GENERATOR, id: null, name: null, depth: 0, flow, ...project_, dp: null, findings: [] });
-  // Straight on the source first: after a manifold they look like part of it.
-  for (const g of tree.orphans) groupRow(g, 1, null);
-  for (const r of tree.roots) nodeRow(r, 1);
+  for (const x of siblingsOf(project, null)) (x.kind === 'group' ? groupRow : (n, depth, parentId, band) => nodeRow(n, depth, band))(x.node, 1, null, bands ? x.storeyId : null);
 
   /** Pipes from a manifold up to the pump that serves it. */
   const climb = (id) => {

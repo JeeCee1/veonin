@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.156.0
+ * Veonin — js/distributors.js — v0.157.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -55,7 +55,7 @@ export function portsOf(project, node) {
 }
 
 /** The storey it hangs on, else the one most of its circuits serve, or null. */
-function storeyServed(project, node) {
+export function storeyServed(project, node) {
   const hangs = (project.storeys ?? []).find((s) => s.id === node.place?.storeyId);
   if (hangs) return hangs;
   const count = new Map();
@@ -81,6 +81,45 @@ export function distributorName(project, node) {
   if (!storey) return `${word} ${alike.findIndex((d) => d.id === node.id) + 1}`;
   const here = alike.filter((d) => storeyServed(project, d) === storey);
   return `${word}${here.length > 1 ? ` ${here.findIndex((d) => d.id === node.id) + 1}` : ''} — ${storey.name ?? storey.id}`;
+}
+
+/**
+ * What hangs on a manifold, or on the source (null), in the order of the scheme:
+ * [{ kind, id, node, storeyId }]. On the source storey by storey, from below.
+ * Within that as someone put it (`order`), else radiators before manifolds and
+ * circuits as they come.
+ */
+export function siblingsOf(project, parentId) {
+  const level = new Map((project.storeys ?? []).map((s, i) => [s.id, i]));
+  const roomOf = (id) => (project.rooms ?? []).find((r) => r.id === id);
+  const groups = (project.groups ?? []).filter((g) => (g.distributorId ?? null) === parentId)
+    .map((node) => ({ kind: 'group', id: node.id, node, storeyId: roomOf(node.rooms?.[0])?.storeyId ?? null }));
+  const nodes = (project.distributors ?? []).filter((d) => (d.parentId ?? null) === parentId)
+    .map((node) => ({ kind: 'distributor', id: node.id, node, storeyId: storeyServed(project, node)?.id ?? null }));
+  const all = parentId == null ? [...groups, ...nodes] : [...nodes, ...groups];
+  const floor = (x) => (parentId == null ? level.get(x.storeyId) ?? Infinity : 0);
+  const compare = (a, b) => (a === b ? 0 : a < b ? -1 : 1);
+  return all.map((x, i) => ({ ...x, i })).sort((a, b) => compare(floor(a), floor(b)) || compare(a.node.order ?? Infinity, b.node.order ?? Infinity) || a.i - b.i)
+    .map(({ i, ...x }) => x);
+}
+
+/** Those beside one part that it can change places with: on the source, its own storey. */
+export function peersOf(project, kind, node) {
+  const parentId = (kind === 'group' ? node.distributorId : node.parentId) ?? null;
+  const all = siblingsOf(project, parentId);
+  const own = all.find((x) => x.node === node);
+  return own == null ? [] : parentId == null ? all.filter((x) => x.storeyId === own.storeyId) : all;
+}
+
+/** One place up (-1) or down (1) in the scheme. */
+export function moveInScheme(project, kind, node, by) {
+  const list = peersOf(project, kind, node).map((x) => x.node);
+  const at = list.indexOf(node);
+  if (at < 0 || at + by < 0 || at + by >= list.length) return false;
+  list.splice(at, 1);
+  list.splice(at + by, 0, node);
+  list.forEach((x, i) => { x.order = i + 1; });
+  return true;
 }
 
 /**
@@ -238,7 +277,7 @@ export function levelFor(project, group) {
     if (node.mixing?.supplyDesign != null) {
       return {
         supply: node.mixing.supplyDesign,
-        ret: node.mixing.returnDesign ?? null,
+        ret: mixingReturn(project, node).ret,
         from: distributorName(project, node),
         findings: [{
           code: 'dist.levelFromMixing',
@@ -255,6 +294,29 @@ export function levelFor(project, group) {
     from: null,
     findings: [],
   };
+}
+
+/** What water cools down at most in the floor that asks most, by EN 1264, K. */
+export const FLOOR_SPREAD_K = 5;
+
+/**
+ * The return a manifold is designed for when it mixes: typed, else the project's
+ * own spread below its supply, for floor heating no more than five degrees. A
+ * return is a target: it says how much water has to flow. Null only when the
+ * project has no temperatures yet and it does not feed floors alone.
+ */
+export function mixingReturn(project, node) {
+  const { supplyDesign: supply, returnDesign: typed } = node.mixing ?? {};
+  if (typed != null) return { ret: typed, derived: false };
+  if (supply == null) return { ret: null, derived: false };
+  const { supplyDesign: s, returnDesign: r } = project.design ?? {};
+  const own = s != null && r != null && s > r ? s - r : null;
+  const under = new Set([node.id]);
+  for (const id of under) for (const d of project.distributors ?? []) if (d.parentId === id) under.add(d.id);
+  const fed = (project.groups ?? []).filter((g) => under.has(g.distributorId));
+  const floors = fed.length > 0 && fed.every((g) => g.floorHeating != null);
+  const spread = floors ? Math.min(own ?? FLOOR_SPREAD_K, FLOOR_SPREAD_K) : own;
+  return { ret: spread == null ? null : Number((supply - spread).toFixed(1)), derived: spread != null };
 }
 
 /** A distributor that mixes but has no pump to move what it mixed. */

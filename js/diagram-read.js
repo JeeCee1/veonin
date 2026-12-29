@@ -1,4 +1,4 @@
-/* Veonin — js/diagram-read.js — v0.170.0
+/* Veonin — js/diagram-read.js — v0.172.0
  * Reads a drawn diagram in a PDF without anyone tapping it.
  *
  * chart-reconstruct.js proved that the lines on a data sheet can be read
@@ -108,7 +108,7 @@ export function scaleOf(points, length) {
 }
 
 /** The scale along one side of a plot, from the numbers printed there. */
-function axis(words, plot, side) {
+export function axis(words, plot, side) {
   const [w, h] = [plot.x1 - plot.x0, plot.y1 - plot.y0];
   const flat = side === 'bottom' || side === 'top';
   // The numbers of one axis stand in one row, a little way off.
@@ -153,9 +153,9 @@ function curvesIn(lines, plot) {
 }
 
 /** A small l comes off a picture as a capital i, a bar or a one. */
-const FLOW = [[/m\s*[³3]\s*\/\s*h/i, 1], [/(^|\s|[[(])[lI|1]\s*\/\s*min|lpm/, 0.06], [/(^|\s|[[(])[lI|1]\s*\/\s*s\b/, 3.6], [/(^|\s|[[(])([lI|1]|[kK]g|dm³)\s*\/\s*[hu]\b/, 0.001]];
-const PRESSURE = [[/mbar/i, 0.001], [/kPa/, 0.01], [/\bbar\b/i, 1], [/mm\s*(WS|CA|WC|H2O)/i, 0.0000980665], [/\bPa\b/, 0.00001]];
-const unitOf = (words, plot, table) => {
+export const FLOW = [[/m\s*[³3]\s*\/\s*h/i, 1], [/(^|\s|[[(])[lI|1]\s*\/\s*min|lpm/, 0.06], [/(^|\s|[[(])[lI|1]\s*\/\s*s\b/, 3.6], [/(^|\s|[[(])([lI|1]|[kK]g|dm³)\s*\/\s*[hu]\b/, 0.001]];
+export const PRESSURE = [[/mbar/i, 0.001], [/kPa/, 0.01], [/\bbar\b/i, 1], [/mm\s*(WS|CA|WC|H2O)/i, 0.0000980665], [/\bPa\b/, 0.00001]];
+export const unitOf = (words, plot, table) => {
   const near = words.filter((t) => t.x > plot.x0 - 70 && t.x < plot.x1 + 70 && t.y > plot.y0 - 60 && t.y < plot.y1 + 60);
   // Beside the plot first; what is read among the lines is often no word at all.
   const beside = near.filter((t) => t.x < plot.x0 || t.x > plot.x1 || t.y < plot.y0 || t.y > plot.y1);
@@ -167,7 +167,7 @@ const unitOf = (words, plot, table) => {
   return null;
 };
 /** The word nearest to an end of the line, or its continuation: its name. */
-function nameOf(line, words, taken) {
+export function nameOf(line, words, taken) {
   let best = null;
   for (const [end, back] of [[line.at(-1), line.at(-2)], [line[0], line[1]]]) {
     const d = Math.hypot(end.x - back.x, end.y - back.y) || 1;
@@ -277,14 +277,18 @@ function joined(items) {
  * `lib` is the PDF library; `look(page)` reads the words off the picture and is
  * only asked when the page has lines but no numbers of its own.
  */
-export async function diagramsIn(doc, ops, { look = null, onPage = null, maxPages = 60 } = {}) {
+export async function diagramsIn(doc, ops, { look = null, onPage = null, onBare = null, maxPages = 60 } = {}) {
   const out = [];
   for (let n = 1; n <= Math.min(doc.numPages, maxPages); n += 1) {
     onPage?.(n, doc.numPages);
     const page = await doc.getPage(n);
-    const lines = linesOf(await page.getOperatorList(), ops);
+    const list = await page.getOperatorList();
+    const lines = linesOf(list, ops);
     const plots = plotsIn(lines);
-    if (!plots.length) continue;
+    if (!plots.length) {
+      if (onBare && list.fnArray.some((fn) => [ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintJpegXObject].includes(fn) && fn != null)) onBare(n);
+      continue;
+    }
     const items = (await page.getTextContent()).items.filter((t) => t.str.trim());
     let words = joined(items).map((t) => ({ text: t.str, x: t.transform[4] + (Math.abs(t.transform[1]) > Math.abs(t.transform[0]) ? 0 : t.width / 2), y: t.transform[5] + Math.hypot(t.transform[2], t.transform[3]) * 0.35 }));
     let got = readDiagram(lines, words);

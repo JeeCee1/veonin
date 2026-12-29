@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.170.0
+/* Veonin — js/datasheet-view.js — v0.172.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -10,7 +10,7 @@
 
 import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from './datasheet-table.js';
 import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip } from './form.js';
-import { readDiagrams } from './diagram-file.js';
+import { isPicture, readDiagrams } from './diagram-file.js';
 import { kvText } from './diagram-read.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
@@ -40,17 +40,20 @@ export function mountDatasheetView(root, { onChange = null, read = extractText, 
 
   async function open(file) {
     notice = 'Bezig met lezen…'; draw();
-    const got = await read(new Uint8Array(await file.arrayBuffer()));
+    const photo = isPicture(file);
+    const got = photo ? { pages: [], findings: [] } : await read(new Uint8Array(await file.arrayBuffer()));
     notice = null;
     const pages = got.pages ?? [];
     const each = pages.map((p) => tablesIn(p.text, p.page));
     const tables = each.flatMap((x) => x.tables);
     const turns = pages.map((p) => turnsIn(p.text)).find(Boolean) ?? null;
-    const drawn = tables.length || turns ? [] : (await diagrams(file, { onPage: (n, of) => { if (n % 5 === 0 || n === of) { notice = `Grafieken zoeken, pagina ${n} van ${of}\u2026`; draw(); } } }).catch(() => [])).filter((d) => d.kind === 'kv');
+    const drawn = tables.length || turns ? [] : (await diagrams(file, { onPage: (n, of) => { if (n % 5 === 0 || n === of || of < 5) { notice = photo ? 'Bezig met de foto, dat duurt even\u2026' : `Grafieken zoeken, pagina ${n} van ${of}\u2026`; draw(); } } }).catch(() => [])).filter((d) => d.kind === 'kv');
     notice = null;
     const diagram = !tables.length && !drawn.length && each.some((x) => x.shape === 'diagram');
     const notes = [...got.findings];
     if (pages.length && !tables.length && !turns && !drawn.length && !notes.some((f) => f.code === 'pdf.noTextLayer')) notes.push({ code: diagram ? 'parse.diagramOnly' : 'parse.nothingFound', params: {} });
+    if (photo && !drawn.length) notes.push({ code: 'parse.photoUnread', params: {} });
+    if (drawn.length) notes.splice(0, notes.length, ...notes.filter((n) => n.code !== 'pdf.noTextLayer'));
     if (tables.length) notes.push(...each.flatMap((x) => x.findings.filter((f) => f.code !== 'parse.multipleTables')));
     found = { tables, notes, file: file.name };
     form = { ...blank(), kind: turns && !tables.length ? KIND.MANIFOLD : KIND.VALVE, turns };
@@ -58,7 +61,7 @@ export function mountDatasheetView(root, { onChange = null, read = extractText, 
     if (drawn.length) {
       const got1 = kvText(drawn[0]);
       form.settings = got1.settings; form.rows = got1.rows;
-      found.drawn = { page: drawn[0].page, count: drawn[0].kvs.length, named: got1.named };
+      found.drawn = { page: drawn[0].page, count: drawn[0].kvs.length, named: got1.named, picture: drawn[0].picture === true };
     }
     draw();
   }
@@ -173,18 +176,18 @@ export function mountDatasheetView(root, { onChange = null, read = extractText, 
   }
 
   function draw() {
-    const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'Datablad (PDF)' });
+    const file = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*', 'aria-label': 'Datablad (PDF of foto)' });
     file.addEventListener?.('change', () => { const f = file.files?.[0]; if (f) open(f).catch(() => { notice = null; found = { tables: [], notes: [{ code: 'pdf.unreadable', params: {} }], file: null }; draw(); }); });
     // Boxes report every letter; what is being typed in stays put.
     const redraw = () => { notice = null; rebuildKeepingFocus(root, draw); };
     root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [
       el('h2', { text: 'Datablad van een ventiel, verdeler of fitting' }),
-      hint('Kies de PDF van de fabrikant, of vul de tabel zelf in. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten en blijft op dit apparaat.'),
-      el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF)' }), null, 'Datablad (PDF)'), file]),
+      hint('Kies de PDF van de fabrikant, een foto of scan van de kv-grafiek, of vul de tabel zelf in. Van een foto leest Veonin alleen de grafiek. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten en blijft op dit apparaat.'),
+      el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF of foto)' }), null, 'Datablad (PDF of foto)'), file]),
       notice ? el('p', { class: 'vf-hint', role: 'status', text: notice }) : null,
       found.file ? hint(`Gelezen: ${found.file}.`) : null,
       ...said(found.notes),
-      found.drawn ? hint(`Uit de grafiek op pagina ${found.drawn.page}: ${found.drawn.count} lijnen. ${found.drawn.named ? 'De standen stonden bij de lijnen.' : 'Bij de lijnen stonden geen standen die Veonin kan lezen; vul die hieronder zelf in, van dicht naar open.'} Een grafiek zegt niet altijd bij welke regeldifferentie hij hoort. Staat er bijvoorbeeld 2 K bij, vervang dan \u201eopen\u201d door \u201e2 K\u201d. Reken één lijn na met het blad.`) : null,
+      found.drawn ? hint(`${found.drawn.picture ? 'Uit de grafiek' : `Uit de grafiek op pagina ${found.drawn.page}`}: ${found.drawn.count} lijnen. ${found.drawn.named ? 'De standen stonden bij de lijnen.' : 'Bij de lijnen stonden geen standen die Veonin kan lezen; vul die hieronder zelf in, van dicht naar open.'} Een grafiek zegt niet altijd bij welke regeldifferentie hij hoort. Staat er bijvoorbeeld 2 K bij, vervang dan \u201eopen\u201d door \u201e2 K\u201d. ${found.drawn.picture ? 'Dit is van een foto of scan gelezen; de kv kan een procent afwijken. ' : ''}Reken één lijn na met het blad.`) : null,
       selectField({ get k() { return form.kind; }, set k(v) { form.kind = v ?? KIND.VALVE; } }, 'k', [
         { value: KIND.VALVE, label: 'Radiatorventiel of inregelventiel' }, { value: KIND.MANIFOLD, label: 'Verdeler met flowmeters' }, { value: KIND.FITTING, label: 'Fittingen van een leidingsysteem' },
       ], { label: 'Waarvan', onChange: redraw }),

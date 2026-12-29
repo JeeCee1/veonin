@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.171.0
+/* Veonin — js/field-info.js — v0.172.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -227,7 +227,7 @@ export const FIELDS = Object.freeze({
   'Schaal van de flowmeter tot': ['Het hoogste getal op het glaasje.', NONE, 'Een groter debiet is niet af te lezen.'],
   'Meten met': ['Waarmee je controleert of het klopt.', 'Geen norm.', 'Flowmeter: vergelijkt liters. Thermometer: vergelijkt de retour.'],
   'Aanvoer nu': ['Temperatuur van het water op het moment van meten.', 'Geen norm.', 'De retour die je hoort te zien wordt voor deze aanvoer uitgerekend.'],
-  'Datablad (PDF)': ['Het datablad van de fabrikant.', NONE, 'De tabel met kv-waarden wordt eruit gelezen en blijft op dit apparaat.'],
+  'Datablad (PDF of foto)': ['Het datablad van de fabrikant.', NONE, 'De tabel met kv-waarden wordt eruit gelezen en blijft op dit apparaat.'],
   'Kv per stand': ['Hoeveel water het ventiel per stand doorlaat.', NONE, KV],
   Tabel: ['Welke tabel uit het datablad de kv-waarden bevat.', NONE, 'Standen op de kop, kv in de cellen.'],
   Waarvan: ['Of dit een ventiel of een verdeler is.', NONE, 'Bepaalt op welk tabblad je hem kunt kiezen.'],

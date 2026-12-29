@@ -1,4 +1,4 @@
-/* Veonin — js/plan-recognise.js — v0.164.0
+/* Veonin — js/plan-recognise.js — v0.172.0
  * Rooms, windows and outside doors out of the picture of a floor plan.
  *
  * NO TRACING AND NO NETWORK. What a plan makes plain is its walls: the thick
@@ -11,6 +11,7 @@
  *   3  what is now enclosed is a room; what reaches the edge is outside
  *   4  each room becomes one or more rectangles, which is what Veonin counts in
  *   5  a closed gap to the outside with lines along it is a window, without a door
+ *   6  a wall at an angle goes through 2 and 5 as well, with the drawing turned
  *
  * Step 2 is what makes it work and what can go wrong. A narrow room also has
  * two walls facing each other; the difference is that a gap is no deeper than
@@ -185,6 +186,115 @@ function gapsAlong(mask, dark, width, height, alongRows, { deepest, longest, doo
   return out;
 }
 
+/**
+ * The directions of walls that run neither across nor up, in degrees: from the
+ * way the edge of every wall faces. Within eight degrees of straight it is a
+ * photo that was not held level, or grain.
+ */
+function slantedWays(walls, width, height, thick) {
+  // Which side the wall lies on, seen within a disc: a square window would pull
+  // every direction towards its own.
+  const r = Math.max(4, Math.round(thick * 0.6));
+  const disc = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) disc.push([dy * width + dx, dx, dy]);
+  const count = new Float64Array(180);
+  for (let y = r + 1; y < height - r - 1; y++) for (let x = r + 1; x < width - r - 1; x++) {
+    const i = y * width + x;
+    if (!walls[i] || (walls[i - 1] && walls[i + 1] && walls[i - width] && walls[i + width])) continue;
+    let [gx, gy] = [0, 0];
+    for (const [d, dx, dy] of disc) if (walls[i + d]) { gx += dx; gy += dy; }
+    // Along a straight edge half the disc is wall. At a corner it is a quarter
+    // or three, which pulls less, and every corner would look like a slope.
+    if (Math.hypot(gx, gy) < 0.85 * 2 / 3 * r ** 3) continue;
+    count[(Math.round(Math.atan2(gy, gx) * 180 / Math.PI) + 90 + 360) % 180] += 1;
+  }
+  const near = (a) => { let n = 0; for (let k = -3; k <= 3; k++) n += count[(a + k + 180) % 180]; return n; };
+  const out = [];
+  const all = Array.from(count, (_, a) => a).filter((a) => Math.min(a % 90, 90 - a % 90) > 8);
+  for (;;) {
+    const best = all.filter((a) => out.every((o) => Math.abs(((o - a + 270) % 180) - 90) > 7)).sort((a, b) => near(b) - near(a))[0];
+    if (best == null || out.length === 4 || near(best) < Math.max(Math.max(width, height) * 0.05, thick * 6.5)) break;
+    let [w, t] = [0, 0];
+    for (let k = -4; k <= 4; k++) { const n = count[(best + k + 180) % 180]; w += n; t += n * k; }
+    out.push(best + t / w);
+  }
+  return out;
+}
+
+/**
+ * Gaps in walls at an angle: the drawing is turned until such a wall lies
+ * flat, and searched as any other. What is found is turned back.
+ */
+function slantedGaps(walls, lines, width, height, thick, limits) {
+  const out = [];
+  for (const degrees of slantedWays(walls, width, height, thick)) {
+    const [c, s] = [Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180)];
+    const [w, h] = [Math.ceil(width * Math.abs(c) + height * Math.abs(s)) + 2, Math.ceil(width * Math.abs(s) + height * Math.abs(c)) + 2];
+    const back = (u, v) => [width / 2 + (u - w / 2) * c - (v - h / 2) * s, height / 2 + (u - w / 2) * s + (v - h / 2) * c];
+    const turn = (mask) => {
+      const t = new Uint8Array(w * h);
+      for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { const [x, y] = back(u + 0.5, v + 0.5).map(Math.floor); if (x >= 0 && y >= 0 && x < width && y < height) t[v * w + u] = mask[y * width + x]; }
+      return t;
+    };
+    const [wall, line] = [turn(walls), turn(lines)];
+    const flat = runs(wall, w, h, true);
+    /** How far the wall beside the gap runs on, in the middle half of its depth: only a wall lying this way does. */
+    const runsOn = (g, u) => {
+      let least = Infinity;
+      for (let v = Math.round(g.y0 + (g.y1 - g.y0) * 0.3); v <= g.y0 + (g.y1 - g.y0) * 0.7; v++) least = Math.min(least, wall[v * w + u] ? flat[v * w + u] : 0);
+      return least;
+    };
+    // Turning leaves ragged ends, so with some play.
+    for (const g of gapsAlong(wall, line, w, h, true, { ...limits, frame: Math.max(3, Math.round(thick * 0.4)) })) {
+      const ends = [runsOn(g, g.x0 - 3), runsOn(g, g.x1 + 2)].sort((a, b) => b - a);
+      if (!g.sure || g.y1 - g.y0 < thick * 0.4 || ends[0] < thick * 1.8 || ends[1] < thick * 0.7) continue;
+      // From end to end in the middle of the wall; its ragged corners lie further off.
+      const to = (d) => {
+        const at = [];
+        for (let v = Math.round(g.y0 + (g.y1 - g.y0) * 0.3); v <= g.y0 + (g.y1 - g.y0) * 0.7; v++) { let u = (g.x0 + g.x1) >> 1; while (u > 0 && u < w - 1 && !wall[v * w + u]) u += d; at.push(u); }
+        return at.sort((a, b) => a - b)[at.length >> 1];
+      };
+      const [u0, u1] = [to(-1) + 1, to(1)];
+      // Closed flush with the wall on both sides of it: a pixel into the room is
+      // a bend in its wall, and then the slope is not seen as one.
+      const faces = (from, d) => {
+        const [tops, lows] = [[], []];
+        const mid = (g.y0 + g.y1) >> 1;
+        for (let k = 3; k < Math.min(ends[0], thick * 1.2); k++) {
+          const u = from + d * k;
+          if (u < 0 || u >= w || !wall[mid * w + u]) break;
+          let [a, b] = [mid, mid];
+          while (a > 0 && wall[(a - 1) * w + u]) a -= 1;
+          while (b < h - 1 && wall[(b + 1) * w + u]) b += 1;
+          if (b - a < thick * 1.6) { tops.push(a); lows.push(b + 1); }
+        }
+        const half = (list, other) => list.sort((x, y) => x - y)[list.length >> 1] ?? other;
+        return [from + d * (3 + tops.length / 2), half(tops, g.y0), half(lows, g.y1)];
+      };
+      const [[ul, tl, bl], [ur, tr, br]] = [faces(u0, -1), faces(u1, 1)];
+      const quad = [[ul, tl], [ur, tr], [ur, br], [ul, bl]].map(([u, v]) => back(u, v));
+      const corners = [[g.x0, g.y0], [g.x1, g.y0], [g.x1, g.y1], [g.x0, g.y1]].map(([u, v]) => back(u, v));
+      const [xs, ys] = [corners.map((q) => q[0]), corners.map((q) => q[1])];
+      out.push({
+        along: 'slant', sure: true, length: u1 - u0, quad, deep: g.y1 - g.y0, middle: back((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2), normal: [-s, c], kind: kindOfGap(line, w, g),
+        x0: Math.max(0, Math.floor(Math.min(...xs))), x1: Math.min(width, Math.ceil(Math.max(...xs))), y0: Math.max(0, Math.floor(Math.min(...ys))), y1: Math.min(height, Math.ceil(Math.max(...ys))),
+      });
+    }
+  }
+  return out;
+}
+
+/** A gap at an angle closed: every pixel between the faces of the wall. */
+function fillSlant(mask, width, { quad }) {
+  const [xs, ys] = [quad.map((q) => q[0]), quad.map((q) => q[1])];
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(mask.length / width, Math.ceil(Math.max(...ys))); y++) {
+    for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(width, Math.ceil(Math.max(...xs))); x++) {
+      const sides = quad.map(([ax, ay], i) => { const [bx, by] = quad[(i + 1) % 4]; return (bx - ax) * (y + 0.5 - ay) - (by - ay) * (x + 0.5 - ax); });
+      if (sides.every((d) => d >= 0) || sides.every((d) => d <= 0)) mask[y * width + x] = 1;
+    }
+  }
+}
+
 const fill = (mask, width, r) => { for (let y = r.y0; y < r.y1; y++) mask.fill(1, y * width + r.x0, y * width + r.x1); };
 
 /** One room's pixels as slabs of equal width, merged where they line up. */
@@ -356,6 +466,12 @@ function attempt(image, dark, strokes, thin, lines) {
   const sure = gaps.filter((g) => g.sure);
   const closed = walls.slice();
   for (const g of sure) fill(closed, width, g);
+  for (const g of slantedGaps(walls, lines, width, height, thick, limits)) {
+    // Closed already: part of a straight one.
+    if (closed[Math.floor(g.middle[1]) * width + Math.floor(g.middle[0])]) continue;
+    fillSlant(closed, width, g);
+    sure.push(g);
+  }
   // A door in a corner has no wall end on either side. It gives itself away
   // by what closing it does: one space becomes two, each large enough.
   const least = (extent * 0.035) ** 2;
@@ -394,7 +510,7 @@ function attempt(image, dark, strokes, thin, lines) {
     // well with fewer parts.
     const slope = slanted(inside, p, slack);
     const [steps, sloping] = slope?.length && slope.length <= 6 ? [mismatch(inside, p, best), mismatch(inside, p, slope)] : [0, 0];
-    const rects = slope?.length && (sloping < steps * 0.6 ? steps > p.size * 0.004 : slope.length < best.length && sloping < steps * 1.2) ? slope : best;
+    const rects = slope?.length && (sloping < steps * 0.6 ? steps > p.size * 0.004 || slope.length * 4 <= best.length : slope.length < best.length && sloping < steps * 1.2) ? slope : best;
     return { id: p.id, rects: rects.sort((a, b) => b.width * b.height - a.width * a.height), size: p.size };
   }).sort((a, b) => b.size - a.size);
 
@@ -403,7 +519,23 @@ function attempt(image, dark, strokes, thin, lines) {
   const doors = [];
   const known = new Set(found.map((p) => p.id));
   const look = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? 'out' : label[y * width + x]);
-  for (const g of sure) {
+  for (const g of sure.filter((x) => x.along === 'slant')) {
+    const [[mx, my], [nx, ny]] = [g.middle, g.normal];
+    const probe = (d) => {
+      for (let k = Math.round(g.deep / 2) + 2; k < g.deep / 2 + thick * 1.5; k++) { const l = look(Math.floor(mx + d * nx * k), Math.floor(my + d * ny * k)); if (l === 'out' || l >= 0) return l; }
+      return null;
+    };
+    const [one, two] = [probe(-1), probe(1)];
+    const isOut = (l) => l === 'out' || outside.has(l);
+    const box = { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 };
+    if (one !== two && known.has(one) && known.has(two)) doors.push({ box });
+    if (isOut(one) === isOut(two)) continue;
+    const [room, d] = isOut(one) ? [two, -1] : [one, 1];
+    if (!known.has(room) || g.length < slack * 3) continue;
+    // Named after the corner it cuts off, as the wall itself is.
+    openings.push({ room, side: `x${d * nx > 0 ? 1 : 0}y${d * ny > 0 ? 1 : 0}`, kind: g.kind, length: g.length, box });
+  }
+  for (const g of sure.filter((x) => x.along !== 'slant')) {
     const [mx, my] = [(g.x0 + g.x1) >> 1, (g.y0 + g.y1) >> 1];
     const probe = (dx, dy) => {
       for (let k = 1; k < thick * 1.5; k++) {
@@ -497,7 +629,7 @@ export function planInMetres(plan, metresPerPixel) {
   const y1 = Math.max(...all.map((r) => r.y + r.height));
   const m = (px) => Number((px * metresPerPixel).toFixed(2));
   const inMetres = (q) => flipped(Object.fromEntries(Object.entries(cutsOf(q)).map(([k, c]) => [k, { x: m(c.x), y: m(c.y) }])));
-  const flip = { [SIDE.NORTH]: SIDE.SOUTH, [SIDE.SOUTH]: SIDE.NORTH };
+  const flip = { [SIDE.NORTH]: SIDE.SOUTH, [SIDE.SOUTH]: SIDE.NORTH, x0y0: 'x0y1', x0y1: 'x0y0', x1y0: 'x1y1', x1y1: 'x1y0' };
   return plan.rooms.map((r) => ({
     id: r.id,
     rects: r.rects.map((q) => ({ x: m(q.x - x0), y: m(y1 - q.y - q.height), width: m(q.width), length: m(q.height), ...(hasCuts(q) ? { corners: inMetres(q) } : {}) })),

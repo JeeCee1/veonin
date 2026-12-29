@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.171.0
+// Veonin — js/text-nl.js — v0.172.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -662,6 +662,7 @@ const T = {
   'need.groupRooms': (p) => `welke ruimten bij ${p.group} horen`,
 
   // datasheet parsing
+  'parse.photoUnread': () => 'op deze foto herkent Veonin geen kv-grafiek. Zorg dat de hele grafiek erop staat met de getallen en eenheden langs de assen, scherp en zo recht mogelijk',
   'parse.diagramOnly': () =>
     'dit blad publiceert doorstroomdiagrammen en geen kv-tabel; de waarden moeten van de grafiek worden afgelezen',
   'parse.nothingFound': () => 'op deze tekst is geen kv-tabel herkend',

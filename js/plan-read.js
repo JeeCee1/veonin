@@ -1,4 +1,4 @@
-/* Veonin — js/plan-read.js — v0.168.0
+/* Veonin — js/plan-read.js — v0.172.0
  * A floor plan from a file: the drawing, and the text with where it stands.
  *
  * A PDF or an SVG from a drawing program carries its text as text, which is
@@ -119,7 +119,7 @@ function phrases(words) {
 }
 
 /** Read a picture; words in the pixels of `source`. */
-async function readPicture(source, load) {
+export async function readPicture(source, load = () => import(/* @vite-ignore */ OCR_URL)) {
   const lib = await load();
   const { createWorker } = lib.default ?? lib;
   const worker = await createWorker('eng');

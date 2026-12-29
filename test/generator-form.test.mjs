@@ -77,7 +77,7 @@ check('six parts', Object.keys(rows()).join('|') === 'Woning|Klimaat en grond|To
 check('water is no longer asked here', !field('Aanvoer ontwerp') && !field('Wat zit ertussen'));
 check('a complete part says what is in it', rows()['Systeem en inregelen'] === 'Tweepijps, Geen \u2014 constant debiet' && seen().length === 0, rows()['Systeem en inregelen']);
 const q = createProject({ name: 'y', country: 'NL' }); mountProjectForm(q, root);
-check('one that misses something says how many', /^\d+ nodig$/.test(rows().Woning), rows().Woning);
+check('one that misses something says how many', /^\d+ inputs? nodig$/.test(rows().Woning), rows().Woning);
 press('Systeem en inregelen');
 check('it opens on a screen of its own', seen().join() === 'Systeem en inregelen' && root.querySelector('.vn-home').hasAttribute('hidden'));
 const system = field('Systeem').querySelector('select');

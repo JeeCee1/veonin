@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.186.0
+/* Veonin — js/groups-form.js — v0.187.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -652,7 +652,7 @@ function perStorey(project) {
     return on.size === 0 ? 'none' : on.size > 1 ? 'more' : [...on][0];
   };
   const lists = [
-    ...storeys.map((s) => [s.id, s.name ?? s.id]), ['more', 'Meer verdiepingen'], ['', 'Zonder verdieping'], ['none', 'Nog bij geen ruimte'],
+    ...[...storeys].reverse().map((s) => [s.id, s.name ?? s.id]), ['more', 'Meer verdiepingen'], ['', 'Zonder verdieping'], ['none', 'Nog bij geen ruimte'],
   ].map(([key, title]) => ({ title, groups: (project.groups ?? []).filter((g) => placeOf(g) === key) })).filter((x) => x.groups.length);
   return lists.length === 1 && !storeys.length ? [{ ...lists[0], title: null }] : lists;
 }

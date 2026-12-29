@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.186.0
+/* Veonin — js/sections.js — v0.187.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -17,21 +17,22 @@ const OPEN = new WeakMap();
 const BACK = new WeakMap();
 
 const scrollTo = (top) => { try { globalThis.scrollTo?.({ top }); } catch { /* no window to scroll */ } };
-export const needText = (n) => `${n} nodig`;
+export const needText = (n) => `${n} ${n === 1 ? 'input' : 'inputs'} nodig`;
 /** Boxes in a part that wait for something. */
 const waiting = (node) => node.querySelectorAll?.('.is-needed, .is-needed-cell').length ?? 0;
 
 /**
- * Rows to tap: [{ title, value, needed, onOpen, key, fixed }]. With `onOrder`,
+ * Rows to tap: [{ title, value, needed, onOpen, key, fixed, both }]. What is
+ * needed takes the place of the value, or with `both` follows it. With `onOrder`,
  * which hears the keys in their new order, each gets a grip to drag it by.
  */
 export function rowList(rows, { onOrder = null } = {}) {
   const drag = onOrder && rows.filter((r) => !r.fixed).length > 1;
   const lines = [];
-  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false }) => {
+  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false }) => {
     const row = el('button', { type: 'button', class: 'vn-row', 'data-row': key ?? title }, [
       el('span', { class: 'vn-row-name', text: title }),
-      el('span', { class: `vn-row-value${needed ? ' is-needed-text' : ''}`, text: needed ? needText(needed) : value == null ? '' : String(value) }),
+      el('span', { class: `vn-row-value${needed ? ' is-needed-text' : ''}`, text: [needed && !both ? null : value, needed ? needText(needed) : null].filter((x) => x != null).join(', ') }),
     ]);
     row.addEventListener?.('click', onOpen);
     if (!drag) return row;

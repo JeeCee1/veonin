@@ -1,4 +1,4 @@
-/* Veonin — js/sync.js — v0.183.0
+/* Veonin — js/sync.js — v0.187.0
  * Keeping projects equal between devices, through a folder both can reach.
  *
  * Of every project this device remembers what stood there when it was last
@@ -55,6 +55,9 @@ export function copiesIn(records) {
   return records.flatMap((r) => { const of = /^(.+)-[0-9a-z]{8}$/.exec(r.id)?.[1]; return of && ids.has(of) && !r.project.apart ? [{ copy: r, main: records.find((x) => x.id === of) }] : []; });
 }
 
+/** The drawings that are on both sides, per device: a round need not look again. */
+const WHOLE = new WeakMap();
+
 /**
  * One round. `remote` is { list, download, upload }; `store` is what this device
  * has: { records, put, keepVersion, remove, getBase, putBase, dropBase, recalc,
@@ -72,7 +75,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
   /** Kept with what was deleted by hand while this round ran, or that would be forgotten. */
   const keep = () => { for (const [id, at] of Object.entries(load().gone)) if (!before.has(id)) state.gone[id] = at; save(state); };
   const files = await remote.list();
-  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], renamed: [], leaving: [], kept: [], again: false };
+  const out = { up: [], down: [], merged: [], gone: [], newer: [], asks: [], renamed: [], leaving: [], kept: [], pictures: 0, later: false, again: false };
   const leaving = new Set();
   /** Deleted here, but changed elsewhere since: those come back. */
   const wanted = new Set();
@@ -97,7 +100,22 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     await known(record.id, await remote.upload(pathOf(record.id), JSON.stringify({ format: FORMAT, record, ...(settled.length ? { settled } : {}) }), rev), record, settled);
   }
   async function fetchPictures(record) {
-    for (const id of picturesIn(record)) if (files.has(pictureOf(id)) && !(await store.getPicture(id))) await store.putPicture(id, await remote.download(pictureOf(id)));
+    for (const id of picturesIn(record)) if (files.has(pictureOf(id)) && !(await store.getPicture(id))) { await store.putPicture(id, await remote.download(pictureOf(id))); out.pictures += 1; }
+  }
+  /**
+   * A drawing that did not come along with its project, on either side. Until
+   * v0.187.0 it only went with a change, so one that failed once never came.
+   */
+  async function healPictures(records) {
+    const whole = WHOLE.get(store) ?? new Set();
+    WHOLE.set(store, whole);
+    for (const id of new Set(records.flatMap(picturesIn))) {
+      if (whole.has(id)) continue;
+      const blob = await store.getPicture(id);
+      if (blob && !files.has(pictureOf(id))) { try { files.set(pictureOf(id), await remote.upload(pictureOf(id), blob, null)); } catch (err) { if (err.code !== 'sync.changedMeanwhile') throw err; } }
+      if (!blob && files.has(pictureOf(id))) { await store.putPicture(id, await remote.download(pictureOf(id))); out.pictures += 1; }
+      if (blob || files.has(pictureOf(id))) whole.add(id);
+    }
   }
   const read = async (path) => { try { const f = JSON.parse(await text(await remote.download(path))); return f?.format === FORMAT ? f : null; } catch (err) { if (err.code) throw err; return null; } };
   const hereNow = async (id) => { await settle?.(); return (await store.records()).find((r) => r.id === id) ?? null; };
@@ -214,7 +232,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
       else if (printOf(here) !== last.print) { await send(here, rev); out.up.push(nameOf(here)); }
       // From before the contents were kept: this is what is equal now.
       else if ((await baseOf(here.id)) == null) await known(here.id, rev, here);
-    } catch (err) { if (err.code !== 'sync.changedMeanwhile') throw err; /* the next round sees both */ }
+    } catch (err) { if (err.code !== 'sync.changedMeanwhile') throw err; out.later = true; /* the next round sees both */ }
   }
   const here = new Set(records.map((r) => pathOf(r.id)));
   const revs = new Map(Object.values(state.projects).filter((x) => x.print == null).map((x) => [x.path, x.rev]));
@@ -222,6 +240,7 @@ export async function syncRound({ remote, store, openId = () => null, settle = n
     if (path.startsWith('/projecten/') && !here.has(path) && revs.get(path) !== rev) await take(path, rev, null);
   }
   await copies();
+  await healPictures(await store.records());
   // Two projects with one name can come from two devices.
   for (const r of apartByName(await store.records())) if (await replace(r)) { out.renamed.push(nameOf(r)); out.again = true; }
 

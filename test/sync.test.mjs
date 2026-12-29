@@ -51,6 +51,15 @@ uploads = [];
 check('nothing changed: nothing happens', say(await a.sync()) === '' && say(await b.sync()) === '' && uploads.length === 0);
 b.edit('huis', { country: 'NL' }); await b.sync();
 check('the picture travelled once', uploads.join() === '/projecten/huis.json');
+{
+  // Left behind when its project went up; since then nothing changed.
+  const [c, d] = [device('c'), device('d')];
+  c.make('los', { plans: [{ picture: 'later' }] }); await c.sync(); await d.sync();
+  check('without its drawing the project still comes', d.projects.has('los') && !d.pictures.has('later'));
+  c.pictures.set('later', 'PNG'); await c.sync();
+  check('the drawing follows by itself, on both sides', (await d.sync()).pictures === 1 && d.pictures.get('later') === 'PNG' && (await d.sync()).pictures === 0);
+  folder.delete('/projecten/los.json');
+}
 a.open = 'huis';
 check('a change comes to the other, and to the screen', say(await a.sync()) === 'down:huis' && a.shown.project.country === 'NL' && a.versions.length === 1);
 

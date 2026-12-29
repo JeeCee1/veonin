@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.186.0
+/* Veonin — js/rooms-form.js — v0.187.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -680,7 +680,7 @@ function planFields(project, room, replaced, redraw) {
   const clash = (storey ? planElements(project, storey).findings : []).find((f) => f.code === 'plan.roomsOverlap' && [f.params.partA, f.params.partB].some((id) => roomOfPart(id) === room.id)) ?? null;
   return [
     clash ? el('p', { class: 'vf-hint vf-warn', text: `${sentence(t(clash.code, clash.params))}.` }) : null,
-    planCutout(project, storey, { about: [room.id], clash: clash ? [clash.params.partA, clash.params.partB] : null, label: `${room.name ?? room.id} op de plattegrond` }) ?? shapeSketch(room),
+    planCutout(project, storey, { room: room.id, clash: clash ? [clash.params.partA, clash.params.partB] : null, label: `${room.name ?? room.id} op de plattegrond` }) ?? shapeSketch(room),
     about('Alles in \u00e9\u00e9n stelsel per verdieping, hetzelfde als de nok en de goten van het dak: kies een vast punt, bijvoorbeeld de hoek linksonder, en meet daarvandaan.'),
     cell('planX', 'x', 'Afstand van het vaste punt tot de ruimte, naar rechts.'),
     cell('planY', 'y', 'Afstand van het vaste punt tot de ruimte, naar achteren.'),
@@ -1499,7 +1499,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       envelope: () => [
         needs.has(`room:${room.id}:envelope`) ? neededBox(`room:${room.id}:envelope`, 'Muren, ramen, vloer en dak') : null,
         about('Per element het oppervlak en de constructie. Een muur is wat overblijft zonder de ramen en deuren erin; die voer je apart in. De U komt uit de constructie; de temperatuurcorrectiefactor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.'),
-        planCutout(project, storeyOf(project, room), { about: [room.id], label: `${room.name ?? room.id} op de plattegrond` }),
+        planCutout(project, storeyOf(project, room), { room: room.id, label: `${room.name ?? room.id} op de plattegrond` }),
         cold ? about('Voer hier alleen in wat aan buiten of aan de grond grenst. Een muur naar een verwarmde ruimte hoort bij die ruimte; dan telt hij aan beide kanten mee.') : null,
         ...(cold ? spaceRoofFields(project, room, redraw) : []),
         envelopeTable(project, room, redraw),
@@ -1548,8 +1548,9 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     // One storey, or the rooms on none while there are storeys.
     if (view.storey != null && storeys.length) {
       const name = storey ? storey.name ?? storey.id : 'Zonder verdieping';
-      const above = storeys[storeys.indexOf(storey) + 1] ?? null;
-      const next = storey && above ? { title: above.name ?? above.id, onNext: () => go({ storey: above.id }) } : null;
+      // As the list goes, so downwards.
+      const below = storey ? storeys[storeys.indexOf(storey) - 1] ?? null : null;
+      const next = below ? { title: below.name ?? below.id, onNext: () => go({ storey: below.id }) } : null;
       const page = sections(view.part, [
         ...(storey ? [
           partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`),
@@ -1573,11 +1574,11 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     });
     root.replaceChildren(sections(view.home, [
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
-      subheading('Verdiepingen', 'Van onder naar boven. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
+      subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       storeys.length ? rowList([
-        ...storeys.map((x) => ({ key: x.id, title: x.name ?? x.id, value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), onOpen: () => go({ storey: x.id }) })),
-        ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), onOpen: () => go({ storey: '' }), fixed: true }] : []),
-      ], { onOrder: (keys) => { reorder(storeys, keys); redraw(); } }) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven.' }),
+        ...[...storeys].reverse().map((x) => ({ key: x.id, title: x.name ?? x.id, value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), both: true, onOpen: () => go({ storey: x.id }) })),
+        ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), both: true, onOpen: () => go({ storey: '' }), fixed: true }] : []),
+      ], { onOrder: (keys) => { reorder(storeys, [...keys].reverse()); redraw(); } }) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven: een nieuwe komt bovenop.' }),
       storeys.length ? null : subheading('Ruimten', null, [addRoom]),
       !allRooms(project).length ? neededBox('rooms:add', storeys.length ? 'Nog geen ruimten. Kies een verdieping en voeg ze daar toe.' : 'Nog geen ruimten. Voeg er een toe.')
         : storeys.length ? null : roomList(loose),

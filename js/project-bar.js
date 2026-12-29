@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.185.0
+/* Veonin — js/project-bar.js — v0.187.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * One line with the name. All that can be done with projects is behind it, since
@@ -238,8 +238,10 @@ export function mountProjectBar(root, {
       el('span', { class: 'vp-name-text', text: mine?.name ?? options[0].name ?? 'Project' }), icon('down'),
     ]);
     name.addEventListener?.('click', () => show(!shown));
-    const said = cloud.linked ? `Dropbox: ${cloud.text ?? ''}` : 'Dropbox: niet gekoppeld';
-    const sign = cloud.linked || cloud.warn ? el('button', { type: 'button', class: `vp-cloud${cloud.warn || cloud.ask ? ' is-warn' : cloud.busy ? ' is-busy' : ''}`, 'aria-label': said, title: said }, [icon('cloud')]) : null;
+    // Struck through without a link, open while something here is not there yet, filled when equal.
+    const equal = cloud.linked && cloud.synced && !['pending', 'saving', 'failed'].includes(saveState.state);
+    const said = !cloud.linked ? 'Dropbox: niet gekoppeld' : `Dropbox: ${equal ? cloud.text ?? 'gelijk' : cloud.text == null || !cloud.warn ? 'nog niet gelijk' : cloud.text}`;
+    const sign = el('button', { type: 'button', class: `vp-cloud${cloud.warn || cloud.ask ? ' is-warn' : ''}${equal ? ' is-equal' : ''}`, 'aria-label': said, title: said }, [icon(cloud.linked ? 'cloud' : 'uncloud')]);
     sign?.addEventListener?.('click', () => show(!shown));
     barAt.replaceChildren(...[
       name,

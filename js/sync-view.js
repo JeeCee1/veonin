@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.183.0
+/* Veonin — js/sync-view.js — v0.187.0
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -12,6 +12,7 @@ import { askUrl, download, isLinked, link, linkOf, list, unlink, upload } from '
 import { button, el, selectField, textField } from './form.js';
 import { editedText, givenName, kindOfDevice, nameDevice } from './device.js';
 import { describeConflict, describeTook } from './merge-text.js';
+import { picturesCame } from './plan-cutout.js';
 import { getPicture, putPicture } from './plan-library.js';
 import { HISTORY_STORE, STORE, deleteProjectWithHistory } from './project-store.js';
 import { recalc } from './recalc.js';
@@ -43,6 +44,9 @@ const names = (all) => all.map((n) => `„${n}”`).join(', ');
 export function mountSync(root, { flush = null, openId = () => null, onChanged = null, onDone = null, onState = null } = {}) {
   let shown = false;
   let busy = false;
+  /** Changes counted, and up to which one the other side has them. */
+  let changes = 1;
+  let sent = 0;
   let again = false;
   let state = { text: null, warn: false };
   let form = { key: linkOf().appKey ?? null, code: null };
@@ -72,8 +76,11 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     busy = true; say('bezig…');
     try {
       if (flush) await flush();
+      const upTo = changes;
       const got = await syncRound({ remote: { list, download, upload }, store, openId, settle: flush, changed: onChanged, picks: answers });
       asks = got.asks; leaving = got.leaving; more = got.again;
+      if (!asks.length && !leaving.length && !got.newer.length && !got.later && !more) sent = upTo;
+      if (got.pictures) picturesCame();
       const said = [
         got.down.length ? `Bijgewerkt: ${names(got.down)}.` : null,
         ...got.merged.map((m) => { const what = describeTook(m); return `Samengevoegd: „${m.name}”${what ? `, ${what}` : ''}.`; }),
@@ -155,9 +162,11 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     ];
   }
 
+  const tell = () => { const linked = isLinked(); onState?.({ linked, text: state.text, warn: state.warn, news: state.news ?? null, busy, synced: linked && sent === changes, ask: linked ? asks.length + leaving.length : 0 }); };
+
   function draw() {
     const linked = isLinked();
-    onState?.({ linked, text: state.text, warn: state.warn, news: state.news ?? null, busy, ask: linked ? asks.length + leaving.length : 0 });
+    tell();
     root.replaceChildren(...[
       el('div', { class: 'vn-list' }, [(() => {
         const row = el('button', { type: 'button', class: 'vn-row', 'aria-expanded': String(shown) }, [
@@ -186,6 +195,6 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
   return {
     round: () => round(),
     /** Something was saved; wait until it is quiet. */
-    soon() { if (isLinked()) { clearTimeout(timer); timer = setTimeout(() => { timer = null; round(); }, REST_MS); } },
+    soon() { changes += 1; tell(); if (isLinked()) { clearTimeout(timer); timer = setTimeout(() => { timer = null; round(); }, REST_MS); } },
   };
 }

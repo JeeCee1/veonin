@@ -54,7 +54,7 @@ console.log('\nfrom the house, to a storey, to a room');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Begane grond: 2 ruimten|Boven: 2 ruimten', rows().join('|'));
+  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
   tap('bg');
   check('a storey has its own parts',
     legends().join('|') === 'Verdieping|Dak|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
@@ -100,13 +100,13 @@ console.log('\nwhat a row hides is counted on the row');
   p.rooms[3].envelope = [];
   p.rooms[3].planX = null;             // undrawn, or the plan would fill it
   mountRoomsForm(p, root);
-  check('the storey says so', rows()[1] === 'Begane grond: 2 ruimten' && rows()[2] === 'Boven: 2 nodig', rows().join('|'));
+  check('the storey says so', rows()[1] === 'Boven: 2 ruimten, 2 inputs nodig' && rows()[2] === 'Begane grond: 2 ruimten', rows().join('|'));
   tap('v1');
-  check('the rooms say so', roomRows(p).length === 2 && roomRows(p).every((o) => /1 nodig$/.test(o)));
+  check('the rooms say so', roomRows(p).length === 2 && roomRows(p).every((o) => /1 input nodig$/.test(o)));
   tap('c');
-  check('the settings say so', rows()[0] === 'Algemeen: 1 nodig' && !/nodig/.test(rows()[2]), rows().join('|'));
+  check('the settings say so', rows()[0] === 'Algemeen: 1 input nodig' && !/nodig/.test(rows()[2]), rows().join('|'));
   back(); tap('d');
-  check('...and it is another group for another room', rows()[0] === 'Algemeen: 22 °C' && rows()[2] === 'Schil: 1 nodig');
+  check('...and it is another group for another room', rows()[0] === 'Algemeen: 22 °C' && rows()[2] === 'Schil: 1 input nodig');
 }
 
 console.log('\nthe plan is typed under the room and compared under the storey');

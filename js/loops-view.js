@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.159.0
+/* Veonin — js/loops-view.js — v0.164.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -51,7 +51,10 @@ function picture(view, rooms, laid, { active, blocks, doors, door, still, pickRo
     out.append(svg('text', { x: big.x + big.width / 2, y: big.y + big.height / 2, 'font-size': unit * 3, class: 'vl-name' }, nameOf(r.room)));
   }
   laid.circuits.forEach((c, i) => { for (const p of c.parts) for (const q of p.rects) out.append(touch(svg('rect', { ...q, fill: TINTS[i % TINTS.length], class: active && c !== active ? 'vl-dim' : null }), () => pickRoom(p.room.id))); });
-  for (const r of rooms) for (const q of r.rects) out.append(svg('rect', { ...q, class: 'vl-edge', 'stroke-width': unit * 0.4 }));
+  for (const r of rooms) {
+    if (r.outline) for (const p of r.outline) out.append(svg('polygon', { points: p.map((v) => v.map((x) => x.toFixed(1)).join(',')).join(' '), class: 'vl-edge', 'stroke-width': unit * 0.4 }));
+    else for (const q of r.rects) out.append(svg('rect', { ...q, class: 'vl-edge', 'stroke-width': unit * 0.4 }));
+  }
   if (blocks.length) {
     const hatch = svg('pattern', { id: 'vl-hatch', width: unit * 2, height: unit * 2, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
     hatch.append(svg('rect', { width: unit * 2, height: unit * 2, fill: '#fff' }), svg('line', { x1: 0, y1: 0, x2: 0, y2: unit * 2, class: 'vl-hatch', 'stroke-width': unit * 0.7 }));

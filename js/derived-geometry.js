@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.142.0
+/* Veonin — js/derived-geometry.js — v0.164.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -20,6 +20,7 @@
  */
 
 import { PROVENANCE } from './valves.js';
+import { contains, cutsOf, shapeArea, slantsOf, slices } from './plan-shape.js';
 import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from './project.js';
 import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
 import { derivePlanEnvelope } from './plan-envelope.js';
@@ -46,7 +47,7 @@ export function roomsOn(project, storey) {
 /** A room as a rectangle on the plan, or null while one of the four is open. */
 export function planRoomOf(r) {
   if (r.planX == null || r.planY == null || planAreaOf(r) == null) return null;
-  return { id: r.id, name: r.name ?? r.id, x: r.planX, y: r.planY, width: r.planWidth, height: r.planLength };
+  return { id: r.id, name: r.name ?? r.id, x: r.planX, y: r.planY, width: r.planWidth, height: r.planLength, ...(r.planCorners ? { corners: r.planCorners } : {}) };
 }
 
 /**
@@ -64,7 +65,7 @@ export function planRectsOf(r) {
   const first = planRoomOf(r);
   if (!first) return null;
   const more = (r.planParts ?? []).filter((p) => p.x != null && p.y != null && p.width > 0 && p.length > 0);
-  return [first, ...more.map((p, i) => ({ id: `${r.id}§${i + 1}`, name: first.name, x: p.x, y: p.y, width: p.width, height: p.length }))];
+  return [first, ...more.map((p, i) => ({ id: `${r.id}§${i + 1}`, name: first.name, x: p.x, y: p.y, width: p.width, height: p.length, ...(p.corners ? { corners: p.corners } : {}) }))];
 }
 export const roomOfPart = (id) => String(id).split('§')[0];
 
@@ -81,12 +82,32 @@ function closeWalls(rects) {
     for (const k of Object.keys(grow)) grow[k] = Number.isFinite(grow[k]) ? grow[k] / 2 : 0;
     out.x -= grow.left; out.width += grow.left + grow.right;
     out.y -= grow.front; out.height += grow.front + grow.back;
+    // A wall at an angle moves out by itself, and stays put while the box grows.
+    if (r.corners) {
+      const slants = new Map(slantsOf(r).map((w) => [w.corner, w]));
+      out.corners = Object.fromEntries(Object.entries(cutsOf(r)).map(([k, c]) => {
+        const w = slants.get(k);
+        const [mx, my] = [(w.from[0] + w.to[0]) / 2, (w.from[1] + w.to[1]) / 2];
+        let half = 0;
+        for (let d = 0.02; d <= WALL_GAP; d += 0.02) if (others.some((o) => contains(o, mx + w.out[0] * d, my + w.out[1] * d))) { half = d / 2; break; }
+        const [gx, gy] = [k[1] === '0' ? grow.left : grow.right, k[3] === '0' ? grow.front : grow.back];
+        const f = 1 + gx / c.x + gy / c.y - half * w.length / (c.x * c.y);
+        return [k, { x: Math.max(0, c.x * f), y: Math.max(0, c.y * f) }];
+      }));
+    }
     return out;
   });
 }
 
-/** Area of `rect` that a set of rectangles covers, each spot once. */
-function coveredArea(rect, others) {
+/** Finer than anyone measures a room, m. */
+const STRIP = 0.05;
+/** Area of a shape that a set of shapes covers, each spot once. */
+function coveredArea(shape, others) {
+  if (!shape.corners && !others.some((o) => o.corners)) return coveredBox(shape, others);
+  const plain = others.flatMap((o) => slices(o, STRIP));
+  return slices(shape, STRIP).reduce((s, r) => s + coveredBox(r, plain), 0);
+}
+function coveredBox(rect, others) {
   const inside = others.map((o) => [Math.max(o.x, rect.x), Math.max(o.y, rect.y), Math.min(o.x + o.width, rect.x + rect.width), Math.min(o.y + o.height, rect.y + rect.height)])
     .filter(([a, b, c, d]) => c > a && d > b);
   const xs = [...new Set(inside.flatMap(([a, , c]) => [a, c]))].sort((p, q) => p - q);
@@ -107,13 +128,13 @@ function coveredArea(rect, others) {
 export function storeysBetween(lower, upper) {
   const side = (mine, theirs) => {
     const closed = closeWalls(theirs);
-    const walls = closed.some((c, i) => c.width !== theirs[i].width || c.height !== theirs[i].height);
+    const walls = closed.some((c, i) => c.corners || c.width !== theirs[i].width || c.height !== theirs[i].height) || mine.some((m) => m.corners);
     const out = new Map();
     for (const m of mine) {
       const id = roomOfPart(m.id);
       const got = out.get(id) ?? { room: id, area: 0, covered: 0, by: new Map() };
       out.set(id, got);
-      got.area += m.width * m.height;
+      got.area += shapeArea(m);
       got.covered += coveredArea(m, closed);
       closed.forEach((c) => {
         const a = coveredArea(m, [c]);

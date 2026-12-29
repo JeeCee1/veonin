@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.158.0
+/* Veonin — js/floor-loops.js — v0.164.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -35,6 +35,7 @@ import { createDistributor } from './distributors.js';
 import { isUnheated } from './derived-geometry.js';
 import { syncRoutes } from './plan-routes.js';
 import { createGroup } from './project.js';
+import { flipped, hasCuts, polygonOf, slices } from './plan-shape.js';
 import { planRectsOf, roomsOn } from './derived-geometry.js';
 import { applyCuts, areaOf, cut, minus, reach, tidy } from './plan-cuts.js';
 import { coil, feeders, flood, laneGrid, lengthOf, tie, WALL } from './loop-layout.js';
@@ -46,6 +47,7 @@ const MOST = 16;
 /** Orders in which feeders are tried before the best is taken. */
 const TRIES = 12;
 
+const scaled = (corners) => Object.fromEntries(Object.entries(corners).map(([k, c]) => [k, { x: c.x * 100, y: c.y * 100 }]));
 /**
  * The storey in centimetres with the back at the top, as it is drawn.
  * Whole storey in one frame, so that a manifold can stand in another room.
@@ -54,11 +56,18 @@ export function drawnRooms(project, storey) {
   const rooms = roomsOn(project, storey).map((room) => ({ room, rects: planRectsOf(room) ?? [] })).filter((r) => r.rects.length);
   if (!rooms.length) return [];
   const back = Math.max(...rooms.flatMap((r) => r.rects.map((q) => q.y + q.height)));
-  return rooms.map(({ room, rects }) => ({
-    id: room.id, room, back,
-    // A wall that stands out a hand's breadth is no shape a circuit follows.
-    rects: tidy(rects.map((q) => ({ x: q.x * 100, y: (back - q.y - q.height) * 100, width: q.width * 100, height: q.height * 100 })), 20),
-  }));
+  return rooms.map(({ room, rects }) => {
+    const drawn = rects.map((q) => ({ x: q.x * 100, y: (back - q.y - q.height) * 100, width: q.width * 100, height: q.height * 100, ...(q.corners ? { corners: flipped(scaled(q.corners)) } : {}) }));
+    const plain = drawn.filter((q) => !hasCuts(q));
+    return {
+      id: room.id, room, back,
+      // The walls as they are, where one is at an angle.
+      outline: plain.length < drawn.length ? drawn.map(polygonOf) : null,
+      // A wall that stands out a hand's breadth is no shape a circuit follows.
+      // Along a slanted wall it goes in steps as wide as pipes lie apart.
+      rects: [...tidy(plain, 20), ...drawn.filter(hasCuts).flatMap((q) => slices(q, 15))].sort((a, b) => b.width * b.height - a.width * a.height),
+    };
+  });
 }
 
 /** The blocked rectangles of a storey, as drawn: [{ id, x, y, width, height }]. */

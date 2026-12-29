@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.160.0
+/* Veonin — js/rooms-form.js — v0.164.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -44,9 +44,9 @@ import {
 import { COVERING_R } from './floor-heating.js';
 import {
   allRooms, ASSUMED_WALL_THICKNESS, deriveGeometry, floorsOnGround, forgetRoom, handRoof, isUnheated, kindOf, planRoomOf,
-  roofAreas, roofConstructionFor, roofExposure, roomsOn, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof,
-} from './derived-geometry.js';
+  roofAreas, roofConstructionFor, roofExposure, roomsOn, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof, planRectsOf } from './derived-geometry.js';
 import { openFields } from './blocking-fields.js';
+import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
 import { pipingPart } from './pipe-system-form.js';
 import { storeyLevels } from './pipe-system.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
@@ -618,6 +618,42 @@ function planTable(project, storey) {
  * follows from the last two instead of being typed beside them. Where the
  * rectangle exists it IS the area, and the typed field goes grey.
  */
+function cornerFields(owner, key, { width, length }, redraw) {
+  const now = owner[key] ?? {};
+  const set = (next) => { owner[key] = Object.keys(next).length ? next : null; };
+  const free = CORNERS.filter((k) => !now[k]);
+  return [
+    ...CORNERS.filter((k) => now[k]).flatMap((k) => [
+      el('p', { class: 'vv-sub', text: `Schuine hoek ${CORNER_NAME[k]}` }),
+      numberField(now[k], 'x', { label: `Af van de ${k[3] === '0' ? 'voorkant' : 'achterkant'}`, unit: 'm', needed: now[k].x == null, onChange: () => redraw({ keepFocus: true }), hint: now[k].x > width ? 'Meer dan de breedte: Veonin rekent met de hele breedte.' : null }),
+      numberField(now[k], 'y', { label: `Af van de ${k[1] === '0' ? 'linkerkant' : 'rechterkant'}`, unit: 'm', needed: now[k].y == null, onChange: () => redraw({ keepFocus: true }), hint: now[k].y > length ? 'Meer dan de lengte: Veonin rekent met de hele lengte.' : null }),
+      button('Schuine hoek weghalen', () => { const { [k]: gone, ...rest } = now; set(rest); redraw(); }),
+    ]),
+    free.length ? selectField({ get at() { return null; }, set at(v) { if (v) set({ ...now, [v]: { x: null, y: null } }); } }, 'at', free.map((k) => ({ value: k, label: CORNER_NAME[k] })), {
+      label: 'Schuine hoek toevoegen', emptyLabel: 'Kies een hoek', onChange: () => redraw(),
+    }) : null,
+  ];
+}
+
+/** The room seen from above, with the back at the top, to check what was typed. */
+function shapeSketch(room) {
+  const rects = planRectsOf(room);
+  if (!rects || (rects.length < 2 && !room.planCorners)) return null;
+  const all = rects.flatMap(polygonOf);
+  const [x0, x1, y0, y1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];
+  const unit = Math.max(x1 - x0, y1 - y0) / 100;
+  const NS = 'http://www.w3.org/2000/svg';
+  const node = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: `${x0 - unit} ${-y1 - unit} ${x1 - x0 + 2 * unit} ${y1 - y0 + 2 * unit}`, class: 'vf-shape', role: 'img', 'aria-label': 'Vorm van de ruimte, met de achterkant boven' })) node.setAttribute(k, v);
+  for (const q of rects) {
+    const p = document.createElementNS(NS, 'polygon');
+    p.setAttribute('points', polygonOf(q).map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join(' '));
+    p.setAttribute('stroke-width', unit);
+    node.appendChild(p);
+  }
+  return node;
+}
+
 function planFields(project, room, replaced, redraw) {
   const cell = (key, label, hint = null) => numberField(room, key, {
     label, unit: 'm', hint, onChange: () => redraw({ keepFocus: true }),
@@ -630,23 +666,26 @@ function planFields(project, room, replaced, redraw) {
     cell('planY', 'y', 'Afstand van het vaste punt tot de ruimte, naar achteren.'),
     cell('planWidth', 'Breedte'),
     cell('planLength', 'Lengte'),
+    ...(area == null ? [] : cornerFields(room, 'planCorners', { width: room.planWidth, length: room.planLength }, redraw)),
     ...(room.planParts ?? []).flatMap((part, i) => {
       const more = (key, label) => numberField(part, key, { label, unit: 'm', needed: part[key] == null, onChange: () => redraw({ keepFocus: true }) });
       return [
         el('p', { class: 'vv-sub', text: `Deel ${i + 2}` }),
         more('x', 'x'), more('y', 'y'), more('width', 'Breedte'), more('length', 'Lengte'),
+        ...(part.width > 0 && part.length > 0 ? cornerFields(part, 'corners', part, redraw) : []),
         button(`Deel ${i + 2} verwijderen`, () => { room.planParts.splice(i, 1); redraw(); }),
       ];
     }),
     area != null
-      ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m²${room.planParts?.length ? `, ${room.planParts.length + 1} delen samen` : ', breedte maal lengte'}.` })
+      ? el('p', { class: 'vf-hint', text: `Vloeroppervlak: ${showNumber(Number(area.toFixed(2)))} m²${room.planParts?.length ? `, ${room.planParts.length + 1} delen samen` : room.planCorners ? ', zonder de schuine hoeken' : ', breedte maal lengte'}.` })
       : null,
+    shapeSketch(room),
     area != null ? button('Deel toevoegen', () => {
       room.planParts = room.planParts ?? [];
       room.planParts.push({ x: null, y: null, width: null, length: null });
       redraw();
     }) : null,
-    area != null && !room.planParts?.length ? el('p', { class: 'vf-hint', text: 'Voor een ruimte die geen rechthoek is, zoals een L-vorm. Meet binnenwerks: tot 80 cm tussen twee ruimten ziet Veonin als muur of kast, niet als buiten.' }) : null,
+    area != null && !room.planParts?.length ? el('p', { class: 'vf-hint', text: 'Een deel is voor een L-vorm of een erker. Een schuine hoek is voor een afgeknotte hoek, de zijkanten van een erker, of een schuine muur: laat die dan over de hele breedte of lengte lopen. Meet binnenwerks: tot 80 cm tussen twee ruimten ziet Veonin als muur of kast, niet als buiten.' }) : null,
     // Said for as long as the tab is open: it was somebody's measurement.
     area != null && was != null
       ? el('p', { class: 'vf-hint vf-warn', text: `Het vloeroppervlak stond op ${showNumber(was)} m² en volgt nu uit de plattegrond. De maten winnen van het getypte getal, want zij zijn het oppervlak.` })
@@ -1442,7 +1481,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           needed: needs.has(`room:${room.id}:area`) && `room:${room.id}:area`,
           // Grey once breedte and lengte supply it: the rectangle IS the area.
           derived: planAreaOf(room) != null,
-          hint: planAreaOf(room) != null ? 'Volgt uit breedte maal lengte, onder Plattegrond.' : null,
+          hint: planAreaOf(room) != null ? 'Volgt uit de maten onder Plattegrond.' : null,
           onChange: () => redraw({ keepFocus: true }) }),
         /**
          * Shown with the storey's height standing in, marked derived, so

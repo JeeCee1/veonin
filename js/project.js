@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.160.0
+/* Veonin — js/project.js — v0.164.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -17,6 +17,7 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { levelFor } from './distributors.js';
+import { shapeArea } from './plan-shape.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
 import { resolveLayers } from './materials.js';
 import { maximumOutput } from './floor-heating.js';
@@ -654,7 +655,8 @@ export function planAreaOf(room) {
   const l = room?.planLength;
   if (w == null || l == null || !(w > 0) || !(l > 0)) return null;
   // A room that is not a rectangle is several of them.
-  return (room.planParts ?? []).reduce((s, p) => (p.width > 0 && p.length > 0 ? s + p.width * p.length : s), w * l);
+  return (room.planParts ?? []).reduce((s, p) => (p.width > 0 && p.length > 0 ? s + shapeArea({ width: p.width, height: p.length, corners: p.corners }) : s),
+    shapeArea({ width: w, height: l, corners: room.planCorners }));
 }
 
 /**
@@ -711,7 +713,9 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     planY: null,
     planWidth: null,
     planLength: null,
-    /** Further rectangles of a room that is not one: { x, y, width, length }. */
+    /** Corners cut off that rectangle, see plan-shape.js: { x1y1: { x, y } }. */
+    planCorners: null,
+    /** Further rectangles of a room that is not one: { x, y, width, length, corners }. */
     planParts: [],
     /**
      * The hand path for a room with no plan rectangle: one line per roof

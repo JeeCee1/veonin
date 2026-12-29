@@ -57,10 +57,10 @@ console.log('\nfrom the house, to a storey, to a room');
   check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
   tap('bg');
   check('a storey has its own parts',
-    legends().join('|') === 'Verdieping|Dak of plafond|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
+    legends().join('|') === 'Verdieping|Dak of plafond|Vloer|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
   check('only the rooms of this storey are offered', roomRows(p).length === 2, roomRows(p).join());
   tap('Dak of plafond');
-  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 6), rows().join('|'));
+  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 7), rows().join('|'));
   back(); tap('v1');
   check('another storey brings its own rooms', /Slaapkamer/.test(roomRows(p)[0]) && form.selected === null);
   tap('d');

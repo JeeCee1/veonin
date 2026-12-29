@@ -11,6 +11,7 @@ global.document = dom.window.document;
 global.window = dom.window;
 const { mountRoomsForm } = await import('../js/rooms-form.js');
 const { deriveGeometry, roofAreas } = await import('../js/derived-geometry.js');
+const { fillDefaults } = await import('../js/project-store.js');
 const { applyConstructions, createConstruction, createProject, createRoom, createStorey, missingInputs } = await import('../js/project.js');
 
 let pass = 0; const fails = [];
@@ -73,11 +74,25 @@ console.log('\non the screen');
   check('it says which rooms leave out the loss upwards', /telt nu niet mee in: woon, bij/.test(panel().textContent), panel().textContent);
   const choose = (node, value) => { node.value = value; node.dispatchEvent(new dom.window.Event('change')); };
   choose(select('Dak of plafond'), 'ceiling');
-  check('a ceiling asks what is above it, not a shape', !!select('Boven het plafond') && !select('Dakvorm'));
-  choose(select('Boven het plafond'), 'outdoor');
+  check('a ceiling asks what is above it, not a shape, and never the open air', !!select('Boven het plafond') && !panel().querySelector('.vh-choice') && ![...select('Boven het plafond').options].some((o) => o.value === 'outdoor'));
+  choose(select('Boven het plafond'), 'unheated');
   check('and then its build-up', !!select('Constructie van het plafond'));
   choose(select('Dak of plafond'), 'roof');
-  check('a roof asks its shape', !!select('Dakvorm') && !select('Boven het plafond'));
+  const shapes = () => [...panel().querySelectorAll('.vh-choice')];
+  check('a roof asks its shape, by six pictures', shapes().length === 6 && shapes().every((b) => b.querySelector('polygon')) && !select('Boven het plafond'));
+  shapes().find((b) => b.dataset.value === 'gable').click();
+  check('and is written down', p.storeys[0].roofShape === 'gable' && shapes().filter((b) => b.getAttribute('aria-pressed') === 'true').length === 1);
+  const terms = () => [...panel().querySelectorAll('[data-term]')].map((g) => g.dataset.term);
+  const labels = () => [...panel().querySelectorAll('.vf-field label')].map((l) => l.textContent);
+  check('every measure that is asked is in the sketch', terms().length === 8 && terms().every((x) => labels().includes(x)), terms().filter((x) => !labels().includes(x)).join());
+  shapes().find((b) => b.dataset.value === 'monopitch').click();
+  check('a single slope has no ridge to place', terms().length === 7 && terms().every((x) => labels().includes(x)), `${terms()} / ${labels()}`);
+  const input = [...panel().querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent === 'Spantlengte').querySelector('input');
+  input.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
+  check('the one being filled in lights up', [...panel().querySelectorAll('.is-lit')].map((g) => g.dataset.term).join() === 'Spantlengte');
+  p.storeys[0].ceilingOn = 'outdoor'; p.storeys[0].roofShape = null;
+  fillDefaults(p);
+  check('a ceiling in the open air became a flat roof', p.storeys[0].ceilingOn === null && p.storeys[0].roofShape === 'flat');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

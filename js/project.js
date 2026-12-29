@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.189.0
+/* Veonin — js/project.js — v0.190.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -586,7 +586,7 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
      */
     /** What lies on top: 'roof', 'ceiling', or null while nobody said; a described roof says so itself. */
     topKind: null,
-    /** Above the ceiling: 'heated', 'unheated' or 'outdoor'. */
+    /** Above the ceiling: 'heated' or 'unheated'. In the open air it is a flat roof. */
     ceilingOn: null,
     ceilingConstruction: null,
     roofShape: roof?.shape ?? null,

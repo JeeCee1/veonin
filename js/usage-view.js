@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.167.0
+/* Veonin — js/usage-view.js — v0.177.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -76,7 +76,7 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         r.calculated == null ? null : row(Object.keys(usage.cold ?? {}).length ? 'Berekend, met de koude ruimten' : 'Berekend: muren, glas en lucht', `${kW(r.calculated)} kW`),
       ].filter(Boolean))]),
       ...r.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'not-recommended' ? ' vf-warn' : ''}`, text: `${t(f.code, f.params)}.` })),
-      usage.weather ? el('p', { class: 'vf-hint', text: `Buitentemperatuur van ${usage.weather.days} dagen: Open-Meteo.com (CC BY 4.0), voor het midden van je postcodegebied. Je verbruik blijft op dit apparaat.` }) : null,
+      usage.weather ? el('p', { class: 'vf-hint', text: `Buitentemperatuur van ${usage.weather.days} dagen: Open-Meteo.com (CC BY 4.0), voor het midden van je postcodegebied. Daarheen gaan alleen de plaats en de periode, niet je verbruik.` }) : null,
     ].filter(Boolean));
   }
 

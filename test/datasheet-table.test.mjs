@@ -51,5 +51,20 @@ for (const label of ['Merk', 'Type']) { const f = [...root.querySelectorAll('.vf
 const area = root.querySelector('textarea'); area.value = '1 K: 0,3; 0,2'; area.dispatchEvent(new window.Event('input'));
 check('a table that cannot be right is not kept', !save() && /heeft 2 waarden/.test(root.textContent));
 
+console.log('\na heat pump, on the same place');
+{
+  document.body.innerHTML = '<div id="p"></div>'; const at = document.getElementById('p'); let used = null;
+  mountDatasheetView(at, { onPump: (c) => { used = c; }, diagrams: async () => [], read: async () => ({ pages: [{ page: 1, text: 'Heating capacity\n35 45 55\n-15 4,1 1,6 2,56 3,9 1,9 2,05 3,7 2,2 1,68\n-7 5,2 1,7 3,06 5,0 2,0 2,5 4,8 2,4 2,0\n7 7,0 1,4 5,0 6,9 1,8 3,83 6,6 2,2 3,0' }], findings: [] }) });
+  const kinds = () => [...at.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'heat-pump'));
+  check('it is one of the choices', kinds() != null);
+  const box = at.querySelector('input[type=file]');
+  Object.defineProperty(box, 'files', { value: [{ name: 'pomp.pdf', arrayBuffer: async () => new ArrayBuffer(2) }] });
+  box.dispatchEvent(new window.Event('change')); await new Promise((r) => setTimeout(r, 30));
+  check('its sheet is known without choosing', kinds().value === 'heat-pump' && at.querySelector('#vf-hp-power').value.startsWith('-15: 4,1'), at.querySelector('#vf-hp-power')?.value);
+  [...at.querySelectorAll('button')].find((b) => b.textContent === 'Bewaar en gebruik in dit project').click();
+  await new Promise((r) => setTimeout(r, 10));
+  check('without a name it is not kept', used === null && /Nog niet bewaard/.test(at.textContent));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

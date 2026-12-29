@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.171.0
+/* Veonin — js/heatpump-view.js — v0.177.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -19,6 +19,57 @@ const BLANK = { name: null, waters: null, power: null, cop: null };
 const hint = (text, warn = false) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text });
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const UNREADABLE = 'Dit bestand is niet te lezen.';
+const SEEKING = 'Geen tabel gevonden. Grafieken zoeken\u2026';
+/**
+ * What a data sheet says of a heat pump: { tables, drawn, figures, note }, the
+ * figures being the first table, or the graphs when there is none.
+ */
+export async function readPumpSheet(file, { read = extractText, diagrams = readDiagrams, onGraphs = null } = {}) {
+  try {
+    const got = await read(new Uint8Array(await file.arrayBuffer()));
+    const tables = (got.pages ?? []).flatMap((p) => pumpTablesIn(p.text, p.page));
+    if (tables.length) return { tables, drawn: null, figures: tables[0], note: null };
+    onGraphs?.();
+    const text = (await diagrams(file).catch(() => [])).filter((d) => d.kind === 'pump').map((d) => ({ page: d.page, ...pumpText(d) }));
+    if (text.length) {
+      const power = text.find((x) => x.power); const cop = text.find((x) => x.cop && (!power || x.count === power.count));
+      return {
+        tables, note: null, figures: { waters: power?.waters ?? cop?.waters ?? null, power: power?.power ?? null, cop: cop?.cop ?? null },
+        drawn: { pages: [...new Set([power, cop].filter(Boolean).map((x) => x.page))], named: Boolean(power?.waters ?? cop?.waters) },
+      };
+    }
+    return { tables, drawn: null, figures: null, note: got.findings.length ? `${cap(t(got.findings[0].code, got.findings[0].params ?? {}))}.`
+      : 'Hierin staat geen tabel die Veonin herkent. Vul hem hieronder zelf in, of lees een grafiek af.' };
+  } catch { return { tables: [], drawn: null, figures: null, note: UNREADABLE }; }
+}
+/** Said where the graphs were read. */
+export const drawnNote = (drawn, file) => `Uit de grafiek op pagina ${drawn.pages.join(' en ')} van ${file}. ${drawn.named ? '' : 'Bij de lijnen stond geen watertemperatuur; vul die zelf in, van laag naar hoog. '}Reken één punt na met het blad.`;
+
+/**
+ * The boxes for the figures of a heat pump, on Opwekker and on Importeren.
+ * `get` gives the chart, `set` takes one key of it.
+ */
+export function pumpFields({ get, set, redraw }) {
+  const now = readChart(get());
+  const bound = (key) => ({ get v() { return get()[key]; }, set v(x) { set(key, x); } });
+  const problems = (box) => now.problems.filter((p) => (p.box ?? 'power') === box).map((p) => hint(`${cap(t(p.code, p.params))}.`, true));
+  const area = (key, label, placeholder) => {
+    const id = `vf-hp-${key}`;
+    const node = el('textarea', { class: 'vf-input vf-table-text', rows: '5', id, 'data-focus-key': `${key}|hp`, spellcheck: 'false', autocapitalize: 'off', placeholder });
+    node.value = get()[key] ?? '';
+    node.addEventListener?.('input', () => { set(key, node.value.trim() === '' ? null : node.value); redraw(); });
+    return el('div', { class: 'vf-field' }, [withTip(el('label', { for: id, text: label }), null, label), node, ...problems(key)]);
+  };
+  return [
+    textField(bound('waters'), 'v', { label: 'Watertemperaturen', placeholder: '35; 45; 55', onChange: redraw, hint: 'De aanvoer waarvoor de fabrikant getallen geeft, van laag naar hoog.' }),
+    area('power', 'Vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
+    area('cop', 'COP per buitentemperatuur', '-15: COP; COP; COP\n-7: COP; COP; COP'),
+    hint('Eén regel per buitentemperatuur: de temperatuur, een dubbele punt, en één getal per watertemperatuur. Een streepje als het blad niets geeft.'),
+    textField(bound('name'), 'v', { label: 'Naam van de warmtepomp', placeholder: 'Merk en type', onChange: redraw, hint: 'Nodig om hem in je lijst te bewaren, voor al je projecten.' }),
+  ];
+}
+
 /** `redraw` rebuilds the tab; `read` and `open` are there for the tests. */
 export function heatPumpPart(project, { view, redraw, report, loadW, read = extractText, diagrams = readDiagrams }) {
   const chart = () => project.generator?.chart ?? BLANK;
@@ -27,43 +78,18 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     const none = Object.values(full).every((v) => v == null || v === '');
     project.generator = { ...project.generator, chart: none ? null : full };
   };
-  const bound = (key) => ({ get v() { return chart()[key]; }, set v(x) { write({ ...chart(), [key]: x }); } });
 
   async function sheet(file) {
-    view.note = 'Bezig met lezen…'; redraw();
-    view.tables = []; view.file = file.name;
-    try {
-      const got = await read(new Uint8Array(await file.arrayBuffer()));
-      view.tables = (got.pages ?? []).flatMap((p) => pumpTablesIn(p.text, p.page));
-      view.drawn = null;
-      if (!view.tables.length) {
-        view.note = 'Geen tabel gevonden. Grafieken zoeken\u2026'; redraw();
-        const drawn = (await diagrams(file).catch(() => [])).filter((d) => d.kind === 'pump');
-        if (drawn.length) {
-          const text = drawn.map((d) => ({ page: d.page, ...pumpText(d) }));
-          const power = text.find((x) => x.power); const cop = text.find((x) => x.cop && (!power || x.count === power.count));
-          adopt({ waters: power?.waters ?? cop?.waters ?? null, power: power?.power ?? null, cop: cop?.cop ?? null });
-          view.drawn = { pages: [...new Set([power, cop].filter(Boolean).map((x) => x.page))], named: Boolean(power?.waters ?? cop?.waters) };
-        }
-      }
-      view.note = view.tables.length || view.drawn ? null
-        : got.findings.length ? `${cap(t(got.findings[0].code, got.findings[0].params ?? {}))}.`
-          : 'Hierin staat geen tabel die Veonin herkent. Vul hem hieronder zelf in, of lees een grafiek af.';
-      if (view.tables.length) adopt(view.tables[0]);
-    } catch { view.note = 'Dit bestand is niet te lezen.'; }
+    view.note = 'Bezig met lezen…'; view.tables = []; view.drawn = null; redraw();
+    view.file = file.name;
+    const got = await readPumpSheet(file, { read, diagrams, onGraphs: () => { view.note = SEEKING; redraw(); } });
+    Object.assign(view, { tables: got.tables, drawn: got.drawn, note: got.note });
+    if (got.figures) adopt(got.figures);
     redraw();
   }
   const adopt = ({ waters, power, cop }) => write({ ...chart(), waters, power, cop });
 
   const now = readChart(chart());
-  const problems = (box) => now.problems.filter((p) => (p.box ?? 'power') === box).map((p) => hint(`${cap(t(p.code, p.params))}.`, true));
-  const area = (key, label, placeholder) => {
-    const id = `vf-hp-${key}`;
-    const node = el('textarea', { class: 'vf-input vf-table-text', rows: '5', id, 'data-focus-key': `${key}|hp`, spellcheck: 'false', autocapitalize: 'off', placeholder });
-    node.value = chart()[key] ?? '';
-    node.addEventListener?.('input', () => { bound(key).v = node.value.trim() === '' ? null : node.value; redraw(); });
-    return el('div', { class: 'vf-field' }, [withTip(el('label', { for: id, text: label }), null, label), node, ...problems(key)]);
-  };
 
   const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'Datablad van de warmtepomp (PDF)' });
   file.addEventListener?.('change', () => { if (file.files?.[0]) sheet(file.files[0]); });
@@ -87,18 +113,14 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     own,
     el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad van de warmtepomp (PDF)' }), null, 'Datablad van de warmtepomp (PDF)'), file]),
     view.note ? el('p', { class: 'vf-hint', role: 'status', text: view.note }) : null,
-    view.drawn ? hint(`Uit de grafiek op pagina ${view.drawn.pages.join(' en ')} van ${view.file}. ${view.drawn.named ? '' : 'Bij de lijnen stond geen watertemperatuur; vul die zelf in, van laag naar hoog. '}Reken één punt na met het blad.`) : null,
+    view.drawn ? hint(drawnNote(view.drawn, view.file)) : null,
     view.tables?.length ? hint(`Gelezen uit ${view.file}. Vergelijk de getallen hieronder met het blad.`) : null,
     view.tables?.length > 1 ? selectField({ get v() { return null; }, set v(i) { if (i != null) adopt(view.tables[Number(i)]); } }, 'v',
       view.tables.map((x, i) => ({ value: String(i), label: `Tabel ${i + 1}, pagina ${x.page ?? 1}: water ${x.waters}` })),
       { label: `${view.tables.length} tabellen gevonden`, emptyLabel: 'Kies een andere tabel', onChange: redraw, hint: 'Een blad heeft vaak een tabel per type. Kies die van jouw toestel.' }) : null,
     button(view.graphOpen ? 'Grafiek sluiten' : 'Grafiek aflezen', () => { view.graphOpen = !view.graphOpen; redraw(); }),
     view.graphOpen ? view.graph : null,
-    textField(bound('waters'), 'v', { label: 'Watertemperaturen', placeholder: '35; 45; 55', onChange: redraw, hint: 'De aanvoer waarvoor de fabrikant getallen geeft, van laag naar hoog.' }),
-    area('power', 'Vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
-    area('cop', 'COP per buitentemperatuur', '-15: COP; COP; COP\n-7: COP; COP; COP'),
-    hint('Eén regel per buitentemperatuur: de temperatuur, een dubbele punt, en één getal per watertemperatuur. Een streepje als het blad niets geeft.'),
-    textField(bound('name'), 'v', { label: 'Naam van de warmtepomp', placeholder: 'Merk en type', onChange: redraw, hint: 'Alleen nodig om hem in je lijst te bewaren, voor al je projecten.' }),
+    ...pumpFields({ get: chart, set: (key, x) => write({ ...chart(), [key]: x }), redraw }),
     chart().name && !now.empty && !now.problems.length ? button('Bewaar in mijn lijst', async () => {
       const { name, ...figures } = chart();
       await keepHeatPump({ name: name.trim(), chart: figures });

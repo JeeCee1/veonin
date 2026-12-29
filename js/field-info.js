@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.176.0
+/* Veonin — js/field-info.js — v0.177.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -236,7 +236,7 @@ export const FIELDS = Object.freeze({
   'Schaal van de flowmeter tot': ['Het hoogste getal op het glaasje.', NONE, 'Een groter debiet is niet af te lezen.'],
   'Meten met': ['Waarmee je controleert of het klopt.', null, 'Flowmeter: vergelijkt liters. Thermometer: vergelijkt de retour.'],
   'Aanvoer nu': ['Temperatuur van het water op het moment van meten.', null, 'De retour die je hoort te zien wordt voor deze aanvoer uitgerekend.'],
-  'Datablad (PDF of foto)': ['Het datablad van de fabrikant.', NONE, 'De tabel met kv-waarden wordt eruit gelezen en blijft op dit apparaat.'],
+  'Datablad (PDF of foto)': ['Het datablad van de fabrikant.', NONE, 'De tabel met kv-waarden wordt eruit gelezen. Het blad zelf wordt niet bewaard, alleen de getallen in je lijst.'],
   'Kv per stand': ['Hoeveel water het ventiel per stand doorlaat.', NONE, KV],
   Tabel: ['Welke tabel uit het datablad de kv-waarden bevat.', NONE, 'Standen op de kop, kv in de cellen.'],
   Waarvan: ['Of dit een ventiel of een verdeler is.', NONE, 'Bepaalt op welk tabblad je hem kunt kiezen.'],
@@ -255,7 +255,7 @@ export const FIELDS = Object.freeze({
   'Daarvan voor warm water en koken': ['Het deel dat niet naar de verwarming ging.', null, 'Gaat van het verbruik af.'],
   'Gemiddeld rendement (SCOP)': ['Hoeveel warmte de warmtepomp maakt uit één deel stroom.', 'EN 14825 voor de opgave van de fabrikant.', 'Warmte = stroom × SCOP.'],
   'Rendement van de ketel': ['Welk deel van het gas als warmte in het water komt.', 'Op bovenwaarde.', 'Warmte = gas × rendement.'],
-  'App key': ['De code van je eigen app bij Dropbox.', null, 'Blijft op dit apparaat.'],
+  'App key': ['De code van je eigen app bij Dropbox.', null, 'Dezelfde sleutel op elk apparaat. Hij gaat niet mee met Dropbox of met een projectbestand.'],
   'Code van Dropbox': ['De code die Dropbox toont nadat je toestemming geeft.', null, 'Eén keer nodig per apparaat.'],
 });
 

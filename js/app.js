@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.174.0
+/* Veonin — js/app.js — v0.177.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -337,7 +337,9 @@ function tabs() {
         const [plan, sheet, printout] = [1, 2, 3].map(() => document.createElement('div'));
         panel.replaceChildren(plan, sheet, printout);
         // Another valve may be what an opened project was missing.
-        mountDatasheetView(sheet, { onChange: () => { attachValves(project); shell.refresh('groepen'); shell.refresh('schema'); refreshStrip(); } });
+        mountDatasheetView(sheet, {
+          onPump: (chart) => { project.generator = { ...project.generator, kind: 'heat-pump', chart }; changed(); shell.refresh('opwekker'); },
+          onChange: () => { attachValves(project); shell.refresh('groepen'); shell.refresh('schema'); refreshStrip(); } });
         // A plan adds to the open project; a printout replaces it.
         planImport = mountPlanImport(project, plan, {
           onChange: changed,

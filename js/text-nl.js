@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.156.0
+// Veonin — js/text-nl.js — v0.158.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -843,6 +843,7 @@ const T = {
   'net.roomsWithoutGroup': (p) => `${p.count === 1 ? 'deze ruimte wordt' : 'deze ruimten worden'} door geen enkele groep verwarmd: ${p.rooms}`,
   'net.groupWithoutRoom': (p) => `${p.group} bedient geen enkele ruimte, dus er is geen debiet te bepalen`,
   'net.velocityHigh': (p) => `in de leiding naar ${p.name} stroomt het water ${nf(p.v)} m/s; boven ${nf(p.limit)} m/s neemt de kans op geluid toe en loopt het drukverlies snel op. Kies een maat groter`,
+  'net.partWithoutKv': (p) => `${PART_NL[p.part] ?? p.part} zonder kv in de leiding van ${p.name}; die weerstand telt nog niet mee`,
   'net.portsShort': (p) => `op ${p.name} zitten ${p.used} kringen en er passen er ${p.ports} op. Maak een ruimte minder verdeeld, of hang een deel aan een andere verdeler.`,
   'net.mixingReturnMissing': (p) => `${p.name} mengt terug, maar de retourtemperatuur van dat deel ontbreekt; zonder die is het debiet niet te bepalen`,
   'net.branchIncomplete': (p) => `het verlies van ${p.group} is niet rond: de leiding naar ${p.name} is nog niet ingevuld op het tabblad Schema`,
@@ -1452,6 +1453,11 @@ export function t(code, params = {}) {
  * straight into the Ruimtesoort column. Jeroen spotted it there. The lookup
  * lives here rather than in a form, because two screens need it.
  */
+/** What can sit in a pipe, see pipe-parts.js. */
+export const PART_NL = {
+  elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk, aftakkend', teeThrough: 'T-stuk, rechtdoor', tap: 'kogelkraan, volle doorlaat',
+  filter: 'filter', 'dirt-separator': 'vuilafscheider', 'air-separator': 'luchtafscheider', 'heat-meter': 'warmtemeter', 'check-valve': 'terugslagklep', 'mixing-valve': 'mengventiel', other: 'ander onderdeel',
+};
 export const ROOM_TYPE_NL = {
   living: 'Woonkamer', bedroom: 'Slaapkamer', office: 'Werkkamer',
   utility: 'Bijkeuken',

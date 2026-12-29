@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.156.0
+/* Veonin — js/floor-loops.js — v0.158.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -32,6 +32,7 @@
  */
 
 import { createDistributor } from './distributors.js';
+import { isUnheated } from './derived-geometry.js';
 import { syncRoutes } from './plan-routes.js';
 import { createGroup } from './project.js';
 import { planRectsOf, roomsOn } from './derived-geometry.js';
@@ -597,6 +598,36 @@ export function stopLoops(project, room) {
   if (room.loops) room.loopsWas = { ...drawing, groups: {} };
   delete room.loops;
   for (const other of project.rooms) for (const [id, to] of Object.entries(other.loops?.joins ?? {})) if (to.startsWith(`${room.id}|`)) delete other.loops.joins[id];
+}
+
+/**
+ * A manifold with all that hangs on it. Rooms whose circuits hung there are no
+ * longer drawn, and what was put aside for them goes too: it is all to go.
+ */
+export function removeWithCircuits(project, node) {
+  const gone = new Set(project.groups.filter((g) => g.distributorId === node.id).map((g) => g.id));
+  for (const room of project.rooms) {
+    if (!Object.values(room.loops?.groups ?? {}).some((id) => gone.has(id))) continue;
+    delete room.loops;
+    delete room.loopsWas;
+    for (const other of project.rooms) for (const [id, to] of Object.entries(other.loops?.joins ?? {})) if (to.startsWith(`${room.id}|`)) delete other.loops.joins[id];
+  }
+  project.groups = project.groups.filter((g) => !gone.has(g.id));
+  for (const d of project.distributors) if (d.parentId === node.id) d.parentId = node.parentId ?? null;
+  project.distributors = project.distributors.filter((d) => d !== node);
+}
+
+const NO_FLOOR = /garage|carport|schuur|fietsen/i;
+/**
+ * Rooms to draw when a whole storey gets circuits: heated, no garage, and not
+ * one that a printout gave radiators and no circuit: the printout is the truth.
+ */
+export function roomsToDraw(project, storey) {
+  return drawnRooms(project, storey).map((r) => r.room).filter((room) => {
+    if (room.loops || isUnheated(project, room) || NO_FLOOR.test(room.name ?? '')) return false;
+    const mine = (project.groups ?? []).filter((g) => g.rooms.includes(room.id));
+    return !mine.some((g) => g.emitter != null) || mine.some((g) => g.floorHeating != null);
+  });
 }
 
 /** Circuits made before v0.140.0 kept their spacing in the groups only. */

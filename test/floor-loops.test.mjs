@@ -1,4 +1,4 @@
-// Veonin — test/floor-loops.test.mjs — v0.156.0
+// Veonin — test/floor-loops.test.mjs — v0.158.0
 //
 // Circuits on the floor plan. An invented storey: 8 by 5 and 4 by 5 m.
 //
@@ -6,7 +6,7 @@
 import { createDistributor, portsOf } from '../js/distributors.js';
 import { radiatorsOn } from '../js/plan-routes.js';
 import { runOf } from '../js/pipe-network.js';
-import { asideOf, DIVISION, divisionCuts, divisionOffers, drawnRooms, equalParts, leadOf, manifoldOf, mirroredBegin, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from '../js/floor-loops.js';
+import { asideOf, DIVISION, divisionCuts, divisionOffers, drawnRooms, equalParts, leadOf, manifoldOf, mirroredBegin, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision, removeWithCircuits, roomsToDraw } from '../js/floor-loops.js';
 import { boreOf, groupPipeComplete, pipeOf } from '../js/pipe-network.js';
 import { coil, lengthOf } from '../js/loop-layout.js';
 import { addCut, applyCuts, areaOf, drawCut, dropCut, minus, sidesOf, takeOut } from '../js/plan-cuts.js';
@@ -465,6 +465,26 @@ console.log('\nfrom the source to manifolds and radiators');
   delete high.place;
   const [guess] = radiatorsOn(p, drawnRooms(p, up));
   check('not placed yet: a proposal along a wall', guess.derived && guess.y === 12);
+}
+
+console.log('\na whole storey at once, and all of it away');
+{
+  const p = house();
+  p.distributors = [];
+  const [a, b] = p.rooms;
+  const rad = Object.assign(createGroup({ id: 'r', name: 'R', rooms: [b.id] }), { emitter: { watts: 500 } });
+  p.groups = [rad];
+  check('not where a printout has radiators only', roomsToDraw(p, p.storeys[0]).includes(a) && !roomsToDraw(p, p.storeys[0]).includes(b));
+  p.groups = [];
+  b.name = 'Garage';
+  check('nor in a garage', !roomsToDraw(p, p.storeys[0]).includes(b));
+  b.name = 'Keuken';
+  for (const room of roomsToDraw(p, p.storeys[0])) startLoops(p, room);
+  syncLoops(p);
+  check('every room has circuits', p.rooms.filter((r) => r.loops).length === laid(p).rooms.size && p.groups.length === laid(p).circuits.length && roomsToDraw(p, p.storeys[0]).length === 0);
+  p.groups.push(Object.assign(createGroup({ id: 'los', name: 'Los', rooms: [a.id] }), { distributorId: null }));
+  removeWithCircuits(p, p.distributors[0]); syncLoops(p);
+  check('the manifold goes with all on it, and nothing comes back', p.distributors.length === 0 && p.groups.map((g) => g.id).join() === 'los' && p.rooms.every((r) => !r.loops));
 }
 
 console.log('\nblocked floor');

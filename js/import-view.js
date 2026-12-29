@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.117.0
+ * Veonin — js/import-view.js — v0.158.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *
@@ -29,7 +29,7 @@
  */
 
 import { el, button } from './form.js';
-import { findingNode } from './results-view.js';
+import { findingNode, findingNodes } from './results-view.js';
 import { extractText } from './pdf-import.js';
 import { importDanBasic, DIALECT } from './danbasic-import.js';
 import { toProject } from './danbasic-project.js';
@@ -172,5 +172,5 @@ function findingList(findings = []) {
   const sorted = [...findings].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity));
   if (!sorted.length) return el('p', { class: 'vf-hint' }, ['Niets bijzonders gevonden.']);
   // The report's own renderer, badge and all — see findingNode.
-  return el('div', {}, sorted.map((f) => findingNode(f, { showWhere: false })));
+  return el('div', {}, findingNodes(sorted, { showWhere: false }));
 }

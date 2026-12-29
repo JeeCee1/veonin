@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.156.0
+/* Veonin — js/loops-view.js — v0.158.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -17,7 +17,7 @@ import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.
 import { createDistributor, distributorName, portsOf } from './distributors.js';
 import { besides, isRadiator, radiatorsOn, sourceOn } from './plan-routes.js';
 import { BALANCING_METHOD, createGroup } from './project.js';
-import { asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
+import { asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { floorHeat } from './passing-heat.js';
 import { buildingHeatLoad } from './heatload.js';
@@ -552,6 +552,14 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       guessed.length && !still && !active ? el('p', { class: 'vf-hint', text: `${guessed.join(', ')}. De lichte staan waar Veonin ze verwacht; sleep ze naar hun plek.` }) : null,
       ...laid.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'informational' ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })),
       ...(block ? blockPart(storey, back, block) : door ? doorPart(storey, back, door) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
+        ...(() => {
+          const todo = roomsToDraw(project, storey);
+          const left = rooms.filter((r) => !r.room.loops && !todo.includes(r.room)).map((r) => nameOf(r.room));
+          return todo.length ? [
+            button(todo.length === rooms.length || !laid.circuits.length ? 'Hele verdieping tekenen' : `Ook de andere ruimten tekenen (${todo.length})`, () => { for (const room of todo) startLoops(project, room); again(); }),
+            el('p', { class: 'vf-hint', text: `Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.` }),
+          ] : [];
+        })(),
         laid.circuits.length ? el('p', { class: 'vf-hint', text: `${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.` }) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),

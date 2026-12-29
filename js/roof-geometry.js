@@ -1,4 +1,4 @@
-/* Veonin — js/roof-geometry.js — v0.118.0
+/* Veonin — js/roof-geometry.js — v0.191.0
  * Rooms under a pitched roof: knee wall, slope, collar ceiling, and dormers.
  *
  * WHY THIS EXISTS SEPARATELY FROM THE FLOOR PLAN
@@ -272,7 +272,7 @@ export const ROOF_SHAPE = Object.freeze({
 
 /** Shapes whose sloped area follows from the footprint and the pitch. */
 export const DERIVABLE_SHAPES = Object.freeze([
-  ROOF_SHAPE.FLAT, ROOF_SHAPE.GABLE, ROOF_SHAPE.MONOPITCH,
+  ROOF_SHAPE.FLAT, ROOF_SHAPE.GABLE, ROOF_SHAPE.MONOPITCH, ROOF_SHAPE.HIPPED,
 ]);
 
 /**

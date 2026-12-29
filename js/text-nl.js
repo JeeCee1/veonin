@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.189.0
+// Veonin — js/text-nl.js — v0.191.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1105,7 +1105,7 @@ const T = {
 
   // ventilation: what is still needed
   'need.planConstruction': (p) => `constructie van „${p.element}” in ${p.room}; kies die bij de verdieping`,
-  'need.ceilingOn': (p) => `wat er boven het plafond van ${p.room} zit; kies dat bij de verdieping, Dak of plafond`,
+  'need.ceilingOn': (p) => `wat er boven het plafond van ${p.room} zit; kies dat bij Dak of plafond van de verdieping, of bij Schil van de ruimte`,
   'need.floorOn': (p) => `waar de vloer van ${p.room} op ligt; kies dat bij de verdieping`,
   'need.kneeWall': (p) => `kniewandhoogte van het dak boven ${p.room}; zonder die maat is de hoogte van de muren onbekend`,
   'need.roofConstruction': (p) => `constructie van het dak boven ${p.room}; kies die bij de verdieping`,
@@ -1194,20 +1194,20 @@ const T = {
   'ground.perimeterImplausiblyLong': (p) =>
     `een blootgestelde omtrek van ${nf(p.perimeter)} m bij ${nf(p.area)} m\u00b2 is erg lang \u2014 een compacte vorm van dat oppervlak heeft ${nf(p.compact)} m. Kan kloppen bij een lange smalle vloer, maar vaker staan oppervlak en omtrek in elkaars veld`,
   'ground.computed': (p) =>
-    `U = ${nf(p.u)} W/m\u00b2K via EN ISO 13370: karakteristieke maat B\u2032 = ${nf(p.b)} m, equivalente dikte ${nf(p.dt)} m, \u03bb grond ${nf(p.lambda)}. Dezelfde vloeropbouw geeft in een tussenwoning een veel lagere U dan vrijstaand, want de warmte moet verder door de grond`,
+    `met de grond eronder wordt de U ${nf(p.u)} W/m\u00b2K, volgens EN ISO 13370. Warmte lekt vooral weg langs de buitenrand van de vloer: hoe groter de vloer is vergeleken met die rand, hoe minder verlies`,
   'ground.soilAssumed': (p) =>
     `gerekend met \u03bb = ${nf(p.lambda)} W/(m\u00b7K) voor de grond. Dat is de standaardwaarde uit de norm voor als niemand heeft gegraven; zand of grind, klei en massief gesteente lopen van 1,5 tot 3,5`,
   'ground.noRoomsOnStorey': (p) => `er staan geen ruimten op verdieping ${p.storeyId ?? '?'}`,
-  'ground.perimeterIncomplete': (p) => `${nf(p.count)} ruimten op deze bouwlaag hebben geen hoogte (${p.rooms}), en zonder hoogte is hun gevelvlak niet in lengte om te rekenen. Hun gevel zou dan buiten de omtrek vallen, wat de omtrek te kort maakt, B\u2032 te groot en de vloer te gunstig \u2014 daarom geen getal in plaats van een optimistisch getal. \u00c9\u00e9n hoogte op bouwlaag ${p.storeyId} invullen lost ze allemaal tegelijk op`,
+  'ground.perimeterIncomplete': (p) => `${nf(p.count)} ruimten op deze verdieping hebben geen hoogte (${p.rooms}). Zonder hoogte is niet te bepalen hoe lang de buitenrand van de vloer is, en dus ook niet hoeveel de grond scheelt. Vul de verdiepingshoogte in, dan is het voor alle ruimten opgelost`,
   'ground.noSlabOnStorey': (p) => `op bouwlaag ${p.storeyId} ligt geen enkel vloerdeel op grond`,
-  'ground.tooLittleOnGround': (p) => `van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt maar ${nf(p.area)} m\u00b2 op grond \u2014 ${nf(p.pct)} % ligt ergens anders op, boven de grens van ${nf(p.limit)} %. De gevelomtrek omsluit dan grotendeels iets wat geen vloerplaat is, dus de invloed van de grond wordt hier niet afgeleid`,
-  'ground.perimeterIncludesOther': (p) => `${nf(p.area)} m\u00b2 van de ${nf(p.roomArea)} m\u00b2 op deze bouwlaag ligt op grond; de overige ${nf(p.pct)} % ligt boven een kelder of kruipruimte. De omtrek is die van de hele gevel en omsluit dus ook dat deel, waardoor B\u2032 iets te groot uitvalt en de vloer iets te gunstig. Corrigeer de omtrek als je de werkelijke lengte van het deel op grond kent`,
+  'ground.tooLittleOnGround': (p) => `${nf(p.pct)} % van deze verdieping ligt niet op de grond. Dat is te veel om de invloed van de grond betrouwbaar te berekenen, dus de vloer telt zonder grond mee`,
+  'ground.perimeterIncludesOther': (p) => `${nf(p.pct)} % van deze vloer ligt boven een kelder of kruipruimte en niet op de grond. Veonin rekent toch met de hele buitenrand van de verdieping, dus het verlies naar de grond komt iets te hoog uit. Je hoeft niets te doen`,
   'ground.elementsWithoutKind': (p) => `${nf(p.count)} elementen zeggen niet w\u00e1t ze zijn (${p.elements}), dus ze tellen niet mee in de omtrek. Kies bij de constructie de soort`,
   'ground.noOutdoorWalls': () => 'geen enkele wand is als buitenwand gemarkeerd, dus er is geen blootgestelde omtrek',
   'ground.perimeterDerived': (p) =>
-    `blootgestelde omtrek ${nf(p.perimeter)} m, afgeleid uit ${nf(p.walls)} gevelvlakken (oppervlak gedeeld door verdiepingshoogte). Niet gevraagd en niet uit een gebouwtype geraden: dat laatste zou een gok naar deze lengte zijn. ${p.openings ? 'Ramen en deuren tellen mee, want samen met de muren zijn zij de gevel' : 'Ramen en deuren tellen niet mee'}`,
+    `de buitenrand is ${nf(p.perimeter)} m. Dat volgt uit de ${nf(p.walls)} buitenmuren${p.openings ? ', met ramen en deuren' : ''}: hun oppervlak gedeeld door de verdiepingshoogte`,
   'ground.whatIsNotModelled': () =>
-    'niet meegerekend: randisolatie (maakt het gunstiger), stromend grondwater (ongunstiger), kruipruimtevloeren (een ander geval), en het jaarlijks peri\u00f3dieke deel dat over energieverbruik gaat in plaats van over ontwerpvermogen',
+    'niet meegerekend: isolatie langs de rand (dan is het verlies kleiner) en stromend grondwater (dan is het groter)',
 
   // construction build-ups
   'layer.unknownKind': (p) =>
@@ -1382,11 +1382,13 @@ const T = {
   'roofplan.axisUnknown': (p) =>
     `de richting dwars op de nok moet x of y zijn, niet \u201e${p.axis}\u201d`,
   'roofplan.needEaves': (p) =>
-    `de plaats van ${p.name === 'eavesA' ? 'de eerste goot' : 'de tweede goot'} op de plattegrond ontbreekt. Nok en goten zijn drie lijnen in hetzelfde stelsel als de ruimtes; daaruit volgt de hele verdeling`,
+    `de plaats van ${{ eavesA: 'de eerste goot', eavesB: 'de tweede goot', alongFrom: 'de derde goot', alongTo: 'de vierde goot' }[p.name]} op de plattegrond ontbreekt. Nok en goten zijn lijnen in hetzelfde stelsel als de ruimtes; daaruit volgt de hele verdeling`,
   'roofplan.eavesNotApart': (p) =>
     `de twee goten liggen op ${nf(p.eavesA)} en ${nf(p.eavesB)}, dus op dezelfde plaats of omgekeerd. Daartussen past geen dak`,
   'roofplan.needRidge': () =>
-    'bij een zadeldak hoort de plaats van de nok op de plattegrond. Bij een lessenaarsdak is die niet nodig: daar valt de hoge zijde samen met de tweede goot',
+    'bij een zadeldak of schilddak hoort de plaats van de nok op de plattegrond. Bij een lessenaarsdak is die niet nodig: daar valt de hoge zijde samen met de tweede goot',
+  'roofplan.ridgeEndsDoNotFit': (p) =>
+    `de nok zou van ${nf(p.from)} tot ${nf(p.to)} lopen. Dat past niet tussen de derde en vierde goot op ${nf(p.alongFrom)} en ${nf(p.alongTo)}. Kijk die na, en het begin en einde van de nok`,
   'roofplan.ridgeOutsideEaves': (p) =>
     `de nok op ${nf(p.ridgeAt)} ligt niet tussen de goten op ${nf(p.eavesA)} en ${nf(p.eavesB)}`,
   'roofplan.asymmetricNeedsRidgeHeight': (p) =>

@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.189.0
+/* Veonin — js/merge.js — v0.191.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -40,7 +40,7 @@ export const TOGETHER = Object.freeze({
     tank: ['generator/tankL', 'generator/tankTemp'],
   }),
   storey: Object.freeze({
-    roof: ['roofShape', 'roofAxis', 'roofEavesA', 'roofEavesB', 'roofRidgeAt', 'roofAlongFrom', 'roofAlongTo', 'roofKneeWallHeight', 'roofKneeWallHeightB',
+    roof: ['roofShape', 'roofAxis', 'roofEavesA', 'roofEavesB', 'roofRidgeAt', 'roofAlongFrom', 'roofAlongTo', 'roofRidgeFrom', 'roofRidgeTo', 'roofKneeWallHeight', 'roofKneeWallHeightB',
       'roofRidgeHeight', 'roofPitchDeg', 'roofRafterLength', 'roofCollarHeight', 'roofMeasuredArea'],
   }),
   room: Object.freeze({

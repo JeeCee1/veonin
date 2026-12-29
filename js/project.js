@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.190.0
+/* Veonin — js/project.js — v0.191.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -596,6 +596,9 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     roofRidgeAt: roof?.ridgeAt ?? null,
     roofAlongFrom: roof?.alongFrom ?? null,
     roofAlongTo: roof?.alongTo ?? null,
+    /** Of a hipped roof: where its ridge begins and ends; null slopes the ends as steeply as the sides. */
+    roofRidgeFrom: null,
+    roofRidgeTo: null,
     roofKneeWallHeight: roof?.kneeWallHeight ?? null,
     roofKneeWallHeightB: roof?.kneeWallHeightB ?? null,
     roofRidgeHeight: roof?.ridgeHeight ?? null,
@@ -611,6 +614,8 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     floorConstruction: null,
     /** What a floor with no room under it rests on: 'ground', 'unheated' or 'outdoor'. */
     floorOn: null,
+    /** The same for the whole storey, also where the plan has rooms under it; 'heated' loses nothing. */
+    floorOver: null,
     // One floor covering per storey, which a circuit overrides when it
     // differs. Tiles downstairs and something soft up is how a house is
     // actually finished; answering it per circuit is twenty-three times.
@@ -720,7 +725,8 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
      * ridge and eaves instead of being measured room by room, and the floor
      * area stops being a typed number: see planAreaOf below.
      */
-    topKind: null,               // 'roof', 'ceiling' or 'heated'; null follows the storey
+    topKind: null,               // 'roof' or 'ceiling'; null follows the storey
+    ceilingOn: null,             // with a ceiling of its own: 'heated' or 'unheated'
     planX: null,
     planY: null,
     planWidth: null,
@@ -1050,7 +1056,7 @@ export function missingInputs(project) {
     for (const e of r.envelope.filter((x) => x.derived === 'plan')) {
       need(e.construction == null, 'need.planConstruction', { room: who, element: e.name }, { scope: 'storey', id: e.askStorey, field: e.field });
       need(e.adjacency == null && e.key !== 'top', 'need.floorOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'floorOn' });
-      need(e.adjacency == null && e.key === 'top', 'need.ceilingOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'ceilingOn' });
+      need(e.adjacency == null && e.key === 'top', 'need.ceilingOn', { room: who }, r.topKind === 'ceiling' ? { scope: 'room', id: r.id, field: 'ceilingOn' } : { scope: 'storey', id: r.storeyId, field: 'ceilingOn' });
       need(e.area == null, 'need.kneeWall', { room: who }, { scope: 'storey', id: r.storeyId, field: 'roofKneeWallHeight' });
     }
     for (const e of r.envelope) {

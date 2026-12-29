@@ -149,7 +149,7 @@ console.log('\nwhat it refuses rather than guesses');
   check('a ridge outside its own eaves',
     codesOf(resolveStoreyRoof({ ...GABLE, ridgeAt: 9 })).includes('roofplan.ridgeOutsideEaves'));
   check('a hip is not derivable here either',
-    codesOf(resolveStoreyRoof({ ...GABLE, shape: ROOF_SHAPE.HIPPED })).includes('roof.shapeNotDerivable'));
+    codesOf(resolveStoreyRoof({ ...GABLE, shape: ROOF_SHAPE.MANSARD })).includes('roof.shapeNotDerivable'));
   check('a collar without a knee wall height',
     codesOf(resolveStoreyRoof({ ...GABLE, kneeWallHeight: null, rafterLength: 5, collarHeight: 2.5 }))
       .includes('roofplan.collarNeedsKneeWall'));

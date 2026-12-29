@@ -1,5 +1,5 @@
 /**
- * Veonin — js/ground.js — v0.127.0
+ * Veonin — js/ground.js — v0.191.0
  *
  * Heat loss to the ground, which Veonin used to refuse outright.
  *
@@ -303,10 +303,11 @@ export function floorResistanceFromLayers(layers = [], layerResistance) {
  * so the split needs no guessing: the two sums simply disagree.
  *
  * The perimeter cannot make that distinction. It is the facade of the
- * whole storey, so it encloses the cellared part too, and B' comes out a
- * little large. That is stated rather than hidden, and past a quarter of
- * the floor the offer is withdrawn: at that point it is not a deviation
- * but a different building.
+ * whole storey, so it can only be longer than that of the slab alone. The
+ * characteristic dimension then comes out small and U high: on the safe
+ * side. (Until v0.191.0 this said the reverse.) It is said, and past a
+ * quarter of the floor the offer is withdrawn: at that point it is not a
+ * deviation but a different building.
  */
 export const GROUND_MISMATCH_LIMIT = 0.25;
 
@@ -340,7 +341,7 @@ export function groundSlabForStorey(project, storeyId, { soilLambda = SOIL.unkno
   if (missing > 0.01) {
     findings.push({
       code: 'ground.perimeterIncludesOther',
-      severity: SEVERITY.NOT_RECOMMENDED,
+      severity: SEVERITY.INFORMATIONAL,
       params: { pct: Math.round(missing * 100), area: Number(areaM2.toFixed(1)), roomArea: Number(roomArea.toFixed(1)) },
     });
   }

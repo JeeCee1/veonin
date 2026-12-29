@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.190.0
+/* Veonin — js/field-info.js — v0.191.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -84,7 +84,7 @@ export const FIELDS = Object.freeze({
   'Naam van de verdieping': ['Hoe de verdieping heet.', NAME, 'Doet niet mee aan de berekening.'],
   Verdiepingshoogte: ['Hoogte van vloer tot vloer. Nodig voor de inhoud van elke ruimte en het oppervlak van de muren. Per ruimte aan te passen.', DRAWN, 'Hoogte × breedte = muuroppervlak; hoogte × vloer = inhoud.'],
   'Onder de vloer': ['Wat er onder de onderste vloer zit.', LOAD, 'Bepaalt met welk temperatuurverschil de vloer rekent.'],
-  'Grond in de U van': ['Of de U-waarde de grond onder de vloer al meetelt.', 'EN ISO 13370.', 'Nee: Veonin rekent de weerstand van de grond erbij uit.'],
+  'Telt de grond al mee in de U van': ['De grond onder een vloer isoleert mee, dus er gaat minder warmte weg dan de U van de vloer zelf zegt. Veonin moet weten of dat al in jouw U zit, anders telt het dubbel of niet.', 'EN ISO 13370.', 'Nee: de U is alleen van de vloer, uit een datablad, een tabel of de lagen. Veonin rekent de grond erbij. Ja: de U komt uit een berekening waarin de grond al zat. Weet je het niet, kies dan Ja: dan komt het verlies eerder te hoog uit dan te laag.'],
   Verwarmd: ['Of deze ruimte verwarmd wordt.', LOAD, 'Een onverwarmde ruimte krijgt haar temperatuur uit de warmte die erin en eruit gaat.'],
   Temperatuur: ['Hoe warm het hier is.', LOAD, 'Leeg volgt uit de balans: wat er van de buren binnenkomt is gelijk aan wat naar buiten gaat.'],
   Luchtwisseling: ['Hoe vaak per uur de lucht in deze ruimte ververst wordt.', 'EN ISO 13789 geeft waarden voor onverwarmde ruimten.', `Luchtwisseling × inhoud = m³ per uur. ${AIR_DE}`],
@@ -105,6 +105,10 @@ export const FIELDS = Object.freeze({
   'Eerste goot': ['Waar het schuine dak aan de ene kant begint, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
   'Tweede goot': ['Waar het dak aan de andere kant eindigt, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
   Nok: ['De hoogste lijn van het dak, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
+  'Derde goot': ['Bij een schilddak: waar het schuine dak aan de eerste kopse kant begint, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
+  'Vierde goot': ['Bij een schilddak: waar het dak aan de andere kopse kant eindigt, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
+  'Begin van de nok': ['Bij een schilddak: waar de nok begint. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
+  'Einde van de nok': ['Bij een schilddak: waar de nok eindigt. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
   Kniewandhoogte: ['Hoogte van de rechte muur waar het schuine dak begint.', DRAWN, ROOF],
   Nokhoogte: ['Hoogte van de nok, vanaf de vloer van deze verdieping.', DRAWN, ROOF],
   Hellingshoek: ['Hoe steil het dak is.', 'EN ISO 6946: de hoek bepaalt ook de overgang van lucht naar dak.', 'Schuine lengte = lengte over de vloer / cos(hoek).'],
@@ -121,7 +125,6 @@ export const FIELDS = Object.freeze({
   'Dak of plafond': ['Wat er boven deze verdieping zit: een dak, of een plafond met iets erboven. Per ruimte aan te passen, bij Schil.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
   'Boven het plafond': ['Wat er aan de andere kant van het plafond zit.', null, 'Bepaalt met welk temperatuurverschil het plafond rekent. Naar een verwarmde ruimte gaat geen warmte verloren.'],
   'Constructie van het plafond': ['Waaruit het plafond is opgebouwd. Per ruimte aan te passen, bij Schil.', LAMBDA, SUM_R],
-  'Boven deze ruimte': ['Of deze ruimte een dak of een plafond heeft, als dat anders is dan bij de verdieping.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
   Buitenmuur: ['Waaruit de buitenmuren van deze verdieping bestaan. Per ruimte en per muur aan te passen, bij Schil.', LAMBDA, SUM_R],
   Binnenmuur: ['Waaruit de binnenmuren van deze verdieping bestaan. Per ruimte en per muur aan te passen, bij Schil.', LAMBDA, 'Telt alleen als het aan de andere kant kouder of warmer is.'],
   'Constructie van de vloer': ['Waaruit de vloer van deze verdieping bestaat. Per ruimte aan te passen, bij Schil.', LAMBDA, SUM_R],

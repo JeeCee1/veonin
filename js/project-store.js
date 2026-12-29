@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.190.0
+/* Veonin — js/project-store.js — v0.191.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -428,6 +428,8 @@ export function fillDefaults(project) {
   }
   for (const node of project.distributors ?? []) fill(node, createDistributor({ id: node.id }), 'distributor');
   for (const storey of project.storeys ?? []) fill(storey, createStorey({ id: storey.id }), 'storey');
+  // Up to v0.190.0 one choice of a room held both answers.
+  for (const r of [...(project.rooms ?? []), ...(project.unheatedSpaces ?? [])]) if (r.topKind === 'heated') Object.assign(r, { topKind: 'ceiling', ceilingOn: 'heated' });
   // Offered in v0.189.0 only: a ceiling in the open air is a flat roof.
   for (const storey of project.storeys ?? []) if (storey.ceilingOn === 'outdoor') Object.assign(storey, { ceilingOn: null, topKind: 'roof', roofShape: storey.roofShape ?? 'flat' });
 

@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.190.0
+/* Veonin — js/merge-text.js — v0.191.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -43,14 +43,14 @@ export const FIELD = Object.freeze({
   },
   storey: {
     name: ['naam'], height: ['hoogte', M], roof: ['dak', (r) => [of.roof[r.roofShape], r.roofPitchDeg == null ? null : `${showNumber(r.roofPitchDeg)}°`].filter(Boolean).join(', ')],
-    topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], ceilingConstruction: ['opbouw van het plafond', plain], roofConstruction: ['opbouw van het dak', plain], outerWall: ['buitenmuur', plain], innerWall: ['binnenmuur', plain], floorConstruction: ['opbouw van de vloer', plain], floorOn: ['wat onder de vloer ligt', words(of.floorOn)],
+    topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], ceilingConstruction: ['opbouw van het plafond', plain], roofConstruction: ['opbouw van het dak', plain], outerWall: ['buitenmuur', plain], innerWall: ['binnenmuur', plain], floorConstruction: ['opbouw van de vloer', plain], floorOn: ['wat onder de vloer ligt', words(of.floorOn)], floorOver: ['wat onder de hele vloer ligt', words({ ...of.floorOn, heated: 'verwarmd' })],
     coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], piping: ['leidingsoort'], 'loops/size': ['maat van de buis', unit('mm')], 'loops/maxLengthM': ['langste kring', M], 'loops/manifold': ['plaats van de verdeler'],
     loops: ['vloerverwarming'], 'loops/blocks': ['vakken zonder buis'], passages: ['doorgangen'],
   },
   room: {
     name: ['naam'], indoorTemp: ['temperatuur', C], type: ['soort', words(of.room)], area: ['vloeroppervlak', M2], height: ['hoogte', M], heated: ['verwarmd', plain], internal: ['inpandig', plain],
     shape: ['vorm en plaats', (r) => (r.planWidth == null ? null : `${M(r.planWidth)} bij ${M(r.planLength)}${r.planParts?.length ? `, met ${r.planParts.length + 1} delen` : ''}`)],
-    topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond', heated: 'verwarmd erboven' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
+    topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
     circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
     ventilation: ['ventilatie'], 'ventilation/designFlow': ['luchtdebiet', unit('dm³/s')], 'ventilation/airChangeOverride': ['luchtwisseling', unit('per uur')], 'ventilation/supplyFlow': ['toevoer', unit('m³/h')],
     'ventilation/extractFlow': ['afvoer', unit('m³/h')], 'ventilation/grilleFlow': ['rooster', unit('m³/h')], 'ventilation/airSource': ['waar de lucht vandaan komt'], 'ventilation/roomSystem': ['ventilatie per ruimte', plain],

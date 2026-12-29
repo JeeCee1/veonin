@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.189.0
+/* Veonin — js/plan-envelope.js — v0.191.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -23,7 +23,7 @@
 import { CORNER_NAME, CORNERS } from './plan-shape.js';
 import { effectiveHeight, planAreaOf, storeyBase } from './project.js';
 import { SIDE, TOLERANCE, wallSegments } from './floor-plan.js';
-import { allRooms, isUnheated, kindOf, planRectsOf, roofExposure, roomOfPart, roomsOn, storeyRoofOf, storeysBetween, topOf, typedRoofs, WALL_GAP } from './derived-geometry.js';
+import { allRooms, ceilingOnOf, isUnheated, kindOf, planRectsOf, roofExposure, roomOfPart, roomsOn, storeyRoofOf, storeysBetween, topOf, topOverrides, typedRoofs, WALL_GAP } from './derived-geometry.js';
 
 /** The plan is measured from the front left, so y runs to the back. */
 export const SIDE_NAME = Object.freeze({
@@ -54,6 +54,38 @@ function roofHeightAt(roof, c, slack = TOLERANCE) {
 }
 
 /**
+ * The area of a straight wall under a hipped roof: at every place as high as
+ * the lowest of its planes. Those are straight along the wall, so it is cut
+ * where two of them cross. Beside the roof the wall has its full height.
+ */
+function underHips(roof, [x0, y0], [x1, y1], full) {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  if (!(length > TOLERANCE)) return 0;
+  const planes = roof.faces.slopes.map((f) => [f.height(x0, y0), f.height(x1, y1)]);
+  if (planes.some(([a]) => a == null)) return null;
+  const knee = roof.faces.slopes[0].kneeWallHeight;
+  if (roof.collarHeight != null) planes.push([roof.collarHeight, roof.collarHeight]);
+  const lines = [...planes, [knee, knee]];
+  const cuts = [0, 1];
+  for (let i = 0; i < lines.length; i += 1) for (let j = i + 1; j < lines.length; j += 1) {
+    const [d0, d1] = [lines[i][0] - lines[j][0], lines[i][1] - lines[j][1]];
+    if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
+  }
+  cuts.sort((a, b) => a - b);
+  // A wall on the gutter itself is as high as the knee wall, not beside the roof.
+  const low = (k) => Math.min(...planes.map(([a, b]) => a + (b - a) * k));
+  const slack = TOLERANCE * Math.max(...roof.faces.slopes.map((f) => Math.tan((f.pitchDeg * Math.PI) / 180)));
+  let area = 0;
+  for (let i = 1; i < cuts.length; i += 1) {
+    const [p, q] = [cuts[i - 1], cuts[i]];
+    if (q - p < 1e-9) continue;
+    const beside = low((p + q) / 2) < knee - slack - 1e-9;
+    area += (q - p) * length * (beside ? full : (low(p) + low(q)) / 2);
+  }
+  return area;
+}
+
+/**
  * The area of one stretch of wall. Under a pitched roof its top follows the
  * slope, so the height is integrated between the places where it bends.
  */
@@ -61,6 +93,7 @@ export function wallArea({ side, at, from, to, height, roof = null }) {
   if (height == null) return null;
   if (roof == null || roof.flat) return (to - from) * height;
   const runsAlongX = side === SIDE.NORTH || side === SIDE.SOUTH;
+  if (roof.faces) return underHips(roof, runsAlongX ? [from, at] : [at, from], runsAlongX ? [to, at] : [at, to], height);
   const across = (roof.axis === 'x') === runsAlongX;
   const h = (c) => { const x = roofHeightAt(roof, c, across ? 0 : TOLERANCE); return x === undefined ? height : x; };
   if (!across) { const one = h(at); return one == null ? null : (to - from) * one; }
@@ -87,6 +120,7 @@ export function slantArea({ from, to, length, height, roof = null }) {
   if (height == null) return null;
   const whole = Math.hypot(to[0] - from[0], to[1] - from[1]);
   if (roof == null || roof.flat) return length * height;
+  if (roof.faces) { const all = underHips(roof, from, to, height); return all == null ? null : all * (length / whole); }
   const k = roof.axis === 'x' ? 0 : 1;
   const [a, b] = [Math.min(from[k], to[k]), Math.max(from[k], to[k])];
   // Asked as a wall square to the ridge, over the way it has across.
@@ -198,6 +232,12 @@ export function planElements(project, storey) {
   }
   const below = at > 0 ? between(drawnStorey(project, storeys[at - 1]), drawn) : null;
   for (const room of drawn.rooms) {
+    // Said for the whole storey, whatever the plan has under it.
+    if (storey.floorOver != null) {
+      const same = storey.floorOver === 'heated' || (storey.floorOver === 'unheated' && isUnheated(project, room));
+      if (!same) out.get(room.id).push({ key: 'floor', name: 'Vloer', kind: 'floor', field: 'floorConstruction', area: planAreaOf(room), adjacency: storey.floorOver });
+      continue;
+    }
     const f = below?.floors?.find((x) => x.room === room.id);
     if (at > 0 && !f) continue;                  // the storey below is not drawn: unknown
     if (!isUnheated(project, room)) {
@@ -266,10 +306,11 @@ function syncRoom(project, room, storey, wanted) {
  */
 function ceilingOver(project, storey, room) {
   if (topOf(project, room) !== 'ceiling' || typedRoofs(project, room).length) return [];
-  const on = storey?.ceilingOn ?? null;
+  const on = ceilingOnOf(project, room);
   if (on === 'heated' || (isUnheated(project, room) && on === 'unheated')) return [];
-  const area = (storey ? roofExposure(project, storey).byRoom?.get(room.id) : null) ?? planAreaOf(room) ?? room.area ?? null;
-  return [{ key: 'top', name: 'Plafond', kind: 'ceiling', field: 'ceilingConstruction', area, adjacency: on }];
+  const exposure = storey ? roofExposure(project, storey) : null;
+  const open = exposure && !topOverrides(project, storey, room, exposure) ? exposure.byRoom?.get(room.id) : null;
+  return [{ key: 'top', name: 'Plafond', kind: 'ceiling', field: 'ceilingConstruction', area: open ?? planAreaOf(room) ?? room.area ?? null, adjacency: on }];
 }
 
 /** Bring what the plan says into every envelope. Called by deriveGeometry. */
@@ -279,7 +320,9 @@ export function derivePlanEnvelope(project) {
     const { elements } = planElements(project, storey);
     for (const room of roomsOn(project, storey)) {
       seen.add(room);
-      syncRoom(project, room, storey, [...(elements?.get(room.id) ?? []), ...ceilingOver(project, storey, room)]);
+      const over = topOverrides(project, storey, room);
+      const drawn = (elements?.get(room.id) ?? []).filter((w) => !(over && w.key.startsWith('up:')));
+      syncRoom(project, room, storey, [...drawn, ...ceilingOver(project, storey, room)]);
     }
   }
   for (const room of allRooms(project)) if (!seen.has(room)) syncRoom(project, room, null, []);
@@ -292,7 +335,8 @@ export function wallComparison(project, room, storey) {
   if (!wanted) return null;
   const outer = wanted.filter((w) => w.side != null);
   if (!outer.length || outer.some((w) => w.area == null)) return null;
-  const typed = (room.envelope ?? []).filter((e) => e.adjacency === 'outdoor' && e.inRoof !== true
+  // A wall in the ground is an outside wall on the plan as well.
+  const typed = (room.envelope ?? []).filter((e) => (e.adjacency === 'outdoor' || (e.adjacency === 'ground' && kindOf(project, e) === 'wall')) && e.inRoof !== true
     && (['wall', 'window', 'door'].includes(kindOf(project, e))));
   if (!typed.length) return null;
   return { plan: outer.reduce((s, w) => s + w.area, 0), typed: typed.reduce((s, e) => s + (e.area ?? 0), 0) };

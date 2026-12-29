@@ -1,4 +1,4 @@
-/* Veonin — js/roof-sketch.js — v0.190.0
+/* Veonin — js/roof-sketch.js — v0.191.0
  * What the shapes and the measures of a roof are called, drawn.
  *
  * The pictures are not to scale and read nothing from the project. A measure
@@ -119,14 +119,29 @@ function section(shape, axis) {
   return s('svg', { viewBox: '0 0 340 226', class: 'vh-section-sketch', role: 'img', 'aria-label': 'Doorsnede van het dak met de namen van de maten' }, out);
 }
 
+/** A hipped roof from above: what its ends add, measured the other way. */
+function endsSketch(axis) {
+  const [x0, x1, y0, y1, r0, r1, mid, line] = [52, 292, 10, 96, 98, 246, 53, 122];
+  const place = (name, x, tx, anchor) => term(name, [dot(x, line), s('path', { d: `M${x} ${name.includes('nok') ? mid : y1} V${line - 4}`, class: 'vh-measure is-dashed' })], tx, line + 18, { anchor, lines: name.includes('nok') ? name.split(/ (?=de nok)/) : [name] });
+  return s('svg', { viewBox: '0 0 340 164', class: 'vh-section-sketch', role: 'img', 'aria-label': 'Het schilddak van boven, met de namen van de maten' }, [
+    face([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'vh-roof'),
+    s('path', { d: `M${x0} ${y0} L${r0} ${mid} L${x0} ${y1} M${x1} ${y0} L${r1} ${mid} L${x1} ${y1}`, class: 'vh-arrow' }),
+    s('path', { d: `M${r0} ${mid} H${r1}`, class: 'vh-ridge' }),
+    s('path', { d: `M14 ${line} H${x1 + 14} M${x1 + 10} ${line - 3} l4 3 l-4 3 M14 ${line - 5} V${line + 5}`, class: 'vh-arrow' }),
+    s('text', { x: 14, y: line + 18, 'text-anchor': 'middle' }, '0'), s('text', { x: x1 + 20, y: line + 4 }, axis === 'x' ? 'y' : 'x'),
+    place('Derde goot', x0, x0 - 22, 'start'), place('Begin van de nok', r0, r0 + 8, 'start'), place('Einde van de nok', r1, r1 - 6, 'end'), place('Vierde goot', x1, x1 + 4, 'middle'),
+  ]);
+}
+
 /** The fields of a roof with the section above them. */
-export function roofSection(shape, axis, fields) {
+export function roofSection(shape, axis, fields, ends = []) {
   const sketch = section(shape, axis);
   return follow(sketch, el('div', {}, [
     el('div', { class: 'vh-frame' }, [sketch]),
     el('p', { class: 'vf-hint', text: `Goten${shape === 'monopitch' ? '' : ' en nok'} vul je in als plaats: de afstand vanaf 0 op de plattegrond. De hoogten tellen vanaf de vloer.${shape === 'monopitch' ? ' De tweede goot is hier de hoge kant.' : ''}` }),
     ...fields,
-  ]));
+    ends.length ? follow(...(() => { const above = endsSketch(axis); return [above, el('div', {}, [el('p', { class: 'vv-sub', text: 'De kopse kanten' }), el('div', { class: 'vh-frame' }, [above]), ...ends])]; })()) : null,
+  ].filter(Boolean)));
 }
 
 /** One sloping plane that is measured by hand. */

@@ -11,6 +11,7 @@ global.document = dom.window.document;
 global.window = dom.window;
 const { mountRoomsForm } = await import('../js/rooms-form.js');
 const { deriveGeometry, roofAreas } = await import('../js/derived-geometry.js');
+const { wallComparison } = await import('../js/plan-envelope.js');
 const { fillDefaults } = await import('../js/project-store.js');
 const { applyConstructions, createConstruction, createProject, createRoom, createStorey, missingInputs } = await import('../js/project.js');
 
@@ -58,9 +59,9 @@ console.log('\na room of its own');
   check('a flat roof on the extension only', near(top(woon)?.area, 30) && !top(bij) && near(roofAreas(p).get('bij'), 18) && !roofAreas(p).has('woon'));
   Object.assign(s, { topKind: 'roof', roofShape: 'flat' }); bij.topKind = 'ceiling'; settle(p);
   check('and the other way round', !top(woon) && near(top(bij)?.area, 18) && roofAreas(p).has('woon') && !roofAreas(p).has('bij'));
-  bij.topKind = 'heated'; settle(p);
+  Object.assign(bij, { topKind: 'ceiling', ceilingOn: 'heated' }); settle(p);
   check('or nothing at all', !top(bij) && !roofAreas(p).has('bij'));
-  bij.topKind = 'ceiling'; Object.assign(bij, { planX: null, planWidth: null, planLength: null, area: 11 }); settle(p);
+  bij.ceilingOn = null; Object.assign(bij, { planX: null, planWidth: null, planLength: null, area: 11 }); settle(p);
   check('an undrawn room takes its own floor area', near(top(bij)?.area, 11), JSON.stringify(top(bij)));
 }
 
@@ -93,6 +94,44 @@ console.log('\non the screen');
   p.storeys[0].ceilingOn = 'outdoor'; p.storeys[0].roofShape = null;
   fillDefaults(p);
   check('a ceiling in the open air became a flat roof', p.storeys[0].ceilingOn === null && p.storeys[0].roofShape === 'flat');
+}
+
+console.log('\na cellar, under two heated rooms');
+{
+  const make = (typed) => {
+    const p = house();
+    p.storeys.unshift(createStorey({ id: 'k', name: 'Kelder', height: 2 }));
+    p.constructions.push(createConstruction({ id: 'VL', kind: 'floor', u: 0.4 }));
+    p.unheatedSpaces = [Object.assign(createRoom({ id: 'kr', name: 'Kelderruimte', storeyId: 'k' }), { planX: 0, planY: 0, planWidth: 8, planLength: 6 })];
+    if (typed) for (const r of p.rooms) r.envelope = [{ name: 'Vloer', kind: 'floor', construction: 'VL', area: 20, adjacency: 'ground' }];
+    return settle(p);
+  };
+  const said = (p, view) => { mountRoomsForm(p, root).show(view); return root.textContent; };
+  const p = make(false); const [k, g] = p.storeys; const [woon] = p.rooms; const [cellar] = p.unheatedSpaces;
+  const down = (r) => r.envelope.find((e) => e.key?.startsWith('down:'));
+  const floor = (r) => r.envelope.find((e) => e.key === 'floor');
+  check('the floor above it borders on it', down(woon)?.unheatedSpace === 'kr' && floor(cellar).area === 48);
+  g.floorOver = 'ground'; settle(p);
+  check('what is said for the storey goes before the plan', !down(woon) && floor(woon).adjacency === 'ground' && near(floor(woon).area, 30));
+  g.floorOver = 'heated'; settle(p);
+  check('or it loses nothing', !down(woon) && !floor(woon));
+  g.floorOver = null; settle(p);
+  check('and back to the plan', !!down(woon));
+  k.topKind = 'roof'; k.roofShape = 'flat'; settle(p);
+  check('a roof over a covered cellar counts whole', near(roofAreas(p).get('kr'), 48), String(roofAreas(p).get('kr')));
+  k.topKind = null; k.roofShape = null; settle(p);
+  check('and nothing without it', !(roofAreas(p).get('kr') > 0));
+  const q = make(true);
+  check('typed floors above: it says why, and links them', /wijst niet naar Kelderruimte/.test(said(q, { room: 'kr', group: 'general' })), root.textContent.slice(0, 400));
+  [...root.querySelectorAll('button')].find((b) => /laten grenzen aan Kelderruimte/.test(b.textContent)).click();
+  check('both of them', q.rooms.every((r) => r.envelope[0].unheatedSpace === 'kr' && r.envelope[0].adjacency === 'unheated'));
+  const w = make(false); w.unheatedSpaces[0].envelope = [{ name: 'Wand', area: 20, construction: null, adjacency: 'ground' }]; settle(w);
+  check('a wall without a kind does not stand in for the floor', !!floor(w.unheatedSpaces[0]));
+  w.unheatedSpaces[0].envelope.push({ name: 'Raam', kind: 'window', area: 2, adjacency: 'outdoor' });
+  const both = wallComparison(w, w.unheatedSpaces[0], w.storeys[0]);
+  check('a wall in the ground counts as entered', both?.typed === 22, JSON.stringify(both));
+  const o = make(false); o.rooms[0].topKind = 'heated'; fillDefaults(o);
+  check('the one choice of before became two', o.rooms[0].topKind === 'ceiling' && o.rooms[0].ceilingOn === 'heated');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

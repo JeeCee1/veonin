@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.190.0
+/* Veonin — js/rooms-form.js — v0.191.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -51,7 +51,7 @@ import { reorder } from './drag-order.js';
 import { originOf } from './import-origin.js';
 import {
   allRooms, ASSUMED_WALL_THICKNESS, deriveGeometry, floorsOnGround, forgetRoom, handRoof, isUnheated, kindOf, planRoomOf,
-  roofAreas, roofConstructionFor, roofExposure, roomsOn, storeyTop, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof, planRectsOf, roomOfPart,
+  roofAreas, roofConstructionFor, roofExposure, roofReach, roomsOn, storeyTop, setHeated, soilIncluded, storeyRoofOf, typedRoofs, usesHandRoof, planRectsOf, roomOfPart,
 } from './derived-geometry.js';
 import { openFields } from './blocking-fields.js';
 import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
@@ -172,7 +172,7 @@ function groundFields(project, storey, redraw) {
     else {
       kids.push(el('p', { class: 'vf-hint', text: f.u == null
         ? `${name}: gerekend met de ingevoerde U ${showNumber(f.entered)} W/m²K, zonder de grond. Dat komt eerder te hoog uit dan te laag.`
-        : `${name}: ingevoerd U ${showNumber(f.entered)} W/m²K, met de grond eronder ${showNumber(Number(f.u.toFixed(3)))} W/m²K. Daarmee wordt gerekend.` }));
+        : `${name}: de vloer zelf heeft U ${showNumber(f.entered)}, met de grond eronder ${showNumber(Number(f.u.toFixed(2)))} W/m²K. Daarmee wordt gerekend.` }));
       // What asks for attention is said here; how it was worked out is behind the "i".
       for (const x of (f.findings ?? []).filter((y) => y.severity !== SEVERITY.INFORMATIONAL && y.code !== 'ground.soilAssumed')) {
         kids.push(el('p', {
@@ -185,7 +185,8 @@ function groundFields(project, storey, redraw) {
           con?.wallThicknessM == null ? `buitenmuren van ${showNumber(ASSUMED_WALL_THICKNESS)} m dik` : null,
           project.design?.soilLambda == null ? `grond met lambda ${showNumber(SOIL.unknown)} W/mK` : null,
         ].filter(Boolean);
-        if (assumed.length) kids.push(about(`Aangenomen: ${assumed.join(' en ')}.`));
+        const how = ['ground.computed', 'ground.perimeterDerived', 'ground.perimeterIncludesOther', 'ground.whatIsNotModelled'].map((code) => (f.findings ?? []).find((x) => x.code === code)).filter(Boolean).map((x) => `${sentence(t(x.code, x.params ?? {}))}.`);
+        kids.push(about([...how, assumed.length ? `Aangenomen: ${assumed.join(' en ')}.` : null].filter(Boolean).join(' ')));
       }
     }
     if (con) {
@@ -196,13 +197,7 @@ function groundFields(project, storey, redraw) {
         { value: 'false', label: 'Nee — alleen de vloer zelf' },
         { value: 'true', label: 'Ja — de grond zit er al in' },
       ], {
-        label: `Grond in de U van ${name}`, onChange: () => redraw(),
-        hint: 'Ja als de U uit een berekening volgens EN ISO 13370 komt.',
-        tip: f.u == null ? null : {
-          title: 'Zo is de U met de grond bepaald',
-          body: (f.findings ?? []).filter((x) => ['ground.perimeterDerived', 'ground.computed', 'ground.whatIsNotModelled'].includes(x.code))
-            .map((x) => { const line = t(x.code, x.params ?? {}); return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`; }).join(' '),
-        },
+        label: `Telt de grond al mee in de U van ${name}?`, onChange: () => redraw(),
       }));
     }
   }
@@ -728,15 +723,16 @@ function openTop(project, s) {
   return bare.length ? el('p', { class: 'vf-hint vf-warn', text: `Verlies naar boven telt nu niet mee in: ${bare.map((r) => r.name ?? r.id).join(', ')}.` }) : null;
 }
 
+/** The same two for a storey and for one room. */
+const CEILING_ON = [{ value: 'heated', label: 'Een verwarmde ruimte: geen verlies' }, { value: 'unheated', label: 'Een onverwarmde zolder of ruimte' }];
+
 /** What the ceiling of a storey parts, and what it is made of. */
 function ceilingFields(project, s, redraw) {
   const needs = openFields(project);
   const own = (project.constructions ?? []).filter((c) => ['ceiling', 'floor'].includes(c.kind) || c.id === s.ceilingConstruction);
   const follows = s.ceilingConstruction == null ? planConstruction(project, s, 'ceilingConstruction') : null;
   return [
-    selectField(s, 'ceilingOn', [
-      { value: 'heated', label: 'Een verwarmde verdieping: geen verlies' }, { value: 'unheated', label: 'Een onverwarmde zolder of ruimte' },
-    ], { label: 'Boven het plafond', needed: (s.ceilingOn == null || needs.has(`storey:${s.id}:ceilingOn`)) && `storey:${s.id}:ceilingOn`, emptyLabel: '\u2014 kies \u2014', onChange: () => redraw() }),
+    selectField(s, 'ceilingOn', CEILING_ON, { label: 'Boven het plafond', needed: (s.ceilingOn == null || needs.has(`storey:${s.id}:ceilingOn`)) && `storey:${s.id}:ceilingOn`, emptyLabel: '\u2014 kies \u2014', onChange: () => redraw() }),
     s.ceilingOn == null || s.ceilingOn === 'heated' ? null : selectField(s, 'ceilingConstruction', own.map((c) => ({ value: c.id, label: c.name ? `${c.id} \u2014 ${c.name}` : c.id })), {
       label: 'Constructie van het plafond', needed: needs.has(`storey:${s.id}:ceilingConstruction`) && `storey:${s.id}:ceilingConstruction`,
       emptyLabel: follows != null ? `\u2014 vooraf ingevuld: ${follows} \u2014` : '\u2014 kies \u2014',
@@ -759,9 +755,7 @@ const ROOFS = [
 function storeyRoofPanel(project, s, redraw) {
   const exposure = roofExposure(project, s);
   const top = storeyTop(s);
-  if (exposure.state === 'covered' && top == null) {
-    return fieldset('Dak of plafond', [el('p', { class: 'vf-hint', text: `Een plafond: volgens de plattegronden is deze verdieping helemaal bedekt door ${exposure.above}. Is het daar kouder of warmer, dan telt het plafond vanzelf mee, met de vloer van ${exposure.above} als constructie.` })]);
-  }
+  const covered = exposure.state === 'covered';
   const kids = [
     exposure.state === 'partly'
       ? el('p', { class: 'vf-hint', text: `Alleen ${showNumber(Number(exposure.open.toFixed(1)))} m² van deze verdieping heeft niets boven zich; de rest is bedekt door ${exposure.above}. Beschrijf hier het dak boven dat deel.` })
@@ -769,13 +763,12 @@ function storeyRoofPanel(project, s, redraw) {
     exposure.state === 'unknown'
       ? about('Of hier een dak op ligt volgt uit de plattegronden, zodra alle ruimten van deze verdieping en die erboven hun maten hebben.')
       : null,
-    exposure.state === 'covered' && top === 'roof'
-      ? el('p', { class: 'vf-hint vf-warn', text: `Volgens de plattegronden is deze verdieping helemaal bedekt door ${exposure.above}, maar er staat wel een dak beschreven.` })
-      : null,
-    selectField({ get v() { return top; }, set v(x) { s.topKind = x; } }, 'v', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }], {
-      label: 'Dak of plafond', emptyLabel: '\u2014 kies \u2014', onChange: () => redraw(),
+    selectField({ get v() { return top; }, set v(x) { s.topKind = x; if (x == null) s.roofShape = null; } }, 'v', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }], {
+      label: 'Dak of plafond', emptyLabel: covered ? `\u2014 volgt de plattegrond: plafond onder ${exposure.above} \u2014` : '\u2014 kies \u2014', onChange: () => redraw(),
     }),
-    top == null ? openTop(project, s) : null,
+    covered && top == null ? el('p', { class: 'vf-hint', text: `Is het bij ${exposure.above} kouder of warmer, dan telt het plafond vanzelf mee. De constructie is de vloer van ${exposure.above}.` }) : null,
+    covered && top != null ? el('p', { class: 'vf-hint', text: `Jouw keuze geldt voor deze hele verdieping, ook al ligt ${exposure.above} er volgens de plattegronden boven. Wat er onder ${exposure.above} zit kies je daar, bij Vloer.` }) : null,
+    top == null && !covered ? openTop(project, s) : null,
   ];
   if (top !== 'roof') return fieldset('Dak of plafond', [...kids, ...(top === 'ceiling' ? ceilingFields(project, s, redraw) : [])].filter(Boolean));
   const shape = normaliseShape(s.roofShape);
@@ -802,7 +795,7 @@ function storeyRoofPanel(project, s, redraw) {
     const measures = [];
     measures.push(numberField(s, 'roofEavesA', { label: 'Eerste goot', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofEavesB', { label: 'Tweede goot', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
-    if (kind === ROOF_SHAPE.GABLE) {
+    if (kind !== ROOF_SHAPE.MONOPITCH) {
       measures.push(numberField(s, 'roofRidgeAt', { label: 'Nok', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
     }
     measures.push(about('Van de vier maten hieronder zijn er twee genoeg: de hellingshoek, de spantlengte, of kniewandhoogte en nokhoogte samen. Wat je er daarnaast bij zet wordt gecontroleerd, niet gemiddeld.'));
@@ -811,7 +804,20 @@ function storeyRoofPanel(project, s, redraw) {
     measures.push(numberField(s, 'roofPitchDeg', { label: 'Hellingshoek', unit: '°', onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofRafterLength', { label: 'Spantlengte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofCollarHeight', { label: 'Hanenbalkhoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
-    kids.push(roofSection(kind, s.roofAxis, measures));
+    const ends = [];
+    if (kind === ROOF_SHAPE.HIPPED) {
+      const own = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
+      const reach = roofReach(s, own);
+      const run = s.roofRidgeAt != null && s.roofEavesA != null ? s.roofRidgeAt - s.roofEavesA : null;
+      const [from, to] = [s.roofAlongFrom ?? reach?.[0] ?? null, s.roofAlongTo ?? reach?.[1] ?? null];
+      const place = (key, label, grey) => numberField(s, key, { label, unit: 'm', placeholder: grey == null ? null : showNumber(Number(grey.toFixed(2))), onChange: () => redraw({ keepFocus: true }) });
+      ends.push(
+        place('roofAlongFrom', 'Derde goot', reach?.[0]), place('roofAlongTo', 'Vierde goot', reach?.[1]),
+        place('roofRidgeFrom', 'Begin van de nok', run == null || from == null ? null : from + run), place('roofRidgeTo', 'Einde van de nok', run == null || to == null ? null : to - run),
+        el('p', { class: 'vf-hint', text: 'Grijs: de goten volgen uit de ruimten op de plattegrond, en de kopse kanten zijn even steil als de zijkanten.' }),
+      );
+    }
+    kids.push(roofSection(kind, s.roofAxis, measures, ends));
 
     const { resolved, plan, divided } = storeyRoofOf(project, s);
     for (const f of resolved.findings) {
@@ -892,7 +898,12 @@ function wallsPanel(project, storey, redraw) {
   return fieldset('Muren', kids.filter(Boolean));
 }
 
-const FLOOR_ON_NL = { [ADJACENCY.GROUND]: 'grond', [ADJACENCY.UNHEATED]: 'kruipruimte', [ADJACENCY.OUTDOOR]: 'buitenlucht' };
+const FLOOR_ON = [
+  { value: ADJACENCY.GROUND, label: 'Grond' },
+  { value: ADJACENCY.UNHEATED, label: 'Kruipruimte of onverwarmde ruimte' },
+  { value: ADJACENCY.OUTDOOR, label: 'Buitenlucht' },
+];
+const FLOOR_ON_NL = { heated: 'verwarmd', [ADJACENCY.GROUND]: 'grond', [ADJACENCY.UNHEATED]: 'kruipruimte', [ADJACENCY.OUTDOOR]: 'buitenlucht' };
 /** The floor of the storey: what is under it, what it is made of and what lies on it. */
 function floorPanel(project, storey, redraw) {
   const { used, choose, needs } = planAsks(project, storey, redraw);
@@ -900,20 +911,30 @@ function floorPanel(project, storey, redraw) {
   const rests = rooms.some((r) => (r.envelope ?? []).some((e) => e.derived === 'plan' && e.key === 'floor'));
   const base = floorRestsOn(project, { ...storey, floorOn: null });
   const drawn = rooms.length > 0 && planElements(project, storey).elements != null;
-  const typed = rooms.some((r) => (r.envelope ?? []).some((e) => e.derived == null && kindOf(project, e) === 'floor'));
+  const typed = rooms.filter((r) => (r.envelope ?? []).some((e) => e.derived == null && kindOf(project, e) === 'floor'));
+  const lower = (project.storeys ?? [])[(project.storeys ?? []).indexOf(storey) - 1] ?? null;
+  const under = lower == null ? null : lower.name ?? lower.id;
+  // Nothing open to the ground or the air: then the choice goes before the plan, for all of the storey.
+  const over = drawn && (storey.floorOver != null || !rests);
+  const known = lower == null || planElements(project, lower).elements != null;
+  const says = !drawn || storey.floorOver != null || rests ? null
+    : typed.length ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
+      : !known ? `Wat eronder zit is nog niet bekend: ${under} is nog niet helemaal getekend. Kies het hier, of teken ${under}.`
+        : used.has('floorConstruction') ? `Eronder ligt ${under}. Waar het daar kouder of warmer is telt de vloer mee.`
+          : `Eronder ligt ${under}, en daar is het even warm. Er gaat geen warmte verloren.`;
   return fieldset('Vloer', [
-    rests ? selectField(storey, 'floorOn', [
-      { value: ADJACENCY.GROUND, label: 'Grond' },
-      { value: ADJACENCY.UNHEATED, label: 'Kruipruimte of onverwarmde ruimte' },
-      { value: ADJACENCY.OUTDOOR, label: 'Buitenlucht' },
-    ], {
+    over ? selectField(storey, 'floorOver', [...FLOOR_ON, { value: 'heated', label: 'Een verwarmde ruimte: geen verlies' }], {
+      label: 'Onder de vloer', emptyLabel: known && under != null ? `— volgt de plattegrond: ${under} —` : '— kies —',
+      hint: 'Geldt voor deze hele verdieping en gaat voor de plattegrond. Per ruimte kan het anders, bij Schil.', onChange: () => redraw(),
+    }) : null,
+    says ? el('p', { class: 'vf-hint', text: says }) : null,
+    !over && rests ? selectField(storey, 'floorOn', FLOOR_ON, {
       label: 'Onder de vloer', needed: needs.has(`storey:${storey.id}:floorOn`) && `storey:${storey.id}:floorOn`,
       emptyLabel: base != null ? '— vooraf ingevuld: buitenlucht —' : '— kies —',
       hint: 'Voor het deel waar geen ruimte onder zit.', onChange: () => redraw(),
     }) : null,
     choose('floorConstruction', ['floor', 'ceiling'], 'Constructie van de vloer'),
-    drawn && !rests && !typed && !used.has('floorConstruction') ? el('p', { class: 'vf-hint', text: 'Onder deze vloer ligt overal een ruimte die even warm is. Daar gaat geen warmte verloren.' }) : null,
-    !drawn && !typed && rooms.length ? el('p', { class: 'vf-hint', text: 'Zodra alle ruimten hier op de plattegrond staan, komt hun vloer vanzelf in de schil en kies je hier wat eronder zit. Tot dan voer je de vloer per ruimte in, bij Schil.' }) : null,
+    !drawn && !typed.length && rooms.length ? el('p', { class: 'vf-hint', text: 'Zodra alle ruimten hier op de plattegrond staan, komt hun vloer vanzelf in de schil en kies je hier wat eronder zit. Tot dan voer je de vloer per ruimte in, bij Schil.' }) : null,
     selectField({
       get covering() { return coveringOf(storey); },
       set covering(v) { setCovering(storey, v); },
@@ -925,7 +946,7 @@ function floorPanel(project, storey, redraw) {
     ...groundFields(project, storey, redraw),
   ].filter(Boolean));
 }
-const floorSays = (project, storey) => (roomsOn(project, storey).some((r) => (r.envelope ?? []).some((e) => e.derived === 'plan' && e.key === 'floor')) ? FLOOR_ON_NL[floorRestsOn(project, storey)] ?? null : null);
+const floorSays = (project, storey) => (storey.floorOver != null ? FLOOR_ON_NL[storey.floorOver] : roomsOn(project, storey).some((r) => (r.envelope ?? []).some((e) => e.derived === 'plan' && e.key === 'floor')) ? FLOOR_ON_NL[floorRestsOn(project, storey)] ?? null : null);
 
 /** The storey itself. */
 function storeyPanel(project, storey, { redraw }) {
@@ -1036,6 +1057,30 @@ function heatedField(project, room, redraw) {
 }
 
 /**
+ * No heated room borders on this unheated one, so nothing says how much heat
+ * comes in. Mostly the floors above were entered before the space was drawn.
+ */
+function aloneText(project, space, redraw) {
+  const name = space.name ?? space.id;
+  const storeys = project.storeys ?? [];
+  const upper = storeys[storeys.indexOf(storeyOf(project, space)) + 1] ?? null;
+  const mine = planRectsOf(space) ?? [];
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  const above = (upper && storeyOf(project, space) ? roomsOn(project, upper) : []).filter((r) => !isUnheated(project, r)).flatMap((r) => {
+    const parts = planRectsOf(r) ?? [];
+    const size = parts.reduce((sum, q) => sum + q.width * q.height, 0);
+    const floors = (r.envelope ?? []).filter((e) => e.derived == null && kindOf(project, e) === 'floor');
+    return size > 0 && floors.length && parts.reduce((sum, q) => sum + mine.reduce((x, o) => x + overlap(q, o), 0), 0) > 0.8 * size ? [{ room: r, floors }] : [];
+  });
+  if (!above.length) return el('p', { class: 'vf-hint vf-warn', text: `Er grenst nog geen verwarmde ruimte aan, dus Veonin weet niet hoeveel warmte hier binnenkomt. Kies bij die ruimte in de schil, onder Grenst aan, "${name} (onverwarmd)".` });
+  const names = above.map((x) => x.room.name ?? x.room.id).join(', ');
+  return el('div', {}, [
+    el('p', { class: 'vf-hint vf-warn', text: `Volgens de plattegrond ${above.length === 1 ? 'ligt' : 'liggen'} ${names} hierboven, maar de vloer daar is zelf ingevoerd of ingelezen en wijst niet naar ${name}. Veonin weet dan niet hoeveel warmte hier binnenkomt.` }),
+    button(`Die vloer laten grenzen aan ${name}`, () => { for (const x of above) for (const e of x.floors) Object.assign(e, { adjacency: ADJACENCY.UNHEATED, unheatedSpace: space.id }); redraw(); }),
+  ]);
+}
+
+/**
  * THE TEMPERATURE OF AN UNHEATED ROOM
  *
  * What is asked for is a DESCRIPTION, not a temperature. "What temperature is
@@ -1057,7 +1102,7 @@ function spaceTemperature(project, space, temps, redraw) {
     }),
     walls.length
       ? el('p', { class: 'vf-hint', text: `Grenst aan ${[...new Set(walls.map((w) => w.room.name ?? w.room.id))].join(', ')}, samen ${showNumber(Number(walls.reduce((sum, w) => sum + (w.element.area ?? 0), 0).toFixed(1)))} m².` })
-      : el('p', { class: 'vf-hint vf-warn', text: `Nog geen verwarmde ruimte grenst hieraan. Kies daar in de schil bij Grenst aan "${space.name ?? space.id} (onverwarmd)".` }),
+      : aloneText(project, space, redraw),
     ...(resolved?.findings ?? []).filter((f) => f.code !== 'unheated.stated').map((f) => remark(f.severity, t(f.code, f.params ?? {}))),
   ];
 }
@@ -1225,7 +1270,7 @@ function envelopeTable(project, room, redraw) {
    */
   const adjacencies = (element) => [
     // Under the open air it is a flat roof, and that is said as one.
-    ...ADJACENCIES.filter((x) => element.key !== 'top' || x.value !== ADJACENCY.OUTDOOR).filter((x) => x.value === element.adjacency || (unheated
+    ...ADJACENCIES.filter((x) => !/^(top$|up:)/.test(element.key ?? '') || x.value !== ADJACENCY.OUTDOOR).filter((x) => x.value === element.adjacency || (unheated
       ? [ADJACENCY.OUTDOOR, ADJACENCY.GROUND].includes(x.value)
       : x.value !== ADJACENCY.NEIGHBOUR_DWELLING || project.country === COUNTRY.NL))
       .map((x) => (x.value === ADJACENCY.UNHEATED && (project.unheatedSpaces ?? []).length
@@ -1274,7 +1319,7 @@ function envelopeTable(project, room, redraw) {
       // the plan cannot see is what stands against an outside wall.
       areaInput.setAttribute('readonly', '');
       areaInput.classList.add('is-derived');
-      if (isRoof || (element.side == null && element.key !== 'top')) adjSelect.setAttribute('disabled', '');
+      if (isRoof || (element.side == null && !/^(top$|floor$|up:|down:)/.test(element.key ?? ''))) adjSelect.setAttribute('disabled', '');
       if (!element.constructionOwn) conSelect.classList.add('is-derived');
     }
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: element.name ?? '' });
@@ -1562,8 +1607,12 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         needs.has(`room:${room.id}:envelope`) ? neededBox(`room:${room.id}:envelope`, 'Muren, ramen, vloer en dak') : null,
         about('Per element het oppervlak en de constructie. Een muur is wat overblijft zonder de ramen en deuren erin; die voer je apart in. De U komt uit de constructie; de temperatuurcorrectiefactor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.'),
         planCutout(project, storeyOf(project, room), { room: room.id, label: `${room.name ?? room.id} op de plattegrond` }),
-        selectField(room, 'topKind', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }, { value: 'heated', label: 'Plafond onder een verwarmde ruimte: geen verlies' }], {
-          label: 'Boven deze ruimte', emptyLabel: `\u2014 volgt de verdieping${{ roof: ': dak', ceiling: ': plafond' }[storeyTop(storeyOf(project, room))] ?? ''} \u2014`, onChange: () => redraw(),
+        selectField(room, 'topKind', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }], {
+          label: 'Dak of plafond', emptyLabel: `\u2014 volgt de verdieping${{ roof: ': dak', ceiling: ': plafond' }[storeyTop(storeyOf(project, room))] ?? ''} \u2014`, onChange: () => redraw(),
+        }),
+        room.topKind !== 'ceiling' ? null : selectField(room, 'ceilingOn', CEILING_ON, {
+          label: 'Boven het plafond', needed: needs.has(`room:${room.id}:ceilingOn`) && `room:${room.id}:ceilingOn`,
+          emptyLabel: { heated: '\u2014 volgt de verdieping: verwarmd \u2014', unheated: '\u2014 volgt de verdieping: onverwarmd \u2014' }[storeyOf(project, room)?.ceilingOn] ?? '\u2014 kies \u2014', onChange: () => redraw(),
         }),
         cold ? about('Voer hier alleen in wat aan buiten of aan de grond grenst. Een muur naar een verwarmde ruimte hoort bij die ruimte; dan telt hij aan beide kanten mee.') : null,
         ...(cold ? spaceRoofFields(project, room, redraw) : []),

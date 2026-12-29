@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.189.0
+/* Veonin — js/derived-geometry.js — v0.191.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -180,17 +180,37 @@ export const storeyTop = (storey) => storey?.topKind ?? (storey?.roofShape != nu
 /** What lies on a room: its own answer goes before that of its storey. */
 export const topOf = (project, room) => room.topKind ?? storeyTop(storeyOf(project, room));
 
+/** What a ceiling lies under: said for the room, else for its storey. */
+export const ceilingOnOf = (project, room) => (room.topKind === 'ceiling' ? room.ceilingOn : null) ?? storeyOf(project, room)?.ceilingOn ?? null;
+/**
+ * Whether what was said goes before the plan: the plan has rooms over all of
+ * this one, and someone chose something else, for it or for its whole storey.
+ */
+export function topOverrides(project, storey, room, exposure = roofExposure(project, storey)) {
+  if (room.topKind == null && storey?.topKind == null) return false;
+  if (room.topKind == null) return exposure.state === 'covered';
+  return exposure.byRoom != null && !(exposure.byRoom.get(room.id) > 0.05);
+}
+
+/** How far the rooms of a storey reach along its ridge: the ends of a hipped roof until someone says otherwise. */
+export function roofReach(s, plan) {
+  if (normaliseShape(s.roofShape) !== ROOF_SHAPE.HIPPED || !plan.length) return null;
+  const [at, size] = (s.roofAxis ?? 'y') === 'x' ? ['y', 'height'] : ['x', 'width'];
+  return [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))];
+}
+
 /** A storey's roof resolved, and divided over the rooms that are drawn. */
 export function storeyRoofOf(project, s) {
+  const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
+  const reach = roofReach(s, plan);
   const resolved = resolveStoreyRoof({
     shape: s.roofShape, axis: s.roofAxis ?? 'y',
     eavesA: s.roofEavesA, eavesB: s.roofEavesB, ridgeAt: s.roofRidgeAt,
-    alongFrom: s.roofAlongFrom, alongTo: s.roofAlongTo,
+    alongFrom: s.roofAlongFrom ?? reach?.[0] ?? null, alongTo: s.roofAlongTo ?? reach?.[1] ?? null, ridgeFrom: s.roofRidgeFrom ?? null, ridgeTo: s.roofRidgeTo ?? null,
     kneeWallHeight: s.roofKneeWallHeight, kneeWallHeightB: s.roofKneeWallHeightB,
     ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,
     rafterLength: s.roofRafterLength, collarHeight: s.roofCollarHeight,
   });
-  const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
   const divided = resolved.roof != null && plan.length ? storeyRoofTotal(plan, resolved.roof) : null;
   return { resolved, plan, divided };
 }
@@ -224,8 +244,11 @@ export function roofAreas(project) {
     const exposure = roofExposure(project, s);
     for (const r of roomsOn(project, s)) {
       const top = topOf(project, r);
-      if (top === 'ceiling' || top === 'heated') out.delete(r.id);
-      else if (r.topKind === 'roof' && !out.has(r.id) && !(r.roofSurfaces ?? []).length) out.set(r.id, exposure.byRoom?.get(r.id) ?? planAreaOf(r) ?? r.area ?? null);
+      const whole = planAreaOf(r) ?? r.area ?? null;
+      const over = topOverrides(project, s, r, exposure);
+      if (top === 'ceiling') out.delete(r.id);
+      else if (over && out.get(r.id) != null && out.get(r.id) <= 0.05) out.set(r.id, whole);
+      else if (r.topKind === 'roof' && !out.has(r.id) && !(r.roofSurfaces ?? []).length) out.set(r.id, (over ? null : exposure.byRoom?.get(r.id)) ?? whole);
     }
   }
   // An unheated space that is not drawn: the ceilings below it are its plan.
@@ -258,8 +281,16 @@ export function usesHandRoof(project, room) {
     rooms: (project.rooms ?? []).map((r) => ({ ...r, roofSurfaces: [] })), unheatedSpaces: (project.unheatedSpaces ?? []).map((r) => ({ ...r, roofSurfaces: [] })) }).has(room.id);
 }
 
+/** What a surface is by what it is called, where nobody said. A window or door goes first: a „dakraam” is no roof. */
+const NAMED = [['window', /raam|fenster|window/], ['door', /deur|t\u00fcr|tuer/], ['ceiling', /plafond|decke/], ['roof', /dak|dach/], ['floor', /vloer|boden/], ['wall', /muur|wand|gevel/]];
+const kindFromName = (name) => NAMED.find(([, is]) => is.test(String(name ?? '').toLowerCase()))?.[0] ?? null;
+
 const constructionOf = (project, e) => (project.constructions ?? []).find((c) => c.id === e.construction) ?? null;
-export const kindOf = (project, e) => e.kind ?? constructionOf(project, e)?.kind ?? null;
+export const kindOf = (project, e) => {
+  if (e.kind != null) return e.kind;
+  const made = constructionOf(project, e);
+  return made?.kind ?? kindFromName(e.name) ?? kindFromName(made?.name) ?? null;
+};
 
 /** The roof build-up a room gets unless its own says otherwise. */
 export function roofConstructionFor(project, room) {

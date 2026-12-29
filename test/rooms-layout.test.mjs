@@ -40,7 +40,7 @@ function house({ upperWidth = 8 } = {}) {
   const r = (id, name, storeyId, x, y, w, l) => {
     const room = createRoom({ id, name, type: 'living', storeyId, indoorTemp: 22 });
     Object.assign(room, { planX: x, planY: y, planWidth: w, planLength: l });
-    room.envelope = [{ name: 'Wand', area: 10, u: 0.3, adjacency: 'outdoor' }];
+    room.envelope = [{ name: 'Vlak', area: 10, u: 0.3, adjacency: 'outdoor' }];
     return room;
   };
   p.rooms = [
@@ -133,7 +133,7 @@ console.log('\nthe roof is asked where there can be one');
   check('the top storey is exposed', roofExposure(p, p.storeys[1]).state === 'top');
   check('a covered storey is not', roofExposure(p, p.storeys[0]).state === 'covered');
   mountRoomsForm(p, root).show({ storey: 'bg' });
-  check('...and is told so instead of asked', /helemaal bedekt door Boven/.test(section('Dak of plafond').textContent) && !section('Dak of plafond').querySelector('select'));
+  check('...and follows the plan until someone says otherwise', section('Dak of plafond').querySelector('select').selectedOptions[0].textContent.includes('volgt de plattegrond: plafond onder Boven'));
 
   // The storey above is 6 m wide over 8 m: 2 × 6 = 12 m² open.
   const q = house({ upperWidth: 6 });

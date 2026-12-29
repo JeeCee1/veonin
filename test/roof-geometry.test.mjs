@@ -194,7 +194,7 @@ console.log('\na stored "pitched" still reads as a gable, so no saved project ch
 
 console.log('\na hip, a half-hip and a mansard refuse instead of being a cosine away');
 {
-  for (const shape of [ROOF_SHAPE.HIPPED, ROOF_SHAPE.HALF_HIPPED, ROOF_SHAPE.MANSARD]) {
+  for (const shape of [ROOF_SHAPE.HALF_HIPPED, ROOF_SHAPE.MANSARD]) {
     const r = roofAreaFromFootprint({ footprintM2: 100, shape, pitchDeg: 45 });
     check(`${shape} refuses`, r.area === null, String(r.area));
     check(`${shape} says why`, r.findings[0].code === 'roof.shapeNotDerivable');

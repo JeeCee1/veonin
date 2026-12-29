@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.191.2
+/* Veonin — js/balancing.js — v0.193.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -274,6 +274,26 @@ export function emitterAdequate(project, group, load) {
 }
 
 /**
+ * An emitter that falls short is told of as the room has it. The load of a
+ * group is its part of what the room asks; said of each radiator by itself,
+ * two in one room seemed to disagree about that room.
+ */
+function roomShort(project, house, prepared, one) {
+  const said = one.findings.find((f) => f.code === 'bal.emitterUndersized');
+  if (!said || one.group.rooms.length !== 1) return;
+  const id = one.group.rooms[0];
+  const at = project.rooms.findIndex((r) => r.id === id);
+  const same = prepared.filter((p) => p.group.emitter != null && p.group.rooms.includes(id));
+  if (at < 0 || same.some((p) => p.group.rooms.length !== 1 || p.emitter?.output == null)) return;
+  const load = house.rooms[at].load;
+  Object.assign(said, { code: 'bal.roomUndersized', params: {
+    room: project.rooms[at].name ?? id, count: same.length,
+    output: same.reduce((s, p) => s + p.emitter.output, 0), load: same.reduce((s, p) => s + p.emitter.load, 0),
+    asked: load.emitterWatts ?? load.watts,
+  } });
+}
+
+/**
  * Solve a whole project.
  *
  * Returns one entry per group, the index circuit, and the pump head. A group
@@ -319,6 +339,8 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     }
     return { group, method, needsValve, flow: f.flow, load: f.load, spread: f.spread, emitter, findings, loss: loss.dp, lossSource: loss.source, domain: network.domainOf(group) };
   });
+
+  for (const p of prepared) roomShort(project, house, prepared, p);
 
   const solvable = prepared.filter((p) => p.flow != null && p.loss != null && (hasValve(p.group) || !p.needsValve));
   const unsolved = () => prepared.map((p) => ({ id: p.group.id, group: p.group.name ?? p.group.id, flow: p.flow, circuitLoss: p.loss, setting: null, findings: p.findings }));

@@ -92,7 +92,7 @@ console.log('\nthe refusals that reach a band really do block signing');
 
   const r = buildReport(undersized, { now: new Date('2026-12-27T12:00:00Z') });
   check('...so the report bands it as a refusal',
-    r.findings[SEVERITY.NOT_PERMITTED].some((f) => f.code === 'bal.emitterUndersized'));
+    r.findings[SEVERITY.NOT_PERMITTED].some((f) => f.code === 'bal.roomUndersized'));
   check('...and the report is not signable', r.signable === false);
 
   const noValve = project();

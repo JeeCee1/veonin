@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.191.3
+/* Veonin — js/app.js — v0.193.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -56,6 +56,7 @@ import { applyConstructions, createProject, fieldKey } from './project.js';
 import { demoProject } from './demo-project.js';
 import { deriveGeometry } from './derived-geometry.js';
 import { knowOrigins } from './import-origin.js';
+import { mountSettingsView } from './settings-view.js';
 import { mountHelpView } from './help-view.js';
 import { buildReport } from './report.js';
 import { SEVERITY } from './valves.js';
@@ -364,7 +365,7 @@ const GROUPS = [
   { id: 'huis', label: 'Huis', icon: icon('house'), tabs: ['project', 'ruimten'] },
   { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['groepen', 'schema', 'opwekker'] },
   { id: 'resultaat', label: 'Resultaat', icon: icon('result'), tabs: ['ontwerp', 'rapport'] },
-  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens', 'hulp'] },
+  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens', 'instellingen', 'hulp'] },
 ];
 
 /** Which part of a tab is open, as long as the app is. */
@@ -447,6 +448,7 @@ function tabs() {
     // Last, because it is reference rather than work: every table and
     // constant the app calculates with, and what it does not have.
     { id: 'gegevens', label: 'Gegevens', render: (panel) => mountDataView(panel) },
+    { id: 'instellingen', label: 'Instellingen', render: (panel) => mountSettingsView(panel, { onChange: () => { refreshStrip(); shell.refresh(); } }) },
     { id: 'hulp', label: 'Hulp', render: (panel) => mountHelpView(panel) },
   ];
 }

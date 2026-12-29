@@ -210,9 +210,9 @@ console.log('\nthe report ties it together, and every code it emits has Dutch');
   // a while they carried their severity on the result object rather than on
   // the finding, so the report filed them as unclassified and an undersized
   // emitter did not block signing. The integration run is what exposed that.
-  const undersized = r.findings[SEVERITY.NOT_PERMITTED].filter((f) => f.code === 'bal.emitterUndersized');
+  const undersized = r.findings[SEVERITY.NOT_PERMITTED].filter((f) => f.code === 'bal.roomUndersized');
   check('undersized emitters land in the refusal band, not unclassified',
-    undersized.length >= 1, `${undersized.length} of ${Object.values(r.findings).flat().filter((f) => f.code === 'bal.emitterUndersized').length}`);
+    undersized.length >= 1, `${undersized.length} of ${Object.values(r.findings).flat().filter((f) => f.code === 'bal.roomUndersized').length}`);
   check('...naming the group and both figures',
     undersized[0].where != null && undersized[0].params.output < undersized[0].params.load);
   check('...so the report is NOT signable', r.signable === false);

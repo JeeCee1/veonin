@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.191.0
+/* Veonin — js/field-info.js — v0.193.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -121,6 +121,7 @@ export const FIELDS = Object.freeze({
   'Lengte langs de nok': ['Lengte van het dakvlak evenwijdig aan de nok.', DRAWN, ROOF],
 
   // Constructions
+  'Eenheid voor': ['In welke eenheid je dit overal ziet en invult.', null, '1 kW = 1000 W. 1 kPa = 10 mbar = 0,01 bar, en 1 mWk = 9,8 kPa. 1 l/min = 60 l/h. 1 dm\u00b3/s = 3,6 m\u00b3/h.'],
   'Laag toevoegen': ['Een laag die al is ingevuld, om een constructie zelf mee op te bouwen.', LAMBDA, 'Alles wat je kiest kun je daarna veranderen.'],
   'Dak of plafond': ['Wat er boven deze verdieping zit: een dak, of een plafond met iets erboven. Per ruimte aan te passen, bij Schil.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
   'Boven het plafond': ['Wat er aan de andere kant van het plafond zit.', null, 'Bepaalt met welk temperatuurverschil het plafond rekent. Naar een verwarmde ruimte gaat geen warmte verloren.'],

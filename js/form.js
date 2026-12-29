@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.189.0
+/* Veonin — js/form.js — v0.193.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -20,6 +20,7 @@
 import { icon } from './icons.js';
 import { attachTooltip } from './tooltip.js';
 import { infoFor, valueInfo } from './field-info.js';
+import { bare, toShown } from './display-units.js';
 import { originOf, originText } from './import-origin.js';
 
 export function el(tag, attrs = {}, kids = []) {
@@ -149,8 +150,12 @@ const nextId = (name) => `vf-${name}-${++seq}`;
  * sensible supply temperature is a finding, not a form error, and belongs in
  * the calculation where it can be explained.
  */
-export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, note = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false } = {}) {
+export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, note = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false, air = false } = {}) {
   const id = nextId(key);
+  // Typed and shown in the unit someone chose, kept in the one of the field.
+  const quantity = air ? 'air' : { W: 'power', kW: 'power', kPa: 'pressure', 'l/h': 'water' }[unit] ?? null;
+  const { unit: mine, factor } = quantity ? toShown(quantity, unit) : { unit, factor: 1 };
+  const inMine = (x) => (x == null || factor === 1 ? x : Number((x * factor).toPrecision(6)));
   const known = originText(originOf(target, key));
   const from = known ? el('p', { class: 'vf-hint vf-origin', text: known }) : null;
   // A value nobody typed is shown in grey. The report already says where a
@@ -160,7 +165,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   const input = el('input', {
     id, type: 'text', inputmode: 'decimal',
     class: `vf-input${derived ? ' is-derived' : ''}`,
-    value: showNumber(target?.[key]), step, min, max,
+    value: showNumber(inMine(target?.[key])), step, min, max,
     /**
      * An inherited value, shown IN the box rather than described under it.
      *
@@ -172,14 +177,15 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
      * still mean "follows the storey"; the grey only shows what that
      * currently works out to.
      */
-    placeholder: placeholder ?? null,
+    placeholder: placeholder == null || factor === 1 ? placeholder ?? null : bare(placeholder, quantity, unit),
     // The id is renumbered on every rebuild, so it cannot find this field
     // again. This can: it is the same for the same field every time.
     'data-focus-key': `${key}|${label ?? ''}`,
   });
   if (input.addEventListener) {
     input.addEventListener('input', () => {
-      target[key] = parseNumber(input.value);
+      const typed = parseNumber(input.value);
+      target[key] = typed == null || factor === 1 ? typed : typed / factor;
       if (from && originOf(target, key) == null) from.remove();
       input.classList.remove('is-derived');
       if (onChange) onChange(target[key]);
@@ -188,7 +194,7 @@ export function numberField(target, key, { label, unit = '', step = 'any', min =
   // `needed` may be the key of the field, so that a remark can lead here.
   return el('div', { class: `vf-field${needed ? ' is-needed' : ''}`, 'data-field': typeof needed === 'string' ? needed : null }, [
     withTip(el('label', { for: id, text: label }), tip, label, hint),
-    el('div', { class: 'vf-control' }, [input, unit ? el('span', { class: 'vf-unit', text: unit }) : null]),
+    el('div', { class: 'vf-control' }, [input, mine ? el('span', { class: 'vf-unit', text: mine }) : null]),
     from,
     noteLine(note),
   ]);

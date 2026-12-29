@@ -562,11 +562,11 @@ th.vv-rowhead > .vn-tip-trigger { margin-left: 0; }
 .vn-row::after { content: ''; flex: none; width: .5rem; height: .5rem; border: solid var(--ink-soft); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .vn-back { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: 0 0 .25rem; padding: 0 .5rem 0 0; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; }
 .vn-ways { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 .25rem; }
-.vn-ways .vn-back { margin: 0; min-width: 0; text-align: left; }
+.vn-ways .vn-back { flex: none; max-width: 60%; margin: 0; min-width: 0; text-align: left; }
 /* One line each: a long name is cut off, and stands in full on the screen it leads to. */
 .vn-back-name, .vn-next-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vn-next { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; }
-.vn-next { min-width: 0; padding: 0 0 0 .5rem; text-align: right; }
+.vn-next { flex: 0 20 auto; min-width: 0; padding: 0 0 0 .5rem; text-align: right; }
 .vn-next-sign { flex: none; width: .6rem; height: .6rem; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .vn-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vn-back-sign { flex: none; width: .6rem; height: .6rem; margin-left: .15rem; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
@@ -1033,3 +1033,10 @@ label.vf-field { display: grid; gap: .35rem; justify-items: start; margin: .75re
 /* The name of a room can be longer than a phone is wide. */
 fieldset { min-width: 0; }
 legend, h2, h3 { max-width: 100%; overflow-wrap: anywhere; }
+
+.vr-finding-text, .vr-finding .vf-button, .vf-hint { overflow-wrap: anywhere; }
+.vr-rooms td + td { white-space: nowrap; }
+@media (max-width: 26rem) {
+  .vt-list { gap: .25rem; }
+  .vt-tab { padding-inline: .25rem; font-size: .88rem; }
+}

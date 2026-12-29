@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.163.0
+/* Veonin — js/sync-view.js — v0.173.0
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -9,10 +9,13 @@
  */
 
 import { askUrl, download, isLinked, link, linkOf, list, unlink, upload } from './dropbox.js';
-import { button, el, textField } from './form.js';
+import { button, el, selectField, textField } from './form.js';
+import { describeConflict, describeTook } from './merge-text.js';
 import { getPicture, putPicture } from './plan-library.js';
 import { HISTORY_STORE, STORE, deleteProjectWithHistory } from './project-store.js';
-import { getAll, put } from './storage.js';
+import { recalc } from './recalc.js';
+import { get, getAll, put, remove } from './storage.js';
+import { printOf } from './project-file.js';
 import { forgetState, syncRound } from './sync.js';
 import { t } from './text-nl.js';
 import { libraryRecords, loadLibrary, takeRecord } from './valve-library.js';
@@ -23,9 +26,13 @@ const REST_MS = 15000;
 const store = {
   records: () => getAll(STORE),
   put: (r) => put(STORE, r),
-  keepVersion: (r) => put(HISTORY_STORE, { id: `${r.id}@${r.savedAt}`, projectId: r.id, savedAt: r.savedAt, record: r }),
+  keepVersion: (r) => put(HISTORY_STORE, { id: `${r.id}@${r.savedAt}.${printOf(r)}`, projectId: r.id, savedAt: r.savedAt, record: r }),
   remove: (id) => deleteProjectWithHistory(id, { mark: false }),
-  getPicture, putPicture,
+  // What was last equal, whole. In the store that is there for housekeeping, so the database keeps its version.
+  getBase: async (id) => (await get('meta', `synced:${id}`))?.record ?? null,
+  putBase: (id, record) => put('meta', { key: `synced:${id}`, record }),
+  dropBase: (id) => remove('meta', `synced:${id}`),
+  recalc, getPicture, putPicture,
   library: libraryRecords,
   takeLibrary: async (records) => { for (const r of records) await takeRecord(r); await loadLibrary(); },
 };
@@ -39,6 +46,11 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
   let state = { text: null, warn: false };
   let form = { key: linkOf().appKey ?? null, code: null };
   let timer = null;
+  /** Questions left by the last round, and what is chosen so far: { [ask]: { [sign]: side } }. */
+  let asks = [];
+  /** Chosen while a round was busy. */
+  let waiting = {};
+  const chosen = {};
 
   const say = (text, warn = false) => { state = { text, warn }; draw(); };
   const wrong = (err) => {
@@ -46,26 +58,56 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     say(`${t(err.code ?? 'sync.failed', {})}.`, err.code !== 'sync.offline' && err.code !== 'sync.busy');
   };
 
-  async function round() {
+  async function round(picks = {}) {
     clearTimeout(timer);
     if (!isLinked()) return;
-    if (busy) { again = true; return; }
+    if (busy) { again = true; Object.assign(waiting, picks); return; }
+    const answers = { ...waiting, ...picks };
+    waiting = {};
+    let more = false;
     busy = true; say('bezig…');
     try {
       if (flush) await flush();
-      const got = await syncRound({ remote: { list, download, upload }, store, openId, settle: flush, changed: onChanged });
+      const got = await syncRound({ remote: { list, download, upload }, store, openId, settle: flush, changed: onChanged, picks: answers });
+      asks = got.asks; more = got.again;
       const said = [
         got.down.length ? `Bijgewerkt: ${names(got.down)}.` : null,
-        got.both.length ? `Op twee apparaten gewijzigd: ${names(got.both)}. Beide zijn bewaard; die van het andere apparaat heet „(ander apparaat)”.` : null,
+        ...got.merged.map((m) => { const what = describeTook(m); return `Samengevoegd: „${m.name}”${what ? `, ${what}` : ''}.`; }),
+        got.asks.length ? `Kies wat geldt bij ${names(got.asks.map((a) => a.name))}. Tot dan blijven beide versies bestaan.` : null,
         got.gone.length ? `Elders verwijderd: ${names(got.gone)}.` : null,
         got.newer.length ? `Van een nieuwere Veonin, werk eerst de app bij: ${names(got.newer)}.` : null,
       ].filter(Boolean).join(' ');
-      say(`gelijk om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.both.length > 0 || got.newer.length > 0);
-      if (got.down.length || got.both.length || got.gone.length) await onDone?.();
+      say(`${got.asks.length ? 'vergeleken' : 'gelijk'} om ${clock(new Date())}.${said ? ` ${said}` : ''}`, got.asks.length > 0 || got.newer.length > 0);
+      if (got.down.length || got.merged.length || got.gone.length || more) await onDone?.();
     } catch (err) { wrong(err); } finally {
       busy = false;
-      if (again) { again = false; timer = setTimeout(round, 1000); }
+      if (again || more) { again = false; timer = setTimeout(() => round(), 1000); }
     }
+  }
+
+  /** One project with what only you can settle. */
+  function question(ask) {
+    const picks = chosen[ask.id] ?? (chosen[ask.id] = {});
+    // A question that changed since is another question.
+    for (const sign of Object.keys(picks)) if (!ask.conflicts.some((c) => c.sign === sign)) delete picks[sign];
+    const open = ask.conflicts.filter((c) => !picks[c.sign]).length;
+    const at = (iso) => (iso ? new Date(iso).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'onbekend');
+    const all = (side) => { for (const c of ask.conflicts) picks[c.sign] = side; draw(); };
+    return el('div', { class: 'vf-set' }, [
+      el('p', { class: 'vv-sub', text: `„${ask.name}”: ${ask.conflicts.length === 1 ? 'één verschil' : `${ask.conflicts.length} verschillen`} om te kiezen` }),
+      el('p', { class: 'vf-hint', text: `${ask.copy ? `Dit project staat er twee keer; „${ask.copy}” is hieronder het andere apparaat. ` : ''}${ask.based ? 'De rest voegt Veonin zelf samen.' : 'Veonin weet niet wat er het laatst gelijk was, dus hij vraagt elk verschil.'} Dit apparaat: ${at(ask.savedAt.mine)}. Ander apparaat: ${at(ask.savedAt.theirs)}.` }),
+      ask.conflicts.length > 1 ? el('div', { class: 'vf-rowbar' }, [button('Alles van dit apparaat', () => all('mine')), button('Alles van het andere apparaat', () => all('theirs'))]) : null,
+      ...ask.conflicts.map((c) => {
+        const { about, options } = describeConflict(c, ask);
+        return selectField({ get v() { return picks[c.sign] ?? null; }, set v(x) { if (x) picks[c.sign] = x; else delete picks[c.sign]; } }, 'v', options.map((o) => ({ value: o.side, label: o.text })), {
+          label: about, emptyLabel: '— kies —', hint: `${options[0].text} of ${options[1].text}.`, onChange: () => draw(),
+        });
+      }),
+      el('div', { class: 'vf-rowbar' }, [
+        button('Samenvoegen', () => { if (open) { say(`Kies eerst bij „${ask.name}” ook ${open === 1 ? 'het laatste verschil' : `de andere ${open} verschillen`}.`, true); return; } round({ [ask.id]: picks }); }),
+        button('Beide apart houden', () => round({ [ask.id]: 'both' })),
+      ]),
+    ].filter(Boolean));
   }
 
   function linking() {
@@ -82,8 +124,9 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
       el('p', { class: 'vf-hint', text: 'Je projecten, plattegronden en eigen ventielen blijven gelijk op al je apparaten, via een map in je eigen Dropbox. Veonin ziet alleen die map.' }),
       el('p', { class: 'vv-sub', text: 'Eén keer: maak een app bij Dropbox' }),
       el('ol', { class: 'vf-missing-list' }, [
-        el('li', {}, ['Ga naar ', el('a', { href: 'https://www.dropbox.com/developers/apps/create', target: '_blank', rel: 'noopener', text: 'dropbox.com/developers' }), ' en log in.']),
-        el('li', { text: 'Kies „Scoped access” en „App folder”, en verzin een naam, bijvoorbeeld „Veonin” met je eigen naam erachter.' }),
+        el('li', {}, ['Ga naar ', el('a', { href: 'https://www.dropbox.com/developers/apps/create', target: '_blank', rel: 'noopener', text: 'dropbox.com/developers' }), ' en log in. Dit is de site voor ontwikkelaars; in de gewone Dropbox of in de Dropbox-app staat dit niet.']),
+        el('li', { text: 'Kies „Scoped access”. Pas daarna verschijnt „App folder”; kies die. Dit is later niet te wijzigen.' }),
+        el('li', { text: 'Verzin een naam, bijvoorbeeld „Veonin” met je eigen naam erachter, en druk op „Create app”.' }),
         el('li', { text: 'Zet op het tabblad Permissions aan: files.metadata.read, files.content.read en files.content.write. Druk op Submit.' }),
         el('li', { text: 'Kopieer op het tabblad Settings de „App key”. De „App secret” heeft Veonin niet nodig.' }),
       ]),
@@ -107,20 +150,21 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         el('span', { class: `vp-marker${state.warn ? ' is-failed' : ''}`, role: 'status', 'aria-live': 'polite', text: linked ? state.text ?? '' : state.warn ? state.text : 'niet gekoppeld' }),
       ]),
       shown ? el('div', { class: 'vf-set' }, linked ? [
-        el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Wat je elders wijzigde vervangt wat hier staat; de vorige staat bij Versies.' }),
+        el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
         el('div', { class: 'vf-rowbar' }, [
-          button('Nu gelijk maken', round),
-          button('Ontkoppelen', () => { unlink(); forgetState(); state = { text: null, warn: false }; draw(); }),
+          button('Nu gelijk maken', () => round()),
+          button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; state = { text: null, warn: false }; draw(); }),
         ]),
       ] : linking()) : null,
+      ...(linked ? asks.map(question) : []),
     ].filter(Boolean));
   }
 
   draw();
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' || timer != null) round(); });
-  globalThis.addEventListener?.('online', round);
+  globalThis.addEventListener?.('online', () => round());
   return {
-    round,
+    round: () => round(),
     /** Something was saved; wait until it is quiet. */
     soon() { if (isLinked()) { clearTimeout(timer); timer = setTimeout(() => { timer = null; round(); }, REST_MS); } },
   };

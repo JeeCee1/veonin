@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.168.0
+/* Veonin — js/app.js — v0.173.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -387,9 +387,10 @@ function start() {
       flush: async () => { if (autosaver.pending) await autosaver.flush(project); },
       onChanged: async (record) => {
         // Typed since it was fetched: that is saved, and the next round sees both.
-        if (autosaver.pending) return;
+        if (autosaver.pending) return false;
         const { project: next } = fromStorable(structuredClone(record), valves);
         if (next) setProject(next, record.id);
+        return true;
       },
       onDone: async () => { attachValves(project); if (bar) await bar.refresh(projectId); if (projectId == null) await openMostRecent(); },
     });

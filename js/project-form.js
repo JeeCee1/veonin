@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.161.0
+/* Veonin — js/project-form.js — v0.165.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -631,13 +631,13 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         needed: needs.has('project:groundFactor') && 'project:groundFactor',
         tip: {
           why: 'De grond koelt in het voorjaar na; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
-          source: 'DIN EN 12831 Beiblatt 1, paragraaf 3.4.3 (nationale bijlage): fg1 = 1,45, vast. Tweedehands uit de gepubliceerde paragraaftekst en het Recknagel/Sprenger-manuscript \u2014 de bijlage zelf is hier niet in huis.',
-          consequence: 'Alleen voor Duitsland. Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45; '
+          source: 'EN 12831-1:2017, formule 8: 1,45, vast. Ook ISSO rekent zo: een voorbeeld van ISSO 57 gebruikt 1,45. Gelezen in publicaties, niet in de norm zelf.',
+          consequence: 'Getoetst tegen de afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45; '
             + 'nu de normwaarde wél navolgbaar is, zegt dat eerder dat die afdruk deze methode niet toepast dan dat 1,45 fout is.',
         },
         onChange: () => redraw({ keepFocus: true }),
       }),
-      project.country === 'DE' && project.design.groundFactor !== GROUND_ANNUAL_VARIATION_DE
+      project.country != null && project.design.groundFactor !== GROUND_ANNUAL_VARIATION_DE
         ? button(`Neem ${showNumber(GROUND_ANNUAL_VARIATION_DE)} uit de norm over`, () => {
           project.design.groundFactor = GROUND_ANNUAL_VARIATION_DE;
           redraw();
@@ -648,7 +648,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         needed: needs.has('project:groundwaterFactor') && 'project:groundwaterFactor',
         tip: {
           why: 'Grondwater vlak onder de vloer voert warmte af en verhoogt het verlies.',
-          source: 'DIN EN 12831 Beiblatt 1, paragraaf 3.4.3: 1,00 bij grondwater dieper dan 1 m onder de vloerplaat, 1,15 als het dichterbij staat.',
+          source: 'EN 12831-1:2017, formule 8: 1,00 bij grondwater dieper dan 1 m onder de vloerplaat, 1,15 als het dichterbij staat.',
           consequence: 'Vijftien procent op élk vlak dat aan grond grenst. Veonin vult niets in omdat het de grondwaterstand van jouw perceel niet kent, '
             + 'en 1,00 aannemen zou juist te laag uitkomen op de plekken waar het uitmaakt.',
         },

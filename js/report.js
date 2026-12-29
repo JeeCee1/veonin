@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.161.0
+/* Veonin — js/report.js — v0.165.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -633,6 +633,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         perElement: r.load.transmission?.perElement ?? [],
         /** Where the air comes from, how much and what each part costs. */
         ventilationDetail: r.load.ventilation?.detail ?? null,
+        /** Warmer air at the ceiling, by what heats the room; air-layers.js. */
+        layers: r.layers ?? null,
         simultaneity: r.load.simultaneity ?? null,
         basis: r.load.basis ?? [],
         notes: r.load.notes ?? [],

@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.140.0
+/* Veonin — js/heatload.js — v0.165.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -21,6 +21,7 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 import { resolveUnheatedSpaces } from './unheated.js';
 import { missingGeometry, effectiveCoveringR, effectiveHeight, roomShares, shareOf, loopAreaIn } from './project.js';
 import { groundedEnvelope, kindOf } from './derived-geometry.js';
+import { layersFor, shiftOf } from './air-layers.js';
 import { downwardHeat, nlFloorLossFraction } from './floor-heating.js';
 import { RSE, RSI_FLOOR } from './ground.js';
 import { AIR_HEAT_CAPACITY, envelopeArea, resolveVentilation } from './ventilation.js';
@@ -96,8 +97,10 @@ export const ADJACENCY = Object.freeze({
 export const NL_NEIGHBOUR_DWELLING_TEMP = 17;
 
 export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, country = null } = {}) {
+  // The air at this surface, where it differs from the room's; air-layers.js.
+  const shift = element.shift ?? 0;
   switch (element.adjacency) {
-    case ADJACENCY.OUTDOOR: return 1;
+    case ADJACENCY.OUTDOOR: return shift && indoorTemp > outdoorDesignTemp ? 1 + shift / (indoorTemp - outdoorDesignTemp) : 1;
     case ADJACENCY.SAME_TEMPERATURE: return 0;
     case ADJACENCY.CUSTOM: return element.f ?? null;
     case ADJACENCY.GROUND: {
@@ -108,7 +111,7 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
       // design difference. Groundwater defaults to nothing, not to 1: a
       // shallow water table is 15 % on every ground surface.
       if (groundwaterFactor == null) return null;
-      return groundFactor * groundwaterFactor * (indoorTemp - annualMeanTemp) / (indoorTemp - outdoorDesignTemp);
+      return groundFactor * groundwaterFactor * (indoorTemp + shift - annualMeanTemp) / (indoorTemp - outdoorDesignTemp);
     }
     case ADJACENCY.NEIGHBOUR_DWELLING:
     case ADJACENCY.HEATED_NEIGHBOUR:
@@ -118,7 +121,7 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
         : element.neighbourTemp ?? element.unheatedTemp ?? unheatedTemp;
       if (tu == null || indoorTemp == null || outdoorDesignTemp == null) return null;
       if (indoorTemp <= outdoorDesignTemp) return null;
-      return (indoorTemp - tu) / (indoorTemp - outdoorDesignTemp);
+      return (indoorTemp + (element.adjacency === ADJACENCY.HEATED_NEIGHBOUR ? 0 : shift) - tu) / (indoorTemp - outdoorDesignTemp);
     }
     default: return null;
   }
@@ -432,14 +435,27 @@ export function buildingHeatLoad(project) {
     };
   };
 
-  const resolved = project.rooms.map((room) => {
+  let resolved = project.rooms.map((room) => {
     const h = effectiveHeight(project, room);
     return heatedFloors(project, design.country, withSpaceTemps(h === room.height ? room : { ...room, height: h }));
   });
   // The air is resolved for the house as a whole, so before any room as well.
-  const air = resolveVentilation({ ...project, country: design.country, design, rooms: resolved });
+  let air = resolveVentilation({ ...project, country: design.country, design, rooms: resolved });
+  // Warm air under the ceiling. How warm a heated floor gets takes the load, so
+  // that is found without the correction first.
+  const layers = new Map();
+  if (design.country === 'NL') {
+    resolved = resolved.map((room, i) => {
+      const plain = roomHeatLoad(room, design, air.rooms[i]).watts;
+      const at = layersFor(project, room, { wattsPerM2: plain == null || !(room.area > 0) ? null : plain / room.area });
+      if (at == null) return room;
+      layers.set(room.id, at);
+      return { ...room, airShift: at.air, envelope: room.envelope.map((e) => { const shift = shiftOf(at, kindOf(project, e), e.inRoof); return shift ? { ...e, shift } : e; }) };
+    });
+    air = resolveVentilation({ ...project, country: design.country, design, rooms: resolved });
+  }
   const rooms = resolved.map((room, i) => ({
-    room: room.name ?? room.id, id: room.id, load: roomHeatLoad(room, design, air.rooms[i]),
+    room: room.name ?? room.id, id: room.id, load: roomHeatLoad(room, design, air.rooms[i]), layers: layers.get(room.id) ?? null,
   }));
   const blocked = rooms.filter((r) => r.load.watts == null);
   if (blocked.length) {
@@ -485,7 +501,8 @@ export function buildingHeatLoad(project) {
     rooms,
     blocked: [],
     ventilation: air.house,
-    findings: [...spaceFindings, ...air.findings, ...floors.findings, ...(nl && nl.neighbour !== 0
+    findings: [...spaceFindings, ...air.findings, ...floors.findings,
+      ...(design.country === 'NL' && layers.size < rooms.length ? [{ code: 'heat.noSystemForLayers', severity: SEVERITY.INFORMATIONAL, params: { rooms: rooms.filter((r) => r.layers == null).map((r) => r.room) } }] : []), ...(nl && nl.neighbour !== 0
       ? [{ code: 'heat.neighbourFactorAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: NL_NEIGHBOUR_DWELLING_TEMP } }] : [])],
     unheatedSpaces: spaceTemps,
   };

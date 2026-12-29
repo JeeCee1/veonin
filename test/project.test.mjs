@@ -38,11 +38,11 @@ console.log('\nnothing is defaulted');
 console.log('\nthe withdrawn source travels with its numbers');
 {
   const { source } = ROOM_TEMPERATURE.DE;
-  check('the German temperatures carry their document', source.document === 'DIN EN 12831 Beiblatt 1');
-  check('...marked as superseded', source.supersededBy === 'DIN/TS 12831-1:2020');
+  check('the German temperatures carry their document', source.document.startsWith('DIN/TS 12831-1:2020-04, tabel 32'));
+  check('...which is the one in force', source.supersededBy === undefined);
   check('...and not passed off as datasheet data', source.provenance === PROVENANCE.GENERIC);
   check('...its caveat is a code, not English prose in a calculation module',
-    source.noteCode === 'source.withdrawnUnverified' && source.note === undefined);
+    source.noteCode === 'source.secondHandDE' && source.note === undefined);
 }
 
 console.log('\nventilation is asked per country and per system, and nothing more');

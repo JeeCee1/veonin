@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.163.0
+// Veonin — js/text-nl.js — v0.165.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -605,8 +605,10 @@ const T = {
     'opwarmtoeslag f_RH (W/m\u00b2, hangt af van de nachtverlaging en de massa van het gebouw)',
 
   // provenance notes
-  'source.withdrawnUnverified': () =>
-    'ingetrokken bron; het getal is niet geverifieerd tegen een norm die voor dit project in bezit is',
+  'source.secondHandDE': () =>
+    'de Duitse binnentemperaturen zijn die van DIN/TS 12831-1:2020, tabel 32, overgenomen uit vakboeken en niet in de norm zelf gelezen',
+  'heat.noSystemForLayers': (p) =>
+    `geen verwarming bekend in ${p.rooms.join(', ')}. ISSO 51 rekent bij dak, plafond en vloer met warmere of koelere lucht, afhankelijk van wat de ruimte verwarmt; hier is dat nog niet meegenomen`,
 
 
   // group: which method the system actually permits
@@ -623,9 +625,9 @@ const T = {
   'need.annualMeanTemp': () =>
     'de jaargemiddelde buitentemperatuur ontbreekt. Een vloer op grond ziet nooit de ontwerpbuitentemperatuur: de grond volgt het jaargemiddelde, en d\u00e1\u00e1raan wordt dat verlies gerekend. Vul de postcode in op het tabblad Project, dan wordt hij gemeten uit dezelfde dagen als de ontwerpbuitentemperatuur aangeboden',
   'need.groundwaterFactor': () =>
-    'de grondwaterfactor ontbreekt. DIN EN 12831 Beiblatt 1 paragraaf 3.4.3 geeft 1,00 als het grondwater meer dan een meter onder de vloerplaat staat en 1,15 als het dichterbij komt \u2014 vijftien procent op élk vlak dat aan grond grenst. Veonin vult hier niets in omdat het de grondwaterstand van jouw perceel niet kent, en 1,00 aannemen zou in een rivierengebied stelselmatig te laag uitkomen',
+    'de grondwaterfactor ontbreekt. EN 12831-1:2017 geeft 1,00 als het grondwater meer dan een meter onder de vloerplaat staat en 1,15 als het dichterbij komt \u2014 vijftien procent op élk vlak dat aan grond grenst. Veonin vult hier niets in omdat het de grondwaterstand van jouw perceel niet kent, en 1,00 aannemen zou in een rivierengebied stelselmatig te laag uitkomen',
   'need.groundFactor': () =>
-    'de factor voor de jaarschommeling van de grond ontbreekt. Veonin vult hier niets in: de waarde 1,45 die rondgaat komt uit vakweergaven van DIN/TS 12831-1 en niet uit de norm zelf, en getoetst tegen een afdruk van een ander programma gaf 1,0 een betere overeenkomst dan 1,45. E\u00e9n onnavolgbaar getal dat de enige beschikbare toets niet doorstaat is geen standaardwaarde',
+    'de factor voor de jaarschommeling van de grond ontbreekt. EN 12831-1:2017, formule 8, geeft 1,45; ISSO rekent met hetzelfde getal. Neem hem over op het tabblad Project',
   'need.unheatedTemp': () =>
     'de temperatuur van de onverwarmde ruimte is niet opgegeven. Die bepaalt de temperatuurcorrectiefactor per ruimte: dezelfde kelder onder een kamer van 20 \u00b0C en een badkamer van 24 \u00b0C heeft niet dezelfde factor.',
   'need.thermalBridge': () => 'toeslag voor koudebruggen (\u0394U_WB)',

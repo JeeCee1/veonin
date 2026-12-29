@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.164.0
+/* Veonin — js/project.js — v0.165.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -94,7 +94,7 @@ export const PROFILE = Object.freeze({ PRO: 'pro', DIY: 'diy' });
  * so the table is keyed by country first — a Dutch calculation and a German
  * one of the same house do not start from the same room temperatures.
  *
- * GERMANY has a provenance problem. The figures below are the Norm-Innentemperaturen of DIN EN 12831 Beiblatt 1, which is WITHDRAWN:
+ * GERMANY had a provenance problem until v0.165.0. The figures are the Norm-Innentemperaturen of DIN/TS 12831-1:2020 table 32, as two textbooks print them. They were first taken from Beiblatt 1, which is WITHDRAWN:
  * DIN/TS 12831-1:2020 replaced it and holds its own table, which this project
  * does not possess. They survive in practice and in published teaching
  * material, so they are offered — carrying supersededBy, so a report can
@@ -154,9 +154,8 @@ export const ROOM_TEMPERATURE = Object.freeze({
     assumed: Object.freeze(['utility', 'storage']),
     source: {
       provenance: PROVENANCE.GENERIC,
-      document: 'DIN EN 12831 Beiblatt 1',
-      supersededBy: 'DIN/TS 12831-1:2020',
-      noteCode: 'source.withdrawnUnverified',
+      document: 'DIN/TS 12831-1:2020-04, tabel 32 — uit twee vakboeken die hem overnemen',
+      noteCode: 'source.secondHandDE',
     },
     byRoomType: Object.freeze({
       living: 20,
@@ -832,7 +831,7 @@ export const ROOM_TYPES_BY_COUNTRY = Object.freeze({
 });
 
 /**
- * The German ground factors, from DIN EN 12831 Beiblatt 1 section 3.4.3.
+ * The ground factors: EN 12831-1:2017 formula 8, and before it Beiblatt 1 section 3.4.3.
  *
  * Quoted there as: "Die Korrekturfaktoren fg1 und GW sind wie folgt
  * einzusetzen. Korrekturfaktor für die jährliche Schwankung der

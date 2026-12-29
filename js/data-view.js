@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.127.0
+ * Veonin — js/data-view.js — v0.165.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -35,6 +35,8 @@ import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
 import { GLOSSARY } from './glossary.js';
+import { HIGH_TEMP_C, LAYERS, POOR_U } from './air-layers.js';
+import { LAYER_NL, NORM_STEPS, signed, STATE_NL } from './norm-basis.js';
 
 /** How sure a row is, which is the first thing worth knowing about it. */
 export const STANDING = Object.freeze({
@@ -62,14 +64,14 @@ const cellText = (c) => {
 const row = (cells, cls = null) => el('tr', cls ? { class: cls } : {}, cells.map((c) => el('td', { text: cellText(c) })));
 const head = (cells) => el('thead', {}, [el('tr', {}, cells.map((c) => el('th', { text: c })))]);
 
-function section({ title, standing, source, limit, columns, rows }) {
+function section({ title, standing, source, limit, columns, rows, words = false }) {
   const body = [
     el('h3', { class: 'vd-title', text: title }),
     el('p', { class: `vd-standing vd-standing--${standing.key}`, text: `${standing.label} — ${standing.note}` }),
     source ? el('p', { class: 'vd-source', text: `Bron: ${source}` }) : null,
   ];
   if (rows?.length) {
-    body.push(el('table', { class: 'vv-table vd-table' }, [head(columns), el('tbody', {}, rows.map((r) => row(r)))]));
+    body.push(el('table', { class: `vv-table vd-table${words ? ' vd-words' : ''}` }, [head(columns), el('tbody', {}, rows.map((r) => row(r)))]));
   }
   if (limit) body.push(el('p', { class: 'vd-limit', text: limit }));
   return el('section', { class: 'vd-section' }, body);
@@ -111,6 +113,33 @@ export function dataSections() {
     ],
     limit: 'Deze waarden vult Veonin niet in. Waar een gepubliceerd voorbeeld een orde van grootte geeft, staat die erbij — '
       + 'als indicatie, nooit als vervanging van de tabel.',
+  }));
+
+  /**
+   * One norm per country, step by step, and where that is not so yet.
+   *
+   * The goal is ISSO 51:2023 with its erratum, and EN 12831-1:2017 with DIN/TS
+   * 12831-1:2020. A step that rests on anything else is named here rather than
+   * hidden in a tooltip.
+   */
+  for (const [country, name] of [['NL', 'Nederland: ISSO 51:2023 met erratum'], ['DE', 'Duitsland: EN 12831-1:2017 met DIN/TS 12831-1:2020']]) {
+    out.push(section({
+      title: `Norm per rekenstap \u2014 ${name}`,
+      standing: STANDING.PUBLISHED,
+      source: 'Per stap waar het getal gelezen is',
+      columns: ['Stap', 'Rust op', 'Stand'], words: true,
+      rows: NORM_STEPS[country].map(({ step, basis, state }) => [step, basis, STATE_NL[state]]),
+      limit: '„Volgens de norm” is gelezen bij de uitgever zelf. „Uit tweede hand” is dezelfde norm, overgenomen uit een vakboek of rekenprogramma. „Wijkt af” is nog iets anders: de tabel ontbreekt, of er is bewust anders gekozen.',
+    }));
+  }
+
+  out.push(section({
+    title: 'Warme lucht bij het plafond (Nederland)',
+    standing: STANDING.PUBLISHED,
+    source: 'ISSO 51:2023, tabel 2.12 in het erratum van 1 september 2023',
+    columns: ['Verwarming', 'Dak en plafond', 'Vloer', 'Ventilatielucht'],
+    rows: Object.entries(LAYERS).map(([k, v]) => [LAYER_NL[k], `${signed(v.up)} °C`, `${signed(v.down)} °C`, v.air[0] === v.air[1] ? `${signed(v.air[0])} °C` : `${signed(v.air[0])} °C, of ${signed(v.air[1])} °C bij een goede schil`]),
+    limit: `Hoog is een gemiddelde watertemperatuur boven ${HIGH_TEMP_C} °C. Een goede schil is gemiddeld hoogstens U ${String(POOR_U).replace('.', ',')}. Boven 4 m hoogte telt de correctie bij het plafond naar rato zwaarder.`,
   }));
 
   out.push(section({
@@ -234,7 +263,7 @@ export function dataSections() {
   out.push(section({
     title: 'Norm-binnentemperaturen',
     standing: STANDING.PUBLISHED,
-    source: 'DIN EN 12831 Beiblatt 1 — ingetrokken, maar in de praktijk nog in gebruik',
+    source: 'Nederland: ISSO 51:2023. Duitsland: DIN/TS 12831-1:2020, tabel 32. Beide uit tweede hand',
     columns: ['Land', 'Ruimtesoort', 'Temperatuur (°C)'],
     // byRoomType, not the whole entry: the table also carries `source` and
     // `previousEdition`, which are not temperatures.

@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.125.0
+/* Veonin — js/ventilation.js — v0.165.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -104,6 +104,8 @@ export const NL_AIR = Object.freeze({
   yearFactor: Object.freeze({ min: 0.7, max: 4.3 }),
   /** Supply temperature after heat recovery when no efficiency is known. */
   supplyTemp: Object.freeze({ preheater: 16, enthalpy: 12, unbalance: 10 }),
+  /** The same of a unit per room, system E. Table 2.14 of the erratum. */
+  supplyTempPerRoom: Object.freeze({ preheater: 14, enthalpy: 12, unbalance: 10 }),
   /** What the frost protection leaves of the efficiency on the design day. */
   frostShare: Object.freeze({ preheater: 1, enthalpy: 1, unbalance: 0.75 }),
 });
@@ -170,7 +172,7 @@ export function supplyTemperature({ country, concept, heatRecovery, efficiency, 
   const how = frost ?? FROST.UNBALANCE;
   // A fixed figure is what the norm gives; on a day milder than it the outdoor
   // air is already warmer, and a unit does not cool it.
-  if (efficiency == null) return Math.max(outdoor, NL_AIR.supplyTemp[how]);
+  if (efficiency == null) return Math.max(outdoor, (concept === VENTILATION_CONCEPT.PER_ROOM ? NL_AIR.supplyTempPerRoom : NL_AIR.supplyTemp)[how]);
   return outdoor + NL_AIR.frostShare[how] * (efficiency / 100) * (EXTRACT_TEMP - outdoor);
 }
 
@@ -540,7 +542,7 @@ function resolveNL(project, outdoor, refuse) {
     // Negative when the air comes in warmer than the room. For the room ISSO 51
     // reads that as nought; for the house it counts, because the heat was paid
     // for where that air was warmed. See simultaneousNL in heatload.js.
-    const ventWatts = AIR_HEAT_CAPACITY_DM3S * required.flow * (room.indoorTemp - sourceTemp);
+    const ventWatts = AIR_HEAT_CAPACITY_DM3S * required.flow * (room.indoorTemp + (room.airShift ?? 0) - sourceTemp);
     const infWatts = AIR_HEAT_CAPACITY_DM3S * qInf * (room.indoorTemp - outdoor);
     /**
      * With natural supply the air through the cracks is part of the air that

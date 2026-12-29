@@ -53,7 +53,7 @@ console.log('\nwater per circuit');
   check('a room gets its load, less what passes', sum(room.map((x) => x.up)) < 1478 && sum(room.map((x) => x.up)) > 1000, sum(room.map((x) => x.up)));
   check('over its circuits by area', room.every((x) => near(x.up / x.area, room[0].up / room[0].area, 0.1)));
   check('less per m², colder back', rows.find((x) => x.rooms[0] === 'keuken').ret < r.ret && rows.find((x) => x.rooms[0] === 'keuken').perM2 < r.perM2);
-  check('one stays open, the rest burn the difference', rows.filter((x) => x.open).length === 1 && rows.every((x) => near(x.dp + x.burn, Math.max(...rows.map((y) => y.dp)), 0.01)));
+  check('one stays open, the rest burn the difference', rows.filter((x) => x.burn === 0).length === 1 && rows.every((x) => x.open === x.burn < 100) && rows.every((x) => near(x.dp + x.burn, Math.max(...rows.map((y) => y.dp)), 0.01)));
   check('the supply can come down', lowestSupply < 34 && lowestSupply > 25, lowestSupply);
   p.design.supplyDesign = lowestSupply; p.design.returnDesign = lowestSupply - 5;
   // A little less than 5: cooler water in the passing pipes gives less too.

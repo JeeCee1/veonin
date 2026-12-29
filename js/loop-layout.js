@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.146.0
+/* Veonin — js/loop-layout.js — v0.153.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -28,6 +28,8 @@ import { reach } from './plan-cuts.js';
 export const LANE = 15;
 /** This close to the manifold the pipes still fan out, one over the other. */
 const FAN = 90;
+/** Straight through another circuit costs this much more per lane than along it. */
+const THROUGH = 6;
 /** Rooms no farther apart than this share a wall. */
 export const WALL = 100;
 const inside = (rects, x, y) => rects.some((q) => x >= q.x - 0.5 && x <= q.x + q.width + 0.5 && y >= q.y - 0.5 && y <= q.y + q.height + 0.5);
@@ -107,7 +109,7 @@ function way(grid, from, goal, { avoid, edge, start, walls }) {
         const [x, y] = at(j);
         more += near[j] || Math.hypot(x - start[0], y - start[1]) < FAN ? 4 : 90;
       }
-      if (avoid(j)) more += 0.6;
+      if (avoid(j)) more += edge(j) ? 0.6 : THROUGH;
       if (e !== d) more += 2.5;
       const s2 = j * 4 + e;
       if (c + more < cost[s2]) { cost[s2] = c + more; back[s2] = s; push(c + more, s2); }

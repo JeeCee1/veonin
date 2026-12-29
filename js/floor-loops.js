@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.147.0
+/* Veonin — js/floor-loops.js — v0.153.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -318,7 +318,11 @@ function tried(project, storey, all, drawn, manifold, max, kind) {
   const v = layOut(project, storey, all, [drawn], manifold, max, new Map(), 1, new Map([[drawn.id, kind]]));
   const at = v.circuits.map((c) => c.estimate);
   const bare = v.circuits.reduce((s, c) => s + c.bare, 0);
+  const parts = v.rooms.get(drawn.id).parts;
+  const level = parts.filter((q) => { const [[a, b], [c, d]] = [reach(q.rects, 'x'), reach(q.rects, 'y')]; return b - a > d - c; });
   return {
+    // Most of the floor in parts that lie rather than stand.
+    lying: areaOf(level.flatMap((q) => q.rects)) > areaOf(parts.flatMap((q) => q.rects)) / 2,
     kind, count: v.circuits.length, total: at.reduce((s, m) => s + m, 0), longest: Math.max(0, ...at),
     bare, crossing: v.circuits.some((c) => c.feed?.crossing),
     lines: v.rooms.get(drawn.id).cuts.map((c) => `${c.axis}${Math.round(c.at / 5)}`).sort().join(),
@@ -347,6 +351,20 @@ export function divisionOffers(project, storey, room) {
   // As it would be without the lines and joins it has now.
   const plain = { ...drawn, room: { ...room, loops: { ...room.loops, division: null, cuts: null, joins: {}, lay: {} } } };
   return offersFor(project, storey, all, plain, manifoldOf(storey, all), longestOf(storey));
+}
+
+/**
+ * The division of a room a quarter turn on: the best one whose parts lie the
+ * other way. In a long part the core runs lengthwise whatever you do, so turning
+ * the circuits is turning the parts. Null where there is no other.
+ */
+export function turnedDivision(project, storey, room) {
+  if (room.loops?.cuts) return null;
+  const offers = divisionOffers(project, storey, room);
+  const now = offers.find((o) => o.kind === room.loops.division) ?? offers[0];
+  if (now.count < 2) return null;
+  // The mixed one has parts both ways: that is no quarter turn.
+  return offers.find((o) => o.lying !== now.lying && o.kind !== DIVISION.MIXED)?.kind ?? null;
 }
 
 function layOut(project, storey, all, looped, manifold, max, extra, tries, kinds = new Map()) {
@@ -388,12 +406,17 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries, kinds
   const entry = (c) => closest(c.lead.floor, manifold ? [manifold.x, manifold.y] : [reach(c.lead.rects, 'x')[0], reach(c.lead.rects, 'y')[0]]);
   /** The coil of each circuit around these feeders. */
   const wind = (feeds) => {
-    const taken = feeds.flatMap((f, k) => (f?.lanes ?? []).map((p, i, list) => ({ x: p[0], y: p[1], k, last: i === list.length - 1 })));
+    // Lane by lane, with the way to the next: along a seam between two rows it
+    // still lies in one of them, so that never both think it is the other's.
+    const taken = feeds.flatMap((f, k) => (f?.lanes ?? []).map((p, i, list) => {
+      const q = i < list.length - 2 ? list[i + 1] : p;
+      return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]), k, last: i === list.length - 1 };
+    }));
     return circuits.map((c, k) => {
       const { spacing, ...how } = settingsOf(c);
       return coil(c.parts.map((p) => p.floor), spacing, {
         ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? entry(c),
-        busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
+        busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x1 >= ax && l.x0 < bx && l.y1 >= ay && l.y0 < by),
       });
     });
   };

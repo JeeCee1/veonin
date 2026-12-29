@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.144.0
+// Veonin — js/text-nl.js — v0.145.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -740,6 +740,7 @@ const T = {
   'loops.crossing': (p) => `De aanvoer van kring ${p.number} kruist een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
   'loops.cutOff': (p) => `Een deel van kring ${p.number} is niet te bereiken, omdat er leidingen van andere kringen of een geblokkeerd vlak voor liggen. Sleep die leidingen langs de wand, of geef dat deel een eigen kring`,
   'loops.noRoomLeft': (p) => `In kring ${p.number} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
+  'loops.bare': (p) => `Kring ${p.number} is gedraaid; daardoor blijft ${nf(Number(p.area.toFixed(1)))} m² zonder buis, en die telt niet mee als vloerverwarming`,
   'loops.noWay': (p) => `Tussen de verdeler en kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen deur bekend. Door een muur legt Veonin uit zichzelf geen leiding. Teken een doorgang waar de deur zit, of raak de kring aan en sleep het witte punt`,
   'loops.throughBlock': (p) => `De aanvoer van kring ${p.number} gaat door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
   'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,

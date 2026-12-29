@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.144.0
+/* Veonin — js/loops-view.js — v0.145.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -14,7 +14,7 @@
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
-import { blocksOn, drawnRooms, manifoldOf, nextCorner, passagesOn, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching } from './floor-loops.js';
+import { blocksOn, drawnRooms, manifoldOf, mirroredBegin, passagesOn, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
 import { t } from './text-nl.js';
@@ -140,14 +140,19 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const meander = set.pattern === PATTERN.MEANDER;
     const turn = () => {
       const l = lay();
-      // The begin stays; the pipe sets off along the other wall there.
-      if (meander) l.side = ((l.side ?? 2) + 1) % 4; else l.mirror = !l.mirror;
+      // The pipes come in where they did; the core lies the other way.
+      if (meander) l.side = ((l.side ?? 2) + 1) % 4; else l.across = !l.across;
       again();
     };
-    const onward = () => {
+    /** Whether the pipe sets off upright on the drawing. */
+    const upright = c.coil != null && Math.abs(c.coil.supply[1][1] - c.coil.supply[0][1]) > Math.abs(c.coil.supply[1][0] - c.coil.supply[0][0]);
+    const flip = (axis) => {
+      const [x, y] = mirroredBegin(c, axis);
       const l = lay();
-      const [x, y] = nextCorner(c);
       l.begin = [x / 100, back - y / 100];
+      l.mirror = !l.mirror;
+      // 0 and 2 are right and left, 1 and 3 front and back.
+      if (meander && l.side != null && l.side % 2 === (axis === 'x' ? 0 : 1)) l.side = (l.side + 2) % 4;
       again();
     };
     const others = c.parts.filter((p) => p !== c.lead);
@@ -155,11 +160,12 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
       laid.manifold ? el('p', { class: 'vf-hint', text: c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.' }) : null,
-      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag draait de richting: de buis loopt vanaf hetzelfde begin eerst langs de andere muur.' }),
+      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien zet de kern staand of liggend; de aansluiting blijft waar hij is. Past dat niet op de hele vloer, dan blijft er een strook zonder buis over.' }),
       el('div', { class: 'vf-rowbar' }, [
-        button('Kwartslag draaien', turn),
-        button('Begin in volgende hoek', onward),
-        meander ? button('Spiegelen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : null,
+        button('Draaien', turn),
+        meander ? button('Aanvoer en retour omwisselen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : button(upright ? 'Begin liggend' : 'Begin staand', () => { const l = lay(); l.mirror = !l.mirror; again(); }),
+        button('Spiegelen links/rechts', () => flip('x')),
+        button('Spiegelen voor/achter', () => flip('y')),
         set.lay?.[c.id] ? button('Route terugzetten', () => { delete set.lay[c.id]; again(); }) : null,
       ].filter(Boolean)),
       numberField(known, 'm', { label: 'Lengte bekend', unit: 'm', placeholder: one(c.estimate, 0), hint: 'Afgelezen op de verdeler of van de rol. Telt dan boven de schatting.', onChange: typed }),
@@ -432,7 +438,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         : [button('Splitsing tekenen', () => { at.drawing = 'line'; draw(); }), button('Doorgang tekenen', () => { at.drawing = 'door'; draw(); }), button('Vloer blokkeren', () => { at.drawing = 'block'; draw(); })]),
       hint ? el('p', { class: 'vf-hint', text: hint }) : null,
       spot?.derived && laid.circuits.length ? el('p', { class: 'vf-hint', text: 'De V is waar Veonin de verdeler verwacht. Sleep hem naar waar hij hangt.' }) : null,
-      ...laid.findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: `${t(f.code, f.params)}.` })),
+      ...laid.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'informational' ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })),
       ...(block ? blockPart(storey, back, block) : door ? doorPart(storey, door) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
         laid.circuits.length ? el('p', { class: 'vf-hint', text: `${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.` }) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [

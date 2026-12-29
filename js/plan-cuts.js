@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cuts.js — v0.141.0
+/* Veonin — js/plan-cuts.js — v0.143.0
  * Rooms divided by straight lines: open spaces in a plan that is read in, and
  * floors divided into circuits. One way of doing it for both.
  *
@@ -123,6 +123,47 @@ export function dropCut(cuts, id) {
   const gone = new Set([id]);
   for (const c of cuts) if ([...gone].some((g) => c.room === `c${g}`)) gone.add(c.id);
   return cuts.filter((c) => !gone.has(c.id));
+}
+
+/** The middle of a line, in the room it divides. */
+function middleOf(line) {
+  const [across, wide] = line.axis === 'x' ? ['y', 'height'] : ['x', 'width'];
+  const big = line.rects.filter((q) => holdsAt(q, line.axis, line.at)).sort((a, b) => b[wide] - a[wide])[0] ?? line.rects[0];
+  const mid = big[across] + big[wide] / 2;
+  return line.axis === 'x' ? [line.at, mid] : [mid, line.at];
+}
+const partAt = (parts, [x, y]) => parts.find((r) => r.rects.some((q) => holdsAt(q, 'x', x) && holdsAt(q, 'y', y)));
+
+/**
+ * One line away and the others where they were. What it parted is one again, so
+ * a line behind it now divides whatever lies there; it goes only when another
+ * already runs in the same place.
+ */
+export function takeOut(room, cuts, id) {
+  const partsWith = (list) => applyCuts({ rooms: [room], openings: [] }, [], list);
+  const old = new Map(partsWith(cuts).lines.map((l) => [l.id, l]));
+  const kept = [];
+  for (const c of cuts) {
+    const line = old.get(c.id);
+    if (c.id === id || !line) continue;
+    const { plan, lines } = partsWith(kept);
+    const home = partAt(plan.rooms, middleOf(line));
+    if (!home || cut(home.rects, c.axis, c.at).some((side) => !side.length)) continue;
+    if (lines.some((l) => l.axis === c.axis && Math.abs(l.at - c.at) < 5 && partAt([{ rects: l.rects }], middleOf(line)))) continue;
+    kept.push({ ...c, room: home.id });
+  }
+  return kept;
+}
+
+/** The cuts with one drawn from here to there, through the part under its middle. */
+export function drawCut(room, cuts, [ax, ay], [bx, by]) {
+  const axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'y' : 'x';
+  const mid = [(ax + bx) / 2, (ay + by) / 2];
+  const home = partAt(applyCuts({ rooms: [room], openings: [] }, [], cuts).plan.rooms, mid);
+  const at = axis === 'x' ? mid[0] : mid[1];
+  if (!home || cut(home.rects, axis, at).some((side) => !side.length)) return null;
+  const made = { id: Math.max(0, ...cuts.map((c) => c.id)) + 1, room: home.id, axis, at };
+  return { cuts: [...cuts, made], line: { ...made, rects: home.rects } };
 }
 
 /** The numbers, from 1, of the two rooms on either side of a line. */

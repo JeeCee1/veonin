@@ -1,4 +1,4 @@
-/* Veonin — js/drag-lines.js — v0.141.0
+/* Veonin — js/drag-lines.js — v0.143.0
  * Lines, markers and rectangles that can be dragged over a drawing with a finger.
  *
  * `view` is the part of the drawing that is shown, in the drawing's own units.
@@ -13,7 +13,7 @@ import { holdsAt, reach } from './plan-cuts.js';
  * Lines to drag over the drawing. HTML rather than SVG: only there does a
  * phone leave the finger to us instead of scrolling the page.
  */
-export function dragLines(picture, view, rooms, lines, { text, moved }) {
+export function dragLines(picture, view, rooms, lines, { text, moved, picked = null, chosen = null }) {
   const wrap = el('div', { class: 'vp-draw' }, [picture]);
   const all = rooms.flatMap((r) => r.rects);
   for (const line of lines) {
@@ -21,7 +21,7 @@ export function dragLines(picture, view, rooms, lines, { text, moved }) {
     const [lo, hi] = reach(line.rects, line.axis);
     const [from, to] = reach(line.rects.filter((q) => holdsAt(q, line.axis, line.at)), across ? 'y' : 'x');
     const tag = el('span', { class: 'vp-line-tag' });
-    const node = el('div', { class: `vp-line ${across ? 'is-upright' : 'is-level'}`, role: 'slider', tabindex: '0', 'aria-label': `Splitslijn ${line.id}` }, [tag]);
+    const node = el('div', { class: `vp-line ${across ? 'is-upright' : 'is-level'}${chosen === line.id ? ' is-chosen' : ''}`, role: 'slider', tabindex: '0', 'aria-label': `Splitslijn ${line.id}` }, [tag]);
     const put = (at) => {
       if (across) Object.assign(node.style, { left: `${100 * (at - view.x) / view.width}%`, top: `${100 * (from - view.y) / view.height}%`, height: `${100 * (to - from) / view.height}%` });
       else Object.assign(node.style, { top: `${100 * (at - view.y) / view.height}%`, left: `${100 * (from - view.x) / view.width}%`, width: `${100 * (to - from) / view.width}%` });
@@ -42,14 +42,19 @@ export function dragLines(picture, view, rooms, lines, { text, moved }) {
       node.setPointerCapture(e.pointerId);
       node.classList.add('is-held');
       const area = picture.getBoundingClientRect();
-      const move = (m) => go(across ? view.x + (m.clientX - area.left) / area.width * view.width : view.y + (m.clientY - area.top) / area.height * view.height);
-      const end = () => { node.removeEventListener('pointermove', move); node.classList.remove('is-held'); if (at !== line.at) moved(line.id, at); };
+      // A finger that only touches shakes a little.
+      const from = across ? e.clientX : e.clientY;
+      let off = false;
+      const move = (m) => { off = off || Math.abs((across ? m.clientX : m.clientY) - from) > 5; if (off) drag(m); };
+      const drag = (m) => go(across ? view.x + (m.clientX - area.left) / area.width * view.width : view.y + (m.clientY - area.top) / area.height * view.height);
+      const end = () => { node.removeEventListener('pointermove', move); node.classList.remove('is-held'); if (at !== line.at) moved(line.id, at); else picked?.(line.id); };
       node.addEventListener('pointermove', move);
       node.addEventListener('pointerup', end, { once: true });
       node.addEventListener('pointercancel', end, { once: true });
     });
     node.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     node.addEventListener('keydown', (e) => {
+      if (picked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); picked(line.id); return; }
       const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
       if (!step) return;
       e.preventDefault();
@@ -166,5 +171,33 @@ export function drawBox(wrap, picture, view, { walls, text, made }) {
     sit(node, view, now); tag.textContent = text(now);
     if (!node.isConnected) sheet.append(node);
   }, () => { if (now && now.width >= SMALL && now.height >= SMALL) made(now); else node.remove(); });
+  wrap.append(sheet);
+}
+
+/**
+ * Lets a line be drawn across the picture, once. `fit(from, to)` says what it
+ * comes to: { line, text } with the line as in plan-cuts.js, or null where
+ * nothing can be divided.
+ */
+export function drawLine(wrap, picture, view, { fit, made }) {
+  const sheet = el('div', { class: 'vp-sheet', 'aria-label': 'Splitslijn tekenen' });
+  const tag = el('span', { class: 'vp-line-tag' });
+  const node = el('div', { class: 'vp-line' }, [tag]);
+  let from; let now = null;
+  held(sheet, (e) => { from = placeOf(picture, view, e); now = null; }, (e) => {
+    const to = placeOf(picture, view, e);
+    now = Math.hypot(to[0] - from[0], to[1] - from[1]) < SMALL ? null : fit(from, to);
+    if (!now) { node.remove(); return; }
+    const { line } = now;
+    const across = line.axis === 'x';
+    const [lo, hi] = reach(line.rects.filter((q) => holdsAt(q, line.axis, line.at)), across ? 'y' : 'x');
+    node.className = `vp-line ${across ? 'is-upright' : 'is-level'}`;
+    node.removeAttribute('style');
+    Object.assign(node.style, across
+      ? { left: `${100 * (line.at - view.x) / view.width}%`, top: `${100 * (lo - view.y) / view.height}%`, height: `${100 * (hi - lo) / view.height}%` }
+      : { top: `${100 * (line.at - view.y) / view.height}%`, left: `${100 * (lo - view.x) / view.width}%`, width: `${100 * (hi - lo) / view.width}%` });
+    tag.textContent = now.text;
+    if (!node.isConnected) sheet.append(node);
+  }, () => { if (now) made(now); });
   wrap.append(sheet);
 }

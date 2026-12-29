@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.142.0
+/* Veonin — js/floor-loops.js — v0.143.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -381,9 +381,29 @@ export function syncLoops(project) {
 /** Groups of a room that no circuit answers to, and that someone made. */
 export const spareGroups = (project, room) => floorGroups(project, room).filter((g) => !g.fromLoops && !Object.values(room.loops?.groups ?? {}).includes(g.id));
 
-/** The corners of the floor a circuit lies on, clockwise from the back left. */
-export function cornersOf(rects) {
-  const [x0, x1] = reach(rects, 'x');
-  const [y0, y1] = reach(rects, 'y');
-  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+/**
+ * The corners of a circuit, clockwise from the back left, each as the nearest
+ * place that has floor: in an L one of them is outside. Two that come to the
+ * same place are one.
+ */
+export function cornersOf(circuit) {
+  const floor = circuit.parts.flatMap((p) => p.floor);
+  const [x0, x1] = reach(floor, 'x');
+  const [y0, y1] = reach(floor, 'y');
+  const within = (v, lo, size) => Math.min(lo + size, Math.max(lo, v));
+  const out = [];
+  for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+    const [near] = floor.map((q) => [within(x, q.x, q.width), within(y, q.y, q.height)]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y));
+    if (!out.some((p) => Math.hypot(p[0] - near[0], p[1] - near[1]) < 40)) out.push(near);
+  }
+  return out;
+}
+
+/** The corner after the one it begins at now. */
+export function nextCorner(circuit) {
+  const list = cornersOf(circuit);
+  // Where it was asked to begin, not where the lanes let it: or it would hang.
+  const [x, y] = circuit.begin ?? circuit.arrive;
+  const here = list.map((p, i) => [Math.hypot(p[0] - x, p[1] - y), i]).sort((a, b) => a[0] - b[0])[0][1];
+  return list[(here + 1) % list.length];
 }

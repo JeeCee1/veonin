@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.145.0
+/* Veonin — js/loops-view.js — v0.145.1
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -140,12 +140,10 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const meander = set.pattern === PATTERN.MEANDER;
     const turn = () => {
       const l = lay();
-      // The pipes come in where they did; the core lies the other way.
-      if (meander) l.side = ((l.side ?? 2) + 1) % 4; else l.across = !l.across;
+      // The pipes come in where they did, and set off along the other wall.
+      if (meander) l.side = ((l.side ?? 2) + 1) % 4; else l.mirror = !l.mirror;
       again();
     };
-    /** Whether the pipe sets off upright on the drawing. */
-    const upright = c.coil != null && Math.abs(c.coil.supply[1][1] - c.coil.supply[0][1]) > Math.abs(c.coil.supply[1][0] - c.coil.supply[0][0]);
     const flip = (axis) => {
       const [x, y] = mirroredBegin(c, axis);
       const l = lay();
@@ -160,10 +158,10 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
       laid.manifold ? el('p', { class: 'vf-hint', text: c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.' }) : null,
-      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien zet de kern staand of liggend; de aansluiting blijft waar hij is. Past dat niet op de hele vloer, dan blijft er een strook zonder buis over.' }),
+      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien laat de aansluiting waar hij is en laat de buis eerst langs de andere muur lopen. De hele vloer blijft vol.' }),
       el('div', { class: 'vf-rowbar' }, [
         button('Draaien', turn),
-        meander ? button('Aanvoer en retour omwisselen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : button(upright ? 'Begin liggend' : 'Begin staand', () => { const l = lay(); l.mirror = !l.mirror; again(); }),
+        meander ? button('Aanvoer en retour omwisselen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : null,
         button('Spiegelen links/rechts', () => flip('x')),
         button('Spiegelen voor/achter', () => flip('y')),
         set.lay?.[c.id] ? button('Route terugzetten', () => { delete set.lay[c.id]; again(); }) : null,

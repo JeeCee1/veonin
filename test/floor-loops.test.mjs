@@ -1,4 +1,4 @@
-// Veonin — test/floor-loops.test.mjs — v0.145.0
+// Veonin — test/floor-loops.test.mjs — v0.145.1
 //
 // Circuits on the floor plan. An invented storey: 8 by 5 and 4 by 5 m.
 //
@@ -245,28 +245,19 @@ console.log('\na quarter turn');
   check('each is the one before, a quarter turn on', corners4.every((_, i) => ['supply', 'ret'].every((k) => text(quarter(wind(corners4[i])[k])) === text(wind(corners4[(i + 1) % 4])[k]))));
   const ends = (c) => [c.supply[0], c.supply[1], c.ret.at(-1), c.ret.at(-2)];
   check('in a long room both ends lie in line with the first run', [[0, 0], [300, 0], [300, 165], [0, 165]].every((a) => { const [s0, s1, r0, r1] = ends(wind(a, 300, 165)); const way = Math.abs(s0[0] - s1[0]) > 1 ? 0 : 1; return Math.abs(r0[1 - way] - r1[1 - way]) < 1 && Math.abs(s0[way] - r0[way]) < 1; }));
-  // The core across: same spacing, the pipes come in at the same place.
+  // Mirrored: the connection on the other side, and the pattern with it.
   {
     const q = away(house());
-    q.rooms[0].planWidth = 4; q.rooms[0].planLength = 3;
     startLoops(q, q.rooms[0]);
-    Object.assign(q.rooms[0].loops, { count: 1, lay: { a: { begin: [0, 0], across: false } } });
+    Object.assign(q.rooms[0].loops, { count: 1, lay: { a: { begin: [0, 0] } } });
     const now = () => mine(q, 'a')[0];
-    // The last run before the turn in the middle.
-    const core = (c) => { const [a, b] = c.coil.supply.slice(-2); return Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? 'lying' : 'upright'; };
-    const lying = now();
-    q.rooms[0].loops.lay.a.across = true;
-    const across = now();
-    check('lying, then upright', core(lying) === 'lying' && core(across) === 'upright', `${core(lying)} ${core(across)}`);
-    check('the connection stays', lying.arrive.join() === across.arrive.join() && near(lying.coil.supply[0][0], across.coil.supply[0][0], 2) && near(lying.coil.supply[0][1], across.coil.supply[0][1], 2));
-    // 3 m is 10 lines of 30 cm, so 9 of them, 2,7 m, of the 4 m.
-    check('2,7 of the 4 m is used, the rest does not count', near(across.area, 8.1) && near(across.bare, 3.9) && near(across.laid, 54, 0.5), `${across.area} ${across.bare} ${across.laid}`);
-    check('and that is said', laid(q).findings.some((f) => f.code === 'loops.bare'));
-    const flipped = mirroredBegin(across, 'x');
-    check('mirrored it begins on the other side', flipped.join() === '400,500' && mirroredBegin(across, 'y').join() === '0,200', flipped.join());
-    q.rooms[0].loops.lay.a = { begin: [4, 0], mirror: true, across: true };
+    const before = now();
+    check('left and right, front and back', mirroredBegin(before, 'x').join() === '800,500' && mirroredBegin(before, 'y').join() === '0,0');
+    q.rooms[0].loops.lay.a = { begin: [8, 0], mirror: true };
     const text2 = (list, f) => list.map(([x, y]) => [Math.round(f(x)), Math.round(y)].join()).join(' ');
-    check('as the same spiral in a mirror', text2(now().coil.supply, (x) => x) === text2(across.coil.supply, (x) => 400 - x), text2(now().coil.supply, (x) => x));
+    check('as the same spiral in a mirror', text2(now().coil.supply, (x) => x) === text2(before.coil.supply, (x) => 800 - x));
+    q.rooms[0].loops.lay.a = { begin: [0, 0], mirror: true };
+    check('turned, the whole floor stays covered', near(now().laid, before.laid, 0.1) && near(now().area, before.area));
   }
 }
 

@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.145.0
+/* Veonin — js/floor-loops.js — v0.145.1
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -65,34 +65,6 @@ export const passagesOn = (storey, rooms) => (rooms.length ? storey.passages ?? 
 function closest(floor, [x, y]) {
   const within = (v, lo, size) => Math.min(lo + size, Math.max(lo, v));
   return floor.map((q) => [within(x, q.x, q.width), within(y, q.y, q.height)]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0];
-}
-
-/**
- * The floor of a spiral that lies across its room: with the same spacing on all
- * sides the core always runs the long way, so to turn it only so much of the
- * length is used that the other way is the longer. It stays where the pipes
- * come in. Null where there is no room to turn.
- */
-export function turnedFloor(floor, spacingCm, [ax, ay], fewer = 1) {
-  const [x0, x1] = reach(floor, 'x');
-  const [y0, y1] = reach(floor, 'y');
-  const wide = x1 - x0 >= y1 - y0;
-  const [lo, hi, at, short] = wide ? [x0, x1, ax, y1 - y0] : [y0, y1, ay, x1 - x0];
-  // A line of the spiral is two pipes wide; one line less than the other way,
-  // or `fewer` when a feeder along the wall takes some of that way too.
-  const length = (Math.round(short / (2 * spacingCm)) - fewer) * 2 * spacingCm;
-  if (length < 2 * spacingCm || length >= hi - lo) return null;
-  const from = Math.min(hi - length, Math.max(lo, at - length / 2));
-  const far = 1e5;
-  const hole = (a, b) => (wide ? { x: a, y: -far, width: b - a, height: 2 * far } : { x: -far, y: a, width: 2 * far, height: b - a });
-  return minus(floor, [hole(-far, from), hole(from + length, far)]);
-}
-
-/** Which way the last run lies before a spiral turns back. */
-function coreUpright({ supply, ret }) {
-  const [a, b, d] = [supply.at(-2) ?? supply.at(-1), supply.at(-1), ret[1] ?? ret[0]];
-  const long = Math.hypot(b[0] - a[0], b[1] - a[1]) >= Math.hypot(d[0] - b[0], d[1] - b[1]) ? [a, b] : [b, d];
-  return Math.abs(long[0][1] - long[1][1]) > Math.abs(long[0][0] - long[1][0]);
 }
 
 /** Less floor than this is no circuit, in cm². */
@@ -233,7 +205,7 @@ export function storeyLoops(project, storey) {
   // The feeders are only known afterwards. If they make a circuit too long, the
   // rooms it is in get one more, unless someone gave the number, or unless the
   // extra pipes then get in each other's way: a metre too long is the lesser.
-  const wrong = (v) => v.laying.filter((f) => f.code !== 'loops.noWay' && f.code !== 'loops.bare').length;
+  const wrong = (v) => v.laying.filter((f) => f.code !== 'loops.noWay').length;
   const faults = (v) => 2 * wrong(v) + v.circuits.filter((c) => c.estimate > max).length;
   for (let turn = 0; turn < 3; turn++) {
     let next = layOut(project, storey, all, looped, manifold, max, extra, 1);
@@ -293,42 +265,23 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
   }
   const rectsOf = (c) => c.parts.flatMap((p) => p.floor);
   const shut = (ax, bx, ay, by) => blocks.some((b) => b.x + b.width > ax + 3 && b.x < bx - 3 && b.y + b.height > ay + 3 && b.y < by - 3);
-  const settingsOf = (c) => { const set = c.lead.room.loops; const lay = set.lay?.[c.id] ?? {}; return { spacing: 100 * (set.spacing?.[c.id] ?? roomSpacing(project, c.lead.room)), meander: set.pattern === PATTERN.MEANDER, side: lay.side ?? null, mirror: lay.mirror === true, across: lay.across === true && set.pattern !== PATTERN.MEANDER, turned: c.begin != null || lay.mirror != null || lay.across != null }; };
+  const settingsOf = (c) => { const set = c.lead.room.loops; const lay = set.lay?.[c.id] ?? {}; return { spacing: 100 * (set.spacing?.[c.id] ?? roomSpacing(project, c.lead.room)), meander: set.pattern === PATTERN.MEANDER, side: lay.side ?? null, mirror: lay.mirror === true, turned: c.begin != null || lay.mirror != null }; };
   /** Where a circuit begins that no feeder reaches. */
   const entry = (c) => closest(c.lead.floor, manifold ? [manifold.x, manifold.y] : [reach(c.lead.rects, 'x')[0], reach(c.lead.rects, 'y')[0]]);
-  /** The coil of each circuit around these feeders. `final`: with those that lie across. */
-  const wind = (feeds, final = false) => {
+  /** The coil of each circuit around these feeders. */
+  const wind = (feeds) => {
     const taken = feeds.flatMap((f, k) => (f?.lanes ?? []).map((p, i, list) => ({ x: p[0], y: p[1], k, last: i === list.length - 1 })));
     return circuits.map((c, k) => {
-      const { spacing, across, ...how } = settingsOf(c);
-      const arrive = feeds[k]?.points.at(-1) ?? c.begin ?? entry(c);
-      const lay = (floors) => ({
-        floors,
-        coil: coil(c.parts.map((p) => floors.get(p)), spacing, {
-          ...how, shut, arrive,
-          busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
-        }),
+      const { spacing, ...how } = settingsOf(c);
+      return coil(c.parts.map((p) => p.floor), spacing, {
+        ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? entry(c),
+        busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
       });
-      const whole = new Map(c.parts.map((p) => [p, p.floor]));
-      let got = null;
-      if (final && across) {
-        const [wide, high] = ['x', 'y'].map((axis) => { const [a, b] = reach(c.lead.floor, axis); return b - a; });
-        for (const fewer of [1, 2, 3]) {
-          const less = turnedFloor(c.lead.floor, spacing, arrive, fewer);
-          if (!less) break;
-          const next = lay(new Map([...whole, [c.lead, less]]));
-          got = got ?? next;
-          if (next.coil && coreUpright(next.coil) === wide >= high) { got = next; break; }
-        }
-      }
-      got = got ?? lay(whole);
-      c.floors = got.floors;
-      return got.coil;
     });
   };
   const lost = (feeds) => wind(feeds).reduce((s, w, k) => s + (w ? w.cut : areaOf(circuits[k].lead.floor)) / 1e4, 0);
   const fed = manifold ? feeders(grid, manifold, circuits.map((c) => ({ rects: rectsOf(c), via: c.via, begin: c.begin })), { tries, lost: tries > 1 ? lost : undefined }) : [];
-  const coils = wind(fed, true);
+  const coils = wind(fed);
   circuits.forEach((c, i) => {
     const { room } = c.lead;
     const set = room.loops;
@@ -342,17 +295,15 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     // Kitchen units and the like, taken off by the room's own share.
     const free = (p) => { const whole = areaOf(minus(rooms.get(p.room.id).drawn.rects, blocks)) / 1e4; const off = p.room.loops.freeM2; return off > 0 && off < whole ? 1 - off / whole : 1; };
     c.areaByRoom = {};
-    for (const p of c.parts) c.areaByRoom[p.room.id] = (c.areaByRoom[p.room.id] ?? 0) + areaOf(c.floors.get(p)) / 1e4 * free(p);
+    for (const p of c.parts) c.areaByRoom[p.room.id] = (c.areaByRoom[p.room.id] ?? 0) + areaOf(p.floor) / 1e4 * free(p);
     c.area = Object.values(c.areaByRoom).reduce((s, a) => s + a, 0);
-    const gross = c.parts.reduce((s, p) => s + areaOf(c.floors.get(p)), 0) / 1e4;
-    c.bare = c.parts.reduce((s, p) => s + areaOf(p.floor), 0) / 1e4 - gross;
+    const gross = c.parts.reduce((s, p) => s + areaOf(p.floor), 0) / 1e4;
     c.laid = c.coil ? c.coil.covered / 1e4 * (c.area / gross) / c.spacingM : 0;
     c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : manifold ? c.away : DEFAULT_LEAD_M;
     c.estimate = c.laid + c.feedM;
     c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil) : null;
     const say = (code) => findings.push({ code, severity: 'not-recommended', params: { number: c.number } });
     if (c.feed?.crossing) say('loops.crossing');
-    if (c.bare > 0.05) findings.push({ code: 'loops.bare', severity: 'informational', params: { number: c.number, area: c.bare } });
     if (c.feed?.blocked) say('loops.throughBlock');
     if (!c.coil) say('loops.noRoomLeft');
     else if (c.coil.cut > 0.06 * gross * 1e4) say('loops.cutOff');

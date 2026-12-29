@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.155.0
+/* Veonin — js/project-bar.js — v0.179.2
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * It sits ABOVE the tabs with the status strip, for the same reason: it is
@@ -35,6 +35,13 @@ function button(label, onClick, { title = null } = {}) {
   const node = el('button', { type: 'button', class: 'vf-button', title }, [label]);
   if (node.addEventListener) node.addEventListener('click', onClick);
   return node;
+}
+
+/** The name of a project, and what tells it apart when another has the same one. */
+export function labelOf(p, all) {
+  const name = p.name ?? p.id;
+  if (!all.some((x) => x !== p && (x.name ?? x.id) === name)) return name;
+  return `${name} (${p.rooms} ${p.rooms === 1 ? 'ruimte' : 'ruimten'}, ${when(p.savedAt)})`;
 }
 
 function when(iso) {
@@ -144,7 +151,7 @@ export function mountProjectBar(root, {
       ? projects
       : [{ id: id ?? 'nieuw', name: 'Niet opgeslagen', rooms: 0, groups: 0 }];
     for (const p of options) {
-      picker.appendChild(el('option', { value: p.id, text: p.name ?? p.id }));
+      picker.appendChild(el('option', { value: p.id, text: labelOf(p, options) }));
     }
     // Assigned, not set as an option attribute: see rooms-form's note.
     if (id != null) picker.value = id;

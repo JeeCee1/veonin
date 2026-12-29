@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.154.0
+/* Veonin — js/pipe-network.js — v0.156.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -19,7 +19,7 @@
  */
 
 import { SEVERITY } from './valves.js';
-import { distributorName, distributorTree } from './distributors.js';
+import { distributorName, distributorTree, portsOf } from './distributors.js';
 import { FITTING_METHOD, internalDiameter, PIPE_SYSTEMS, runLoss, SERVICE } from './pipes.js';
 import { supplyFor } from './project.js';
 
@@ -54,7 +54,10 @@ export function pipeComplete(pipe, length = pipe?.lengthM) {
 
 /** Whether the schema describes how the water reaches this group. A loss someone
  * typed goes before a pipe nobody typed. */
-export const groupPipeComplete = (group) => !(pipeOf(group).derived && group.circuitLoss != null) && pipeComplete(pipeOf(group), group.floorHeating != null ? loopLength(group) : group.pipeRun?.lengthM);
+export const groupPipeComplete = (group) => !(pipeOf(group).derived && group.circuitLoss != null) && pipeComplete(pipeOf(group), group.floorHeating != null ? loopLength(group) : runOf(group));
+
+/** One way to a group or manifold: as typed, else as the floor plan has it. */
+export function runOf(it) { return (it.floorHeating !== undefined ? it.pipeRun : it.branch)?.lengthM ?? it.routeM ?? null; }
 
 /** The loss of one pipe, supply and return together, Pa. */
 export function pipeLoss({ pipe, flow, temperature, waterLength }) {
@@ -192,7 +195,7 @@ export function solveNetwork(project, flows) {
   const groupRow = (g, depth, parentId) => {
     const level = supplyFor(project, g);
     const loop = loopLength(g);
-    const oneWay = g.pipeRun?.lengthM ?? null;
+    const oneWay = g.floorHeating != null ? g.pipeRun?.lengthM ?? null : runOf(g);
     // A floor loop is one pipe there and back; a radiator has two.
     const water = g.floorHeating != null ? (loop == null ? null : loop + 2 * (oneWay ?? 0)) : oneWay == null ? null : 2 * oneWay;
     push(measure({
@@ -204,15 +207,17 @@ export function solveNetwork(project, flows) {
   };
   const nodeRow = (n, depth) => {
     const level = parentLevel(n);
-    const oneWay = n.branch?.lengthM ?? null;
+    const oneWay = runOf(n);
     push(measure({
       kind: 'distributor', id: n.id, name: distributorName(project, n), depth, parentId: n.parentId ?? null, tee: n.kind === 'tee',
-      pump: n.pump != null, mixing: n.mixing?.supplyDesign != null ? { ...n.mixing } : null,
+      ports: portsOf(project, n), pump: n.pump != null, mixing: n.mixing?.supplyDesign != null ? { ...n.mixing } : null,
       flow: flowInto.get(n.id), flowBelow: flowBelow.get(n.id), dp: null, findings: [], waterLength: oneWay == null ? null : 2 * oneWay,
     }, n.branch, level, oneWay == null ? null : 2 * oneWay));
     if (n.mixing?.supplyDesign != null && n.mixing.returnDesign == null) {
       rows.at(-1).findings.push({ code: 'net.mixingReturnMissing', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n) } });
     }
+    const { used, ports, over } = portsOf(project, n);
+    if (over) rows.at(-1).findings.push({ code: 'net.portsShort', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n), used, ports } });
     for (const c of tree.childrenOf.get(n.id) ?? []) nodeRow(c, depth + 1);
     for (const g of tree.groupsOf.get(n.id) ?? []) groupRow(g, depth + 1, n.id);
   };

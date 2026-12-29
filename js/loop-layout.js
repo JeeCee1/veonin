@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.153.0
+/* Veonin — js/loop-layout.js — v0.156.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -118,6 +118,28 @@ function way(grid, from, goal, { avoid, edge, start, walls }) {
   return null;
 }
 
+/** Metres along the lanes from a place to every lane, through doors only; Infinity: no way. */
+export function flood(grid, x, y) {
+  const { w, kind, home, pass, nearest } = grid;
+  const far = new Float64Array(kind.length).fill(Infinity);
+  const from = nearest(x, y);
+  if (from < 0) return far;
+  far[from] = 0;
+  const queue = [from];
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k];
+    for (const d of [1, -1, w, -w]) {
+      const j = i + d;
+      if (j < 0 || j >= kind.length || kind[j] === 0 || far[j] < Infinity) continue;
+      if (kind[j] === 3 && !pass[j]) continue;
+      if (home[i] >= 0 && home[j] >= 0 && home[i] !== home[j] && !pass[i] && !pass[j]) continue;
+      far[j] = far[i] + LANE / 100;
+      queue.push(j);
+    }
+  }
+  return far;
+}
+
 /** Corners only. */
 export function corners(points) {
   return points.filter((p, i) => {
@@ -174,7 +196,9 @@ const CUT_OFF = 10;
  */
 export function feeders(grid, manifold, list, { tries = 1, lost = () => 0 } = {}) {
   const all = list.map((_, i) => i);
-  const angle = (i) => { const [x, y] = reachMiddle(list[i].rects); return Math.atan2(y - manifold.y, x - manifold.x); };
+  // On a storey with several manifolds each circuit has its own.
+  const hub = (i) => list[i].from ?? manifold;
+  const angle = (i) => { const [x, y] = reachMiddle(list[i].rects); return Math.atan2(y - hub(i).y, x - hub(i).x); };
   const round = [...all].sort((a, b) => angle(a) - angle(b));
   const queue = [all, [...all].reverse(), round, [...round].reverse()];
   const owner = new Int16Array(grid.kind.length).fill(-1);
@@ -187,7 +211,7 @@ export function feeders(grid, manifold, list, { tries = 1, lost = () => 0 } = {}
     seen.add(order.join());
     grid.taken.fill(0);
     const made = new Array(list.length).fill(null);
-    for (const i of order) made[i] = feeder(grid, manifold, i, owner, list[i]);
+    for (const i of order) made[i] = feeder(grid, hub(i), i, owner, list[i]);
     const crossed = order.filter((i) => made[i]?.crossing);
     const score = made.reduce((s, f) => s + (f ? lengthOf(f.points) / 100 : 50), 0) + CROSSING * (crossed.length + made.filter((f) => f?.blocked).length) + CUT_OFF * lost(made);
     if (!best || score < best.score - 0.5) {

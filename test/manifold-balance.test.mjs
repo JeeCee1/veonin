@@ -1,4 +1,4 @@
-// Veonin — test/manifold-balance.test.mjs — v0.152.0
+// Veonin — test/manifold-balance.test.mjs — v0.156.0
 //
 // Water per floor circuit. An invented house; the first circuit by hand.
 //
@@ -69,21 +69,23 @@ console.log('\nthe open manifold resists too');
   const p = house();
   const before = balanceLoops(p).rows;
   check('unknown is said, not guessed', before.every((r) => r.device === null));
-  p.design.manifoldKv = { meter: 1, valve: 2 };
+  p.distributors[0].manifoldKv = { meter: 1, valve: 2 };
   // 0,144 m³/h: (0,144 / 1)² · 100 = 2,07 kPa, and a quarter of that for the valve.
-  check('by hand', near(manifoldLoss(p, null, 0.144), 2592, 0.5), manifoldLoss(p, null, 0.144));
+  check('by hand', near(manifoldLoss(p, p.distributors[0].id, 0.144), 2592, 0.5), manifoldLoss(p, p.distributors[0].id, 0.144));
   const after = balanceLoops(p).rows;
   check('the water does not change', after.every((r, i) => near(r.lpm, before[i].lpm, 1e-9)));
-  check('each loses it at its own flow', after.every((r, i) => near(r.dp - before[i].dp, manifoldLoss(p, null, r.lpm * 0.06), 0.01) && r.device > 0));
+  check('each loses it at its own flow', after.every((r, i) => near(r.dp - before[i].dp, manifoldLoss(p, p.distributors[0].id, r.lpm * 0.06), 0.01) && r.device > 0));
   check('still the same pressure over all', after.every((r) => near(r.dp + r.burn, Math.max(...after.map((x) => x.dp)), 0.01)));
-  p.design.manifoldKv = { meter: 1, valve: null };
-  check('without a valve only the meter', near(manifoldLoss(p, null, 0.144), 2073.6, 0.5));
+  p.distributors[0].manifoldKv = { meter: 1, valve: null };
+  check('without a valve only the meter', near(manifoldLoss(p, p.distributors[0].id, 0.144), 2073.6, 0.5));
   const g = p.groups[0];
   const loss = () => solveNetwork(p, new Map(p.groups.map((x) => [x.id, 0.144]))).lossOf(g).dp;
+  // Straight on the source: no pipe in between.
+  p.distributors[0].branch = { lengthM: 0 };
   const whole = loss();
-  p.design.manifoldKv = { meter: null, valve: null };
+  p.distributors[0].manifoldKv = { meter: null, valve: null };
   check('the pump sees it too', near(whole - loss(), 2073.6, 0.5), whole - loss());
-  p.design.manifoldKv = { meter: 1, valve: null };
+  p.distributors[0].manifoldKv = { meter: 1, valve: null };
   g.valve = { valveId: 'x' };
   check('but not twice, next to a chosen valve', near(whole - loss(), 2073.6, 0.5));
   g.valve = null;
@@ -102,9 +104,9 @@ console.log('\nturns, from a table of the make');
   check('nonsense is not a table', turnTable('1: 0,5; 2: 0,4') === null && turnTable('abc') === null && turnTable(null) === null);
   check('between two turns', near(turnsFor(table, 0.7).turns, 2.5, 1e-9) && turnsFor(table, 0.05).below && turnsFor(table, 1).turns === 4 && turnsFor(table, 0.1).turns === 1);
   const p = house();
-  p.design.manifoldKv = { turns: text, valve: 2, meter: 7 };
+  p.distributors[0].manifoldKv = { turns: text, valve: 2, meter: 7 };
   const { rows } = balanceLoops(p);
-  check('the table goes before a kv beside it', near(manifoldLoss(p, null, 0.144), 2592, 0.5));
+  check('the table goes before a kv beside it', near(manifoldLoss(p, p.distributors[0].id, 0.144), 2592, 0.5));
   check('the open one is fully open', near(rows.find((r) => r.burn === 0).turns.turns, 4, 1e-6));
   // Set so, the meter burns exactly what was asked.
   const kvAt = (t) => { const i = Math.min(2, Math.floor(t) - 1); return table[i].kv + (table[i + 1].kv - table[i].kv) * (t - table[i].turns); };

@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.154.0
+/* Veonin — js/schema-svg.js — v0.156.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -35,6 +35,7 @@ export function sizeLabel(pipe) {
 function detail(row) {
   const parts = [];
   if (row.kind === 'distributor') { const word = row.tee ? 'aftakking' : 'verdeler'; if (!row.name.toLowerCase().includes(word)) parts.push(word); }
+  if (row.ports?.ports) parts.push(`${row.ports.used} van ${row.ports.ports} groepen`);
   if (row.storey) parts.push(row.storey);
   // The room only where the name of the group does not say it already.
   if (row.kind === 'group') {
@@ -47,7 +48,7 @@ function detail(row) {
   if (row.waterLength > 0 && sizeLabel(row.pipe)) parts.push(sizeLabel(row.pipe));
   if (row.waterLength > 0) parts.push(`${n(row.waterLength, 1)} m`);
   if (row.dp != null && row.waterLength > 0) parts.push(`${n(row.dp / 1000, 1)} kPa`);
-  if (!row.complete) parts.push(row.floor && row.waterLength > 0 ? 'buismaat ontbreekt' : 'leiding niet ingevuld');
+  if (!row.complete) parts.push(row.waterLength > 0 ? 'buismaat ontbreekt' : 'leiding niet ingevuld');
   return parts.join(' · ');
 }
 

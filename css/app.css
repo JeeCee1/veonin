@@ -684,6 +684,9 @@ select.vf-input { flex: 0 1 22rem; }
 .vl-touch { cursor: pointer; }
 .vl-dim { opacity: .25; }
 .vl-reach { fill: transparent; }
+/* Radiators and the heat source: smaller, so that the circuits stay in view. */
+.vp-marker-dot.is-radiator, .vp-marker-dot.is-source { width: 1.9rem; height: 1.9rem; margin: -.95rem 0 0 -.95rem; font-size: .85rem; background: #8f3a26; }
+.vp-marker-dot.is-source { background: #2f3b45; border-radius: 50%; }
 .vp-marker-dot.is-guess { background: #7a8f83; border-style: dashed; }
 .vp-marker-dot.is-via, .vp-marker-dot.is-half, .vp-marker-dot.is-begin { width: 2.75rem; height: 2.75rem; margin: -1.375rem 0 0 -1.375rem; border: 0; background: radial-gradient(circle, #fff 0 .42rem, #1d4d33 .44rem .62rem, transparent .66rem); }
 .vp-marker-dot.is-half { background: radial-gradient(circle, #fff 0 .3rem, #7a8f83 .32rem .44rem, transparent .48rem); }

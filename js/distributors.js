@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.154.0
+ * Veonin — js/distributors.js — v0.156.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -41,12 +41,23 @@ export function createDistributor({
   branch = null,   // the pipe feeding it, see createPipeRun in pipe-network.js
   kind = 'manifold', // or 'tee': a point where the riser splits
   printed = null,  // what an imported printout called it
+  place = null,    // on the floor plan: { storeyId, x, y }, metres; x null: a proposal
+  ports = null,    // how many circuits fit on it
 } = {}) {
-  return { id, name, parentId, mixing, pump, branch, kind, printed };
+  return { id, name, parentId, mixing, pump, branch, kind, printed, place, ports };
 }
 
-/** The storey most of its circuits serve, or null. */
+/** Circuits on a manifold, and how many it has room for. `over` when too few. */
+export function portsOf(project, node) {
+  const used = (project.groups ?? []).filter((g) => g.distributorId === node.id).length;
+  const ports = node.ports > 0 ? node.ports : null;
+  return { used, ports, over: ports != null && used > ports ? used - ports : 0 };
+}
+
+/** The storey it hangs on, else the one most of its circuits serve, or null. */
 function storeyServed(project, node) {
+  const hangs = (project.storeys ?? []).find((s) => s.id === node.place?.storeyId);
+  if (hangs) return hangs;
   const count = new Map();
   for (const g of project.groups ?? []) {
     if (g.distributorId !== node.id) continue;

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.151.0
+/* Veonin — js/project.js — v0.156.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -755,6 +755,7 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     method: method ?? null,
     pipeRun: null,               // the pipe feeding it, see createPipeRun in pipe-network.js
     deviceLoss: null,            // Pa in the emitter itself, beside the pipes
+    place: null,                 // a radiator on the floor plan: { x, y }, metres
   };
 }
 

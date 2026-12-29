@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.128.0
+/* Veonin — js/pipe-network.js — v0.142.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -32,6 +32,18 @@ export function createPipeRun() {
 /** Inner diameter in mm: from the size on the pipe, or typed. */
 export const boreOf = (pipe) => (pipe?.size === 'other' ? pipe.innerMm ?? null : pipe?.size == null ? null : internalDiameter(pipe.size));
 
+/**
+ * The pipe of a group. For a circuit drawn on the floor plan the size chosen
+ * there holds until another is given here: plastic, with the 2 mm wall that
+ * floor pipe of these sizes has.
+ */
+export function pipeOf(group) {
+  const mm = group.floorHeating?.pipeMm;
+  const pipe = group.pipeRun ?? createPipeRun();
+  if (mm == null || pipe.size != null || pipe.system != null) return pipe;
+  return { ...pipe, system: 'plastic', size: `${mm}.0x2.0`, derived: true };
+}
+
 const loopLength = (group) => (group.floorHeating != null ? group.floorHeating.lengthM ?? null : null);
 
 /** Whether a pipe can be computed. A length of nought needs nothing else. */
@@ -40,8 +52,9 @@ export function pipeComplete(pipe, length = pipe?.lengthM) {
   return pipe?.system != null && boreOf(pipe) > 0 && length > 0;
 }
 
-/** Whether the schema describes how the water reaches this group. */
-export const groupPipeComplete = (group) => pipeComplete(group.pipeRun, group.floorHeating != null ? loopLength(group) : group.pipeRun?.lengthM);
+/** Whether the schema describes how the water reaches this group. A loss someone
+ * typed goes before a pipe nobody typed. */
+export const groupPipeComplete = (group) => !(pipeOf(group).derived && group.circuitLoss != null) && pipeComplete(pipeOf(group), group.floorHeating != null ? loopLength(group) : group.pipeRun?.lengthM);
 
 /** The loss of one pipe, supply and return together, Pa. */
 export function pipeLoss({ pipe, flow, temperature, waterLength }) {
@@ -132,7 +145,7 @@ export function solveNetwork(project, flows) {
       kind: 'group', id: g.id, name: nameOf(g), depth, parentId, flow: flows.get(g.id) ?? null, floor: g.floorHeating != null,
       rooms: (g.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => r.name ?? r.id),
       supply: level.supply, ret: level.ret, dp: null, findings: [], waterLength: water,
-    }, g.pipeRun, level, water));
+    }, pipeOf(g), level, water));
   };
   const nodeRow = (n, depth) => {
     const level = parentLevel(n);

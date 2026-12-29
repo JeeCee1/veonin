@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.141.0
+/* Veonin — js/floor-loops.js — v0.142.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -318,7 +318,7 @@ export function startLoops(project, room) {
 export function stopLoops(project, room) {
   const mine = new Set(Object.values(room.loops?.groups ?? {}));
   project.groups = project.groups.filter((g) => !(g.fromLoops && mine.has(g.id)));
-  for (const g of project.groups) if (mine.has(g.id)) { g.rooms = [room.id]; if (!g.floorHeating.lengthKnown) g.floorHeating.lengthM = null; }
+  for (const g of project.groups) if (mine.has(g.id)) { g.rooms = [room.id]; delete g.floorHeating.areaByRoom; delete g.floorHeating.pipeMm; if (!g.floorHeating.lengthKnown) g.floorHeating.lengthM = null; }
   delete room.loops;
   for (const other of project.rooms) for (const [id, to] of Object.entries(other.loops?.joins ?? {})) if (to.startsWith(`${room.id}|`)) delete other.loops.joins[id];
 }
@@ -356,7 +356,7 @@ export function syncLoops(project) {
         let n = 1;
         while (ids.has(`g${n}`)) n += 1;
         group = Object.assign(createGroup({ id: `g${n}`, rooms: [room.id] }), { fromLoops: true, distributorId: like?.distributorId ?? null });
-        const { lengthM, lengthKnown, areaByRoom, ...same } = like?.floorHeating ?? { zone: 'occupied', coveringR: null, kh: null };
+        const { lengthM, lengthKnown, areaByRoom, pipeMm, ...same } = like?.floorHeating ?? { zone: 'occupied', coveringR: null, kh: null };
         group.floorHeating = { ...same };
         project.groups.push(group);
       }
@@ -367,6 +367,8 @@ export function syncLoops(project) {
       if (group.fromLoops && (group.name == null || group.name === group.numbered)) group.name = group.numbered = `Kring ${c.number} — ${c.rooms.map((r) => r.name ?? r.id).join(' + ')}`;
       const fh = group.floorHeating;
       fh.spacingM = c.spacingM;
+      // The schema computes the pressure loss with it.
+      fh.pipeMm = storey.loops?.size ?? 16;
       fh.areaM2 = Number(c.area.toFixed(2));
       fh.areaByRoom = Object.fromEntries(Object.entries(c.areaByRoom).map(([id, a]) => [id, Number(a.toFixed(2))]));
       if (!fh.lengthKnown) fh.lengthM = Number(c.estimate.toFixed(1));

@@ -16,10 +16,10 @@
 import {
   FLOW, SURFACE_RESISTANCE, surfaceResistance, layerResistance, totalResistance,
   uFromLayers, thicknessForTargetU, arealHeatCapacity, compareTypedU,
-  LAMBDA_ORIENTATION, MASS_ORIENTATION, MASS_PENETRATION_MM,
+  MASS_PENETRATION_MM,
 } from '../js/construction-layers.js';
 import { createConstruction, constructionU } from '../js/project.js';
-import { KNOWN_CODES, MATERIAL_NL } from '../js/text-nl.js';
+import { KNOWN_CODES } from '../js/text-nl.js';
 import { PROVENANCE } from '../js/valves.js';
 
 let pass = 0; const fails = [];
@@ -78,7 +78,7 @@ console.log('\nthe cavity wall, against the hand calculation above');
 
 console.log('\nan orientation lambda makes the whole U an orientation value');
 {
-  const mixed = uFromLayers({ layers: [{ thicknessMm: 100, lambda: 0.95, lambdaKey: 'sandLime' }, { thicknessMm: 60, lambda: 0.035 }], kind: 'wall' });
+  const mixed = uFromLayers({ layers: [{ thicknessMm: 100, lambda: 0.95, provenance: PROVENANCE.GENERIC }, { thicknessMm: 60, lambda: 0.035 }], kind: 'wall' });
   check('one generic layer is enough', mixed.provenance === PROVENANCE.GENERIC);
   check('and it says so', has(mixed, 'layer.genericLambdaUsed'));
   const own = uFromLayers({ layers: WALL, kind: 'wall' });
@@ -104,9 +104,9 @@ console.log('\nthickness for a target U — the "we only know R" case');
 console.log('\nheat capacity is the simplified form, and says so');
 {
   const layers = [
-    { name: 'plaster', thicknessMm: 12, lambda: 0.56, lambdaKey: 'plaster' },
-    { name: 'sandLime', thicknessMm: 100, lambda: 0.95, lambdaKey: 'sandLime' },
-    { name: 'wool', thicknessMm: 60, lambda: 0.035, lambdaKey: 'mineralWool' },
+    { name: 'plaster', thicknessMm: 12, lambda: 0.56, density: 1300, specificHeat: 1000 },
+    { name: 'sandLime', thicknessMm: 100, lambda: 0.95, density: 1800, specificHeat: 1000 },
+    { name: 'wool', thicknessMm: 60, lambda: 0.035, density: 60, specificHeat: 1030 },
   ];
   const cap = arealHeatCapacity(layers);
   // 12 mm plaster: 0.012*1300*1000/1000 = 15.6 ; then 88 mm sand-lime to the
@@ -117,8 +117,8 @@ console.log('\nheat capacity is the simplified form, and says so');
 
   // Insulation on the inside cuts the mass off entirely: the brick behind it
   // takes no part in a daily cycle.
-  const inside = arealHeatCapacity([{ name: 'wool', thicknessMm: 60, lambda: 0.035, lambdaKey: 'mineralWool' },
-    { name: 'brick', thicknessMm: 100, lambda: 0.80, lambdaKey: 'brick' }]);
+  const inside = arealHeatCapacity([{ name: 'wool', thicknessMm: 60, lambda: 0.035, density: 60, specificHeat: 1030 },
+    { name: 'brick', thicknessMm: 100, lambda: 0.80, density: 1800, specificHeat: 840 }]);
   check('insulation on the inside stops the count', inside.kJperM2K === null);
   check('a layer with no density stops rather than guessing',
     has(arealHeatCapacity([{ name: 'iets', thicknessMm: 100, lambda: 0.9 }]), 'layer.massUnknown'));
@@ -138,18 +138,6 @@ console.log('\na typed U and the layers are both kept');
   check('a construction without layers still uses its typed U', plain.u === 0.35 && plain.derived === false);
 }
 
-console.log('\nthe orientation table is data, not prose');
-{
-  check('every material has a name in the text layer',
-    LAMBDA_ORIENTATION.every((m) => MATERIAL_NL[m.key]));
-  check('and no name is left without a material',
-    Object.keys(MATERIAL_NL).every((k) => LAMBDA_ORIENTATION.some((m) => m.key === k)));
-  check('every typical sits inside its own range',
-    LAMBDA_ORIENTATION.every((m) => m.typical >= m.min && m.typical <= m.max));
-  check('every material with mass data has both figures',
-    Object.values(MASS_ORIENTATION).every((m) => m.density > 0 && m.specificHeat > 0));
-}
-
 console.log('\nevery code emitted here has Dutch text');
 {
   const codes = new Set();
@@ -160,13 +148,13 @@ console.log('\nevery code emitted here has Dutch text');
     layerResistance({ thicknessMm: 0, lambda: 0 }),
     layerResistance({ r: -1 }),
     uFromLayers({ layers: [], kind: 'wall' }),
-    uFromLayers({ layers: [{ thicknessMm: 1, lambda: 1, lambdaKey: 'brick' }], kind: 'wall' }),
+    uFromLayers({ layers: [{ thicknessMm: 1, lambda: 1, provenance: PROVENANCE.GENERIC }], kind: 'wall' }),
     thicknessForTargetU({ u: 0.2, layers: WALL, kind: 'wall' }),
     thicknessForTargetU({ u: -1, lambda: 1, kind: 'wall' }),
     thicknessForTargetU({ u: 2.0, lambda: 0.035, layers: WALL, kind: 'wall' }),
     thicknessForTargetU({ u: 0.2, lambda: 0.035, layers: WALL, kind: 'wall' }),
     arealHeatCapacity([{ name: 'x', thicknessMm: 100, lambda: 0.9 }]),
-    arealHeatCapacity([{ thicknessMm: 100, lambda: 0.9, lambdaKey: 'brick' }]),
+    arealHeatCapacity([{ thicknessMm: 100, lambda: 0.9, density: 1800, specificHeat: 840 }]),
     compareTypedU({ typedU: 0.35, layers: WALL, kind: 'wall' }),
     compareTypedU({ typedU: 0.47, layers: WALL, kind: 'wall' }),
   ]) for (const f of r.findings) codes.add(f.code);

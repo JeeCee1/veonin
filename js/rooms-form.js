@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.129.0
+/* Veonin — js/rooms-form.js — v0.142.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -34,7 +34,7 @@
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus } from './form.js';
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
-  planAreaOf,
+  planAreaOf, constructionU,
   normIndoorTemp, storeyBase, canonicalRoomType, roomIsInternal, effectiveHeight,
   storeyDepth, storeyOf, neededFields, ROOM_TYPES_BY_COUNTRY, COUNTRY, VENTILATION_CONCEPT } from './project.js';
 import {
@@ -48,6 +48,7 @@ import {
 } from './derived-geometry.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
 import { SOIL } from './ground.js';
+import { layersPanel } from './layers-form.js';
 import { floorRestsOn, planConstruction, planElements, SIDE_NAME, wallComparison } from './plan-envelope.js';
 import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape } from './roof-geometry.js';
 
@@ -196,15 +197,22 @@ function groundPanel(project, storey, redraw) {
   return fieldset('Vloer op grond', kids);
 }
 
+/** Whose build-up is open, per project. */
+const OPENED = new WeakMap();
+
 function constructionRows(project, redraw) {
   return (project.constructions ?? []).map((c) => {
+    const from = c.layers?.length ? constructionU(c) : null;
+    const layered = from?.derived === true && from.u != null;
     const idInput = el('input', { type: 'text', class: 'vf-input vf-narrow', value: c.id ?? '' });
     const nameInput = el('input', { type: 'text', class: 'vf-input', value: c.name ?? '' });
     // Same rule for a U that came from a build period rather than a datasheet.
     const uInput = el('input', {
       type: 'text', inputmode: 'decimal',
-      class: `vf-input vf-narrow${c.provenance === PROVENANCE.GENERIC ? ' is-derived' : ''}`,
-      value: showNumber(c.u),
+      class: `vf-input vf-narrow${layered || c.provenance === PROVENANCE.GENERIC ? ' is-derived' : ''}`,
+      value: showNumber(layered ? Number(from.u.toFixed(2)) : c.u),
+      // From its layers; those are where it changes.
+      readonly: layered ? '' : null,
     });
     const kindSelect = el('select', { class: 'vf-input vf-narrow' });
     for (const k of [{ value: '', label: '—' }, ...KINDS]) {
@@ -229,7 +237,7 @@ function constructionRows(project, redraw) {
         redraw();
       });
       nameInput.addEventListener('input', () => { c.name = nameInput.value.trim() || null; });
-      uInput.addEventListener('input', () => {
+      if (!layered) uInput.addEventListener('input', () => {
         c.u = parseNumber(uInput.value);
         c.provenance = PROVENANCE.MANUAL;
         uInput.classList.remove('is-derived');
@@ -245,8 +253,11 @@ function constructionRows(project, redraw) {
       el('td', {}, [idInput]),
       el('td', {}, [nameInput]),
       el('td', {}, [kindSelect]),
-      el('td', {}, [uInput]),
-      el('td', { class: 'vf-used', text: used === 0 ? 'ongebruikt' : `${used}×` }),
+      el('td', { class: 'vf-u' }, [uInput]),
+      el('td', { class: 'vf-used' }, [
+        c.kind === 'window' ? null : button('Lagen', () => { OPENED.set(project, OPENED.get(project) === c ? null : c); redraw(); }),
+        el('span', { text: used === 0 ? 'ongebruikt' : `${used}×` }),
+      ]),
       el('td', {}, [button('×', () => {
         if (used > 0) return;      // never orphan elements silently
         project.constructions.splice(project.constructions.indexOf(c), 1);
@@ -586,13 +597,14 @@ function planTable(project, storey) {
   });
   return fieldset('Ruimten op deze verdieping', rows.length ? [
     el('p', { class: 'vf-hint', text: 'Om te vergelijken: een hoek die niet aansluit op die van de buurkamer zie je in een kolom. Invullen doe je bij de ruimte zelf, onder Plattegrond.' }),
-    el('table', { class: 'vv-table vf-table' }, [
+    // Eight columns: on a phone this one slides, and not the whole page.
+    el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Ruimte' }),
         ...['x m', 'y m', 'Breedte m', 'Lengte m', 'Vloer m²', 'Dak m²', 'Hoogte m'].map((text) => el('th', { text })),
       ])]),
       el('tbody', {}, rows),
-    ]),
+    ])]),
   ] : [el('p', { class: 'vf-hint', text: 'Nog geen ruimten op deze verdieping.' })]);
 }
 
@@ -996,7 +1008,7 @@ function constructionsPanel(project, redraw) {
   const table = el('table', { class: 'vv-table vf-table' }, [
     el('thead', {}, [el('tr', {}, [
       el('th', { class: 'vv-rowhead', text: 'Code' }),
-      el('th', { text: 'Omschrijving' }),
+      el('th', { text: 'Naam' }),
       el('th', { text: 'Soort' }),
       el('th', { text: 'U' }),
       el('th', { text: 'Gebruikt' }),
@@ -1005,9 +1017,11 @@ function constructionsPanel(project, redraw) {
     el('tbody', {}, constructionRows(project, redraw)),
   ]);
 
+  const opened = (project.constructions ?? []).includes(OPENED.get(project)) ? OPENED.get(project) : null;
   return fieldset('Constructies', [
-    el('p', { class: 'vf-hint', text: 'Eén keer invoeren, daarna per element bij naam noemen. Een U hier wijzigen verandert elk element dat deze code gebruikt. Een constructie die nog gebruikt wordt kan niet weg.' }),
+    el('p', { class: 'vf-hint', text: 'Eén keer invoeren, daarna per element bij naam noemen. Een U hier wijzigen verandert elk element dat deze code gebruikt. Weet je de U niet, tik dan op Lagen: kies wat het is, vul de diktes in, en de U volgt. Een constructie die nog gebruikt wordt kan niet weg.' }),
     table,
+    opened ? layersPanel(project, opened, { change: () => redraw(), close: () => { OPENED.delete(project); redraw(); } }) : null,
     el('div', { class: 'vf-rowbar' }, [
       button('Constructie toevoegen', () => {
         project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));

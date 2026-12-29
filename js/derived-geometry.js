@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.129.0
+/* Veonin — js/derived-geometry.js — v0.142.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -25,6 +25,7 @@ import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-pla
 import { derivePlanEnvelope } from './plan-envelope.js';
 import { DERIVABLE_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
 import { footprintOfSpace } from './unheated.js';
+import { thicknessOf } from './materials.js';
 import { basementWallU, equivalentThickness, groundSlabForStorey, RSE, RSI_FLOOR, SOIL } from './ground.js';
 
 /** Surface resistance inside a wall, m²K/W — EN ISO 6946. */
@@ -317,7 +318,7 @@ export function groundedEnvelope(project, room, cache = new Map()) {
   return envelope.flatMap((e) => {
     if (e.u == null || !(e.u > 0) || e.area == null) return [e];
     const con = constructionOf(project, e);
-    const wallThicknessM = con?.wallThicknessM ?? ASSUMED_WALL_THICKNESS;
+    const wallThicknessM = con?.wallThicknessM ?? (con?.kind === 'wall' ? thicknessOf(con) : null) ?? ASSUMED_WALL_THICKNESS;
     if (e.adjacency === 'ground' && kindOf(project, e) === 'floor' && !soilIncluded(con)) {
       const slab = slabFor(project, storey, e, con, cache, isUnheated(project, room));
       return [slab.u == null ? e : { ...e, u: slab.u, enteredU: e.u }];

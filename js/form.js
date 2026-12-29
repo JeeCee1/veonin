@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.117.0
+/* Veonin — js/form.js — v0.142.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -199,7 +199,12 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
       return;
     }
     const state = { build };
-    const run = () => {
+    const run = (e) => {
+      // On to the next box: that one must not be taken away under the finger,
+      // so what is waiting moves along with it. At this moment the browser
+      // has nothing focused yet; the event says where it is going.
+      const next = e?.type === 'blur' ? e.relatedTarget : null;
+      const onward = isTypedInto(next) && root.contains?.(next);
       active.removeEventListener?.('blur', run);
       active.removeEventListener?.('change', run);
       if (state.onEnter) active.removeEventListener?.('keydown', state.onEnter);
@@ -209,7 +214,8 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
       // yanked out from under them.
       // Excluding the field that just blurred, and only that one: tabbing to
       // another box must still defer rather than pull it out from under you.
-      rebuildKeepingFocus(root, state.build, { ignore: active });
+      const go = () => rebuildKeepingFocus(root, state.build, { ignore: active });
+      if (onward) setTimeout(go, 0); else go();
     };
     const onEnter = (e) => { if (e.key === 'Enter') run(); };
     state.run = run;
@@ -288,7 +294,7 @@ export function booleanField(target, key, { label, hint = null, tip = null, yes 
  * its own for an air cavity. The model refuses both at once; this offers both
  * fields and lets it.
  */
-export function layerList(layers, { onChange = null, materials = null, materialName = null } = {}) {
+export function layerList(layers, { onChange = null } = {}) {
   const rows = layers.map((layer, i) => {
     const move = (to) => {
       if (to < 0 || to >= layers.length) return;
@@ -296,28 +302,9 @@ export function layerList(layers, { onChange = null, materials = null, materialN
       layers.splice(to, 0, item);
       if (onChange) onChange();
     };
-    const pick = materials
-      ? selectField({
-        get key() { return layer.lambdaKey ?? null; },
-        set key(v) {
-          layer.lambdaKey = v;
-          const found = materials.find((m) => m.key === v);
-          // Filling lambda from the pick is the whole point of the list; it
-          // stays editable afterwards, because a product's own declaration
-          // beats an orientation value.
-          if (found) layer.lambda = found.typical;
-          if (onChange) onChange();
-        },
-      }, 'key', materials.map((m) => ({ value: m.key, label: `${materialName?.(m.key) ?? m.key} — λ ${String(m.typical).replace('.', ',')}` })), {
-        label: 'Materiaal',
-        emptyLabel: '— eigen waarde —',
-      })
-      : null;
-
     return el('div', { class: 'vf-layer' }, [
       el('span', { class: 'vf-layer-no', text: `${i + 1}` }),
       textField(layer, 'name', { label: 'Laag', onChange: () => { if (onChange) onChange(); } }),
-      pick,
       numberField(layer, 'thicknessMm', { label: 'Dikte', unit: 'mm', onChange: () => { if (onChange) onChange(); } }),
       numberField(layer, 'lambda', { label: 'λ', unit: 'W/mK', onChange: () => { if (onChange) onChange(); } }),
       numberField(layer, 'r', { label: 'of R', unit: 'm²K/W', hint: 'Alleen voor een luchtspouw.', onChange: () => { if (onChange) onChange(); } }),

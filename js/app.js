@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.137.0
+/* Veonin — js/app.js — v0.142.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -227,9 +227,10 @@ function tabs() {
     { id: 'schema', label: 'Schema', render: (panel) => {
       const [scheme, loops] = [document.createElement('div'), document.createElement('div')];
       panel.replaceChildren(scheme, loops);
-      const drawScheme = () => mountSchemaForm(project, scheme, { onChange: changed });
+      const drawScheme = () => mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); } });
+      let circuits = null;
       drawScheme();
-      mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); } });
+      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); } });
     } },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];

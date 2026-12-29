@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.141.0
+// Veonin — js/text-nl.js — v0.142.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1175,11 +1175,11 @@ const T = {
     `laag \u201c${p.name}\u201d heeft z\u00f3wel een R als een dikte met \u03bb. Die twee kunnen elkaar tegenspreken, en welke Veonin dan koos zou net de waarde zijn waar je niet naar kijkt. Geef er \u00e9\u00e9n`,
   'layer.rNotPositive': (p) => `de R van laag \u201c${p.name}\u201d moet groter dan nul zijn`,
   'layer.incomplete': (p) =>
-    `laag \u201c${p.name}\u201d heeft geen dikte met \u03bb en ook geen R. Een luchtspouw geef je als R (die hangt af van emissie en stroomrichting, niet van de breedte); een materiaallaag als dikte plus \u03bb`,
+    `laag ${p.name} van de opbouw heeft nog geen dikte of geen λ`,
   'layer.notPositive': (p) => `dikte en \u03bb van laag \u201c${p.name}\u201d moeten groter dan nul zijn`,
   'layer.noLayers': () => 'deze constructie heeft nog geen lagen',
-  'layer.genericLambdaUsed': () =>
-    'er zit minstens \u00e9\u00e9n richtwaarde voor \u03bb in deze opbouw, dus de hele U is een richtwaarde. De rekenwaarde van een echt product komt uit zijn verklaring (\u03bbD omgerekend) of uit de nationale tabel: DIN 4108-4 in Duitsland, NTA 8800 Bijlage in Nederland',
+  'layer.genericLambdaUsed': () => 'minstens één λ in deze opbouw is een tabelwaarde, dus de U is een richtwaarde. Weet je welk product erin zit, vul dan de λ daarvan in',
+  'layer.typedUntilComplete': (p) => `de lagen van deze constructie zijn nog niet compleet; tot dan geldt de ingevulde U van ${nf(p.u)}`,
   'layer.targetUNotPositive': () => 'de gewenste U moet groter dan nul zijn',
   'layer.lambdaNeeded': () => 'om een dikte uit te rekenen is de \u03bb van het materiaal nodig',
   'layer.targetAlreadyMet': (p) =>
@@ -1441,7 +1441,6 @@ export function t(code, params = {}) {
 }
 
 /** Every code this file knows, for the coverage test. */
-/** Material names for LAMBDA_ORIENTATION, keyed on its `key`. */
 /**
  * Dutch names for the room types.
  *
@@ -1461,18 +1460,45 @@ export const ROOM_TYPE_NL = {
 };
 export const roomTypeNl = (t) => ROOM_TYPE_NL[t] ?? String(t ?? '');
 
-export const MATERIAL_NL = {
-  concreteReinforced: 'Beton, gewapend',
-  brick: 'Baksteen metselwerk',
-  sandLime: 'Kalkzandsteen',
-  aeratedConcrete: 'Cellenbeton',
-  screed: 'Cementdekvloer',
-  plaster: 'Pleisterlaag / gips',
-  timberSoftwood: 'Hout (naaldhout)',
-  mineralWool: 'Minerale wol',
-  eps: 'EPS',
-  pir: 'PIR / PUR',
-  glass: 'Glas',
+/** What a material is called, by its family in materials.js. */
+export const FAMILY_NL = {
+  brick: 'Baksteen', sandLime: 'Kalkzandsteen', concrete: 'Beton', aerated: 'Cellenbeton', hollow: 'Holle blokken, lichtbeton', plaster: 'Pleister', board: 'Gipsplaat',
+  screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie',
+  wood: 'Hout en plaat', clay: 'Leem', bitumen: 'Dakbedekking, bitumen', air: 'Luchtspouw', own: 'Ander materiaal',
+};
+
+/** The sorts of a material, by their key in materials.js. */
+export const MATERIAL_TYPE_NL = {
+  nlBrickRed: 'Rood of boerengrauw, zachter', nlBrickHard: 'Gevelklinker of hardgrauw', nlBrickPoriso: 'Poriso (snelbouwsteen)', nlSandLimeOrdinary: 'Kalkzandsteen',
+  nlConcreteReinforced: 'Gewapend grindbeton', nlConcreteLight1900: 'Lichtbeton, 1900 kg/m³', nlConcreteLight1600: 'Lichtbeton, 1600 kg/m³',
+  nlAerated400: '400 kg/m³', nlAerated600: '600 kg/m³', nlAerated800: '800 kg/m³', nlPlasterGypsum: 'Gips', nlPlasterLime: 'Kalk', nlPlasterCement: 'Cement',
+  nlWool40: 'Ouder', nlWool35: 'Gewoon, λ 0,035', nlWool30: 'Beter, λ 0,030', nlEps40: 'Licht of ouder', nlEps35: 'Gewoon, λ 0,035', nlEps30: 'Beter (grijs), λ 0,030',
+  nlXps36: 'Ouder', nlXps27: 'Beter, λ 0,027', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
+  nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk',
+  nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
+  nlBoardGypsum: 'Gipsplaat', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
+  deBrickLight800: 'Leichthochlochziegel, 800 kg/m³', deBrickLight1000: 'Leichthochlochziegel, 1000 kg/m³', deBrick1200: 'Hochlochziegel, 1200 kg/m³', deBrick1400: 'Hochlochziegel, 1400 kg/m³',
+  deBrick1600: 'Vollziegel, 1600 kg/m³', deBrick1800: 'Vollziegel, 1800 kg/m³', deBrick2000: 'Vollziegel, 2000 kg/m³', deClinker1800: 'Klinker, 1800 kg/m³', deClinker2000: 'Klinker, 2000 kg/m³', deClinker2200: 'Klinker, 2200 kg/m³',
+  deSandLime1200: '1200 kg/m³', deSandLime1400: '1400 kg/m³', deSandLime1600: '1600 kg/m³', deSandLime1800: '1800 kg/m³', deSandLime2000: '2000 kg/m³',
+  deAerated350: 'Planstein, 350 kg/m³', deAerated400: 'Planstein, 400 kg/m³', deAerated500: 'Planstein, 500 kg/m³', deAerated600: 'Planstein, 600 kg/m³', deAerated700: 'Planstein, 700 kg/m³', deAerated800: 'Planstein, 800 kg/m³',
+  deHollow600: 'Hohlblock, 600 kg/m³', deHollow800: 'Hohlblock, 800 kg/m³', deHollow1000: 'Hohlblock, 1000 kg/m³',
+  deConcreteReinforced: 'Gewapend, 1 % staal', deConcreteHeavy: 'Gewapend, 2 % staal', deConcretePlain: 'Zonder wapening',
+  dePlasterGypsum: 'Gips', dePlasterGypsumSand: 'Gips met zand', dePlasterLime: 'Kalk of kalkcement', dePlasterLight: 'Leichtputz', deBoardGypsum: 'Gipsplaat',
+  deScreedCement: 'Cement', deScreedAnhydrite: 'Anhydriet', deScreedAsphalt: 'Gietasfalt', deWool40: 'WLG 040 of ouder', deWool35: 'WLG 035', deWool32: 'WLG 032',
+  deEps40: 'WLG 040 of ouder', deEps35: 'WLG 035', deEps32: 'WLG 032 (grijs)', deXps40: 'WLG 040 of ouder', deXps35: 'WLG 035', dePu30: 'WLG 030 of ouder', dePu25: 'WLG 025', dePu23: 'WLG 023',
+  deWoodFibre45: 'Houtvezelplaat, WLG 045', deWoodFibre40: 'Houtvezeldeken, WLG 040', deWoodSoft: 'Naaldhout', deWoodHard: 'Hardhout', deWoodOsb: 'OSB of multiplex',
+  deClay1000: '1000 kg/m³', deClay1400: '1400 kg/m³', deClay1800: '1800 kg/m³', deBitumenSheet: 'Bitumen',
+  airStill: 'Stilstaande lucht', airSlight: 'Zwak geventileerd: telt voor de helft',
+};
+
+/** The ready-made build-ups of materials.js. */
+export const PRESET_NL = {
+  cavityOpen: 'Spouwmuur, ongeïsoleerd', cavityFilled: 'Spouwmuur, spouw later gevuld', cavityInsulated: 'Spouwmuur met isolatie en luchtspouw', solidBrick: 'Massieve muur van baksteen',
+  solidRendered: 'Massieve muur, gepleisterd (einschalig, verputzt)', solidInside: 'Massieve muur met voorzetwand', outsideInsulated: 'Isolatie buitenop met pleister (WDVS)', aeratedRendered: 'Cellenbeton, gepleisterd (Porenbeton)',
+  timberBrick: 'Houtskelet met baksteen', timberRendered: 'Houtskelet, gepleisterd (Holzrahmenbau)', roofRafters: 'Schuin dak, isolatie tussen de spanten', roofBare: 'Schuin dak zonder isolatie',
+  roofFlatTimber: 'Plat dak van hout, isolatie erop', roofFlatConcrete: 'Plat dak van beton, isolatie erop', floorConcrete: 'Betonvloer zonder isolatie', floorConcreteInsulated: 'Betonvloer, isolatie onder de dekvloer',
+  floorInsulatedBelow: 'Betonvloer, isolatie eronder', floorTimber: 'Houten vloer zonder isolatie', floorTimberInsulated: 'Houten vloer, isolatie tussen de balken',
+  ceilingTimber: 'Houten zoldervloer met isolatie', ceilingConcrete: 'Betonplafond met isolatie erop', doorTimber: 'Houten deur',
 };
 
 export const KNOWN_CODES = Object.keys(T);

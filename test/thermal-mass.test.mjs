@@ -34,13 +34,13 @@ const near = (a, b, tol = 1e-6) => a != null && Math.abs(a - b) < tol;
 const has = (r, c) => r.findings.some((f) => f.code === c);
 
 const OUTER = [
-  { thicknessMm: 12, lambda: 0.56, lambdaKey: 'plaster' },
-  { thicknessMm: 100, lambda: 0.95, lambdaKey: 'sandLime' },
-  { thicknessMm: 60, lambda: 0.035, lambdaKey: 'mineralWool' },
-  { thicknessMm: 100, lambda: 0.80, lambdaKey: 'brick' },
+  { thicknessMm: 12, lambda: 0.56, density: 1300, specificHeat: 1000 },
+  { thicknessMm: 100, lambda: 0.95, density: 1800, specificHeat: 1000 },
+  { thicknessMm: 60, lambda: 0.035, density: 60, specificHeat: 1030 },
+  { thicknessMm: 100, lambda: 0.80, density: 1800, specificHeat: 840 },
 ];
-const PARTITION = [{ thicknessMm: 100, lambda: 0.80, lambdaKey: 'brick' }];
-const SLAB = [{ thicknessMm: 200, lambda: 2.0, lambdaKey: 'concreteReinforced' }];
+const PARTITION = [{ thicknessMm: 100, lambda: 0.80, density: 1800, specificHeat: 840 }];
+const SLAB = [{ thicknessMm: 200, lambda: 2.0, density: 2400, specificHeat: 1000 }];
 
 function house({ internal = true } = {}) {
   const p = createProject({ name: 'Test', country: 'NL' });

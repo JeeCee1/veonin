@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.140.0
+/* Veonin — js/project.js — v0.142.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -18,6 +18,7 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { levelFor } from './distributors.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
+import { resolveLayers } from './materials.js';
 import { maximumOutput } from './floor-heating.js';
 import { missingVentilationInputs } from './ventilation.js';
 
@@ -460,9 +461,9 @@ export function createConstruction({ id, name, kind, u, layers } = {}) {
     u: u ?? null,              // W/m²K
     /**
      * The build-up, inside first, or null when only a U is known.
-     * `[{ name, thicknessMm, lambda, lambdaKey?, density?, specificHeat? }]`
-     * or a layer with `r` for an air cavity, whose resistance is not a
-     * thickness over a conductivity. See construction-layers.js.
+     * `[{ material, type, thicknessMm, lambda, woodPct }]` with keys from
+     * materials.js; null in type or lambda takes what is usual there. Or bare:
+     * `{ name, thicknessMm, lambda }`, or `{ name, r }`.
      */
     layers: layers ?? null,
     provenance: PROVENANCE.MANUAL,
@@ -484,12 +485,18 @@ export function constructionU(construction) {
   if (!construction.layers?.length) {
     return { u: construction.u ?? null, derived: false, provenance: construction.provenance ?? PROVENANCE.MANUAL, findings: [] };
   }
-  const got = uFromLayers({ layers: construction.layers, kind: construction.kind });
-  const findings = [...got.findings];
-  if (got.u != null && construction.u != null) {
-    findings.push(...compareTypedU({ typedU: construction.u, layers: construction.layers, kind: construction.kind }).findings);
+  const layers = resolveLayers(construction);
+  const got = uFromLayers({ layers, kind: construction.kind });
+  // Half filled in: the U that was there goes on counting.
+  if (got.u == null && construction.u != null) {
+    return { u: construction.u, derived: false, provenance: construction.provenance ?? PROVENANCE.MANUAL, findings: [{ code: 'layer.typedUntilComplete', severity: SEVERITY.INFORMATIONAL, params: { u: construction.u } }] };
   }
-  return { u: got.u, derived: true, r: got.r, provenance: got.provenance, findings };
+  const findings = [...got.findings];
+  // A guess from the building year is no second opinion.
+  if (got.u != null && construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
+    findings.push(...compareTypedU({ typedU: construction.u, layers, kind: construction.kind }).findings);
+  }
+  return { u: got.u, derived: true, r: got.r, rLayers: got.rLayers, provenance: got.provenance, findings };
 }
 
 /**
@@ -504,6 +511,7 @@ export function applyConstructions(project) {
   const byId = new Map((project.constructions ?? []).map((c) => [c.id, c]));
   const findings = [];
   let applied = 0;
+  const said = new Set();
   for (const room of [...(project.rooms ?? []), ...(project.unheatedSpaces ?? [])]) {
     for (const element of room.envelope ?? []) {
       if (element.construction == null) continue;
@@ -521,6 +529,9 @@ export function applyConstructions(project) {
       // A build-up that cannot be resolved says why, instead of the element
       // merely reporting that the construction "has no U".
       for (const f of resolved.findings) {
+        // About the construction, so once and not for every wall that has it.
+        if (f.severity !== SEVERITY.NOT_PERMITTED && said.has(`${found.id}|${f.code}`)) continue;
+        said.add(`${found.id}|${f.code}`);
         findings.push({ ...f, params: { ...f.params, room: room.name ?? room.id, id: element.construction } });
       }
       if (resolved.u == null) {

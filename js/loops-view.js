@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.141.0
+/* Veonin — js/loops-view.js — v0.142.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -311,6 +311,13 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       ...laid.findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: `${t(f.code, f.params)}.` })),
       ...(block ? blockPart(storey, back, block) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
         laid.circuits.length ? el('p', { class: 'vf-hint', text: `${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.` }) : null,
+        laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
+          el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
+          el('tbody', {}, laid.circuits.map((c) => el('tr', {}, [
+            el('td', { class: 'vf-used', text: String(c.number) }), el('td', { class: 'vf-wrap', text: c.rooms.map(nameOf).join(' + ') }),
+            el('td', { text: one(c.area) }), el('td', { class: c.length > laid.max ? 'vf-warn' : null, text: `${one(c.length, 0)} m${c.known ? ' (opgegeven)' : ''}` }),
+          ]))),
+        ]) : null,
         selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Waar de deuren zitten weet Veonin niet. Gaat een leiding door de verkeerde muur, versleep hem dan.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/thermal-mass.js — v0.77.0
+ * Veonin — js/thermal-mass.js — v0.142.0
  *
  * How heavy the building is, and what that does and does not settle about the
  * reheat surcharge.
@@ -58,6 +58,7 @@
 
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { arealHeatCapacity } from './construction-layers.js';
+import { resolveLayers } from './materials.js';
 
 /** 1 Wh = 3.6 kJ. The class boundaries are in Wh, the layers compute in kJ. */
 export const KJ_PER_WH = 3.6;
@@ -113,7 +114,7 @@ export function buildingMass(project) {
     floorM2 += room.area;
     for (const element of room.envelope ?? []) {
       const construction = element.construction == null ? null : byId.get(element.construction);
-      const layers = construction?.layers ?? element.layers ?? null;
+      const layers = resolveLayers(construction?.layers ? construction : element);
       if (!layers?.length || element.area == null) { elementsSkipped += 1; continue; }
       const cap = arealHeatCapacity(layers);
       if (cap.kJperM2K == null) { elementsSkipped += 1; continue; }
@@ -134,7 +135,7 @@ export function buildingMass(project) {
   let internalCounted = 0;
   for (const item of project.internalMass ?? []) {
     if (!item.layers?.length || !(item.areaM2 > 0)) { elementsSkipped += 1; continue; }
-    const cap = arealHeatCapacity(item.layers, { faces: item.faces ?? 2 });
+    const cap = arealHeatCapacity(resolveLayers(item), { faces: item.faces ?? 2 });
     if (cap.kJperM2K == null) { elementsSkipped += 1; continue; }
     internalJoulesPerK += cap.kJperM2K * 1000 * item.areaM2;
     internalCounted += 1;

@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.154.0
+/* Veonin — js/project-store.js — v0.159.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -25,7 +25,7 @@
 
 import { createDistributor } from './distributors.js';
 import {
-  SCHEMA, createProject, createRoom, createGroup, createStorey, canonicalRoomType, VENTILATION_CONCEPT,
+  BALANCING_METHOD, SCHEMA, createProject, createRoom, createGroup, createStorey, canonicalRoomType, VENTILATION_CONCEPT,
 } from './project.js';
 import { put, get, getAll, remove } from './storage.js';
 import { SEVERITY } from './valves.js';
@@ -368,6 +368,15 @@ export function fillDefaults(project) {
       added.push(`${where}.${key}`);
     }
   };
+
+  // Until v0.159.0 every new group was given the preset method, chosen or not, and
+  // so never followed the project. Once: let go of it, and keep what it meant.
+  if (project.design != null && !Object.prototype.hasOwnProperty.call(project.design, 'methodFollows')) {
+    const preset = (project.groups ?? []).filter((g) => g.method === BALANCING_METHOD.PRESET);
+    if (preset.length && project.design.balancingMethod == null) project.design.balancingMethod = BALANCING_METHOD.PRESET;
+    for (const g of preset) g.method = null;
+    project.design.methodFollows = true;
+  }
 
   fill(project, createProject({ id: project.id, name: project.name }), 'project');
   if (project.design != null) {

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.158.0
+// Veonin — js/text-nl.js — v0.159.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -536,6 +536,7 @@ const T = {
   'bal.emitterUndersized': (p) =>
     `${p.group}: het element geeft bij de ontwerptemperaturen ${Math.round(p.output)} W af en de ruimte vraagt ${Math.round(p.load)} W. Inregelen lost dit niet op \u2014 een voorinstelling kan geen vermogen maken dat het element niet heeft.`,
   'bal.circuitLossUnknown': (p) => `de leidingweerstand van ${p.group} is niet bekend`,
+  'bal.valveLossUnknown': (p) => `voor ${p.group} is geen ventiel gekozen; dat hoeft bij deze inregelmethode niet, maar zijn weerstand telt nu niet mee in de pompdruk`,
   'bal.valveUnset': (p) => `voor ${p.group} is nog geen ventiel gekozen`,
   'bal.nothingSolvable': () =>
     'geen enkele groep is compleet genoeg om door te rekenen',
@@ -1455,7 +1456,7 @@ export function t(code, params = {}) {
  */
 /** What can sit in a pipe, see pipe-parts.js. */
 export const PART_NL = {
-  elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk, aftakkend', teeThrough: 'T-stuk, rechtdoor', tap: 'kogelkraan, volle doorlaat',
+  elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk aanvoer, aftakkend', teeThrough: 'T-stuk aanvoer, rechtdoor', joinBranch: 'T-stuk retour, vanuit de aftakking', joinThrough: 'T-stuk retour, rechtdoor', coupling: 'koppeling', tap: 'kogelkraan, volle doorlaat',
   filter: 'filter', 'dirt-separator': 'vuilafscheider', 'air-separator': 'luchtafscheider', 'heat-meter': 'warmtemeter', 'check-valve': 'terugslagklep', 'mixing-valve': 'mengventiel', other: 'ander onderdeel',
 };
 export const ROOM_TYPE_NL = {

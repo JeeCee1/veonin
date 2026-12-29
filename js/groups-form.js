@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.132.0
+/* Veonin — js/groups-form.js — v0.159.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,7 +17,7 @@
  */
 
 import { el, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus } from './form.js';
-import { createGroup, BALANCING_METHOD, TOPOLOGY, supplyFor, neededFields } from './project.js';
+import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor, neededFields } from './project.js';
 import { MEAN_BASIS } from './emitter.js';
 import { groupPipeComplete } from './pipe-network.js';
 import { solveProject } from './balancing.js';
@@ -630,7 +630,11 @@ function floorHeatingPanel(project, group, redraw) {
   ]);
 }
 
-function valvePanel(group, library, redraw) {
+function valvePanel(project, group, library, redraw) {
+  // The flow meter does it; a valve chosen before stays in view.
+  if (group.floorHeating != null && group.valve == null) return null;
+  const method = effectiveMethod(project, group);
+  const free = method != null && method !== BALANCING_METHOD.PRESET;
   const options = library.map((v) => ({ value: v.id, label: `${v.brand} ${v.model} ${v.size}` }));
   const proxy = {
     get valveId() { return group.valve?.definition?.id ?? null; },
@@ -647,6 +651,7 @@ function valvePanel(group, library, redraw) {
       hint: 'Uit de bibliotheek. Fabrikantgegevens staan niet in deze repository; de meegeleverde afsluiters zijn verzonnen voorbeelden.',
       onChange: () => redraw(),
     }),
+    free ? el('p', { class: 'vf-hint', text: 'Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.' }) : null,
     group.valve
       ? numberField(proxy, 'xp', {
         label: 'Regeldifferentie xp', unit: 'K',
@@ -691,7 +696,6 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         const g = createGroup({
           id: nextId(project.groups, 'g'),
           name: `Groep ${(project.groups?.length ?? 0) + 1}`,
-          method: BALANCING_METHOD.PRESET,
         });
         project.groups.push(g);
         selected = g.id;
@@ -709,7 +713,8 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
       : [
         fieldset('Groep', [
           textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
-          selectField(group, 'method', METHODS, {
+          group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat op het tabblad Schema, bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
+            emptyLabel: (() => { const m = METHODS.find((x) => x.value === project.design?.balancingMethod); return m ? `Volgt Project: ${m.label.toLowerCase()}` : '\u2014 nog niet gekozen, ook niet op Project \u2014'; })(),
             needed: needs.has(`group:${group.id}:method`),
             label: 'Inregelmethode',
             // Only worth saying when it bites. On a two-pipe system this is a
@@ -783,7 +788,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           roomPicker(project, group, redraw),
         ]),
         emitterPanel(project, group, redraw),
-        valvePanel(group, library, redraw),
+        valvePanel(project, group, library, redraw),
       ];
 
     root.replaceChildren(
@@ -794,7 +799,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.',
       }),
       bar,
-      ...body,
+      ...body.filter(Boolean),
     );
   }
 

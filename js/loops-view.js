@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.158.0
+/* Veonin — js/loops-view.js — v0.159.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -16,7 +16,7 @@ import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.j
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
 import { createDistributor, distributorName, portsOf } from './distributors.js';
 import { besides, isRadiator, radiatorsOn, sourceOn } from './plan-routes.js';
-import { BALANCING_METHOD, createGroup } from './project.js';
+import { createGroup } from './project.js';
 import { asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { floorHeat } from './passing-heat.js';
@@ -215,7 +215,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         const ids = new Set(project.groups.map((g) => g.id));
         let n = 1;
         while (ids.has(`g${n}`)) n += 1;
-        project.groups.push(createGroup({ id: `g${n}`, name: `Radiator${mine.length ? ` ${mine.length + 1}` : ''} — ${nameOf(room)}`, rooms: [room.id], method: BALANCING_METHOD.PRESET }));
+        project.groups.push(createGroup({ id: `g${n}`, name: `Radiator${mine.length ? ` ${mine.length + 1}` : ''} — ${nameOf(room)}`, rooms: [room.id] }));
         again();
       }),
       el('p', { class: 'vf-hint', text: 'Hij staat als R op de plattegrond. Vermogen en ventiel vul je in bij Groepen; heeft de ruimte ook vloerverwarming, dan levert de vloer eerst.' }),

@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.156.0
+/* Veonin — js/project.js — v0.159.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -53,6 +53,7 @@ export const BALANCING_METHOD = Object.freeze({
   TEMPERATURE: 'temperature',   // set by measured return temperature
   FLOW_LIMITER: 'flow-limiter', // automatic flow limiter
   NONE: 'none',                 // constant-flow, e.g. single-pipe
+  FLOW_METER: 'flow-meter',     // floor circuits; never chosen, it follows
 });
 
 /** System topology. Single-pipe cannot take the preset method at all. */
@@ -283,6 +284,8 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * is balanced one way.
        */
       balancingMethod: null,
+      /** Groups without a method of their own follow this one; see fillDefaults. */
+      methodFollows: true,
       /**
        * Which measurement period the suggested outdoor temperature comes
        * from. Stored, so a report made today still reproduces when a newer
@@ -869,6 +872,8 @@ export function roomVolume(room) {
  * visibly empty and the storey stays the single place to change it.
  */
 export function effectiveMethod(project, group) {
+  // A floor circuit is set on the flow meter of its manifold, whatever the rest gets.
+  if (group?.floorHeating != null) return BALANCING_METHOD.FLOW_METER;
   return group?.method ?? project?.design?.balancingMethod ?? null;
 }
 
@@ -926,7 +931,7 @@ export function missingGeometry(room, project = null) {
 export function methodAllowedForGroup(project, group) {
   const t = project.design.topology;
   if (t == null) return { allowed: false, blockers: [{ code: 'group.topologyUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
-  if (t === TOPOLOGY.ONE_PIPE && group.method === BALANCING_METHOD.PRESET) {
+  if (t === TOPOLOGY.ONE_PIPE && effectiveMethod(project, group) === BALANCING_METHOD.PRESET) {
     return {
       allowed: false,
       blockers: [{ code: 'group.presetOnOnePipe', severity: SEVERITY.NOT_PERMITTED, params: {} }],

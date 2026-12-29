@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.158.0
+/* Veonin — js/schema-form.js — v0.159.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -22,7 +22,7 @@ import { SEVERITY } from './valves.js';
 import { PART_NL, t } from './text-nl.js';
 import { roomPicker } from './groups-form.js';
 
-import { KV_PARTS, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
+import { isPlastic, JOINT, KV_PARTS, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
 import { RETURN_TIP } from './return-tip.js';
 
 const VIEWS = new WeakMap();
@@ -47,6 +47,9 @@ function partFields(pipe, redraw) {
   };
   return [
     el('p', { class: 'vv-sub', text: 'Wat zit erin' }),
+    isPlastic(pipe) ? selectField(pipe, 'joint', [
+      { value: JOINT.PRESS, label: 'Pers- of insteekfitting: vernauwt de buis' }, { value: JOINT.SLEEVE, label: 'Schuifhuls: buis eerst opgerekt' },
+    ], { label: 'Verbindingen', emptyLabel: 'Reken met persfittingen', onChange: () => redraw(), hint: 'Bij een schuifhuls blijft de doorlaat vrijwel gelijk; een knie geeft dan ongeveer de helft van de weerstand.' }) : null,
     parts.length ? el('table', { class: 'vv-table vf-table' }, [
       el('thead', {}, [el('tr', {}, ['Onderdeel', 'Aantal', 'ζ of kv', ''].map((text) => el('th', { text })))]),
       el('tbody', {}, parts.map((x, i) => el('tr', {}, [
@@ -57,7 +60,7 @@ function partFields(pipe, redraw) {
     ]) : null,
     el('div', { class: 'vf-control' }, [pick]),
     el('p', { class: 'vf-hint', text: parts.length
-      ? 'Tel aanvoer en retour samen. Een grijze ζ is een richtwaarde; bij persfittingen in kunststof loopt hij per merk sterk uiteen, neem die liever van het datablad. Filters en afscheiders tellen dubbel, omdat ze vervuilen.'
+      ? 'Tel aanvoer en retour samen. Een T-stuk hoort in de aanvoer bij de leiding na de splitsing, in de retour bij de leiding vóór het samenkomen. Een grijze ζ is een richtwaarde; een waarde van het datablad gaat voor. Filters en afscheiders tellen dubbel, omdat ze vervuilen.'
       : 'Bochten, T-stukken, filters en meters. Dan rekent Veonin per onderdeel, in plaats van met 45 %.' }),
     textField(pipe, 'note', { label: 'Notitie', placeholder: 'Merk, type, plek', onChange: () => redraw() }),
   ];

@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.158.0
+/* Veonin — js/pipe-network.js — v0.159.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -27,7 +27,7 @@ import { supplyFor } from './project.js';
 export const GENERATOR = 'generator';
 
 export function createPipeRun() {
-  return { system: null, size: null, innerMm: null, lengthM: null, zeta: null, parts: [], note: null };
+  return { system: null, size: null, innerMm: null, lengthM: null, zeta: null, parts: [], joint: null, note: null };
 }
 
 /** Inner diameter in mm: from the size on the pipe, or typed. */
@@ -119,13 +119,14 @@ export function manifoldLoss(project, id, m3PerHour) {
 export const VELOCITY_LIMIT = Object.freeze({ branch: 1.0, group: 0.8 });
 
 /**
- * The whole network. `flows` is Map(group id -> m³/h at design).
+ * The whole network. `flows` is Map(group id -> m³/h at design), `returns` the
+ * return of groups that is known better than the design one, °C.
  *
  * `rows` lists every node from the generator down, in drawing order. A pumped
  * manifold starts a circuit of its own: `domain` says whose pump moves the
  * water of a group, and `lossOf` counts pipes up to that pump and no further.
  */
-export function solveNetwork(project, flows) {
+export function solveNetwork(project, flows, returns = new Map()) {
   const tree = distributorTree(project);
   const findings = tree.findings.filter((f) => f.severity === SEVERITY.NOT_PERMITTED);
   if (tree.roots == null) return { rows: [], byId: new Map(), findings, lossOf: (g) => ({ dp: g.circuitLoss ?? null, source: 'typed' }), domainOf: () => GENERATOR };
@@ -194,7 +195,8 @@ export function solveNetwork(project, flows) {
   };
 
   const groupRow = (g, depth, parentId, band) => {
-    const level = supplyFor(project, g);
+    const level = { ...supplyFor(project, g) };
+    if (returns.has(g.id)) level.ret = returns.get(g.id);
     const loop = loopLength(g);
     const oneWay = g.floorHeating != null ? g.pipeRun?.lengthM ?? null : runOf(g);
     // A floor loop is one pipe there and back; a radiator has two.

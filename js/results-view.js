@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.158.0
+/* Veonin — js/results-view.js — v0.159.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -369,6 +369,13 @@ function heatLoadSection(report) {
   return section('Warmteverlies', kids, 'vr-warmteverlies');
 }
 
+/** What to do at this group: a preset, a flow meter, or another way. */
+function settingText(g) {
+  if (g.setting != null) return String(g.setting);
+  if (g.flow == null) return '—';
+  return { 'flow-meter': `${num(g.flow * 1000 / 60, 1)} l/min op de flowmeter`, temperature: 'op de retour', 'flow-limiter': `begrenzer op ${num(g.flow * 1000)} l/h`, none: 'geen' }[g.method] ?? '—';
+}
+
 function balancingSection(report) {
   const b = report.balancing;
   return section('Inregelen', [
@@ -380,7 +387,7 @@ function balancingSection(report) {
       el('thead', {}, [el('tr', {}, [
         el('th', { class: 'vv-rowhead', text: 'Groep' }),
         el('th', { text: 'Debiet m³/h' }),
-        el('th', { text: 'Voorinstelling' }),
+        el('th', { text: 'Instellen' }),
       ])]),
       el('tbody', {}, b.groups.map((g) => {
         const band = worstBand(findingsFor(report, g.group));
@@ -390,7 +397,7 @@ function balancingSection(report) {
             band ? el('span', { class: `vr-dot is-${band === 'unclassified' ? 'not-recommended' : band}`, title: BAND_LABEL[band], text: '●' }) : null,
           ]),
           el('td', { text: num(g.flow, 3) }),
-          el('td', { text: g.setting == null ? '—' : String(g.setting) }),
+          el('td', { text: settingText(g) }),
         ]);
       })),
     ]),

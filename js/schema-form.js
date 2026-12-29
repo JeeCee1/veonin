@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.152.0
+/* Veonin — js/schema-form.js — v0.154.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -11,7 +11,7 @@
 import { syncLoops } from './floor-loops.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
-import { createDistributor } from './distributors.js';
+import { createDistributor, distributorName } from './distributors.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { createPipeRun, GENERATOR, groupPipeComplete } from './pipe-network.js';
 import { solveProject } from './balancing.js';
@@ -77,6 +77,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   const view = VIEWS.get(project) ?? { picked: null };
   VIEWS.set(project, view);
 
+  const titleOf = (part) => (part.kind === 'distributor' ? distributorName(project, part.node) : part.node.name ?? part.node.id);
+
   function redraw() {
     rebuildKeepingFocus(root, draw);
     if (onChange) onChange(project);
@@ -94,7 +96,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       grown = false;
       for (const d of project.distributors) if (under.has(d.parentId) && !under.has(d.id)) { under.add(d.id); grown = true; }
     }
-    return project.distributors.filter((d) => !under.has(d.id)).map((d) => ({ value: d.id, label: d.name ?? d.id }));
+    return project.distributors.filter((d) => !under.has(d.id)).map((d) => ({ value: d.id, label: distributorName(project, d) }));
   }
 
   function add(kind) {
@@ -103,7 +105,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     while (ids.has(`d${i}`)) i += 1;
     const picked = parts().find((p) => p.key === view.picked);
     const made = createDistributor({
-      id: `d${i}`, name: `${kind === 'tee' ? 'Aftakking' : 'Verdeler'} ${i}`, kind,
+      id: `d${i}`, kind,
       parentId: picked?.kind === 'distributor' ? picked.node.id : null, branch: createPipeRun(),
     });
     project.distributors.push(made);
@@ -142,7 +144,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   function nodeFields(node) {
     node.branch = node.branch ?? createPipeRun();
     return [
-      textField(node, 'name', { label: 'Naam', onChange: () => redraw() }),
+      textField(node, 'name', { label: 'Naam', placeholder: distributorName(project, { ...node, name: null }) ?? '', onChange: () => redraw(), hint: 'Leeg volgt de verdieping.' }),
       selectField({ get kind() { return node.kind ?? 'manifold'; }, set kind(v) { node.kind = v ?? 'manifold'; } }, 'kind', [
         { value: 'manifold', label: 'Verdeler' }, { value: 'tee', label: 'Aftakking' },
       ], { label: 'Soort', hint: 'Een aftakking is een punt waar de strang splitst.', onChange: () => redraw() }),
@@ -203,7 +205,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const pick = (key) => { view.picked = key; draw(); };
 
     const picker = el('select', { class: 'vf-input', id: 'vf-part-picker' });
-    for (const p of all) picker.appendChild(el('option', { value: p.key, text: p.node.name ?? p.node.id }));
+    for (const p of all) picker.appendChild(el('option', { value: p.key, text: titleOf(p) }));
     if (part) picker.value = part.key;
     if (picker.addEventListener) picker.addEventListener('change', () => pick(picker.value));
 
@@ -227,7 +229,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         button('Aftakking toevoegen', () => add('tee')),
       ]),
       part ? el('div', { class: 'vf-rowbar' }, [el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
-      part ? fieldset(part.node.name ?? part.node.id, [
+      part ? fieldset(titleOf(part), [
         ...notes.map(warn),
         row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,
         ...(part.kind === 'group' ? groupFields(part.node, solved) : nodeFields(part.node)),

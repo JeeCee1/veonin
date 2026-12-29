@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.117.0
+ * Veonin — js/danbasic-project.js — v0.154.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -730,7 +730,8 @@ export function toProject(imported, { country = null, name = null } = {}) {
   for (const man of manifolds) {
     project.distributors.push(createDistributor({
       id: `m${man.unit}`,
-      name: man.name ?? `Verteiler ${man.unit}`,
+      // Named after its storey, see distributorName; the print's own is kept.
+      printed: man.name ?? `Verteiler ${man.unit}`,
       mixing: man.supplyC == null ? null : { supplyDesign: man.supplyC, returnDesign: null },
     }));
     if (man.supplyC != null) {

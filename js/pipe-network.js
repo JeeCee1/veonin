@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.152.1
+/* Veonin — js/pipe-network.js — v0.154.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -19,7 +19,7 @@
  */
 
 import { SEVERITY } from './valves.js';
-import { distributorTree } from './distributors.js';
+import { distributorName, distributorTree } from './distributors.js';
 import { FITTING_METHOD, internalDiameter, PIPE_SYSTEMS, runLoss, SERVICE } from './pipes.js';
 import { supplyFor } from './project.js';
 
@@ -206,12 +206,12 @@ export function solveNetwork(project, flows) {
     const level = parentLevel(n);
     const oneWay = n.branch?.lengthM ?? null;
     push(measure({
-      kind: 'distributor', id: n.id, name: nameOf(n), depth, parentId: n.parentId ?? null, tee: n.kind === 'tee',
+      kind: 'distributor', id: n.id, name: distributorName(project, n), depth, parentId: n.parentId ?? null, tee: n.kind === 'tee',
       pump: n.pump != null, mixing: n.mixing?.supplyDesign != null ? { ...n.mixing } : null,
       flow: flowInto.get(n.id), flowBelow: flowBelow.get(n.id), dp: null, findings: [], waterLength: oneWay == null ? null : 2 * oneWay,
     }, n.branch, level, oneWay == null ? null : 2 * oneWay));
     if (n.mixing?.supplyDesign != null && n.mixing.returnDesign == null) {
-      rows.at(-1).findings.push({ code: 'net.mixingReturnMissing', severity: SEVERITY.NOT_PERMITTED, params: { name: nameOf(n) } });
+      rows.at(-1).findings.push({ code: 'net.mixingReturnMissing', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n) } });
     }
     for (const c of tree.childrenOf.get(n.id) ?? []) nodeRow(c, depth + 1);
     for (const g of tree.groupsOf.get(n.id) ?? []) groupRow(g, depth + 1, n.id);
@@ -261,7 +261,7 @@ export function solveNetwork(project, flows) {
   const pumped = [...tree.byId.values()].filter((n) => n.pump != null).map((n) => {
     let p = n.parentId == null ? null : tree.byId.get(n.parentId);
     while (p != null && p.pump == null) p = p.parentId == null ? null : tree.byId.get(p.parentId);
-    return { id: n.id, name: nameOf(n), domain: p?.id ?? GENERATOR, ...climb(n.id), flow: flowBelow.get(n.id) };
+    return { id: n.id, name: distributorName(project, n), domain: p?.id ?? GENERATOR, ...climb(n.id), flow: flowBelow.get(n.id) };
   });
 
   // Who serves which room, where that does not add up.

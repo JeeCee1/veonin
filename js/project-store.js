@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.137.0
+/* Veonin — js/project-store.js — v0.154.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -376,6 +376,13 @@ export function fillDefaults(project) {
   for (const room of project.rooms ?? []) fill(room, createRoom({ id: room.id }), 'room');
   for (const space of project.unheatedSpaces ?? []) fill(space, createRoom({ id: space.id }), 'unheated');
   for (const group of project.groups ?? []) fill(group, createGroup({ id: group.id }), 'group');
+  // Until v0.154.0 a manifold carried the name of the printout or a number. Now
+  // it follows its storey unless someone types a name. Once: the key marks it.
+  for (const node of project.distributors ?? []) {
+    if (Object.prototype.hasOwnProperty.call(node, 'printed')) continue;
+    if (/^m/.test(String(node.id))) { node.printed = node.name ?? null; node.name = null; }
+    else if (/^(Verdeler|Aftakking) \d+$/.test(node.name ?? '')) node.name = null;
+  }
   for (const node of project.distributors ?? []) fill(node, createDistributor({ id: node.id }), 'distributor');
   for (const storey of project.storeys ?? []) fill(storey, createStorey({ id: storey.id }), 'storey');
 

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.126.0
+ * Veonin — js/distributors.js — v0.154.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -40,8 +40,36 @@ export function createDistributor({
   pump = null,     // { headKPa, flowLph } when it has its own
   branch = null,   // the pipe feeding it, see createPipeRun in pipe-network.js
   kind = 'manifold', // or 'tee': a point where the riser splits
+  printed = null,  // what an imported printout called it
 } = {}) {
-  return { id, name, parentId, mixing, pump, branch, kind };
+  return { id, name, parentId, mixing, pump, branch, kind, printed };
+}
+
+/** The storey most of its circuits serve, or null. */
+function storeyServed(project, node) {
+  const count = new Map();
+  for (const g of project.groups ?? []) {
+    if (g.distributorId !== node.id) continue;
+    for (const id of new Set((g.rooms ?? []).map((r) => (project.rooms ?? []).find((x) => x.id === r)?.storeyId))) if (id != null) count.set(id, (count.get(id) ?? 0) + 1);
+  }
+  const [most] = [...count].sort((a, b) => b[1] - a[1]);
+  return most ? (project.storeys ?? []).find((s) => s.id === most[0]) ?? null : null;
+}
+
+/**
+ * What a manifold is called. A name someone typed goes first. Otherwise it
+ * follows the storey it serves, so renaming the storey renames the manifold;
+ * a second one there gets a number.
+ */
+export function distributorName(project, node) {
+  if (node == null) return null;
+  if (node.name != null) return node.name;
+  const word = node.kind === 'tee' ? 'Aftakking' : 'Verdeler';
+  const alike = (project.distributors ?? []).filter((d) => (d.name == null || d.id === node.id) && (d.kind === 'tee') === (node.kind === 'tee'));
+  const storey = node.kind === 'tee' ? null : storeyServed(project, node);
+  if (!storey) return `${word} ${alike.findIndex((d) => d.id === node.id) + 1}`;
+  const here = alike.filter((d) => storeyServed(project, d) === storey);
+  return `${word}${here.length > 1 ? ` ${here.findIndex((d) => d.id === node.id) + 1}` : ''} — ${storey.name ?? storey.id}`;
 }
 
 /**
@@ -60,7 +88,7 @@ export function distributorTree(project) {
       findings.push({
         code: 'dist.parentMissing',
         severity: SEVERITY.NOT_PERMITTED,
-        params: { name: d.name ?? d.id, parentId: d.parentId },
+        params: { name: distributorName(project, d), parentId: d.parentId },
       });
     }
   }
@@ -75,7 +103,7 @@ export function distributorTree(project) {
         findings.push({
           code: 'dist.cycle',
           severity: SEVERITY.NOT_PERMITTED,
-          params: { name: d.name ?? d.id },
+          params: { name: distributorName(project, d) },
         });
         break;
       }
@@ -200,11 +228,11 @@ export function levelFor(project, group) {
       return {
         supply: node.mixing.supplyDesign,
         ret: node.mixing.returnDesign ?? null,
-        from: node.name ?? node.id,
+        from: distributorName(project, node),
         findings: [{
           code: 'dist.levelFromMixing',
           severity: SEVERITY.INFORMATIONAL,
-          params: { group: group.name ?? group.id, distributor: node.name ?? node.id, supply: node.mixing.supplyDesign },
+          params: { group: group.name ?? group.id, distributor: distributorName(project, node), supply: node.mixing.supplyDesign },
         }],
       };
     }
@@ -226,14 +254,14 @@ export function checkMixingPumps(project) {
       findings.push({
         code: 'dist.mixingWithoutPump',
         severity: SEVERITY.NOT_RECOMMENDED,
-        params: { name: d.name ?? d.id, supply: d.mixing.supplyDesign },
+        params: { name: distributorName(project, d), supply: d.mixing.supplyDesign },
       });
     }
     if (d.mixing == null && d.pump != null) {
       findings.push({
         code: 'dist.pumpWithoutMixing',
         severity: SEVERITY.INFORMATIONAL,
-        params: { name: d.name ?? d.id },
+        params: { name: distributorName(project, d) },
       });
     }
   }

@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.152.0
+/* Veonin — js/balance-view.js — v0.154.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * First the list to take along: what to set on each flow meter, and what should
@@ -8,6 +8,7 @@
  */
 
 import { el, numberField, parseNumber, button, rebuildKeepingFocus, selectField, showNumber, textField } from './form.js';
+import { distributorName } from './distributors.js';
 import { manifoldHolder, meterKv, turnTable } from './pipe-network.js';
 import { adviceFor, balanceLoops, LEAST_READABLE, LEAST_SPREAD, pumpAdvice, returnNow } from './manifold-balance.js';
 
@@ -47,18 +48,18 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
     kids.push(hint('Zet eerst alle kringen helemaal open. Draai dan per kring de flowmeter op de waarde hieronder. Loop de lijst twee keer af: knijp je de ene kring, dan krijgen de andere meer water.'));
     for (const id of manifolds) {
       const here = done.filter((r) => r.manifold === id);
-      if (titled) kids.push(el('p', { class: 'vv-sub', text: project.distributors?.find((d) => d.id === id)?.name ?? 'Zonder verdeler' }));
+      if (titled) kids.push(el('p', { class: 'vv-sub', text: id == null ? 'Zonder verdeler' : distributorName(project, manifoldHolder(project, id)) ?? 'Zonder verdeler' }));
       const holder = manifoldHolder(project, id);
       const kv = (key) => ({ get [key]() { return holder.manifoldKv?.[key] ?? null; }, set [key](v) { holder.manifoldKv = { ...holder.manifoldKv, [key]: v }; } });
       const table = turnTable(holder?.manifoldKv?.turns);
       if (holder) {
-        const of = titled ? ` (${holder.name ?? 'zonder verdeler'})` : '';
+        const of = titled ? ` (${id == null ? 'zonder verdeler' : distributorName(project, holder)})` : '';
         const typed = holder.manifoldKv?.turns;
         // The same make often hangs there twice.
         const other = titled && !Object.values(holder.manifoldKv ?? {}).some((v) => v != null)
           ? manifolds.map((x) => manifoldHolder(project, x)).find((h) => h !== holder && meterKv(h) != null) : null;
         kids.push(...[
-          other ? button(`Gegevens overnemen van ${other.name ?? 'de andere kringen'}`, () => { holder.manifoldKv = { ...other.manifoldKv }; changed(); }) : null,
+          other ? button(`Gegevens overnemen van ${other === project.design ? 'de andere kringen' : distributorName(project, other)}`, () => { holder.manifoldKv = { ...other.manifoldKv }; changed(); }) : null,
           textField(kv('turns'), 'turns', {
             label: `Kv flowmeter per slag${of}`, placeholder: 'slagen: kv; slagen: kv', onChange: changed,
             hint: typed && !table ? null : table ? `Gelezen: ${table.length} standen, helemaal open bij ${n(table.at(-1).turns, 2)} slagen met kv ${n(table.at(-1).kv, 2)}.`

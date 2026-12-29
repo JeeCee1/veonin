@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.155.0
+/* Veonin — js/app.js — v0.156.1
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -74,8 +74,46 @@ function showVersion() {
   set('app-long-name', APP_LONG_NAME);
 }
 
-/** One automatic reload per tab, so a reclaiming worker cannot spin the page. */
+/** One automatic reload per version, so a reclaiming worker cannot spin the page. */
 const RELOADED_KEY = 'veonin:reloaded-for-update';
+/** After this the page is in use, and is not reloaded under someone's hands, ms. */
+const SETTLED_MS = 30000;
+/** A page that stays open looks again when it comes back, at most this often, ms. */
+const LOOK_AGAIN_MS = 10 * 60 * 1000;
+
+/** Whether this version still has its one automatic reload; takes it. */
+function mayReload(version) {
+  try {
+    if (sessionStorage.getItem(RELOADED_KEY) === version) return false;
+    sessionStorage.setItem(RELOADED_KEY, version);
+    return true;
+  } catch { return false; }   // no sessionStorage, no guard, so no automatic reload
+}
+
+async function reload() {
+  if (autosaver.pending) await autosaver.flush(project);
+  globalThis.location?.reload();
+}
+
+/** By hand: fill the cache from the server once more, and start again. */
+async function loadNow() {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration(BASE);
+    await registration?.update().catch(() => {});
+    const worker = registration?.active;
+    if (worker) {
+      const answered = await new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => resolve(true);
+        setTimeout(() => resolve(false), 20000);
+        worker.postMessage({ type: 'veonin:refill' }, [port2]);
+      });
+      // A worker that does not know the question: do without it once.
+      if (!answered) await registration.unregister();
+    }
+  } catch { /* then the reload alone has to do */ }
+  await reload();
+}
 
 /** Offline matters here: a plant room is a bad place to discover otherwise. */
 async function registerWorker() {
@@ -99,24 +137,29 @@ async function registerWorker() {
      * TWO GUARDS, because an automatic reload is a loop waiting to happen.
      * There must have been a controller before: on a first install there is
      * no stale page to replace, and reloading would be a flicker for nothing.
-     * And it happens at most once per tab, so a worker that somehow keeps
-     * re-claiming cannot spin the page.
+     * And it happens at most once per version, so a worker that somehow keeps
+     * re-claiming cannot spin the page. Once per TAB, as it was until v0.156.1,
+     * left a tab that stays open on the second update of the day for good.
      */
     const hadController = navigator.serviceWorker.controller != null;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
+    navigator.serviceWorker.addEventListener('controllerchange', async () => {
       if (!hadController) return;
-      try {
-        if (sessionStorage.getItem(RELOADED_KEY)) return;
-        sessionStorage.setItem(RELOADED_KEY, '1');
-      } catch {
-        return;   // no sessionStorage, no guard, so no automatic reload
-      }
-      globalThis.location?.reload();
+      const served = await checkForUpdate();
+      if (served == null) return;
+      if (performance.now() < SETTLED_MS && mayReload(served)) await reload();
+      else offerUpdate(served);
     });
 
     const registration = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
     // Ask the browser to look, rather than waiting for it to get round to it.
     registration.update?.().catch(() => {});
+    let looked = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || Date.now() - looked < LOOK_AGAIN_MS) return;
+      looked = Date.now();
+      registration.update?.().catch(() => {});
+      reportStaleness();
+    });
   } catch {
     // A failed registration costs offline use and nothing else, so it must
     // not take the page down with it.
@@ -167,11 +210,22 @@ async function checkForUpdate() {
  * lying, which is the line someone looks at when they wonder which version
  * they are on.
  */
+function offerUpdate(served) {
+  const node = document.getElementById('app-version');
+  if (!node) return;
+  const press = document.createElement('button');
+  Object.assign(press, { type: 'button', className: 'vn-update', textContent: `Versie ${served} laden` });
+  press.addEventListener('click', () => { press.disabled = true; press.textContent = `Versie ${served} wordt geladen…`; loadNow(); });
+  node.replaceChildren(`v${APP_VERSION} `, press);
+}
+
 async function reportStaleness() {
   const served = await checkForUpdate();
   if (served == null) return;
   const node = document.getElementById('app-version');
   if (node) node.textContent = `v${APP_VERSION} — versie ${served} wordt geladen`;
+  // Usually the page is gone before this. If not, it can be pressed.
+  setTimeout(() => offerUpdate(served), 15000);
   console.warn(`[veonin] draait v${APP_VERSION}, server heeft v${served}`);
 }
 

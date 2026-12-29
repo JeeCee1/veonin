@@ -36,12 +36,13 @@ console.log('\nthe automatic reload cannot become a loop');
   check('it reloads when the controller changes', /controllerchange/.test(app));
   check('but only if there WAS a controller, so a first install does not flicker',
     /hadController/.test(app));
-  check('and at most once per tab', /sessionStorage/.test(app) && /RELOADED_KEY/.test(app));
+  check('and at most once per version', /sessionStorage\.getItem\(RELOADED_KEY\) === version/.test(app));
+  check('a new cache is filled past the cache of the browser', /cache\.addAll\(SHELL\.map\(fresh\)\)/.test(sw) && /cache\.add\(fresh\(url\)\)/.test(sw) && /cache: 'reload'/.test(sw));
   // Without a place to record the one reload there must be no reload at all.
   check('no storage means no automatic reload',
-    /catch \{[\s\S]{0,120}return;[\s\S]{0,80}\}/.test(app));
+    /function mayReload[\s\S]{0,260}catch \{ return false; \}/.test(app) && /mayReload\(served\)\) await reload\(\)/.test(app));
   check('the reload is inside the handler, not at module level',
-    app.indexOf('controllerchange') < app.indexOf('location?.reload()'));
+    app.match(/location\?\.reload\(\)/g).length === 1 && !/^(await )?reload\(\)/m.test(app));
 }
 
 console.log('\nthe service worker precaches what actually exists');

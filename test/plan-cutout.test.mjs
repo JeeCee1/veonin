@@ -38,5 +38,28 @@ check('without a drawing it says so', /geen ingelezen tekening/.test(node.textCo
 node.querySelector('.vc-box').click();
 check('a tap brings it closer, another one back', node.querySelector('.is-large') !== null && (node.querySelector('.vc-box').click(), node.querySelector('.is-large') === null));
 
+const { putPart, snapped, withEdge } = await import('../js/plan-edges.js');
+const q = { x: 1, y: 2, width: 4, height: 3 };
+check('the opposite side stays', JSON.stringify([withEdge(q, 'left', 1.5), withEdge(q, 'right', 6), withEdge(q, 'front', 1), withEdge(q, 'back', 4)].map((r) => [r.x, r.y, r.width, r.height])) === '[[1.5,2,3.5,3],[1,2,5,3],[1,1,4,4],[1,2,4,2]]');
+check('a room is never turned inside out', withEdge(q, 'left', 9).width === 0.2 && withEdge(q, 'back', -9).height === 0.2);
+check('it lies on a wall nearby, and nowhere else', snapped(3.05, [3, 3.4], 0.1) === 3 && snapped(3.2, [3, 3.4], 0.1) === 3.2);
+const room = { planX: 0, planY: 0, planWidth: 1, planLength: 1, planParts: [{ x: null }, { x: 1, y: 1, width: 1, length: 1 }] };
+putPart(room, 1, q);
+check('a part that is not drawn is passed over', room.planParts[1].length === 3 && room.planParts[0].x === null && room.planX === 0);
+let left = null;
+const edit = planCutout(p, p.storeys[0], { room: 'r1', onEdit: (i, r) => { left = [i, r.x, r.width]; } });
+document.body.append(edit);
+const handle = edit.querySelector('.vc-edge.is-left');
+const box = handle.parentElement;
+const [, , vw] = edit.querySelector('svg').getAttribute('viewBox').split(' ').map(Number);
+box.getBoundingClientRect = () => ({ width: vw * 100, height: 100 });
+const send = (type, x) => { const e = new dom.window.Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: 0, pointerId: 1, button: 0 }); edit.querySelector('.vc-edge.is-left').dispatchEvent(e); };
+send('pointerdown', 0); send('pointermove', 50); send('pointerup', 50);
+check('dragged half a metre', left?.join() === '0,4.8,2.5', String(left));
+left = null; send('pointerdown', 0); send('pointermove', -26); send('pointerup', -26);
+check('near the neighbour it lies against it', left?.join() === '0,4,3.3', String(left));
+left = null; send('pointerdown', 0); send('pointermove', 2); send('pointerup', 2);
+check('a touch moves nothing', left === null);
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

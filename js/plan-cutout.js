@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.187.0
+/* Veonin — js/plan-cutout.js — v0.188.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -13,6 +13,7 @@ import { planRectsOf, roomsOn } from './derived-geometry.js';
 import { sharedShape } from './floor-plan.js';
 import { getPicture } from './plan-library.js';
 import { clip, polygonOf } from './plan-shape.js';
+import { edgeHandles } from './plan-edges.js';
 import { everyProject } from './project-store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -76,6 +77,7 @@ function plansElsewhere() {
 const NOTE = {
   shown: 'Dit is je eigen tekening. Tik erop om in te zoomen.',
   absent: 'De ingelezen tekening staat niet op dit apparaat, dus dit is nagetekend uit de maten. Is Dropbox gekoppeld, dan komt hij vanzelf zodra het apparaat waarop je hem inlas gelijk is.',
+  waiting: 'Je hebt wel een plattegrond ingelezen, maar nog niet overgenomen. Doe dat bij Importeren, Plattegrond; dan komen de ruimten op je tekening te liggen. Tot dan is dit nagetekend uit de maten.',
   none: 'Bij deze verdieping is geen ingelezen tekening gevonden, dus dit is nagetekend uit de maten.',
 };
 /** How far each drawing is zoomed in, as long as the app is open. */
@@ -88,9 +90,11 @@ export const picturesCame = () => globalThis.document?.dispatchEvent?.(new Event
  *
  * `room` is the one it is about; it is marked, with its x and y measured from
  * the corner they start at. `clash` is [a, b], two parts that lie over each
- * other. With `near` only those are shown, and what lies around them.
+ * other. With `near` only those are shown, and what lies around them. With
+ * `onEdit(index, rect)` the sides of the room can be dragged; it hears which
+ * part changed into what.
  */
-export function planCutout(project, storey, { room = null, clash = null, near = false, label = 'Plattegrond' } = {}) {
+export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, label = 'Plattegrond' } = {}) {
   const parts = (storey ? roomsOn(project, storey) : []).flatMap((r) => (planRectsOf(r) ?? []).map((q) => ({ ...q, room: r.id, title: r.name ?? r.id, poly: polygonOf(q) })));
   const named = (q) => (near ? clash.includes(q.id) : q.room === room);
   if (!parts.length || ((near || room != null) && !parts.some(named))) return null;
@@ -115,8 +119,11 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     const node = s('svg', { viewBox: [x, y, w, h].map((v) => v.toFixed(3)).join(' '), class: `vc-plan${url ? ' has-picture' : ''}`, role: 'img', 'aria-label': label });
     if (url) node.append(s('image', { href: url, x: drawing.x, y: -drawing.y, width: drawing.width, height: drawing.height, preserveAspectRatio: 'none' }));
     const marks = near || room != null;
+    const shapes = new Map();
     for (const q of [...parts.filter((p) => !named(p)), ...parts.filter(named)]) {
-      node.append(s('polygon', { points: points(q.poly), class: `vc-room${marks && named(q) ? ' is-main' : ''}`, 'stroke-width': unit * (marks && named(q) ? 0.8 : 0.4) }));
+      const shape = s('polygon', { points: points(q.poly), class: `vc-room${marks && named(q) ? ' is-main' : ''}` });
+      node.append(shape);
+      if (named(q)) shapes.set(q.id, shape);
     }
     if (hot) {
       node.append(s('polygon', { points: points(hot), class: 'vc-clash', 'stroke-width': unit }));
@@ -139,7 +146,20 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     }
     if (!near) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
     has = url != null;
-    holder.replaceChildren(node);
+    const inner = el('div', { class: 'vc-inner' }, [node]);
+    // The handles lie over the drawing in parts of its size, so the two must be one shape.
+    inner.style.aspectRatio = `${w.toFixed(3)} / ${h.toFixed(3)}`;
+    inner.style.setProperty('--tall', `${(34 * w / h).toFixed(2)}rem`);
+    if (onEdit && room != null) {
+      const mine = parts.filter(named);
+      const lines = { x: [], y: [] };
+      for (const q of [...(url ? drawing.rooms : []), ...parts]) { lines.x.push(q.x, q.x + q.width); lines.y.push(q.y, q.y + q.height); }
+      inner.append(...edgeHandles(mine.map(({ x: qx, y: qy, width, height }) => ({ x: qx, y: qy, width, height })), { x, y: -y, width: w, height: h }, lines, {
+        preview: (index, r) => shapes.get(mine[index].id).setAttribute('points', points(polygonOf({ ...mine[index], ...r }))),
+        done: onEdit,
+      }));
+    }
+    holder.replaceChildren(inner);
     zoom(holder, near ? null : `${storey.id}|${room ?? ''}`);
   }
 
@@ -155,7 +175,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     }
     if (mine !== round) return;
     if (url) lay(drawing, url);
-    said.textContent = NOTE[url ? 'shown' : drawing ? 'absent' : 'none'];
+    said.textContent = NOTE[url ? 'shown' : drawing ? 'absent' : (project.plans ?? []).some((p) => p.done == null) ? 'waiting' : 'none'];
   }
   const ready = own ? URLS.get(own.picture) ?? null : null;
   lay(own, ready);

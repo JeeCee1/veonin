@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.187.0
+/* Veonin — js/rooms-form.js — v0.188.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -45,6 +45,7 @@ import {
 } from './ventilation.js';
 import { coveringOf, setCovering } from './floor-heating.js';
 import { clashCutout, planCutout } from './plan-cutout.js';
+import { putPart } from './plan-edges.js';
 import { reorder } from './drag-order.js';
 import {
   allRooms, ASSUMED_WALL_THICKNESS, deriveGeometry, floorsOnGround, forgetRoom, handRoof, isUnheated, kindOf, planRoomOf,
@@ -669,6 +670,10 @@ function shapeSketch(room) {
   return node;
 }
 
+/** What a room was before each drag, to go back to, as long as the app is open. */
+const DRAGGED = new WeakMap();
+const sizesOf = ({ planX, planY, planWidth, planLength, planParts }) => structuredClone({ planX, planY, planWidth, planLength, planParts });
+
 function planFields(project, room, replaced, redraw) {
   const cell = (key, label, hint = null) => numberField(room, key, {
     label, unit: 'm', hint, onChange: () => redraw({ keepFocus: true }),
@@ -680,7 +685,12 @@ function planFields(project, room, replaced, redraw) {
   const clash = (storey ? planElements(project, storey).findings : []).find((f) => f.code === 'plan.roomsOverlap' && [f.params.partA, f.params.partB].some((id) => roomOfPart(id) === room.id)) ?? null;
   return [
     clash ? el('p', { class: 'vf-hint vf-warn', text: `${sentence(t(clash.code, clash.params))}.` }) : null,
-    planCutout(project, storey, { room: room.id, clash: clash ? [clash.params.partA, clash.params.partB] : null, label: `${room.name ?? room.id} op de plattegrond` }) ?? shapeSketch(room),
+    planCutout(project, storey, {
+      room: room.id, clash: clash ? [clash.params.partA, clash.params.partB] : null, label: `${room.name ?? room.id} op de plattegrond`,
+      onEdit: (index, rect) => { DRAGGED.set(room, [...(DRAGGED.get(room) ?? []), sizesOf(room)].slice(-20)); putPart(room, index, rect); redraw(); },
+    }) ?? shapeSketch(room),
+    DRAGGED.get(room)?.length ? button('Slepen ongedaan maken', () => { Object.assign(room, DRAGGED.get(room).pop()); redraw(); }) : null,
+    about('Versleep een zijde van de ruimte aan het bolletje in het midden. Vlak bij een muur op de tekening of een zijde van een andere ruimte gaat hij daarop liggen. De buurruimte schuift niet mee.'),
     about('Alles in \u00e9\u00e9n stelsel per verdieping, hetzelfde als de nok en de goten van het dak: kies een vast punt, bijvoorbeeld de hoek linksonder, en meet daarvandaan.'),
     cell('planX', 'x', 'Afstand van het vaste punt tot de ruimte, naar rechts.'),
     cell('planY', 'y', 'Afstand van het vaste punt tot de ruimte, naar achteren.'),

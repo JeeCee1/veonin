@@ -1,4 +1,4 @@
-/* Veonin — js/drag-lines.js — v0.143.0
+/* Veonin — js/drag-lines.js — v0.144.0
  * Lines, markers and rectangles that can be dragged over a drawing with a finger.
  *
  * `view` is the part of the drawing that is shown, in the drawing's own units.
@@ -176,8 +176,8 @@ export function drawBox(wrap, picture, view, { walls, text, made }) {
 
 /**
  * Lets a line be drawn across the picture, once. `fit(from, to)` says what it
- * comes to: { line, text } with the line as in plan-cuts.js, or null where
- * nothing can be divided.
+ * comes to: { line, text } with the line as in plan-cuts.js, { box, text } for
+ * something with a width, or null where it can be neither.
  */
 export function drawLine(wrap, picture, view, { fit, made }) {
   const sheet = el('div', { class: 'vp-sheet', 'aria-label': 'Splitslijn tekenen' });
@@ -188,6 +188,12 @@ export function drawLine(wrap, picture, view, { fit, made }) {
     const to = placeOf(picture, view, e);
     now = Math.hypot(to[0] - from[0], to[1] - from[1]) < SMALL ? null : fit(from, to);
     if (!now) { node.remove(); return; }
+    if (now.box) {
+      node.className = 'vp-box';
+      sit(node, view, now.box); tag.textContent = now.text;
+      if (!node.isConnected) sheet.append(node);
+      return;
+    }
     const { line } = now;
     const across = line.axis === 'x';
     const [lo, hi] = reach(line.rects.filter((q) => holdsAt(q, line.axis, line.at)), across ? 'y' : 'x');

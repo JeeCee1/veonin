@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.143.1
+/* Veonin — js/loop-layout.js — v0.144.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -11,8 +11,8 @@
  *
  * FEEDERS go first, the farthest circuit before the nearer ones, because its
  * pipes pass all the others. They keep to the walls, and the coils then lie
- * around them. Where the doors are is not known: a route through a wall is a
- * guess, made dear but not impossible, and someone can drag it.
+ * around them. From room to room they go through a door. Only a route someone
+ * dragged goes through a wall.
  *
  * BLOCKED FLOOR (under a kitchen, a hearth) gets no pipe, and no feeder unless
  * there is no other way; then that is said.
@@ -35,7 +35,7 @@ const inside = (rects, x, y) => rects.some((q) => x >= q.x - 0.5 && x <= q.x + q
 // ---------------------------------------------------------------- feeders
 
 /** The storey as lanes: which room each lies in, and what walls lie between. */
-export function laneGrid(rooms, blocks = []) {
+export function laneGrid(rooms, blocks = [], passages = []) {
   const all = rooms.flatMap((r) => r.rects);
   const [x0, x1] = reach(all, 'x');
   const [y0, y1] = reach(all, 'y');
@@ -56,6 +56,10 @@ export function laneGrid(rooms, blocks = []) {
     if (near.length > 1) kind[i] = 3;
   }
   for (let i = 0; i < kind.length; i++) if (kind[i] === 1 && [1, -1, w, -w].some((d) => home[i + d] !== home[i])) kind[i] = 2;
+  // A way through reaches the floor on both sides. Near it pipes lie closer
+  // together than a lane, so there they may share one.
+  const wider = (by) => passages.map((d) => ({ x: d.x - by, y: d.y - by, width: d.width + 2 * by, height: d.height + 2 * by }));
+  const [pass, near] = [wider(LANE * 0.6), wider(50)].map((boxes) => Uint8Array.from(kind, (_, i) => (boxes.length && inside(boxes, ...at(i)) ? 1 : 0)));
   const nearest = (x, y, fits = (i) => kind[i] === 1 || kind[i] === 2) => {
     let best = -1; let least = Infinity;
     for (let i = 0; i < kind.length; i++) {
@@ -66,12 +70,12 @@ export function laneGrid(rooms, blocks = []) {
     }
     return best;
   };
-  return { w, h, kind, at, home, nearest, taken: new Uint8Array(w * h) };
+  return { w, h, kind, at, home, pass, near, nearest, taken: new Uint8Array(w * h) };
 }
 
 /** Cheapest way from one lane to any that `goal` accepts; lanes, or null. */
-function way(grid, from, goal, { avoid, edge, start }) {
-  const { w, kind, taken, at } = grid;
+function way(grid, from, goal, { avoid, edge, start, walls }) {
+  const { w, kind, taken, at, home, pass, near } = grid;
   const steps = [1, w, -1, -w];
   // Doubles: rounded costs make a route seem dearer than itself.
   const cost = new Float64Array(kind.length * 4).fill(Infinity);
@@ -93,11 +97,15 @@ function way(grid, from, goal, { avoid, edge, start }) {
       if (e === (d ^ 2)) continue;
       const j = i + steps[e];
       if (j < 0 || j >= kind.length || kind[j] === 0) continue;
-      let more = kind[j] === 4 ? 40 : kind[j] === 3 ? 8 : kind[j] === 2 || edge(j) ? 1 : 1.5;
+      if (!walls) {
+        if (kind[j] === 3 && !pass[j]) continue;
+        if (home[i] >= 0 && home[j] >= 0 && home[i] !== home[j] && !pass[i] && !pass[j]) continue;
+      }
+      let more = kind[j] === 4 ? 40 : kind[j] === 3 && !pass[j] ? 8 : kind[j] === 2 || edge(j) ? 1 : 1.5;
       if (taken[j]) {
         // They all leave from one place; elsewhere pipes cannot cross.
         const [x, y] = at(j);
-        more += Math.hypot(x - start[0], y - start[1]) < FAN ? 4 : 90;
+        more += near[j] || Math.hypot(x - start[0], y - start[1]) < FAN ? 4 : 90;
       }
       if (avoid(j)) more += 0.6;
       if (e !== d) more += 2.5;
@@ -121,7 +129,8 @@ export const lengthOf = (points) => points.slice(1).reduce((s, p, i) => s + Math
 /**
  * The feeder of circuit `me`: { points, crossing, blocked } from manifold to floor.
  * `owner` says per lane which circuit lies there, or -1.
- * `via` are places someone dragged it through, `begin` where it must arrive.
+ * Null when there is no way without going through a wall.
+ * `via` are places someone dragged it through, which lets it through walls; `begin` where it must arrive.
  */
 export function feeder(grid, manifold, me, owner, { via = [], begin = null } = {}) {
   const isOwn = (i) => owner[i] === me;
@@ -135,7 +144,7 @@ export function feeder(grid, manifold, me, owner, { via = [], begin = null } = {
   const lanes = [at];
   for (const stop of [...stops, null]) {
     const goal = stop != null ? (i) => i === stop : last >= 0 ? (i) => i === last : isOwn;
-    const found = way(grid, at, goal, { avoid, edge, start });
+    const found = way(grid, at, goal, { avoid, edge, start, walls: via.length > 0 });
     if (!found) return null;
     lanes.push(...found.slice(1));
     at = lanes.at(-1);
@@ -144,7 +153,7 @@ export function feeder(grid, manifold, me, owner, { via = [], begin = null } = {
   const blocked = lanes.some((i) => grid.kind[i] === 4);
   for (const i of lanes) {
     const [x, y] = grid.at(i);
-    if (grid.taken[i] && Math.hypot(x - start[0], y - start[1]) >= FAN) crossing = true;
+    if (grid.taken[i] && !grid.near[i] && Math.hypot(x - start[0], y - start[1]) >= FAN) crossing = true;
     grid.taken[i] = 1;
   }
   return { lanes: lanes.map((i) => grid.at(i)), points: corners([start, ...lanes.slice(1).map((i) => grid.at(i))]), crossing, blocked };

@@ -1,4 +1,4 @@
-// Veonin — test/floor-loops.test.mjs — v0.143.1
+// Veonin — test/floor-loops.test.mjs — v0.144.0
 //
 // Circuits on the floor plan. An invented storey: 8 by 5 and 4 by 5 m.
 //
@@ -18,6 +18,8 @@ const near = (a, b, tol = 0.05) => a != null && Math.abs(a - b) <= tol;
 const house = () => {
   const p = createProject({ name: 'Proef', country: 'NL' });
   p.storeys = [createStorey({ id: 's', name: 'Begane grond', height: 2.6 })];
+  // The door between the two.
+  p.storeys[0].passages = [{ id: 1, x: 8, y: 2, width: 0.1, height: 0.9, from: null }];
   const room = (id, name, x, y, w, l) => Object.assign(createRoom({ id, name, storeyId: 's', area: w * l }), { planX: x, planY: y, planWidth: w, planLength: l, planParts: [] });
   p.rooms = [room('a', 'Kamer', 0, 0, 8, 5), room('b', 'Keuken', 8.1, 0, 4, 5)];
   return p;
@@ -207,6 +209,22 @@ console.log('\nlines drawn and taken away');
   check('two in one place become one', takeOut(room, twin, 1).length === 1);
 }
 
+console.log('\nwalls and doors');
+{
+  const p = house();
+  p.storeys[0].loops = { manifold: { x: 11.8, y: 0.3 } };
+  startLoops(p, p.rooms[0]);
+  // Where the pipes go through the wall at x = 800 to 810.
+  const through = () => laid(p).circuits.filter((c) => c.feed).flatMap((c) => c.feed.points.slice(1).flatMap((q, i) => { const o = c.feed.points[i]; return (o[0] - 805) * (q[0] - 805) < 0 ? [q[1]] : []; }));
+  check('all through the door', through().length === mine(p, 'a').length && through().every((y) => y > 200 && y < 310), through().join());
+  p.storeys[0].passages = [];
+  check('no door, no pipe, and that is said once', laid(p).circuits.every((c) => c.feed == null) && laid(p).findings.filter((f) => f.code === 'loops.noWay').length === 1);
+  check('the coil is there all the same, and a length', laid(p).circuits.every((c) => c.coil && c.length > c.laid));
+  const [c] = mine(p, 'a');
+  p.rooms[0].loops.lay = { [c.id]: { via: [[8.05, 4]] } };
+  check('a route someone dragged goes through the wall', laid(p).circuits.filter((q) => q.feed).map((q) => q.id).join() === String(c.id));
+}
+
 console.log('\na quarter turn');
 {
   const p = away(house());
@@ -216,6 +234,16 @@ console.log('\na quarter turn');
   const seen = new Set();
   for (let i = 0; i < 4; i++) seen.add(turn().coil.supply[0].map(Math.round).join());
   check('four turns, four beginnings', seen.size === 4, [...seen].join(' '));
+  // Turning by itself: the begin stays, the first run goes along the other wall.
+  {
+    const q = away(house());
+    startLoops(q, q.rooms[0]);
+    Object.assign(q.rooms[0].loops, { count: 1, lay: { a: { begin: [0, 5] } } });
+    const first = () => { const { coil: w } = mine(q, 'a')[0]; return [w.supply[0].map(Math.round).join(), Math.abs(w.supply[0][0] - w.supply[1][0]) > 1 ? 'x' : 'y']; };
+    const before = first();
+    q.rooms[0].loops.lay.a.mirror = true;
+    check('a quarter turn leaves the begin where it is', first()[0] === before[0] && first()[1] !== before[1], `${before} ${first()}`);
+  }
   // In a square the four must be one spiral, each a quarter turn on.
   const wind = (arrive, w = 300, h = 300) => coil([[{ x: 0, y: 0, width: w, height: h }]], 15, { arrive, turned: true });
   const corners4 = [[0, 0], [300, 0], [300, 300], [0, 300]];

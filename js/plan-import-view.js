@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.139.0
+/* Veonin — js/plan-import-view.js — v0.144.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -27,7 +27,7 @@
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, isUnheated, kindOf, planRoomOf, roomsOn } from './derived-geometry.js';
-import { planInMetres, recognisePlan, scaleFrom } from './plan-recognise.js';
+import { planInMetres, recognisePlan, scaleFrom, passagesInMetres } from './plan-recognise.js';
 import { labelsOf, proposeCuts, scaleFromNumbers } from './plan-dimensions.js';
 import { addCut, applyCuts, areaOf, dropCut, reach, sidesOf, tidy } from './plan-cuts.js';
 import { dragLines } from './drag-lines.js';
@@ -270,6 +270,40 @@ export function addRecognisedRooms(project, rooms, { storeyId = null, names = {}
   return { storey, became };
 }
 
+/** The ways through that a plan shows, on its storey; those someone drew stay. */
+function keepPassages(storey, work) {
+  const { plan, lines } = divided(work);
+  const scale = work.state.scale ?? work.read?.scale ?? null;
+  if (scale == null || !work.base.doors) return;
+  const by = (v, more) => Number((v + (more ?? 0)).toFixed(2));
+  const kept = (storey.passages ?? []).filter((d) => d.from !== work.id);
+  let id = Math.max(0, ...kept.map((d) => d.id));
+  storey.passages = [...kept, ...passagesInMetres(plan, scale, lines).map((d) => ({ ...d, x: by(d.x, work.state.right), y: by(d.y, work.state.back), id: (id += 1), from: work.id }))];
+}
+
+/**
+ * Plans taken over before v0.144.0 did not keep their inner doors. The picture
+ * is still there, so they are looked up in it. True when any were found.
+ */
+export async function learnDoors(project) {
+  let found = false;
+  for (const work of project.plans ?? []) {
+    if (work.base?.doors) continue;
+    const storey = (project.storeys ?? []).find((s) => s.id === work.state?.storey);
+    try {
+      const blob = await getPicture(work.picture);
+      if (!blob) continue;
+      const canvas = PICTURE.get(work) ?? await canvasOf(blob);
+      const again = recognisePlan(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+      // The same picture gives the same rooms; if not, this is another one.
+      if (again.rooms?.length !== work.base.rooms.length) continue;
+      work.base.doors = again.doors;
+      if (work.done && storey) { keepPassages(storey, work); found = true; }
+    } catch { /* then the doors are drawn by hand */ }
+  }
+  return found;
+}
+
 /** @param onAdded called with the storey once rooms were added. */
 export function mountPlanImport(project, root, { onAdded = null, onChange = null } = {}) {
   if (!root) throw new Error('mountPlanImport: geen doelelement');
@@ -505,6 +539,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         // instead of adding them a second time.
         metres.forEach((r, i) => { if (became.has(r.id)) picked[i].to = `room:${became.get(r.id)}`; });
         state.storey = storey.id;
+        keepPassages(storey, work);
         work.left = Object.fromEntries([...new Set(became.values())].map((id) => [id, drawnAs(allRooms(project).find((r) => r.id === id))]));
         work.done = takenAs(work);
         drawShelf();

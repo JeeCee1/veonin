@@ -1,4 +1,4 @@
-/* Veonin — js/plan-recognise.js — v0.131.0
+/* Veonin — js/plan-recognise.js — v0.144.0
  * Rooms, windows and outside doors out of the picture of a floor plan.
  *
  * NO TRACING AND NO NETWORK. What a plan makes plain is its walls: the thick
@@ -332,6 +332,7 @@ function attempt(image, dark, strokes, thin, lines) {
 
   // Which room and which side a gap in an outside wall belongs to.
   const openings = [];
+  const doors = [];
   const known = new Set(found.map((p) => p.id));
   const look = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? 'out' : label[y * width + x]);
   for (const g of sure) {
@@ -345,6 +346,8 @@ function attempt(image, dark, strokes, thin, lines) {
     };
     const [one, two] = g.along === 'x' ? [probe(0, -1), probe(0, 1)] : [probe(-1, 0), probe(1, 0)];
     const isOut = (l) => l === 'out' || outside.has(l);
+    // Between two rooms it is a way through, for people and for pipes.
+    if (one !== two && known.has(one) && known.has(two)) doors.push({ box: { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 } });
     if (isOut(one) === isOut(two)) continue;
     const room = isOut(one) ? two : one;
     const length = g.along === 'x' ? g.x1 - g.x0 : g.y1 - g.y0;
@@ -357,7 +360,7 @@ function attempt(image, dark, strokes, thin, lines) {
     x0: Math.min(...all.map((r) => r.x)) - thick, x1: Math.max(...all.map((r) => r.x + r.width)) + thick,
     y0: Math.min(...all.map((r) => r.y)) - thick, y1: Math.max(...all.map((r) => r.y + r.height)) + thick,
   };
-  return { rooms, openings, wall: thick, outer };
+  return { rooms, openings, doors, wall: thick, outer };
 }
 
 /** Walls drawn as two lines: the narrow light strips between lines are wall. */
@@ -410,6 +413,22 @@ export function planInMetres(plan, metresPerPixel) {
     area: r.rects.reduce((s, q) => s + m(q.width) * m(q.height), 0),
     openings: plan.openings.filter((o) => o.room === r.id).map((o) => ({ kind: o.kind, side: flip[o.side] ?? o.side, width: m(o.length) })),
   }));
+}
+
+/**
+ * Where one can go from room to room, in the same metres: the doors, and the
+ * whole of a line that parts one open space into two. `lines` as applyCuts
+ * gives them.
+ */
+export function passagesInMetres(plan, metresPerPixel, lines = []) {
+  const all = plan.rooms.flatMap((r) => r.rects);
+  const x0 = Math.min(...all.map((r) => r.x));
+  const y1 = Math.max(...all.map((r) => r.y + r.height));
+  const m = (px) => Number((px * metresPerPixel).toFixed(2));
+  const place = (b) => ({ x: m(b.x0 - x0), y: m(y1 - b.y1), width: m(b.x1 - b.x0), height: m(b.y1 - b.y0) });
+  const open = lines.flatMap((l) => l.rects.filter((q) => (l.axis === 'x' ? l.at > q.x && l.at < q.x + q.width : l.at > q.y && l.at < q.y + q.height))
+    .map((q) => (l.axis === 'x' ? { x0: l.at, x1: l.at, y0: q.y, y1: q.y + q.height } : { x0: q.x, x1: q.x + q.width, y0: l.at, y1: l.at })));
+  return [...(plan.doors ?? []).map((d) => d.box), ...open].map(place);
 }
 
 /** What one known size makes of a pixel. `room` counts from the largest. */

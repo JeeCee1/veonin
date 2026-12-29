@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.143.1
+/* Veonin — js/floor-loops.js — v0.144.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -56,6 +56,16 @@ export function drawnRooms(project, storey) {
 /** The blocked rectangles of a storey, as drawn: [{ id, x, y, width, height }]. */
 export const blocksOn = (storey, rooms) => (rooms.length ? storey.loops?.blocks ?? [] : [])
   .map((b) => ({ id: b.id, x: b.x * 100, y: (rooms[0].back - b.y - b.height) * 100, width: b.width * 100, height: b.height * 100 }));
+
+/** The ways from room to room, as drawn: [{ id, x, y, width, height }]. */
+export const passagesOn = (storey, rooms) => (rooms.length ? storey.passages ?? [] : [])
+  .map((d) => ({ id: d.id, x: d.x * 100, y: (rooms[0].back - d.y - d.height) * 100, width: d.width * 100, height: d.height * 100 }));
+
+/** The place on this floor closest to a point. */
+function closest(floor, [x, y]) {
+  const within = (v, lo, size) => Math.min(lo + size, Math.max(lo, v));
+  return floor.map((q) => [within(x, q.x, q.width), within(y, q.y, q.height)]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0];
+}
 
 /** Less floor than this is no circuit, in cm². */
 const LEAST = 2500;
@@ -184,7 +194,7 @@ const LAST = new WeakMap();
 export function storeyLoops(project, storey) {
   const all = drawnRooms(project, storey);
   const looped = all.filter((r) => r.room.loops);
-  const key = JSON.stringify([storey.loops ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null } : null])]);
+  const key = JSON.stringify([storey.loops ?? null, storey.passages ?? null, projectSpacing(project), all.map((r) => [r.id, r.room.name, r.room.type, r.rects, r.room.loops ? { ...r.room.loops, groups: null } : null])]);
   const last = LAST.get(storey);
   if (last?.key === key && last.rooms.every((r, i) => r === all[i].room)) return settled(project, last.value);
 
@@ -195,10 +205,10 @@ export function storeyLoops(project, storey) {
   // The feeders are only known afterwards. If they make a circuit too long, the
   // rooms it is in get one more, unless someone gave the number, or unless the
   // extra pipes then get in each other's way: a metre too long is the lesser.
-  const faults = (v) => 2 * v.laying.length + v.circuits.filter((c) => c.estimate > max).length;
+  const faults = (v) => 2 * v.laying.filter((f) => f.code !== 'loops.noWay').length + v.circuits.filter((c) => c.estimate > max).length;
   for (let turn = 0; turn < 3; turn++) {
     let next = layOut(project, storey, all, looped, manifold, max, extra, 1);
-    if (next.laying.length) next = layOut(project, storey, all, looped, manifold, max, extra, TRIES);
+    if (next.laying.some((f) => f.code !== 'loops.noWay')) next = layOut(project, storey, all, looped, manifold, max, extra, TRIES);
     if (value && faults(next) >= faults(value)) break;
     value = next;
     const more = new Set(value.circuits.filter((c) => c.estimate > max).flatMap((c) => c.rooms).filter((room) => room.loops.cuts == null && room.loops.count == null));
@@ -244,7 +254,7 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     break;
   }
 
-  const grid = laneGrid(all, blocks);
+  const grid = laneGrid(all, blocks, passagesOn(storey, all));
   const from = (c) => (manifold ? leadOf(c.parts.flatMap((p) => p.floor), manifold) : 0);
   circuits = circuits.map((c) => ({ ...c, away: from(c) })).sort((a, b) => b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
   const place = (lay) => ({ via: (lay?.via ?? []).map(([x, y]) => [x * 100, (all[0].back - y) * 100]), begin: lay?.begin ? [lay.begin[0] * 100, (all[0].back - lay.begin[1]) * 100] : null });
@@ -254,15 +264,16 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
   }
   const rectsOf = (c) => c.parts.flatMap((p) => p.floor);
   const shut = (ax, bx, ay, by) => blocks.some((b) => b.x + b.width > ax + 3 && b.x < bx - 3 && b.y + b.height > ay + 3 && b.y < by - 3);
-  const settingsOf = (c) => { const set = c.lead.room.loops; const lay = set.lay?.[c.id] ?? {}; return { spacing: 100 * (set.spacing?.[c.id] ?? roomSpacing(project, c.lead.room)), meander: set.pattern === PATTERN.MEANDER, side: lay.side ?? null, mirror: lay.mirror === true }; };
+  const settingsOf = (c) => { const set = c.lead.room.loops; const lay = set.lay?.[c.id] ?? {}; return { spacing: 100 * (set.spacing?.[c.id] ?? roomSpacing(project, c.lead.room)), meander: set.pattern === PATTERN.MEANDER, side: lay.side ?? null, mirror: lay.mirror === true, turned: c.begin != null || lay.mirror != null }; };
+  /** Where a circuit begins that no feeder reaches. */
+  const entry = (c) => closest(c.lead.floor, manifold ? [manifold.x, manifold.y] : [reach(c.lead.rects, 'x')[0], reach(c.lead.rects, 'y')[0]]);
   /** The coil of each circuit around these feeders. */
   const wind = (feeds) => {
     const taken = feeds.flatMap((f, k) => (f?.lanes ?? []).map((p, i, list) => ({ x: p[0], y: p[1], k, last: i === list.length - 1 })));
     return circuits.map((c, k) => {
       const { spacing, ...how } = settingsOf(c);
-      const [x0] = reach(c.lead.rects, 'x'); const [y0] = reach(c.lead.rects, 'y');
       return coil(c.parts.map((p) => p.floor), spacing, {
-        ...how, shut, turned: c.begin != null, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? [x0, y0],
+        ...how, shut, arrive: feeds[k]?.points.at(-1) ?? c.begin ?? entry(c),
         busy: (ax, bx, ay, by) => taken.some((l) => !(l.k === k && l.last) && l.x > ax + 3 && l.x < bx - 3 && l.y > ay + 3 && l.y < by - 3),
       });
     });
@@ -277,8 +288,7 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     c.number = i + 1;
     c.rooms = [...new Set(c.parts.map((p) => p.room))];
     c.spacingM = set.spacing?.[c.id] ?? roomSpacing(project, room);
-    const [x0] = reach(c.lead.rects, 'x'); const [y0] = reach(c.lead.rects, 'y');
-    const arrive = c.feed?.points.at(-1) ?? c.begin ?? [x0, y0];
+    const arrive = c.feed?.points.at(-1) ?? c.begin ?? entry(c);
     c.arrive = arrive;
     c.coil = coils[i];
     // Kitchen units and the like, taken off by the room's own share.
@@ -288,7 +298,7 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     c.area = Object.values(c.areaByRoom).reduce((s, a) => s + a, 0);
     const gross = c.parts.reduce((s, p) => s + areaOf(p.floor), 0) / 1e4;
     c.laid = c.coil ? c.coil.covered / 1e4 * (c.area / gross) / c.spacingM : 0;
-    c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : manifold ? 0 : DEFAULT_LEAD_M;
+    c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : manifold ? c.away : DEFAULT_LEAD_M;
     c.estimate = c.laid + c.feedM;
     c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil) : null;
     const say = (code) => findings.push({ code, severity: 'not-recommended', params: { number: c.number } });
@@ -297,6 +307,8 @@ function layOut(project, storey, all, looped, manifold, max, extra, tries) {
     if (!c.coil) say('loops.noRoomLeft');
     else if (c.coil.cut > 0.06 * gross * 1e4) say('loops.cutOff');
   });
+  const noWay = manifold ? circuits.filter((c) => !c.feed).map((c) => c.number) : [];
+  if (noWay.length) findings.unshift({ code: 'loops.noWay', severity: 'not-recommended', params: { numbers: noWay } });
   return { rooms, circuits, manifold, max, blocks, laying: findings };
 }
 
@@ -390,10 +402,9 @@ export function cornersOf(circuit) {
   const floor = circuit.parts.flatMap((p) => p.floor);
   const [x0, x1] = reach(floor, 'x');
   const [y0, y1] = reach(floor, 'y');
-  const within = (v, lo, size) => Math.min(lo + size, Math.max(lo, v));
   const out = [];
   for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
-    const [near] = floor.map((q) => [within(x, q.x, q.width), within(y, q.y, q.height)]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y));
+    const near = closest(floor, [x, y]);
     if (!out.some((p) => Math.hypot(p[0] - near[0], p[1] - near[1]) < 40)) out.push(near);
   }
   return out;

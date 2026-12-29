@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.143.1
+/* Veonin — js/loops-view.js — v0.144.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -14,7 +14,7 @@
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { addCut, drawCut, holdsAt, reach, sidesOf, takeOut } from './plan-cuts.js';
 import { dragBox, dragLines, dragMarker, drawBox, drawLine } from './drag-lines.js';
-import { blocksOn, drawnRooms, manifoldOf, nextCorner, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching } from './floor-loops.js';
+import { blocksOn, drawnRooms, manifoldOf, nextCorner, passagesOn, roomSpacing, projectSpacing, spareGroups, startLoops, stopLoops, storeyLoops, syncLoops, touching } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
 import { t } from './text-nl.js';
@@ -28,11 +28,13 @@ const svg = (tag, attrs = {}, text = null) => {
   return node;
 };
 const one = (x, d = 1) => showNumber(Number(x.toFixed(d)));
+/** What a door leaves for pipes, in cm. */
+const DOOR = 80;
 const nameOf = (room) => room.name ?? room.id;
 const biggest = (rects) => [...rects].sort((a, b) => b.width * b.height - a.width * a.height)[0];
 const plural = (n) => `${n} ${n === 1 ? 'kring' : 'kringen'}`;
 
-function picture(view, rooms, laid, { active, blocks, still, pickRoom, pickCircuit, pickBlock, pickLine }) {
+function picture(view, rooms, laid, { active, blocks, doors, door, still, pickRoom, pickCircuit, pickBlock, pickLine, pickDoor }) {
   const out = svg('svg', { class: 'vp-plan vl-plan', viewBox: `${view.x} ${view.y} ${view.width} ${view.height}`, role: 'img', 'aria-label': 'Vloerkringen op de plattegrond' });
   const unit = Math.max(view.width, view.height) / 100;
   const looped = new Set(laid.circuits.flatMap((c) => c.parts.map((p) => p.room.id)));
@@ -51,6 +53,14 @@ function picture(view, rooms, laid, { active, blocks, still, pickRoom, pickCircu
     out.append(hatch);
     for (const { id, ...b } of blocks) out.append(touch(svg('rect', { ...b, class: 'vl-block', 'stroke-width': unit * 0.3 }), () => pickBlock(id)));
   }
+  for (const { id, ...d } of doors) {
+    // Wide enough to break the lines of both walls.
+    const upright = d.height > d.width;
+    const b = upright ? { ...d, x: d.x - unit * 0.5, width: d.width + unit } : { ...d, y: d.y - unit * 0.5, height: d.height + unit };
+    out.append(svg('rect', { ...b, class: `vl-door${door?.id === id ? ' is-chosen' : ''}`, 'stroke-width': unit * 0.25 }),
+      touch(svg('rect', { x: b.x - unit * 1.5, y: b.y - unit * 1.5, width: b.width + unit * 3, height: b.height + unit * 3, class: 'vl-reach' }), () => pickDoor(id)));
+  }
+  if (active && !active.feed && laid.manifold) out.append(svg('line', { x1: laid.manifold.x, y1: laid.manifold.y, x2: active.arrive[0], y2: active.arrive[1], class: 'vl-wish', 'stroke-width': unit * 0.4 }));
   // Pipes over the walls: that is where they go through.
   for (const c of laid.circuits) {
     const dim = active && c !== active ? ' vl-dim' : '';
@@ -113,9 +123,9 @@ function halfway(points) {
 }
 
 export function mountLoopsView(project, root, { onChange = null } = {}) {
-  const at = { storey: null, room: null, circuit: null, block: null, line: null, drawing: null };
+  const at = { storey: null, room: null, circuit: null, block: null, door: null, line: null, drawing: null };
   /** Only this in hand, and nothing else. */
-  const hold = (more = {}) => Object.assign(at, { room: null, circuit: null, block: null, line: null, drawing: null }, more);
+  const hold = (more = {}) => Object.assign(at, { room: null, circuit: null, block: null, door: null, line: null, drawing: null }, more);
 
   const again = () => { syncLoops(project); if (onChange) onChange(); draw(); };
   const typed = () => { syncLoops(project); if (onChange) onChange(); rebuildKeepingFocus(root, draw); };
@@ -130,7 +140,12 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const meander = set.pattern === PATTERN.MEANDER;
     const turn = () => {
       const l = lay();
-      if (meander) { l.side = ((l.side ?? 2) + 1) % 4; again(); return; }
+      // The begin stays; the pipe sets off along the other wall there.
+      if (meander) l.side = ((l.side ?? 2) + 1) % 4; else l.mirror = !l.mirror;
+      again();
+    };
+    const onward = () => {
+      const l = lay();
       const [x, y] = nextCorner(c);
       l.begin = [x / 100, back - y / 100];
       again();
@@ -139,11 +154,12 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     return [
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
-      laid.manifold ? el('p', { class: 'vf-hint', text: 'Sleep een wit punt om de aanvoer te verleggen. Sleep het zwarte punt naar waar de kring moet beginnen.' }) : null,
-      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag draait het hele slakkenhuis: het begint in de volgende hoek en loopt eerst langs de andere muur. De ringen passen zich aan de ruimte aan.' }),
+      laid.manifold ? el('p', { class: 'vf-hint', text: c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.' }) : null,
+      el('p', { class: 'vf-hint', text: meander ? 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Een kwartslag draait de richting: de buis loopt vanaf hetzelfde begin eerst langs de andere muur.' }),
       el('div', { class: 'vf-rowbar' }, [
         button('Kwartslag draaien', turn),
-        button('Spiegelen', () => { const l = lay(); l.mirror = !l.mirror; again(); }),
+        button('Begin in volgende hoek', onward),
+        meander ? button('Spiegelen', () => { const l = lay(); l.mirror = !l.mirror; again(); }) : null,
         set.lay?.[c.id] ? button('Route terugzetten', () => { delete set.lay[c.id]; again(); }) : null,
       ].filter(Boolean)),
       numberField(known, 'm', { label: 'Lengte bekend', unit: 'm', placeholder: one(c.estimate, 0), hint: 'Afgelezen op de verdeler of van de rol. Telt dan boven de schatting.', onChange: typed }),
@@ -268,6 +284,18 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     ];
   }
 
+  function doorPart(storey, door) {
+    const own = (storey.passages ?? []).find((d) => d.id === door.id);
+    return [
+      el('p', { class: 'vv-sub', text: 'Doorgang' }),
+      el('p', { class: 'vf-hint', text: own.from ? 'Uit de plattegrond gelezen. Hier mogen leidingen van de ene ruimte naar de andere.' : 'Hier mogen leidingen van de ene ruimte naar de andere.' }),
+      el('div', { class: 'vf-rowbar' }, [
+        button('Klaar', () => { at.door = null; draw(); }),
+        button('Doorgang weghalen', () => { storey.passages = storey.passages.filter((d) => d.id !== door.id); at.door = null; again(); }),
+      ]),
+    ];
+  }
+
   function draw() {
     const storeys = (project.storeys ?? []).filter((s) => drawnRooms(project, s).length);
     const card = (kids) => root.replaceChildren(el('section', { class: 'vn-card vr-section' }, [el('h2', { text: 'Vloerkringen op de plattegrond' }), ...kids]));
@@ -287,19 +315,22 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
 
     const blocks = blocksOn(storey, rooms);
     const block = blocks.find((b) => b.id === at.block) ?? null;
+    const doors = passagesOn(storey, rooms);
+    const door = doors.find((d) => d.id === at.door) ?? null;
 
     // What is in view: all of it, one room, or a circuit with its feeder.
     const box = (points) => ({ x: [Math.min(...points.map((p) => p[0])), Math.max(...points.map((p) => p[0]))], y: [Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[1]))] });
     const ends = (rects) => rects.flatMap((q) => [[q.x, q.y], [q.x + q.width, q.y + q.height]]);
-    const seen = box(active ? [...ends(active.parts.flatMap((p) => p.rects)), ...(active.feed?.points ?? [])] : ends((drawn ? [drawn] : rooms).flatMap((r) => r.rects)));
+    const seen = box(active ? [...ends(active.parts.flatMap((p) => p.rects)), ...(active.feed?.points ?? (laid.manifold ? [[laid.manifold.x, laid.manifold.y]] : []))] : ends((drawn ? [drawn] : rooms).flatMap((r) => r.rects)));
     const edge = Math.max(seen.x[1] - seen.x[0], seen.y[1] - seen.y[0]) * 0.05;
     const view = { x: seen.x[0] - edge, y: seen.y[0] - edge, width: seen.x[1] - seen.x[0] + 2 * edge, height: seen.y[1] - seen.y[0] + 2 * edge };
     const image = picture(view, rooms, laid, {
-      active, blocks, still: drawn && !block && !at.drawing ? drawn.id : null,
+      active, blocks, doors, door, still: drawn && !block && !at.drawing ? drawn.id : null,
       pickLine: (id, line) => { hold({ room: id, line }); draw(); },
       pickRoom: (id) => { if (block) at.block = null; else hold({ room: id }); draw(); },
       pickCircuit: (key) => { hold({ circuit: key }); draw(); },
-      pickBlock: (id) => { at.block = id; draw(); },
+      pickBlock: (id) => { at.door = null; at.block = id; draw(); },
+      pickDoor: (id) => { at.block = null; at.line = null; at.door = at.door === id ? null : id; draw(); },
     });
     const mine = drawn ? laid.rooms.get(drawn.id) : null;
     // One thing at a time: with a rectangle in hand the rest lies still.
@@ -328,6 +359,11 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       }
       active.via.forEach(([x, y], k) => dragMarker(wrap, image, view, { x, y, text: '', kind: 'is-via', label: 'Punt op de route', moved: (a, b) => { const l = lay(); l.via = via.map((p, i) => (i === k ? metres(a, b) : p)); again(); } }));
     }
+    if (active && !active.feed && laid.manifold && !still) {
+      const [x, y] = [(laid.manifold.x + active.arrive[0]) / 2, (laid.manifold.y + active.arrive[1]) / 2];
+      const set = active.lead.room.loops;
+      dragMarker(wrap, image, view, { x, y, text: '', kind: 'is-half', label: 'Route leggen', moved: (a, b) => { set.lay = { ...set.lay, [active.id]: { ...set.lay?.[active.id], via: [metres(a, b)] } }; again(); } });
+    }
     if (active && !still) {
       const set = active.lead.room.loops;
       dragMarker(wrap, image, view, { x: active.arrive[0], y: active.arrive[1], text: '', kind: 'is-begin', label: 'Begin van de kring', moved: (a, b) => { set.lay = { ...set.lay, [active.id]: { ...set.lay?.[active.id], begin: metres(a, b) } }; again(); } });
@@ -339,7 +375,27 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
 
     const walls = Object.fromEntries([['x', 'width'], ['y', 'height']].map(([lo, size]) => [lo, [...new Set([...rooms.flatMap((r) => r.rects), ...blocks.filter((b) => b !== block)].flatMap((q) => [q[lo], q[lo] + q[size]]))]]));
     const sized = (b) => `${one(b.width / 100, 2)} × ${one(b.height / 100, 2)} m`;
-    if (at.drawing === 'line') {
+    if (at.drawing === 'door') {
+      const under = ([x, y]) => rooms.find((r) => r.rects.some((q) => holdsAt(q, 'x', x) && holdsAt(q, 'y', y)));
+      drawLine(wrap, image, view, {
+        // From one room into the next; a door is as wide as a door.
+        fit: (a, b) => {
+          const [from, two] = [under(a), under(b)];
+          if (!from || !two || from === two) return null;
+          const [w, h] = [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
+          const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          const box = w > h ? { x: mx - w / 2, width: w, y: my - DOOR / 2, height: DOOR } : { x: mx - DOOR / 2, width: DOOR, y: my - h / 2, height: h };
+          return { box, text: `${nameOf(from.room)} – ${nameOf(two.room)}` };
+        },
+        made: ({ box }) => {
+          const all = storey.passages ?? [];
+          const id = Math.max(0, ...all.map((d) => d.id)) + 1;
+          storey.passages = [...all, { id, x: cm(box.x / 100), y: cm(back - (box.y + box.height) / 100), width: cm(box.width / 100), height: cm(box.height / 100), from: null }];
+          at.drawing = null; at.door = id;
+          again();
+        },
+      });
+    } else if (at.drawing === 'line') {
       drawLine(wrap, image, view, {
         fit: (a, b) => {
           const [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -363,7 +419,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const longest = { get max() { return settings.maxLengthM ?? null; }, set max(v) { change({ maxLengthM: v > 0 ? v : null }); } };
     const where = { get spot() { return settings.manifold === 'elsewhere' ? 'elsewhere' : 'here'; }, set spot(v) { change({ manifold: v === 'elsewhere' ? 'elsewhere' : null }); } };
     const count = (id) => laid.circuits.filter((c) => c.rooms.some((r) => r.id === id)).length;
-    const hint = at.drawing === 'line' ? 'Trek met je vinger een streep door de vloer waar je wilt splitsen. Hij loopt vanzelf door tot de muren.' : at.drawing ? 'Trek met je vinger een rechthoek over de vloer waar geen buis mag komen.' : block || active ? null : drawn ? (mine?.lines.length ? 'Sleep een lijn naar waar de delen liggen, of raak hem aan om hem weg te halen. Raak een nummer aan om de route van die kring te verleggen of hem te draaien.' : 'Raak een nummer aan om de route van die kring te verleggen of hem te draaien.')
+    const hint = at.drawing === 'door' ? 'Trek met je vinger een streep door de muur, van de ene ruimte naar de andere.' : at.drawing === 'line' ? 'Trek met je vinger een streep door de vloer waar je wilt splitsen. Hij loopt vanzelf door tot de muren.' : at.drawing ? 'Trek met je vinger een rechthoek over de vloer waar geen buis mag komen.' : block || door || active ? null : drawn ? (mine?.lines.length ? 'Sleep een lijn naar waar de delen liggen, of raak hem aan om hem weg te halen. Raak een nummer aan om de route van die kring te verleggen of hem te draaien.' : 'Raak een nummer aan om de route van die kring te verleggen of hem te draaien.')
       : 'Raak een ruimte aan om er kringen te tekenen of hem te splitsen, of een splitslijn om hem weg te halen. Raak een nummer aan om de route van die kring te verleggen.';
     card([
       storeys.length > 1 ? selectField({ get storey() { return storey.id; }, set storey(v) { hold({ storey: v }); } }, 'storey', storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'Verdieping', onChange: draw }) : null,
@@ -372,12 +428,12 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         ...laid.circuits.map((c) => ({ value: `c:${c.key}`, label: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` })),
       ], { label: 'Ruimte of kring', emptyLabel: 'Hele verdieping', onChange: draw }),
       wrap,
-      block ? null : el('div', { class: 'vf-rowbar' }, at.drawing ? [button('Niet tekenen', () => { at.drawing = null; draw(); })]
-        : [button('Splitsing tekenen', () => { at.drawing = 'line'; draw(); }), button('Vloer blokkeren', () => { at.drawing = 'block'; draw(); })]),
+      block || door ? null : el('div', { class: 'vf-rowbar' }, at.drawing ? [button('Niet tekenen', () => { at.drawing = null; draw(); })]
+        : [button('Splitsing tekenen', () => { at.drawing = 'line'; draw(); }), button('Doorgang tekenen', () => { at.drawing = 'door'; draw(); }), button('Vloer blokkeren', () => { at.drawing = 'block'; draw(); })]),
       hint ? el('p', { class: 'vf-hint', text: hint }) : null,
       spot?.derived && laid.circuits.length ? el('p', { class: 'vf-hint', text: 'De V is waar Veonin de verdeler verwacht. Sleep hem naar waar hij hangt.' }) : null,
       ...laid.findings.map((f) => el('p', { class: 'vf-hint vf-warn', text: `${t(f.code, f.params)}.` })),
-      ...(block ? blockPart(storey, back, block) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
+      ...(block ? blockPart(storey, back, block) : door ? doorPart(storey, door) : active ? circuitPart(active, laid, back) : drawn ? roomPart(storey, drawn, laid) : [
         laid.circuits.length ? el('p', { class: 'vf-hint', text: `${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.` }) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
@@ -386,7 +442,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
             el('td', { text: one(c.area) }), el('td', { class: c.length > laid.max ? 'vf-warn' : null, text: `${one(c.length, 0)} m${c.known ? ' (opgegeven)' : ''}` }),
           ]))),
         ]) : null,
-        selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Waar de deuren zitten weet Veonin niet. Gaat een leiding door de verkeerde muur, versleep hem dan.', onChange: again }),
+        selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Door een muur gaan ze alleen als je de route zelf versleept.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),
         el('p', { class: 'vf-hint', text: `Legafstand: ${one(projectSpacing(project) * 100)} cm, uit het tabblad Project. Per ruimte of kring kan het hier anders.` }),

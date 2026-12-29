@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.142.0
+/* Veonin — js/app.js — v0.144.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -35,7 +35,7 @@ import { mountUsageView } from './usage-view.js';
 import { mountResultsView } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
-import { mountPlanImport } from './plan-import-view.js';
+import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
@@ -231,6 +231,7 @@ function tabs() {
       let circuits = null;
       drawScheme();
       circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); } });
+      learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); changed(); } });
     } },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];

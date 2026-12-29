@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.169.0
+/* Veonin — js/schema-svg.js — v0.185.1
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -121,9 +121,10 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
     const { x, y } = pos[i];
     const g = s('g', { class: `vs-row${selected === `${row.kind}:${row.id}` ? ' is-on' : ''}` });
     const textX = x + 22;
-    const chars = Math.floor((WIDTH - textX) / 7.4);
+    const chars = Math.floor((WIDTH - textX) / 7.2);
     g.appendChild(s('rect', { class: 'vs-hit', x: x + 14, y: y - ROW / 2 + 2, width: WIDTH - x - 18, height: ROW - 4, rx: 6 }));
     const zone = zones.get(`${row.kind}:${row.id}`);
+    const room = Math.floor((WIDTH - textX - (zone == null ? 4 : 56)) / 5.2);
     g.appendChild(symbol(row, x, y));
     if (zone != null) {
       // Colour and number: the colour alone says nothing to who cannot tell them apart.
@@ -133,7 +134,7 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
     const governs = row.kind === 'group' && index.includes(row.id);
     g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? 'Opwekker' : row.name, governs ? chars - 13 : chars)));
     if (governs) g.appendChild(s('text', { class: 'vs-note', x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, 'maatgevend'));
-    g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), zone == null ? chars + 6 : chars - 3)));
+    g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), room)));
     if (onPick && row.id != null) {
       g.setAttribute('role', 'button');
       g.setAttribute('tabindex', '0');

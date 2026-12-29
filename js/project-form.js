@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.178.0
+/* Veonin — js/project-form.js — v0.179.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -21,6 +21,7 @@ import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.j
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
+import { timeConstant } from './time-constant.js';
 import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, windowOf } from './assumed-design.js';
 import { openFields, openRemarks } from './blocking-fields.js';
 import { missingInputs } from './project.js';
@@ -436,6 +437,33 @@ function postcodeSuggestion(project, redraw) {
   return lines;
 }
 
+const WITHOUT_NL = {
+  construction: (name) => name ?? 'een vlak zonder opbouw', innerWall: (at) => `binnenmuren ${at}`, floorBetween: (at) => `vloer van ${at}`,
+  notDrawn: (at) => `binnenmuren ${at}, want daar zijn nog niet alle ruimten getekend`,
+};
+/** NL: how slowly this house cools, always shown, and counted only when asked. */
+function slowHouseFields(project, redraw) {
+  const d = project.design;
+  const got = timeConstant(project, { base: NL_BASE_TEMP });
+  const n = (v, digits = 1) => showNumber(Number(v.toFixed(digits)));
+  const said = (text, warn = false) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text });
+  const out = [selectField({ get on() { return d.slowHouse === true ? 'yes' : null; }, set on(v) { d.slowHouse = v === 'yes' ? true : null; } }, 'on', [{ value: 'yes', label: 'Ja, meerekenen' }], {
+    label: 'Traag huis meerekenen', emptyLabel: 'Nee, gewoon \u221210 \u00b0C', onChange: redraw,
+  })];
+  if (got.hours == null) {
+    const rooms = [...new Set(got.missing.map((m) => m.room))];
+    out.push(said(rooms.length ? `De tijdconstante is nog niet te berekenen. Bij ${rooms.slice(0, 4).join(', ')}${rooms.length > 4 ? ` en nog ${rooms.length - 4}` : ''} ontbreekt een temperatuur, oppervlak of U-waarde.` : 'De tijdconstante volgt zodra er ruimten met muren en vloeren zijn.'));
+    return out;
+  }
+  out.push(said(`Tijdconstante: ${n(got.storedWhPerK, 0)} Wh/K opgeslagen / ${n(got.lossWPerK, 0)} W/K verlies = ${n(got.hours, 0)} uur. Correctie: 0,016 \u00d7 ${n(got.hours, 0)} \u2212 0,8 = ${got.correctionK > 0 ? `${n(got.correctionK)} graden${got.correctionK >= 4 ? ', het maximum' : ''}` : 'minder dan 0, dus geen'}. Buiten ${d.slowHouse ? 'is' : 'zou'} dat ${n(NL_BASE_TEMP + got.correctionK)} \u00b0C${d.slowHouse ? '' : ' zijn'}.`.replace('Buiten is dat', 'Buiten wordt dat')));
+  if (got.without.length) {
+    const names = got.without.map((w) => WITHOUT_NL[w.what](w.name));
+    out.push(said(`Telt niet mee, want zonder lagen: ${names.slice(0, 6).join('; ')}${names.length > 6 ? ` en nog ${names.length - 6}` : ''}. De correctie valt daardoor eerder te klein uit dan te groot.`));
+  }
+  if (d.slowHouse && !d.assumed?.outdoorDesignTemp) out.push(said('Je hebt zelf een buitentemperatuur ingevuld, dus die geldt. Maak dat vak leeg om de correctie te gebruiken.', true));
+  return out;
+}
+
 /** Construction era lives on project.construction, which may not exist yet. */
 function constructionProxy(project) {
   const write = (patch) => {
@@ -644,7 +672,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         // unconditional note about the Netherlands is noise on a German job.
         hint: project.country === COUNTRY.DE
           ? 'Grijs volgt uit de postcode, uit openbare metingen. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.'
-          : `${project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm. ' : ''}Landelijk −10,0 °C. Een zwaar gebouw mag van de norm een paar graden milder rekenen; die correctie zit niet in Veonin.`,
+          : `${project.design.outdoorDesignTemp != null && !project.design.assumed?.outdoorDesignTemp && project.design.outdoorDesignTemp !== NL_BASE_TEMP ? 'Dit getal is getypt of komt uit een import. Maak het vak leeg voor de waarde uit de norm. ' : ''}Landelijk −10,0 °C${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
         tip: project.country === COUNTRY.DE
           ? {
             title: 'Per postcodegebied',
@@ -664,6 +692,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
             range: 'De postcode doet hiervoor niet mee.',
           },
       }),
+      ...(project.country === COUNTRY.NL ? slowHouseFields(project, redraw) : []),
     ]),
     fold('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor == null ? null : `opwarmen ${showNumber(d.reheatFactor)} W/m²`, d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
       field(project.design, 'setbackK', {

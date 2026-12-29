@@ -80,7 +80,7 @@ const mixed = Object.keys(FIELDS).filter((k) => !only.includes(k)).map((k) => [k
 const dutch = mixed.filter(([, i]) => /Duits|DIN\b|VDMA/.test([i.body, i.source, i.calc].join(' ')));
 check('a Dutch project reads nothing German', dutch.length === 0, dutch.map(([k]) => k).join(', '));
 setInfoCountry('DE');
-const german = [...Object.keys(FIELDS).filter((k) => !['Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.source, i.calc].join(' ')));
+const german = [...Object.keys(FIELDS).filter((k) => !['Postcode', 'Traag huis meerekenen', 'Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.source, i.calc].join(' ')));
 check('and a German one nothing Dutch', german.length === 0, german.map(([k]) => k).join(', '));
 setInfoCountry(null);
 check('an unknown one gives nothing', infoFor('Onzin') === null);

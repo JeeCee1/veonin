@@ -1,4 +1,4 @@
-/* Veonin — js/assumed-design.js — v0.175.0
+/* Veonin — js/assumed-design.js — v0.179.0
  * Fills the project fields that follow from something else, and keeps them
  * following until someone types a figure of his own.
  *
@@ -23,6 +23,7 @@
 import { COUNTRY, TOPOLOGY, VENTILATION_CONCEPT } from './project.js';
 import { DWELLING_POSITION, DWELLING_TYPE } from './ventilation.js';
 import { designTempForPostcode } from './design-temp.js';
+import { timeConstant } from './time-constant.js';
 
 /** W/m² floor: rows hours to warm up, columns degrees cooled; light and heavy. */
 export const REHEAT = Object.freeze({
@@ -88,13 +89,19 @@ export function settleOutdoor(project, data = undefined) {
   return true;
 }
 
+/** The base of the Dutch norm, with the correction for a slow house only when someone asked for it. */
+function dutchOutdoor(project) {
+  if (project.design.slowHouse !== true) return NL_BASE_TEMP;
+  return Math.round((NL_BASE_TEMP + (timeConstant(project, { base: NL_BASE_TEMP }).correctionK ?? 0)) * 10) / 10;
+}
+
 /** What each field works out to now; null where nothing says so. */
 export function derivedDesign(project, data = undefined) {
   const d = project.design;
   if (project.country == null) return {};
   const code = String(project.location ?? '').trim();
   const near = code ? designTempForPostcode(code, project.country, data, { window: windowOf(project) }) : null;
-  const outdoor = project.country === COUNTRY.NL ? NL_BASE_TEMP : near?.temp ?? null;
+  const outdoor = project.country === COUNTRY.NL ? dutchOutdoor(project) : near?.temp ?? null;
   const now = d.outdoorDesignTemp == null || d.assumed?.outdoorDesignTemp ? outdoor : d.outdoorDesignTemp;
   const nl = project.country === COUNTRY.NL;
   const concept = d.ventilationConcept == null || d.assumed?.ventilationConcept ? assumedVentilation(project) : d.ventilationConcept;

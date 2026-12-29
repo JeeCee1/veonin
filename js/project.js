@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.176.0
+/* Veonin — js/project.js — v0.179.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -247,6 +247,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
     deliverable: DELIVERABLE.OWN_USE,
     design: {
       outdoorDesignTemp: null,   // θe, °C — from the national annex by location
+      slowHouse: null,           // NL: true takes the correction for a slow house off it, see time-constant.js
       /**
        * MEASURED airtightness only, or null. qv10 is dm³/s per m² floor at
        * 10 Pa and is the Dutch figure; qEnv50 is m³/h per m² envelope at

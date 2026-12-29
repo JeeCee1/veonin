@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.176.0
+/* Veonin — js/merge.js — v0.179.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -31,7 +31,7 @@ export const TOGETHER = Object.freeze({
   project: Object.freeze({
     where: ['country', 'location'],                                       // a postcode says nothing without its country
     water: ['design/supplyDesign', 'design/returnDesign'],
-    outdoor: ['design/outdoorDesignTemp', 'design/climateWindow'],
+    outdoor: ['design/outdoorDesignTemp', 'design/climateWindow', 'design/slowHouse'],
     ventilation: ['design/ventilationConcept', 'design/heatRecovery', 'design/recoveryEfficiency', 'design/frostProtection', 'design/facadeVents'],
     separation: ['design/separationKind', 'design/hydraulicSeparation', 'design/sourceFlowLph'],
     pump: ['design/pumpMode', 'design/pumpSetHead'],

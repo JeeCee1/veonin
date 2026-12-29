@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.171.0
+ * Veonin — js/data-view.js — v0.179.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -104,7 +104,7 @@ export function dataSections() {
       ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage',
         'Stelt een eigen waarde voor uit DWD-metingen; niet de tabelwaarde'],
       ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
-        'Rekent met −10 °C, zonder de correctie voor een zwaar gebouw'],
+        'Rekent met −10 °C; de correctie voor een traag huis (formule uit de uitgave van 2017) zet je zelf aan'],
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
         'Binnentemperaturen, luchtdichtheid en systeemfactoren komen uit tweede hand'],
       ['Debiet per ruimte (NL)', 'ISSO 51:2023, tabel 2.9 — betaald', 'Rekent met de debieten uit het Bouwbesluit'],

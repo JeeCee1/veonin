@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.178.0
+/* Veonin — js/merge-text.js — v0.179.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -23,7 +23,7 @@ export const FIELD = Object.freeze({
     name: ['naam'], where: ['land en postcode', (r) => [of.country[r.country], r.location].filter(Boolean).join(', ')], profile: ['soort gebruik'], deliverable: ['waarvoor het rapport is'],
     construction: ['bouwjaar', (r) => (r.construction?.year ? String(r.construction.year) : null)],
     water: ['aanvoer en retour', (r) => `${temp(r['design/supplyDesign'])} en ${temp(r['design/returnDesign'])}`],
-    outdoor: ['ontwerpbuitentemperatuur', (r) => temp(r['design/outdoorDesignTemp'])],
+    outdoor: ['ontwerpbuitentemperatuur', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
     ventilation: ['ventilatie', (r) => of.ventilation[r['design/ventilationConcept']] ?? null],
     separation: ['wat er tussen opwekker en groepen zit', (r) => of.separation[r['design/separationKind']] ?? null],
     pump: ['stand van de pomp'], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],

@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.221.0
+/* Veonin — js/field-info.js — v0.222.1
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -43,7 +43,6 @@ export const FIELDS = Object.freeze({
   Waarvoor: ['Waar je het rapport voor gebruikt.', 'De formulieren vragen elk hun eigen gegevens.', 'Verandert alleen welke onderdelen in het rapport moeten staan.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Hier kies je geen ander jaar, omdat een gerenoveerd huis zelden in zijn geheel aan de eisen van één jaar voldoet: het dak is geïsoleerd, de gevel niet. Veonin vult dan geen startwaarden in; je kiest per constructie wat er echt zit.'],
-  Locatie: ['De postcode van de woning.', 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
   'Grond, gemiddeld over het jaar': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
   'Hoogte van het maaiveld': ['Hoe hoog de grond buiten boven de onderste vloer ligt.', 'EN ISO 13370.', 'Een muur wordt op deze hoogte gesplitst in een deel in de grond en een deel erboven.'],
@@ -304,7 +303,7 @@ export const FIELDS = Object.freeze({
   'Prijs van de warmte': ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
   Gasprijs: ['Wat je per m³ gas betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs. 1 m³ gas is 9,77 kWh op bovenwaarde.'],
   'Laat zien voor': ['Hoeveel graden lager de tabel hieronder laat zien.', null, 'Vooraf ingevuld: wat het voordeligst is, of 3 graden als verlagen niets oplevert.'],
-  Postcode: ['De postcode van de woning.', null, 'Hiermee haalt Veonin het weer bij jou op, bij Open-Meteo.com: voor Nachtverlaging en voor de controle met je verbruik.'],
+  Postcode: ['De postcode van de woning.', per(null, 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.'), per('Hiermee haalt Veonin het weer bij jou op, bij Open-Meteo.com: voor Nachtverlaging en voor de controle met je verbruik.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde. Voor Nachtverlaging en de controle met je verbruik komt het weer van Open-Meteo.com.')],
   Van: ['Eerste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Tot en met': ['Laatste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Verbruik in die periode': ['Eindstand min beginstand van de meter.', null, 'Warmte = (verbruik − warm water) × rendement.'],

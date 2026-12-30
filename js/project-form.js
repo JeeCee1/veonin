@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.218.0
+/* Veonin — js/project-form.js — v0.222.1
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -545,7 +545,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     const needs = openFields(project);
     root.replaceChildren(sections(state, [
 
-    part('Woning', () => [labelOf(COUNTRIES, project.country), project.construction?.year].filter(Boolean).join(', '), [
+    part('Woning', () => [labelOf(COUNTRIES, project.country), project.location, project.construction?.year].filter(Boolean).join(', '), [
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
         label: 'Land',
@@ -554,6 +554,14 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         // rebuilt rather than only marked dirty.
         onChange: redraw,
       }),
+      // It says where the house stands, so it stands with the house. The Dutch norm
+      // has one outdoor temperature for the country; there it serves the real weather only.
+      [COUNTRY.DE, COUNTRY.NL].includes(project.country) ? textField(project, 'location', {
+        label: 'Postcode', onChange: redraw,
+        hint: project.country === COUNTRY.DE
+          ? 'Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station. Ook voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp.'
+          : 'Voor het weer bij jou: nodig voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp. Het warmteverlies gebruikt hem niet; daarvoor geldt \u00e9\u00e9n getal voor heel Nederland.',
+      }) : null,
       selectField(project, 'deliverable', DELIVERABLES, {
         label: 'Waarvoor',
         hint: 'Bepaalt wat het rapport moet bevatten. De Duitse formulieren vragen rekenresultaten; de Nederlandse documentatie vraagt een administratief verslag.',
@@ -591,18 +599,6 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     ]),
 
     part('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
-      // The Dutch norm has one figure for the country, so there the postcode only
-      // serves what looks at real weather: the consumption and the cooler night.
-      ...(project.country === COUNTRY.DE ? [textField(project, 'location', {
-        label: 'Locatie',
-        // The tables of the norm are sold. The rule they apply is published and so
-        // are the measurements, so Veonin applies it to open station data.
-        hint: 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.',
-        onChange: redraw,
-      })] : project.country === COUNTRY.NL ? [textField(project, 'location', {
-        label: 'Postcode', onChange: redraw,
-        hint: 'Voor het weer bij jou: nodig voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp. Het warmteverlies gebruikt hem niet; daarvoor geldt \u00e9\u00e9n getal voor heel Nederland.',
-      })] : []),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),
       design('outdoorDesignTemp', {

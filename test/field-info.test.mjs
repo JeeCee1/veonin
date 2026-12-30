@@ -75,12 +75,12 @@ const all = () => [...Object.keys(FIELDS).map(infoFor), ...Object.keys(VALUES).m
 check('no line to say that there is no norm', !all().some((x) => /^Geen norm/.test(x)));
 setInfoCountry('NL');
 // Fields that exist in a German project only.
-const only = ['Locatie', 'Meetperiode', 'Luchtdichtheidsklasse', 'Afscherming tegen wind', 'Meer dan één buitengevel', 'Minimum luchtwisseling badkamer', 'Ventilatieroosters', 'Debiet van de roosters'];
+const only = ['Meetperiode', 'Luchtdichtheidsklasse', 'Afscherming tegen wind', 'Meer dan één buitengevel', 'Minimum luchtwisseling badkamer', 'Ventilatieroosters', 'Debiet van de roosters'];
 const mixed = Object.keys(FIELDS).filter((k) => !only.includes(k)).map((k) => [k, infoFor(k)]).concat(Object.keys(VALUES).map((k) => [k, valueInfo(k)]));
 const dutch = mixed.filter(([, i]) => /Duits|DIN\b|VDMA/.test([i.body, i.source, i.calc].join(' ')));
 check('a Dutch project reads nothing German', dutch.length === 0, dutch.map(([k]) => k).join(', '));
 setInfoCountry('DE');
-const german = [...Object.keys(FIELDS).filter((k) => !['Postcode', 'Traag huis meerekenen', 'Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.source, i.calc].join(' ')));
+const german = [...Object.keys(FIELDS).filter((k) => !['Traag huis meerekenen', 'Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.source, i.calc].join(' ')));
 check('and a German one nothing Dutch', german.length === 0, german.map(([k]) => k).join(', '));
 setInfoCountry(null);
 check('an unknown one gives nothing', infoFor('Onzin') === null);

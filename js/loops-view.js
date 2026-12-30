@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.211.0
+/* Veonin — js/loops-view.js — v0.215.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -69,7 +69,7 @@ function picture(view, rooms, laid, { active, blocks, doors, door, still, pickRo
     // Wide enough to break the lines of both walls.
     const upright = d.height > d.width;
     const b = upright ? { ...d, x: d.x - unit * 0.5, width: d.width + unit } : { ...d, y: d.y - unit * 0.5, height: d.height + unit };
-    out.append(svg('rect', { ...b, class: `vl-door${door?.id === id ? ' is-chosen' : ''}`, 'stroke-width': unit * 0.25 }),
+    out.append(svg('rect', { ...b, class: `vl-door${door?.id === id ? ' is-chosen' : ''}${String(id).startsWith('wall') ? ' is-assumed' : ''}`, 'stroke-width': unit * 0.25 }),
       touch(svg('rect', { x: b.x - unit * 1.5, y: b.y - unit * 1.5, width: b.width + unit * 3, height: b.height + unit * 3, class: 'vl-reach' }), () => pickDoor(id)));
   }
   if (active && !active.feed && active.manifold) out.append(svg('line', { x1: active.manifold.x, y1: active.manifold.y, x2: active.arrive[0], y2: active.arrive[1], class: 'vl-wish', 'stroke-width': unit * 0.4 }));
@@ -81,8 +81,10 @@ function picture(view, rooms, laid, { active, blocks, doors, door, still, pickRo
       // From warm to cool: that shows where it begins and which way round.
       for (const kind of ['ret', 'supply']) pieces(c.coil[kind], 16).forEach((list, i) => { if (list.length > 1) out.append(svg('polyline', { points: list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '), class: `vl-${kind}`, style: `stroke:${mix(...SHADES[kind], i / 15)}`, 'stroke-width': Math.min(unit * 0.6, c.spacingM * 40) })); });
     } else { line(c.coil?.ret, 'ret'); line(c.coil?.supply, 'supply'); }
-    line(c.pipes?.ret, 'ret'); line(c.pipes?.supply, 'supply');
   }
+  // What runs to the manifold lies over all of it, in colours of its own and on a light edge.
+  const feeds = laid.circuits.flatMap((c) => ['ret', 'supply'].map((kind) => ({ kind, list: c.pipes?.[kind], width: Math.min(unit * 0.55, c.spacingM * 40), dim: active && c !== active ? ' vl-dim' : '' }))).filter((f) => f.list?.length > 1);
+  for (const edge of [true, false]) for (const f of feeds) out.append(svg('polyline', { points: f.list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '), class: edge ? `vl-feed-edge${f.dim}` : `vl-feed vl-feed-${f.kind}${f.dim}`, 'stroke-width': edge ? f.width * 1.9 : f.width }));
   // The lines that divide rooms; in the room itself they can be dragged.
   for (const [id, r] of laid.rooms) for (const l of r.lines) {
     if (still === id) continue;
@@ -423,12 +425,20 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const edge = Math.max(seen.x[1] - seen.x[0], seen.y[1] - seen.y[0]) * 0.05;
     const view = { x: seen.x[0] - edge, y: seen.y[0] - edge, width: seen.x[1] - seen.x[0] + 2 * edge, height: seen.y[1] - seen.y[0] + 2 * edge };
     const image = picture(view, rooms, laid, {
-      active, blocks, doors, door, still: drawn && !block && !door && !at.drawing ? drawn.id : null,
+      active, blocks, doors: [...doors, ...(laid.ways ?? [])], door, still: drawn && !block && !door && !at.drawing ? drawn.id : null,
       pickLine: (id, line) => { hold({ room: id, line }); draw(); },
       pickRoom: (id) => { if (block || door) Object.assign(at, { block: null, door: null }); else hold({ room: id }); draw(); },
       pickCircuit: (key) => { hold({ circuit: key }); draw(); },
       pickBlock: (id) => { at.door = null; at.block = id; draw(); },
-      pickDoor: (id) => { at.block = null; at.line = null; at.door = at.door === id ? null : id; draw(); },
+      pickDoor: (id) => {
+        const way = (laid.ways ?? []).find((d) => d.id === id);
+        if (way) {
+          // Taken hold of: from now on it is one of theirs, to be moved.
+          const all = storey.passages ?? [];
+          const made = freshNumber(all);
+          storey.passages = [...all, { id: made }]; keepDoor(storey, back, made, way);
+          at.block = null; at.line = null; at.door = made; again(); return;
+        } at.block = null; at.line = null; at.door = at.door === id ? null : id; draw(); },
     });
     const mine = drawn ? laid.rooms.get(drawn.id) : null;
     // One thing at a time: with a rectangle in hand the rest lies still.
@@ -572,7 +582,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
             about(`Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.`),
           ] : [];
         })(),
-        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
+        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. De leidingen naar de verdeler zijn oranje (aanvoer) en paars (retour). Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
           el('tbody', {}, laid.circuits.map((c) => el('tr', {}, [
@@ -583,7 +593,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         ...heatPart(storey, rooms, laid),
         ...(laid.circuits.length ? manifoldPart() : []),
         laid.circuits.length && settings.manifold !== 'elsewhere' ? addButton('manifold', 'Verdeler toevoegen', addManifold, { text: true }) : null,
-        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Door een muur gaan ze alleen als je de route zelf versleept.', onChange: again }) : null,
+        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Is er geen deur bekend, dan neemt Veonin een plek in de muur aan en zegt dat erbij.', onChange: again }) : null,
         selectField(heatSource, 'on', storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet op de plattegrond', hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker.', onChange: again }),
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),

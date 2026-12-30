@@ -1,4 +1,4 @@
-/* Veonin — js/separation.js — v0.126.0
+/* Veonin — js/separation.js — v0.215.0
  * What stands between the source and the circuits, and what it does.
  *
  * Three things get called hydraulic separation and only two are:
@@ -48,4 +48,15 @@ export function separationCheck({ kind = null, sourceFlow = null, circuitFlow = 
   if (short && supply - mixedSupply >= 0.1) findings.push({ code: 'sep.supplyDiluted', severity: SEVERITY.NOT_RECOMMENDED, params });
   else if (sourceReturn - ret >= 0.1) findings.push({ code: 'sep.returnRaised', severity: SEVERITY.INFORMATIONAL, params });
   return { mixedSupply, sourceReturn, findings };
+}
+
+/** The rows of the pipe scheme with what sits between the source and the groups in them. */
+export function withSeparation(project, rows) {
+  const kind = project.design?.separationKind ?? null;
+  if (kind == null || kind === SEPARATION.NONE || !rows.length) return rows;
+  const two = separates(kind) === true;
+  const own = project.design.sourceFlowLph ?? null;
+  const [source, ...rest] = rows;
+  return [{ ...source, flow: two ? (own == null ? null : own / 1000) : source.flow },
+    { kind: 'separation', id: 'between', sort: kind, depth: 0, two, primary: own, flow: source.flow, findings: [] }, ...rest];
 }

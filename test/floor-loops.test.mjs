@@ -252,11 +252,14 @@ console.log('\nwalls and doors');
   const through = () => laid(p).circuits.filter((c) => c.feed).flatMap((c) => c.feed.points.slice(1).flatMap((q, i) => { const o = c.feed.points[i]; return (o[0] - 805) * (q[0] - 805) < 0 ? [q[1]] : []; }));
   check('all through the door', through().length === mine(p, 'a').length && through().every((y) => y > 200 && y < 310), through().join());
   p.storeys[0].passages = [];
-  check('no door, no pipe, and that is said once', laid(p).circuits.every((c) => c.feed == null) && laid(p).findings.filter((f) => f.code === 'loops.noWay').length === 1);
+  check('no door known: one way through the wall for all, and that is said once', laid(p).circuits.every((c) => c.feed) && laid(p).ways.length === 1 && laid(p).findings.filter((f) => f.code === 'loops.wallAssumed').length === 1);
+  const [way] = laid(p).ways;
+  check('it lies in that wall, as near to the manifold as may be', way.x < 800 && way.x + way.width > 810 && way.y > 350 && through().every((y) => y > way.y - 20 && y < way.y + way.height + 20), JSON.stringify([way, through()]));
   check('the coil is there all the same, and a length', laid(p).circuits.every((c) => c.coil && c.length > c.laid));
   const [c] = mine(p, 'a');
   p.rooms[0].loops.lay = { [c.id]: { via: [[8.05, 4]] } };
-  check('a route someone dragged goes through the wall', laid(p).circuits.filter((q) => q.feed).map((q) => q.id).join() === String(c.id));
+  const own = laid(p).circuits.find((q) => q.id === c.id);
+  check('a route someone dragged goes through the wall where it was dragged', own.feed.points.some((q, i, all) => i > 0 && (q[0] - 805) * (all[i - 1][0] - 805) <= 0 && Math.abs(q[1] - 100) < 30), JSON.stringify(own.feed.points));
 }
 
 console.log('\nways to divide a room');

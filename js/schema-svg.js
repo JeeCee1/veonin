@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.214.0
+/* Veonin — js/schema-svg.js — v0.215.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -11,7 +11,8 @@
  */
 
 import { shown } from './display-units.js';
-import { SOURCE_NL } from './text-nl.js';
+import { BETWEEN_NL, SOURCE_NL } from './text-nl.js';
+import { dragOrder } from './drag-order.js';
 import { showNumber } from './form.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -41,6 +42,7 @@ export function sizeLabel(pipe) {
 
 function detail(row) {
   const parts = [];
+  if (row.kind === 'separation') return row.two ? `primair ${row.primary == null ? '?' : shown(n(row.primary, 0), 'water', 'l/h')} · secundair ${row.flow == null ? '?' : shown(n(row.flow * 1000, 0), 'water', 'l/h')}` : '';
   if (row.kind === 'distributor') { const word = row.tee ? 'aftakking' : 'verdeler'; if (!row.name.toLowerCase().includes(word)) parts.push(word); }
   if (row.ports?.ports) parts.push(`${row.ports.used} van ${row.ports.ports} groepen`);
   if (row.storey) parts.push(row.storey);
@@ -68,6 +70,7 @@ function symbol(row, x, y) {
   const g = s('g', { class: 'vs-symbol' });
   const box = (w, h, rx = 2) => g.appendChild(s('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx }));
   if (row.kind === 'generator') box(26, 26, 4);
+  else if (row.kind === 'separation') box(row.sort.startsWith('buffer') ? 26 : 16, 30, row.sort.startsWith('buffer') ? 9 : 3);
   else if (row.kind === 'group' && row.floor) {
     box(20, 20);
     g.appendChild(s('path', { class: 'vs-loop', d: `M${x - 6} ${y - 6}H${x + 6}V${y - 2}H${x - 6}V${y + 2}H${x + 6}V${y + 6}H${x - 6}` }));
@@ -84,7 +87,7 @@ function symbol(row, x, y) {
 }
 
 /** The drawing. `onPick(row)` makes the rows clickable; `index` names the governing circuits. */
-export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map(), notes = new Map() } = {}) {
+export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map(), notes = new Map(), order = null } = {}) {
   // Down the column; every storey in a box of its own.
   let y = 2;
   const boxes = [];
@@ -96,7 +99,10 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
       if (band != null) { boxes.push({ name: r.bandName, from: y }); y += HEAD; }
     }
     y += ROW;
-    return y - ROW;
+    // Room for the second pump, before the first storey begins.
+    const top = y - ROW;
+    if (r.kind === 'separation' && r.two) y += 16;
+    return top;
   });
   if (boxes.length && boxes.at(-1).end == null) boxes.at(-1).end = y;
   const height = y + 6;
@@ -111,14 +117,25 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
   rows.forEach((row, i) => {
     if (i === 0) return;
     let p = i - 1;
-    while (rows[p].depth >= row.depth) p -= 1;
+    while (p > 0 && rows[p].depth >= row.depth) p -= 1;
     const [a, b] = [pos[p], pos[i]];
     for (const [cls, d] of [['vs-supply', -2.5], ['vs-return', 2.5]]) {
       lines.appendChild(s('path', { class: cls, d: `M${a.x - d} ${a.y}V${b.y + d}H${b.x}` }));
     }
   });
   root.appendChild(lines);
+  // Two circuits, so a pump in each: before what separates them and after it.
+  rows.forEach((row, i) => {
+    if (row.kind !== 'separation' || !row.two) return;
+    for (const [y, text] of [[pos[i].y - ROW / 2, 'primaire pomp'], [pos[i].y + ROW / 2 + 2, 'secundaire pomp']]) {
+      const { x } = pos[i];
+      root.appendChild(s('circle', { class: 'vs-pump', cx: x, cy: y, r: 8 }));
+      root.appendChild(s('path', { class: 'vs-solid', d: `M${x - 4.5} ${y - 4.5}H${x + 4.5}L${x} ${y + 6}Z` }));
+      root.appendChild(s('text', { class: 'vs-detail', x: x + 14, y: y + 3.5 }, text));
+    }
+  });
 
+  const blocks = [];
   rows.forEach((row, i) => {
     const { x, y } = pos[i];
     const g = s('g', { class: `vs-row${selected === `${row.kind}:${row.id}` ? ' is-on' : ''}` });
@@ -128,15 +145,15 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
     const zone = zones.get(`${row.kind}:${row.id}`);
     const room = Math.floor((WIDTH - textX - (zone == null ? 4 : 56)) / 5.2);
     g.appendChild(symbol(row, x, y));
-    if (zone != null) {
+    if (zone != null && !order) {
       // Colour and number: the colour alone says nothing to who cannot tell them apart.
       g.appendChild(s('rect', { class: `vs-zone is-z${zone % 6}`, x: WIDTH - 52, y: y + 2, width: 48, height: 15, rx: 7 }));
       g.appendChild(s('text', { class: 'vs-zone-text', x: WIDTH - 28, y: y + 13, 'text-anchor': 'middle' }, `zone ${zone + 1}`));
     }
-    const governs = row.kind === 'group' && index.includes(row.id);
-    const note = row.kind === 'group' ? notes.get(row.id) ?? null : null;
+    const governs = !order && row.kind === 'group' && index.includes(row.id);
+    const note = row.kind === 'group' && !order ? notes.get(row.id) ?? null : null;
     const said = [governs ? 'maatgevend' : null, note?.text].filter(Boolean).join(', ');
-    g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? SOURCE_NL[row.source] ?? 'Opwekker' : row.name, chars - (said ? Math.ceil(said.length * 0.8) + 2 : 0))));
+    g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? SOURCE_NL[row.source] ?? 'Opwekker' : row.kind === 'separation' ? BETWEEN_NL[row.sort] : row.name, chars - (said ? Math.ceil(said.length * 0.8) + 2 : 0))));
     if (said) g.appendChild(s('text', { class: `vs-note${note ? ` is-${note.kind}` : ''}`, x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, said));
     g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), room)));
     if (onPick && row.id != null) {
@@ -146,8 +163,28 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
       g.addEventListener('click', () => onPick(row));
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(row); } });
     }
-    root.appendChild(g);
+    // What hangs under it moves along with it.
+    const block = s('g', { class: 'vs-block' });
+    block.appendChild(g);
+    blocks[i] = block;
+    let p = i - 1;
+    while (p > 0 && rows[p].depth >= row.depth) p -= 1;
+    (p > 0 && rows[p].depth > 0 ? blocks[p] : root).appendChild(block);
   });
+  for (const peers of order?.lists ?? []) {
+    const held = peers.map((x) => {
+      const i = rows.findIndex((r) => r.kind === x.kind && r.id === x.id);
+      if (i < 0) return null;
+      const { y } = pos[i];
+      const key = `${x.kind}:${x.id}`;
+      const handle = s('g', { class: 'vs-grip', role: 'button', tabindex: 0, 'aria-label': `${rows[i].name} verplaatsen`, 'data-focus-key': `grip|${key}` });
+      handle.appendChild(s('rect', { x: WIDTH - 46, y: y - ROW / 2 + 1, width: 44, height: ROW - 2 }));
+      for (const d of [-6, 0, 6]) handle.appendChild(s('line', { x1: WIDTH - 33, x2: WIDTH - 15, y1: y + d, y2: y + d }));
+      blocks[i].firstChild.appendChild(handle);
+      return { node: blocks[i], handle, key };
+    }).filter(Boolean);
+    if (held.length > 1) dragOrder(held, (keys) => order.onOrder(peers, keys), { scale: () => (root.getBoundingClientRect?.().width || WIDTH) / WIDTH });
+  }
   return root;
 }
 

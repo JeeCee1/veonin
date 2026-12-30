@@ -1,4 +1,4 @@
-/* Veonin — js/night-setback.js — v0.212.0
+/* Veonin — js/night-setback.js — v0.215.0
  * What it brings or costs to let the house cool at night.
  *
  * A day is walked through in steps of ten minutes, over and over until it
@@ -28,6 +28,7 @@
 
 import { GENERATOR } from './generator.js';
 import { readChart, valueAt } from './heatpump-table.js';
+import { copAt, leastOf, partOf } from './part-load.js';
 
 export const STEP_H = 1 / 6;
 const STEPS = 24 * 6;
@@ -60,18 +61,22 @@ export function pumpModel(generator, loadW) {
   const chart = readChart(generator?.chart);
   const has = !chart.empty && !chart.problems.length && chart.waters.length > 0;
   const cops = has && chart.cop.length > 0; const powers = has && chart.power.length > 0;
-  const seen = { estimated: !cops };
+  const points = partOf(generator?.chart);
+  const seen = { estimated: !cops && points == null };
   const kept = new Map();
   /** Inside the table its figure; beyond its edges that of the edge. */
   const edge = (rows, out, water) => valueAt(chart.waters, rows, Math.max(out, rows[0].out), Math.min(water, chart.waters.at(-1))).value;
-  const cop = (out, water) => {
+  const cop = (out, water, part = 1) => {
     const [o, w] = [Math.round(out), Math.round(water)];
-    const key = o * 1000 + w;
+    // At part load by steps of a tenth; without those points the load makes no difference.
+    const step = points == null ? 0 : Math.round(part * 10);
+    const key = (o * 1000 + w) * 1000 + step;
     if (!kept.has(key)) {
-      let x = cops ? edge(chart.cop, o, w) : null;
+      const known = points != null && o >= points[0][0].out ? copAt(generator.chart, o, w, step / 10 * loadW).cop : null;
+      let x = known ?? (cops ? edge(chart.cop, o, w) : null);
       if (x == null) x = CARNOT_PART * carnot(o, w);
-      else if (w > chart.waters.at(-1) || o < chart.cop[0].out) { x *= carnot(o, w) / carnot(Math.max(o, chart.cop[0].out), Math.min(w, chart.waters.at(-1))); seen.estimated = true; }
-      kept.set(key, Math.min(8, x));
+      else if (known == null && (w > chart.waters.at(-1) || o < chart.cop[0].out)) { x *= carnot(o, w) / carnot(Math.max(o, chart.cop[0].out), Math.min(w, chart.waters.at(-1))); seen.estimated = true; }
+      kept.set(key, Math.min(points == null ? 8 : 10, x));
     }
     return kept.get(key);
   };
@@ -82,7 +87,7 @@ export function pumpModel(generator, loadW) {
     if (!most.has(key)) most.set(key, (powers ? (edge(chart.power, o, w) ?? 0) * 1000 : null) || generator?.ratedW || loadW);
     return most.get(key);
   };
-  return { cop, cap, seen, least: generator?.minimumW ?? 0 };
+  return { cop, cap, seen, least: generator?.minimumW ?? leastOf(generator?.chart) ?? 0 };
 }
 /** Electric or district heat: how warm the water is makes no difference to what it costs. */
 export const plainModel = (generator, loadW) => ({ cop: () => 1, cap: () => generator?.ratedW ?? 2 * loadW, seen: { estimated: false }, least: 0 });

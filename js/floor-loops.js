@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.211.0
+/* Veonin — js/floor-loops.js — v0.215.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -408,7 +408,7 @@ export function storeyLoops(project, storey) {
   // The feeders are only known afterwards. If they make a circuit too long, the
   // rooms it is in get one more, unless someone gave the number, or unless the
   // extra pipes then get in each other's way: a metre too long is the lesser.
-  const wrong = (v) => v.laying.filter((f) => f.code !== 'loops.noWay').length;
+  const wrong = (v) => v.laying.filter((f) => !['loops.noWay', 'loops.wallAssumed'].includes(f.code)).length;
   const faults = (v) => 2 * wrong(v) + v.circuits.filter((c) => c.estimate > max).length;
   for (let turn = 0; turn < 3; turn++) {
     let next = layOut(project, storey, all, looped, hubs, max, extra, 1, kinds);
@@ -528,6 +528,54 @@ export function turnedDivision(project, storey, room) {
   return offers.find((o) => o.lying !== now.lying && o.kind !== DIVISION.MIXED)?.kind ?? null;
 }
 
+/**
+ * Where a room with circuits cannot be reached through any door that is known,
+ * the pipes still have to go somewhere. Then a way through the wall is taken
+ * for granted: in the wall beside what can be reached already, as near to the
+ * manifold as may be. They are drawn apart, and one that someone draws goes
+ * first, for then nothing is out of reach any more.
+ */
+const WAY = 100;
+const ASSUMED = new WeakMap();
+function assumedWays(storey, all, blocks, hubs) {
+  const known = passagesOn(storey, all);
+  const [hub] = hubs.list;
+  if (!hub) return [];
+  const want = all.filter((r) => r.room.loops).map((r) => all.indexOf(r));
+  const key = JSON.stringify([hubs.list, blocks, known, want, all.map((r) => r.rects)]);
+  if (ASSUMED.get(storey)?.key === key) return ASSUMED.get(storey).made;
+  const made = [];
+  for (let turn = 0; turn < all.length; turn += 1) {
+    const grid = laneGrid(all, blocks, [...known, ...made]);
+    const floods = hubs.list.map((m) => flood(grid, m.x, m.y));
+    const near = all.map(() => Infinity);
+    grid.home.forEach((h, i) => { if (h >= 0) for (const f of floods) if (f[i] < near[h]) near[h] = f[i]; });
+    const out = want.filter((k) => near[k] === Infinity);
+    if (!out.length) break;
+    const spots = [];
+    all.forEach((from, a) => { if (near[a] < Infinity) all.forEach((to, b) => {
+      if (near[b] < Infinity) return;
+      for (const p of from.rects) for (const q of to.rects) for (const [lo, size, across, deep] of [['x', 'width', 'y', 'height'], ['y', 'height', 'x', 'width']]) {
+        const [start, end] = [Math.max(p[lo], q[lo]), Math.min(p[lo] + p[size], q[lo] + q[size])];
+        const [first, second] = p[across] < q[across] ? [p, q] : [q, p];
+        const gap = second[across] - first[across] - first[deep];
+        if (end - start < 60 || gap < -1 || gap > WALL) continue;
+        const width = Math.min(WAY, end - start - 20);
+        // From the nearest corner of the shared wall to the middle, whichever lies nearest to the manifold.
+        const mid = Math.min(end - width / 2 - 10, Math.max(start + width / 2 + 10, hub[lo]));
+        const wall = first[across] + first[deep] + gap / 2;
+        const cost = near[a] + Math.hypot(hub[lo] - mid, hub[across] - wall) / 100 + (out.includes(b) ? 0 : 50);
+        spots.push({ cost, box: { [lo]: mid - width / 2, [size]: width, [across]: wall - gap / 2 - 10, [deep]: Math.max(gap, 0) + 20 } });
+      }
+    }); });
+    if (!spots.length) break;
+    const best = spots.reduce((x, y) => (y.cost < x.cost ? y : x));
+    made.push({ id: `wall${made.length + 1}`, ...best.box });
+  }
+  ASSUMED.set(storey, { key, made });
+  return made;
+}
+
 function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = new Map()) {
   const blocks = blocksOn(storey, all);
   const edges = edgesOf(project, storey, all);
@@ -553,7 +601,8 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     break;
   }
 
-  const grid = laneGrid(all, blocks, passagesOn(storey, all));
+  const ways = assumedWays(storey, all, blocks, hubs);
+  const grid = laneGrid(all, blocks, [...passagesOn(storey, all), ...ways]);
   const from = (c) => (c.manifold ? leadOf(c.parts.flatMap((p) => p.floor), c.manifold) : 0);
   // Manifold by manifold, so that the numbers of one follow each other.
   circuits = circuits.map((c) => ({ ...c, manifold: hubs.list.find((m) => m.id != null && m.id === c.lead.room.loops.hang?.[c.id]) ?? hubs.of(c.lead.room.id) })).map((c) => ({ ...c, away: from(c) })).sort((a, b) => hubs.list.indexOf(a.manifold) - hubs.list.indexOf(b.manifold) || b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
@@ -628,8 +677,9 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     if (c.coil) findings.push({ code: 'loops.cutOff', severity: 'not-recommended', params: { number: c.number, area: c.bare } });
   });
   const noWay = hubs.list.length ? circuits.filter((c) => !c.feed).map((c) => c.number) : [];
+  if (ways.length) findings.unshift({ code: 'loops.wallAssumed', severity: 'not-recommended', params: { count: ways.length } });
   if (noWay.length) findings.unshift({ code: 'loops.noWay', severity: 'not-recommended', params: { numbers: noWay } });
-  return { rooms, circuits, manifold: hubs.list[0] ?? null, manifolds: hubs.list, max, blocks, kinds, laying: findings };
+  return { rooms, circuits, manifold: hubs.list[0] ?? null, manifolds: hubs.list, max, blocks, ways, kinds, laying: findings };
 }
 
 /**

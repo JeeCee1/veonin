@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.213.0
+// Veonin — js/text-nl.js — v0.215.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -227,6 +227,7 @@ const T = {
     `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW + (p.topUpW ?? 0), 'power', 'W')} warmteverlies${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${shown(p.ratedW, 'power', 'W')} ${String(p.times).replace('.', ',')} keer zo groot als de ${shown(p.requiredW, 'power', 'W')} die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
+  'hp.partUnread': (p) => `regel ${nf(p.row)} is niet te lezen. Schrijf de buitentemperatuur (-10, -7, 2, 7 of 12), een dubbele punt, het vermogen in kW en de COP, bijvoorbeeld 2: 4,3; 4,4`,
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
   'gen.noSolvedFlows': () => 'er zijn nog geen doorgerekende groepsdebieten om tegen te leggen',
   'gen.belowMinimumFlowAtDesign': (p) =>
@@ -795,7 +796,8 @@ const T = {
   'loops.crossing': (p) => `De aanvoer van kring ${p.number} kruist een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
   'loops.cutOff': (p) => `In kring ${p.number} blijft ${nf(Number(p.area.toFixed(1)))} m² zonder buis in de buurt, omdat er leidingen van andere kringen of een geblokkeerd vlak voor liggen. Dat stuk telt niet mee als vloerverwarming. Sleep die leidingen langs de wand, of geef het een eigen kring`,
   'loops.noRoomLeft': (p) => `In kring ${p.number} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
-  'loops.noWay': (p) => `Tussen de verdeler en kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen deur bekend. Door een muur legt Veonin uit zichzelf geen leiding. Teken een doorgang waar de deur zit, of raak de kring aan en sleep het witte punt`,
+  'loops.noWay': (p) => `Van de verdeler naar kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen weg te vinden: die ruimten liggen nergens tegen elkaar. Teken een doorgang, of raak de kring aan en sleep het witte punt`,
+  'loops.wallAssumed': (p) => `Op de weg naar de verdeler is niet overal een deur bekend. Veonin heeft daarom op ${p.count === 1 ? 'één plek' : `${p.count} plekken`} een doorgang door de muur aangenomen, met een stippellijn. Raak hem aan om hem te verslepen, of teken de echte deur met Doorgang tekenen`,
   'loops.throughBlock': (p) => `De aanvoer van kring ${p.number} gaat door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
   'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,
   'usage.needAmount': () => 'Vul het verbruik in, dan volgt de vergelijking',
@@ -912,7 +914,7 @@ const T = {
 
   // hydraulic separation
   'sep.twoPumps': () => 'met een hydraulische scheiding heeft elke kant een eigen pomp. De berekende opvoerhoogte is die van de pomp ná de scheiding; de pomp van de opwekker heeft alleen zijn eigen kring',
-  'sep.sourceFlowUnknown': () => 'het debiet van de opwekker is niet ingevuld, dus of de aanvoer in de scheiding wordt bijgemengd is niet na te gaan',
+  'sep.sourceFlowUnknown': () => 'het debiet van de primaire pomp is niet ingevuld, dus of er retourwater bij de aanvoer komt is niet na te gaan. Vul het in bij Schema, Tussen opwekker en groepen',
   'sep.supplyDiluted': (p) => `de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')} en de opwekker levert ${shown(nf(p.source), 'water', 'l/h')}. Het verschil komt uit de retour: na de scheiding is de aanvoer geen ${nf(p.supply)} maar ${nf(p.mixed)} °C, en daar zijn de radiatoren niet op gekozen`,
   'sep.returnRaised': (p) => `de opwekker levert ${shown(nf(p.source), 'water', 'l/h')} en de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')}. Het overschot gaat ongebruikt terug: de retour naar de opwekker is ${nf(p.back)} °C in plaats van ${nf(p.ret)} °C`,
 
@@ -1534,6 +1536,8 @@ export function t(code, params = {}) {
 /** What can sit in a pipe, see pipe-parts.js. */
 /** The sorts of surface, in a sentence. */
 const SORT_NL = Object.fromEntries(SORTS.map((s) => [s.key, s.label.toLowerCase()]));
+/** What sits between the source and the groups, by its kind. */
+export const BETWEEN_NL = { header: 'Open verdeler', 'buffer-parallel': 'Buffervat, scheidt', 'buffer-series': 'Buffervat in serie', bypass: 'Overstortventiel' };
 export const PART_NL = {
   elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk aanvoer, aftakkend', teeThrough: 'T-stuk aanvoer, rechtdoor', joinBranch: 'T-stuk retour, vanuit de aftakking', joinThrough: 'T-stuk retour, rechtdoor', coupling: 'koppeling', reducer: 'verloop naar een andere diameter', tap: 'kogelkraan, volle doorlaat',
   filter: 'filter', 'dirt-separator': 'vuilafscheider', 'air-separator': 'luchtafscheider', 'heat-meter': 'warmtemeter', 'check-valve': 'terugslagklep', 'mixing-valve': 'mengventiel', other: 'ander onderdeel',

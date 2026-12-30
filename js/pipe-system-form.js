@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system-form.js — v0.211.1
+/* Veonin — js/pipe-system-form.js — v0.215.0
  * The pipe of a project, a storey or a room: three or four fields that show, in
  * the empty choice, what they follow.
  *
@@ -38,7 +38,7 @@ export function jointField(target, system, options) {
 export const systemLabel = (id) => PIPE_SYSTEMS.find((s) => s.id === id)?.label ?? null;
 export const sizesOf = (system) => (PIPE_SYSTEMS.find((s) => s.id === system)?.sizes ?? []).map((x) => ({ value: x, label: sizeLabel({ size: x }) }));
 
-/** 'Meerlaags (alu-kern), schuifhuls, 16×2'. */
+/** 'Meerlaags, met alu-kern (alupex), schuifhuls, 16×2'. */
 export function pipeText({ system, joint, size } = {}) {
   if (system == null) return 'nog niet gekozen';
   return [systemLabel(system), jointName(joint ?? (isPlastic({ system }) ? JOINT.PRESS : null)), size ? sizeLabel({ size }) : null].filter(Boolean).join(', ');

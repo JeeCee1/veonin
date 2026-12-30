@@ -1,4 +1,4 @@
-/* Veonin — js/drag-order.js — v0.186.0
+/* Veonin — js/drag-order.js — v0.215.0
  * A list put in another order by dragging a line at its grip.
  *
  * The grip alone holds the finger, so the page still scrolls over the rest.
@@ -27,8 +27,9 @@ export function reorder(list, keys, keyOf = (x) => x.id) {
   return list;
 }
 
+/** In a drawing a pixel is not a unit: `scale` is how many pixels go in one. */
 /** `lines` are { node, handle, key }, one under the other; `onOrder(keys)` hears the new order. */
-export function dragOrder(lines, onOrder) {
+export function dragOrder(lines, onOrder, { scale = () => 1 } = {}) {
   const keys = lines.map((l) => l.key);
   const moved = (from, to) => { const out = [...keys]; out.splice(to, 0, ...out.splice(from, 1)); return out; };
   lines.forEach((line, from) => {
@@ -55,7 +56,7 @@ export function dragOrder(lines, onOrder) {
       node.classList.add('is-held');
       const put = () => {
         const off = at + top() - start;
-        node.style.transform = `translateY(${off}px)`;
+        node.style.transform = `translateY(${off / scale()}px)`;
         const mid = boxes[from].mid + off;
         to = from;
         while (to < lines.length - 1 && mid > boxes[to + 1].mid) to += 1;
@@ -63,7 +64,7 @@ export function dragOrder(lines, onOrder) {
         lines.forEach((l, i) => {
           if (i === from) return;
           const by = i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0;
-          l.node.style.transform = by ? `translateY(${by * boxes[from].height}px)` : '';
+          l.node.style.transform = by ? `translateY(${by * boxes[from].height / scale()}px)` : '';
         });
       };
       const move = (m) => { at = m.clientY; put(); };

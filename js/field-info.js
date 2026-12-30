@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.214.0
+/* Veonin — js/field-info.js — v0.215.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -184,7 +184,7 @@ export const FIELDS = Object.freeze({
   'Laagste vermogen': ['Hoe ver de opwekker kan terugregelen.', NONE, 'Vergeleken met de vraag op een zachte dag van 10 °C. Ligt die lager, dan slaat het toestel steeds aan en uit.'],
   'Minimaal debiet': ['Hoeveel water er minstens door de opwekker moet stromen.', NONE, 'Vergeleken met het debiet van alle groepen samen.'],
   'Wat zit ertussen': ['Of de opwekker en de groepen elk hun eigen waterstroom hebben.', null, 'Met scheiding heeft elke kant een eigen pomp en debiet, en mengt het water ertussen.'],
-  'Debiet van de opwekker': ['Hoeveel water aan de kant van de opwekker stroomt.', NONE, 'Meer dan de groepen: warm water loopt terug. Minder: de groepen krijgen gemengd, kouder water.'],
+  'Debiet van de primaire pomp': ['Hoeveel water de pomp aan de kant van de opwekker rondpompt.', NONE, 'Is dat meer dan de groepen vragen, dan loopt er warm water ongebruikt terug. Is het minder, dan komt er retourwater bij en is de aanvoer naar de groepen koeler.'],
   'Inhoud van het buffervat': ['Hoeveel liter water het vat bevat.', NONE, 'Nodig in liter = overtollig vermogen × looptijd / (1,16 × temperatuurverschil).'],
 
   Spreiding: ['Hoeveel graden het water afkoelt tussen aanvoer en retour.', 'EN 442 meet radiatoren bij 10 graden verschil.', FLOW],
@@ -220,6 +220,8 @@ export const FIELDS = Object.freeze({
   Afsluiter: ['Het ventiel waarmee deze groep geregeld wordt.', 'EN 215 voor radiatorventielen.', KV],
   Code: ['Korte naam waarmee een vlak naar deze constructie wijst.', NONE, 'Wijzig je hem, dan gaan alle vlakken mee.'],
   U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / RT: 1 gedeeld door de weerstand van alle lagen samen, met het laagje lucht aan beide kanten erbij. Vul je lagen in, dan volgt hij daaruit.'],
+  'Deellast bij lage temperatuur (35 °C)': ['Wat de warmtepomp geeft en verbruikt als hij niet alles hoeft te geven, met koel water: 35 °C op de koudste dag, 24 °C bij zacht weer.', 'EN 14825, gemiddeld klimaat.', 'Tussen de punten rekent Veonin met het deel van de ideale COP dat elk punt haalt. Vraagt het huis meer, dan schuift het naar de tabel op vol vermogen.'],
+  'Deellast bij middentemperatuur (55 °C)': ['Hetzelfde met warmer water: 55 °C op de koudste dag, 30 °C bij zacht weer.', 'EN 14825, gemiddeld klimaat.', 'Water ertussenin ligt tussen de twee reeksen in.'],
   'Regeldifferentie xp': ['Hoeveel graden de kamer warmer moet worden voordat de thermostaatknop het ventiel vanuit zijn ingeregelde stand helemaal dicht heeft.', 'EN 215 meet bij 2 K.', `Bij 2 K staat het ventiel verder open: grotere kv, minder drukverlies, maar de kamer kan 2 graden te warm worden. Bij 1 K regelt hij scherper, met een kleinere kv en dus een hogere voorinstelling. ${KV}`],
   'Eigen aanvoer': ['Temperatuur van het water voor deze groep.', null, FLOW],
   'Eigen retour': ['Temperatuur waarmee het water uit deze groep terugkomt.', null, FLOW],
@@ -238,7 +240,7 @@ export const FIELDS = Object.freeze({
   'De opwekker staat op': ['Op welke verdieping het toestel staat.', DRAWN, 'Bepaalt hoe lang de leidingen omhoog en omlaag zijn.'],
   Buis: ['Maat van de buis in de vloer.', PIPE, 'Dunnere buis: meer drukverlies, dus kortere kringen.'],
   'Langste kring': ['Hoeveel meter een kring hoogstens mag zijn.', 'Een vuistregel per buismaat.', 'Is de ruimte groter, dan komt er een kring bij.'],
-  Buissoort: ['Het materiaal van de leiding. PE-X en PE-RT zijn buizen van alleen kunststof: soepel, met een dikke wand en dus een kleinere binnenmaat. Meerlaags heeft een kern van aluminium: die houdt zijn vorm, zet weinig uit en heeft een dunnere wand.', PIPE, 'Bepaalt de binnenmaat en de ruwheid, en daarmee het drukverlies.'],
+  Buissoort: ['Het materiaal van de leiding. PE-X en PE-RT zijn buizen van alleen kunststof: ze veren terug na het buigen en zetten uit als ze warm worden. Meerlaags, ook alupex genoemd, is kunststof met een laagje aluminium ertussen: die blijft liggen zoals je hem buigt, zet weinig uit en laat geen zuurstof door. Op de buis staat welke het is, bijvoorbeeld PE-RT/AL/PE-RT.', PIPE, 'Bepaalt de binnenmaat en de ruwheid, en daarmee het drukverlies.'],
   Verbindingen: ['Hoe de bochten en T-stukken aan de buis zitten. Bij kunststof en meerlaags: een persfitting steekt \u00edn de buis en maakt hem daar nauwer; een ruime persfitting doet dat minder; bij een schuifhuls wordt het buiseinde eerst opgerekt, zodat de doorgang bijna even wijd blijft. Bij koper en staal zit de persfitting juist om de buis heen: de doorgang wordt niet nauwer.', null, `Leeg rekent bij kunststof en meerlaags met een gewone persfitting, want die remt het meest, en bij koper en staal met draad, las of soldeer. ${ZETA}`],
   'Maat naar radiatoren': ['Buismaat van de leidingen naar radiatoren.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],
   'Maat naar verdelers': ['Buismaat van de leidingen naar verdelers.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],

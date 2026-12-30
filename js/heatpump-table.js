@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-table.js — v0.209.0
+/* Veonin — js/heatpump-table.js — v0.215.0
  * What a heat pump gives, and its COP, by outdoor and water temperature.
  *
  * Kept as text, one line per outdoor temperature and one figure per water
@@ -104,7 +104,7 @@ export function ratedGenerator(project) {
  * House against heat pump, per outdoor temperature. `supplyAt` gives the water
  * the heating curve asks for. `balance` is where the two are equal, or null.
  */
-export function against({ chart, loadW, outdoorDesignTemp, supplyAt, indoorTemp = 20, extraW = 0 }) {
+export function against({ chart, loadW, outdoorDesignTemp, supplyAt, indoorTemp = 20, extraW = 0, copOf = null }) {
   const t = readChart(chart);
   if (t.empty || t.problems.length || !t.power.length || outdoorDesignTemp == null) return { rows: [], balance: null };
   const need = (out) => (loadW == null ? null : loadW * Math.max(0, indoorTemp - out) / (indoorTemp - outdoorDesignTemp) + extraW);
@@ -114,7 +114,8 @@ export function against({ chart, loadW, outdoorDesignTemp, supplyAt, indoorTemp 
     const water = supplyAt(out);
     const held = only != null && water > only;
     const { watts, cop, why } = pumpAt(chart, out, held ? only : water);
-    return { out, water, need: need(out), watts, cop, why, held };
+    const real = copOf?.(out, held ? only : water, need(out)) ?? null;
+    return { out, water, need: need(out), watts, cop: real?.part ? real.cop : cop, part: real?.part === true, why, held };
   };
   const temps = [...new Set([outdoorDesignTemp, ...t.power.map((r) => r.out)])].filter((x) => x >= outdoorDesignTemp && x < indoorTemp - 4).sort((a, b) => a - b);
   let balance = null;

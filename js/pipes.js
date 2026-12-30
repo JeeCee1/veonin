@@ -1,4 +1,4 @@
-/* Veonin — js/pipes.js — v0.170.0
+/* Veonin — js/pipes.js — v0.215.0
  * Pipe pressure loss: friction along the run, and fittings.
  *
  *   dp = R · l + Z        R = (lambda/d) · (rho/2) · v²   [Pa/m]
@@ -361,11 +361,11 @@ export function velocityCheck(v, where = 'radiatorConnection') {
  */
 export const PIPE_SYSTEMS = Object.freeze([
   Object.freeze({
-    id: 'plastic', label: 'Kunststof (PE-X / PE-RT)', material: 'plastic',
+    id: 'plastic', label: 'Kunststof, zonder alu (PE-X, PE-RT)', material: 'plastic',
     sizes: ['16.2x2.6', '16.2x2.0', '20.0x2.9', '20.0x2.25', '25.0x3.7', '25.0x2.5', '32.0x4.7', '32.0x3.0'],
   }),
   Object.freeze({
-    id: 'multilayer', label: 'Meerlaags (alu-kern)', material: 'multilayerComposite',
+    id: 'multilayer', label: 'Meerlaags, met alu-kern (alupex)', material: 'multilayerComposite',
     sizes: ['16.0x2.0', '20.0x2.0', '26.0x3.0', '32.0x3.0'],
   }),
   Object.freeze({

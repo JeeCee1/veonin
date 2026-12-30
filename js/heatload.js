@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.194.0
+/* Veonin — js/heatload.js — v0.195.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -385,6 +385,10 @@ function emittersGive(project, room) {
  *   DE  EN 12831 counts the floor in the room whatever heats it. The floor
  *       itself need not make good its own loss, so that comes off what the
  *       emitters give; EN 1264-3 says what the water carries down.
+ *
+ * `floorLeak` is what the pipes in the floor send down beyond what `watts`
+ * counts. With it a room and the house have one loss, in both countries:
+ * everything that leaves, whether it went through the air or not.
  */
 function floorLosses(project, country, resolved, rooms) {
   const findings = [];
@@ -411,6 +415,7 @@ function floorLosses(project, country, resolved, rooms) {
     const room = resolved[i];
     r.load.emitterWatts = loads.get(room.id);
     r.load.floorDown = 0;
+    r.load.floorLeak = 0;
     const heated = room.envelope.filter((e) => e.heatedShare > 0 && e.area > 0 && e.u > 0);
     if (!heated.length) return;
     const area = heated.reduce((s, e) => s + e.area, 0);
@@ -425,7 +430,8 @@ function floorLosses(project, country, resolved, rooms) {
       }
       r.load.floorDown = nlFloorLossFraction(rc) * (r.load.watts - (r.load.topUp ?? 0));
       r.load.floorFraction = nlFloorLossFraction(rc);
-      extra += r.load.floorDown;
+      r.load.floorLeak = r.load.floorDown;
+      extra += r.load.floorLeak;
       return;
     }
     const loops = (project.groups ?? []).filter((g) => g.floorHeating != null && g.rooms.includes(room.id));
@@ -433,7 +439,8 @@ function floorLosses(project, country, resolved, rooms) {
     const ownW = r.load.transmission.perElement.filter((e) => e.heated).reduce((s, e) => s + e.watts * e.heated, 0);
     const u = heated.reduce((s, e) => s + e.area * e.u, 0) / area;
     r.load.floorDown = downwardHeat({ upW, ownW, u, coveringR: effectiveCoveringR(project, loops[0]) });
-    extra += r.load.floorDown - ownW;
+    r.load.floorLeak = r.load.floorDown - ownW;
+    extra += r.load.floorLeak;
   });
   if (extra > 0) findings.push({ code: country === 'NL' ? 'heat.floorLossNl' : 'heat.floorLossDe', severity: SEVERITY.INFORMATIONAL, params: { watts: Math.round(extra) } });
   return { extra, topUp, findings };
@@ -532,9 +539,12 @@ export function buildingHeatLoad(project) {
     reheat: sum((l) => l.reheat.watts),
   }) : null;
   const watts = nl ? nl.watts : sum((l) => l.buildingWatts);
+  for (const { load } of rooms) load.lossWatts = load.watts + load.floorLeak;
   return {
     watts,
-    /** What heated floors lose downwards on top of that; the source pays it. */
+    /** Everything that leaves the house: with what the pipes in the floors send down. This is what is shown. */
+    lossWatts: watts + floors.extra,
+    /** That last part by itself. */
     floorExtra: floors.extra,
     /** What heaters outside the system give; the source is spared it. */
     topUp: floors.topUp,

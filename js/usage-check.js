@@ -1,4 +1,4 @@
-/* Veonin — js/usage-check.js — v0.138.0
+/* Veonin — js/usage-check.js — v0.195.0
  * What the house really used, beside what is calculated.
  *
  * The heat a house takes over a period, divided by how cold that period was,
@@ -88,7 +88,7 @@ export function coldRooms(project, cold, house) {
 
 /** The calculated loss with those rooms as cold as they were. */
 function lossAsUsed(project, house, cold) {
-  const all = house.parts.transmission + house.parts.ventilation;
+  const all = house.parts.transmission + house.parts.ventilation + (house.floorExtra ?? 0);
   // The house's air is less than its rooms' together; each room its part.
   const air = house.rooms?.reduce((s, r) => s + (r.load.ventilation?.watts ?? 0), 0) ?? 0;
   let less = 0;
@@ -98,7 +98,7 @@ function lossAsUsed(project, house, cold) {
     if (c.share == null) return null;
     const { load } = house.rooms[i];
     const outward = load.transmission.perElement.filter((e) => !WITHIN.includes(e.adjacency)).reduce((s, e) => s + e.watts, 0);
-    less += (1 - c.share) * (outward + (air > 0 ? load.ventilation.watts / air * house.parts.ventilation : 0));
+    less += (1 - c.share) * (outward + (load.floorLeak ?? 0) + (air > 0 ? load.ventilation.watts / air * house.parts.ventilation : 0));
   }
   return all - less;
 }

@@ -199,7 +199,7 @@ console.log('\nthe report ties it together, and every code it emits has Dutch');
   check('the report has a load, a head and eleven groups',
     r.heatLoad.watts != null && r.balancing.head != null && r.balancing.groups.length === 11);
   check('the report load equals the standalone calculation',
-    near(r.heatLoad.watts, buildingHeatLoad(p).watts, 1e-9));
+    near(r.heatLoad.watts, buildingHeatLoad(p).lossWatts, 1e-9));
   check('the snapshot has one row per solved group',
     r.balancing.snapshot.rows.length === r.balancing.groups.filter((g) => g.setting != null).length);
   check('it still does not claim conformity', r.conformity.claimsConformity === false);

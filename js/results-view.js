@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.194.0
+/* Veonin — js/results-view.js — v0.195.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -80,7 +80,7 @@ function elementLabel(e) {
   if (label == null) return '—';
   const text = /^[a-z][A-Za-z0-9]*\.[A-Za-z0-9]+$/.test(label) ? t(label, { side: e.side }) : String(label);
   const where = e.part ? `${text}, ${e.part === 'below' ? 'onder' : 'boven'} maaiveld` : text;
-  return e.heated ? `${where} (vloerverwarming)` : where;
+  return e.heated ? `${where} (${e.leak > 0 ? 'vloerverwarming, uit de buizen' : 'vloerverwarming'})` : where;
 }
 
 function bandOf(f) {
@@ -300,10 +300,9 @@ function roomDetail(report, room, columns) {
   if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
   if (room.topUp > 0) kids.push(el('p', { class: 'vn-hint', text: `Extra verwarming, buiten de opwekker om: ${shown(num(room.topUp), 'power', 'W')}. De radiatoren en vloer geven alles wat ze bij deze watertemperatuur kunnen, ${shown(num(room.emitterWatts), 'power', 'W')}.` }));
   if (room.floorDown > 0) {
-    const cold = (room.perElement ?? []).some((e) => e.heated && !(e.watts > 0));
-    kids.push(el('p', { class: 'vn-hint', text: `Vloerverwarming: ${shown(num(room.emitterWatts), 'power', 'W')} naar de ruimte en ${shown(num(room.floorDown), 'power', 'W')} naar beneden`
-      + `${room.floorFraction == null ? '' : `; dat is ${num(room.floorFraction * 100)} % erbij, en dat percentage volgt uit de isolatie van de vloer`}. De opwekker moet beide leveren.`
-      + `${cold ? ' In de tabel staat de vloer op 0 W, omdat hij warmer is dan de ruimte: de ruimte verliest er niets aan. Wat de vloer naar beneden verliest komt uit het water en telt daarom hier.' : ''}` }));
+    kids.push(el('p', { class: 'vn-hint', text: `Via de vloer verdwijnt ${shown(num(room.floorDown), 'power', 'W')} naar beneden. Dat komt uit de buizen in de vloer.`
+      + `${room.floorFraction == null ? '' : ` Gerekend is met ${num(room.floorFraction * 100)} % van wat de ruimte verder nodig heeft; dat percentage volgt uit de isolatie van de vloer.`}`
+      + ` Naar boven, de ruimte in, moet ${shown(num(room.emitterWatts), 'power', 'W')}. Alleen daarvoor telt hoe warm de vloer mag worden.` }));
   }
   kids.push(...findingNodes(findingsFor(report, room.room), { showWhere: false }));
   if (!kids.length) kids.push(el('p', { class: 'vv-empty', text: 'Geen verdere gegevens voor deze ruimte.' }));
@@ -398,9 +397,9 @@ function heatLoadSection(report) {
   const together = simultaneityLine(hl.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: `Gebouw. ${together}` }));
   for (const line of houseAirLines(hl)) kids.push(el('p', { class: 'vn-hint', text: line }));
-  if (hl.floorExtra >= 0.5 || hl.topUp >= 0.5) {
-    const why = [hl.floorExtra >= 0.5 ? `plus ${shown(num(hl.floorExtra), 'power', 'W')} dat de vloerverwarming naar beneden verliest` : null, hl.topUp >= 0.5 ? `min ${shown(num(hl.topUp), 'power', 'W')} van extra verwarming` : null].filter(Boolean).join(' en ');
-    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}. Dat is het warmteverlies ${why}.` }), 'Voor de opwekker'));
+  if (hl.floorExtra >= 0.5) kids.push(el('p', { class: 'vn-hint', text: `Hiervan gaat ${shown(num(hl.floorExtra), 'power', 'W')} via de vloer uit de verwarmingsbuizen naar beneden, boven op wat de norm voor de ruimten telt.` }));
+  if (hl.topUp >= 0.5) {
+    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}. Dat is het warmteverlies min ${shown(num(hl.topUp), 'power', 'W')} van extra verwarming.` }), 'Voor de opwekker'));
   }
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));

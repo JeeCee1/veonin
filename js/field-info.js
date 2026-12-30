@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.194.0
+/* Veonin — js/field-info.js — v0.195.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -277,23 +277,23 @@ export const VALUES = Object.freeze({
   'λ': ['Hoe goed het materiaal warmte geleidt, in W/mK. Lager is beter.', LAMBDA, 'R = dikte in m / \u03bb.'],
   // Status strip
   Ruimten: ['Hoeveel ruimten alles hebben wat nodig is.', null, 'Een ruimte telt mee zodra haar warmteverlies te berekenen is.'],
-  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
+  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht, met wat er via een verwarmde vloer weglekt. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
   Opvoerhoogte: ['Hoeveel druk de pomp moet leveren.', null, 'Drukverlies van de zwaarste kring: leidingen + bochten + ventiel. 10 kPa is ongeveer 1 meter.'],
   Blokkerend: ['Wat nog ontbreekt of niet kan.', 'Per melding staat de bron erbij.', 'Zolang dit niet nul is, is de uitkomst niet volledig.'],
   Afgeraden: ['Wat kan, maar beter anders.', 'Per melding staat de bron erbij.', 'Houdt de berekening niet tegen.'],
 
   // Heat loss
-  Transmissie: ['Warmte die door muren, ramen, dak en vloer gaat.', LOAD, 'Som van oppervlak × (U + ΔU) × f × (binnen − buiten).'],
+  Transmissie: ['Warmte die door muren, ramen, dak en vloer gaat.', LOAD, 'Som van oppervlak × (U + ΔU) × f × (binnen − buiten), plus wat er uit de buizen van vloerverwarming naar beneden lekt.'],
   Lucht: ['Warmte om binnenkomende lucht op te warmen: ventilatie en kieren.', LOAD, AIR],
   Opwarm: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Opwarmtoeslag × vloeroppervlak.'],
-  Totaal: ['Wat de radiator of vloer in deze ruimte moet geven.', LOAD, per('Wat niet tegelijk optreedt wordt als wortel van de kwadraten opgeteld.', 'Alles opgeteld.')],
+  Totaal: ['Alles wat deze ruimte aan warmte verliest, ook via een verwarmde vloer.', LOAD, per('Wat niet tegelijk optreedt wordt als wortel van de kwadraten opgeteld.', 'Alles opgeteld.')],
   Oppervlak: ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
   'Oppervlak m²': ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
   U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / (alle R samen + de overgang binnen en buiten).'],
   'U+ΔU': ['De U-waarde met de toeslag voor koudebruggen.', per('ISSO 51.', 'EN 12831-1.'), 'U + koudebruggentoeslag.'],
   f: ['Welk deel van het volle temperatuurverschil hier geldt. 1 is buiten, 0 is even warm.', LOAD, '(binnen − andere kant) / (binnen − buiten).'],
-  Verlies: ['Warmte die door dit vlak verdwijnt.', LOAD, 'Oppervlak × (U + ΔU) × f × (binnen − buiten).'],
-  'Voor de opwekker': ['Wat het toestel moet leveren.', LOAD, 'Warmteverlies + wat de vloerverwarming naar beneden verliest.'],
+  Verlies: ['Warmte die door dit vlak verdwijnt.', LOAD, 'Oppervlak × (U + ΔU) × f × (binnen − buiten). Bij vloerverwarming is het wat er uit de buizen naar beneden lekt.'],
+  'Voor de opwekker': ['Wat het toestel moet leveren.', LOAD, 'Warmteverlies − extra verwarming buiten de opwekker om.'],
 
   // Balancing
   Inregelen: ['Zorgen dat elke groep precies zijn deel van het water krijgt.', per(null, 'VDMA 24199 beschrijft de methode.'), 'De zwaarste groep staat open; bij de andere neemt het ventiel de druk weg die over is.'],

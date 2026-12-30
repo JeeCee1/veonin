@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.193.0
+/* Veonin — js/usage-view.js — v0.195.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -32,12 +32,12 @@ function dateField(usage, key, label, onChange) {
 /** Why the heat loss at the top of the app is another figure than the one compared here. */
 function whyMore(house, calculated, kW) {
   // The Dutch norm adds the posts up as squares, so there they are named without a figure.
-  const cold = house.parts.transmission + house.parts.ventilation - calculated;
+  const cold = house.parts.transmission + house.parts.ventilation + (house.floorExtra ?? 0) - calculated;
   const parts = [
     house.parts.reheat > 50 ? house.simultaneity ? 'de opwarmtoeslag' : `de opwarmtoeslag van ${shown(kW(house.parts.reheat), 'power', 'kW')}` : null,
     cold > 50 ? house.simultaneity ? 'doordat daar alle ruimten warm zijn' : `${shown(kW(cold), 'power', 'kW')} doordat daar alle ruimten warm zijn` : null,
   ].filter(Boolean);
-  return parts.length ? `Het warmteverlies van het huis is ${shown(kW(house.watts), 'power', 'kW')}. Dat is meer dan hier, door ${parts.join(' en ')}.` : `Het warmteverlies van het huis is ${shown(kW(house.watts), 'power', 'kW')}.`;
+  return parts.length ? `Het warmteverlies van het huis is ${shown(kW(house.lossWatts), 'power', 'kW')}. Dat is meer dan hier, door ${parts.join(' en ')}.` : `Het warmteverlies van het huis is ${shown(kW(house.lossWatts), 'power', 'kW')}.`;
 }
 
 export function mountUsageView(project, root, { onChange = null, fetcher = undefined } = {}) {

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.194.0
+// Veonin — js/text-nl.js — v0.195.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -223,7 +223,7 @@ const T = {
   'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
-    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${p.floorW > 0 || p.topUpW > 0 ? `${shown(p.buildingLoadW - p.floorW + p.topUpW, 'power', 'W')} warmteverlies${p.floorW > 0 ? ` plus ${shown(p.floorW, 'power', 'W')} die de vloerverwarming naar beneden verliest` : ''}${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}` : `${shown(p.buildingLoadW, 'power', 'W')} verwarming`}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
+    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW + (p.topUpW ?? 0), 'power', 'W')} warmteverlies${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${shown(p.ratedW, 'power', 'W')} ${String(p.times).replace('.', ',')} keer zo groot als de ${shown(p.requiredW, 'power', 'W')} die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
@@ -762,10 +762,10 @@ const T = {
     `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
-  'heat.floorLossNl': (p) => `vloerverwarming verliest ${shown(nf(p.watts), 'power', 'W')} naar grond, kruipruimte of buiten. Volgens ISSO 51 telt dat niet voor de ruimte maar wel voor de opwekker; de vloer zelf staat daarom op nul in het warmteverlies van de ruimte. De percentages (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
+  'heat.floorLossNl': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} uit de verwarmingsbuizen naar grond, kruipruimte of buiten. Dat zit in het warmteverlies. De percentages van ISSO 51 (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
   'heat.topUp': (p) => `${p.room}: extra verwarming buiten de opwekker om vult op de koudste dag ${shown(nf(p.watts), 'power', 'W')} aan`,
   'heat.topUpUnknown': (p) => `hoeveel extra verwarming ${p.room} nodig heeft volgt zodra de afgifte en de watertemperaturen bekend zijn`,
-  'heat.floorLossDe': (p) => `vloerverwarming verliest ${shown(nf(p.watts), 'power', 'W')} extra naar beneden, omdat de vloer warmer is dan de ruimte. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis; dat komt bovenop de Norm-Heizlast en telt voor de opwekker en het debiet`,
+  'heat.floorLossDe': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} meer naar beneden dan zonder vloerverwarming, omdat de buizen warmer zijn dan de ruimte. Dat zit in het warmteverlies, boven op de Norm-Heizlast. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis`,
   'heat.floorRcWithSoil': (p) => `${p.room}: de U van de vloer bevat de grond al, dus de eigen isolatie van de vloer is niet te zien en het verlies van de vloerverwarming komt eerder te laag uit. Vul de U van de vloer zelf in, zonder de grond`,
   'heat.neighbourTempAssumed': (p) => `voor de buurwoning is ${nf(p.temp)} \u00b0C aangehouden. Dat is een schatting, geen waarde uit DIN/TS 12831-1. Weet je het beter, vul de temperatuur dan in bij de muur`,
   'heat.neighbourFactorAssumed': (p) => `verlies naar de buurwoning (${nf(p.temp)} \u00b0C) telt volledig mee. ISSO 51 heeft een factor naar het aantal buren die het lager kan maken; die tabel is niet in bezit`,

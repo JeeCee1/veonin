@@ -91,7 +91,17 @@ console.log('\nwhere nothing is lost');
   const { b, l } = of(p);
   check('a floor over a warm room sends nothing to waste', l.floorDown === 0 && b.generatorWatts === b.watts);
   const r = buildReport(house('NL', 1));
-  check('the report carries the figure for the source', r.heatLoad.floorExtra > 0 && near(r.heatLoad.generatorWatts - r.heatLoad.watts, r.heatLoad.floorExtra));
+  check('the source gives the loss that is shown', r.heatLoad.floorExtra > 0 && near(r.heatLoad.generatorWatts, r.heatLoad.watts));
+}
+
+console.log('\none loss, whichever way it leaves');
+for (const land of ['NL', 'DE']) {
+  const p = house(land, 1); const { b, l } = of(p); const r = buildReport(p).heatLoad; const [room] = r.rooms;
+  check(`${land}: the room has it with the floor in`, near(room.watts, l.emitterWatts + l.floorDown) && near(r.watts, b.watts + l.floorLeak));
+  const floor = room.perElement.find((e) => e.heated);
+  check(`${land}: the row of the floor says all that goes down`, near(floor.watts, l.floorDown), `${floor.watts} ${l.floorDown}`);
+  check(`${land}: the rows add up to the transmission`, near(room.perElement.reduce((s, e) => s + e.watts, 0), room.transmission), room.transmission);
+  check(`${land}: and the bar is of the same whole`, near(r.parts.transmission - b.parts.transmission, l.floorLeak));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

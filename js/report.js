@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.194.0
+/* Veonin — js/report.js — v0.195.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -249,6 +249,15 @@ export function worstProvenance(bases) {
   return worst;
 }
 
+/** The elements of a room, each heated floor with its part of what the pipes in it send down. */
+function withLeak(load) {
+  const all = load.transmission?.perElement ?? [];
+  const weigh = (e) => (e.heated ? e.heated * e.area * e.u : 0);
+  const total = all.reduce((s, e) => s + weigh(e), 0);
+  if (!(load.floorLeak > 0) || !(total > 0)) return all;
+  return all.map((e) => (weigh(e) > 0 ? { ...e, watts: e.watts + load.floorLeak * weigh(e) / total, leak: load.floorLeak * weigh(e) / total } : e));
+}
+
 /**
  * Build the report.
  *
@@ -440,7 +449,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
-      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, floorW: load.floorExtra ?? 0, topUpW: load.topUp ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
+      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, topUpW: load.topUp ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
       minimumFlow: g.minFlowM3PerHour != null && flows?.some((x) => x.flow != null)
         ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
         : null,
@@ -625,20 +634,21 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     },
     dataCurrency: currency,
     heatLoad: {
-      watts: load.watts,
-      /** With what heated floors lose downwards: the figure for the source. */
+      /** Everything that leaves the house, also through a heated floor. */
+      watts: load.lossWatts ?? load.watts,
+      /** Of that what the source gives: less what other heaters do. */
       generatorWatts: load.generatorWatts ?? null,
       floorExtra: load.floorExtra ?? 0,
       topUp: load.topUp ?? 0,
       rooms: load.rooms.map((r) => ({
         room: r.room,
-        watts: r.load.watts,
+        watts: r.load.lossWatts ?? r.load.watts,
         /** What radiators and floor give the room, and what a floor sends down. */
         emitterWatts: r.load.emitterWatts ?? null,
         floorDown: r.load.floorDown ?? 0,
         topUp: r.load.topUp ?? 0,
         floorFraction: r.load.floorFraction ?? null,
-        transmission: r.load.transmission?.watts ?? null,
+        transmission: r.load.transmission?.watts == null ? null : r.load.transmission.watts + (r.load.floorLeak ?? 0),
         ventilation: r.load.ventilation?.watts ?? null,
         reheat: r.load.reheat?.watts ?? null,
         governedBy: r.load.ventilation?.governedBy ?? null,
@@ -649,7 +659,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
          * to drop it and keep only the three totals, which left nothing to
          * check the totals against.
          */
-        perElement: r.load.transmission?.perElement ?? [],
+        perElement: withLeak(r.load),
         /** Where the air comes from, how much and what each part costs. */
         ventilationDetail: r.load.ventilation?.detail ?? null,
         /** Warmer air at the ceiling, by what heats the room; air-layers.js. */
@@ -662,8 +672,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       /** The house figures the rooms were divided from; null when refused. */
       air: load.ventilation ?? null,
       /** Higher than watts, in both countries: see buildingHeatLoad. */
-      roomsWatts: load.roomsWatts ?? null,
-      parts: load.parts ?? null,
+      roomsWatts: load.roomsWatts == null ? null : load.roomsWatts + (load.floorExtra ?? 0),
+      parts: load.parts ? { ...load.parts, transmission: load.parts.transmission + (load.floorExtra ?? 0) } : null,
       simultaneity: load.simultaneity ?? null,
       worstProvenance: worstProvenance(load.rooms.map((r) => r.load.basis ?? [])),
     },

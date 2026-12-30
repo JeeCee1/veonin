@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.193.0
+/* Veonin — js/design-view.js — v0.198.1
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -80,7 +80,7 @@ function headline(study) {
         : `Het ontwerp van ${num(study.designSupply)} °C wordt niet gehaald`,
     }),
     ...study.findings
-      .filter((f) => f.code === 'study.bindingGroup' || f.code === 'study.bindingGroupIsAlone')
+      .filter((f) => f.code === 'study.bindingGroup' || f.code === 'study.bindingGroupIsAlone' || f.code === 'study.extraHeating')
       .map((f) => el('p', { class: 'vd-reason', text: t(f.code, f.params ?? {}) })),
   ]);
 }
@@ -123,7 +123,7 @@ function groupTable(study) {
         el('td', { text: `${num(g.requiredSupply, 1)} °C` }),
         el('td', { text: `${shown(num(g.outputAtDesign), 'power', 'W')}` }),
         el('td', {
-          text: g.adequateAtDesign
+          text: g.extraWatts >= 0.5 ? `${shown(num(g.extraWatts), 'power', 'W')} extra verwarming` : g.adequateAtDesign
             ? '—'
             : `${shown(num(g.requiredNominal), 'power', 'W')} (×${num(g.nominalFactor, 2)})`,
         }),
@@ -146,7 +146,7 @@ function tableLegend(study) {
     ['Nominaal', 'De plaatjewaarde van het afgifte-element, bij de conditie waarop het beproefd is \u2014 meestal 75/65/20. Niet wat het nu levert.'],
     ['Nodig', 'De aanvoertemperatuur die deze groep nodig heeft om de vraag te halen, in \u00b0C. Dit is de kolom die de laagst haalbare aanvoer bepaalt: de hoogste waarde erin is maatgevend.'],
     ['Bij ontwerp', `Wat hetzelfde element levert bij de aanvoer en spreiding die hierboven staan ingesteld${study?.spread == null ? '' : ` (spreiding ${study.spread} K)`}, in W. Lager dan nominaal, want de aanvoer is lager dan de testconditie.`],
-    ['Voorstel', 'De nominale maat die w\u00e9l zou volstaan, met de factor erbij. Alleen ingevuld waar de groep tekortkomt.'],
+    ['Voorstel', 'De nominale maat die w\u00e9l zou volstaan, met de factor erbij. Alleen ingevuld waar de groep tekortkomt. Heeft de ruimte extra verwarming, dan staat hier hoeveel die moet geven.'],
     ['maatgevend', 'De groep die de laagst haalbare aanvoer van het hele huis bepaalt. Die \u00e9\u00e9n groep aanpakken verlaagt de aanvoer; de rest aanpakken niet.'],
   ];
   return el('details', { class: 'vd-legend' }, [

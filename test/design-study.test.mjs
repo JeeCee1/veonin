@@ -221,5 +221,22 @@ console.log('\nevery code this module emits has Dutch text');
   }
 }
 
+console.log('\na room with extra heating still asks what it asks');
+{
+  const p = demoProject();
+  p.rooms[0].topUp = true;
+  const at = (supply, spread, q = p) => supplyStudy(withChanges(q, { design: { supplyDesign: supply, returnDesign: supply - spread } }), { spread });
+  const all = [at(45, 10), at(40, 10), at(45, 5)];
+  const plain = at(45, 10, demoProject());
+  const mine = all.map((s) => s.groups[0]);
+  check('whatever the water, the same as without that heater', mine.every((g) => Math.abs(g.load - plain.groups[0].load) < 1e-6), mine.map((g) => g.load).join());
+  check('the heater gives the rest', mine.every((g) => Math.abs(g.extraWatts + g.outputAtDesign - g.load) < 1e-6 && g.adequateAtDesign));
+  check('the lowest supply follows the spread, not the supply', Math.abs(all[0].lowestFeasibleSupply - all[1].lowestFeasibleSupply) < 1e-6 && all[2].lowestFeasibleSupply < all[0].lowestFeasibleSupply);
+  check('and that room does not hold it up', all.every((s) => !s.binding.helped) && all[0].lowestFeasibleSupply < plain.lowestFeasibleSupply);
+  check('which is said', all[0].findings.some((f) => f.code === 'study.extraHeating'));
+  for (const r of p.rooms) r.topUp = true;
+  check('extra heating everywhere: the worst room is still named', Math.abs(at(45, 10).lowestFeasibleSupply - plain.lowestFeasibleSupply) < 1e-6);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

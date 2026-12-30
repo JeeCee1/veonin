@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.198.0
+// Veonin — js/text-nl.js — v0.198.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1326,6 +1326,8 @@ const T = {
   'study.loadIncomplete': (p) => `het warmteverlies is nog niet rond: ${p.rooms}`,
   'study.groupHasNoRooms': (p) => `groep ${p.group} heeft geen ruimte`,
   'study.groupHasNoEmitter': (p) => `groep ${p.group} heeft nog geen afgifte-element`,
+  'study.extraHeating': (p) =>
+    `${p.group} telt niet mee voor de laagst haalbare aanvoer. Bij ${nf(p.supply)} / ${nf(p.ret)} \u00b0C komt daar ${shown(nf(p.watts), 'power', 'W')} tekort, en dat geeft de extra verwarming`,
   'study.bindingGroup': (p) =>
     `${p.group} is maatgevend: die vraagt ${nf(p.supply, 1)} \u00b0C aanvoer, en daarmee doet de hele woning dat`,
   'study.bindingGroupIsAlone': (p) =>

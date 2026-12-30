@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.128.0
+/* Veonin — js/design-study.js — v0.198.1
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -63,7 +63,9 @@ export function supplyStudy(project, { spread = null } = {}) {
     };
   }
   // By id: two rooms may well have the same name.
-  const wattsByRoom = new Map(load.rooms.map((r) => [r.id, r.load.emitterWatts ?? r.load.watts]));
+  // With extra heating the emitters are asked no more than they can give, so
+  // that figure follows the water. Here it is the room that asks, whatever fills it.
+  const wattsByRoom = new Map(load.rooms.map((r) => [r.id, r.load.emitterWatts == null ? r.load.watts : r.load.emitterWatts + (r.load.topUp ?? 0)]));
   // A room served by two groups divides its load between them. Without this
   // each group was handed the whole of it, so two radiators in one 832 W room
   // asked for 1665 W between them and nothing caught it: each group's own sum
@@ -116,7 +118,9 @@ export function supplyStudy(project, { spread = null } = {}) {
 
     const need = requiredSupply(g.emitter, { load: groupLoad, spread: mySpread, room: roomTemp });
     const atDesign = outputAt(g.emitter, { supply: mySupply, ret: mySupply - mySpread, room: roomTemp });
-    const adequate = atDesign.watts != null && atDesign.watts >= groupLoad;
+    /** Every room of it has extra heating for what is short: then it holds nothing up. */
+    const helped = rooms.every((r) => r.topUp === true) && atDesign.watts != null;
+    const adequate = atDesign.watts != null && (helped || atDesign.watts >= groupLoad);
 
     // What nominal WOULD carry this room at the design temperature. Output
     // scales linearly in the nominal rating at a fixed temperature, so this
@@ -139,6 +143,8 @@ export function supplyStudy(project, { spread = null } = {}) {
       ownCircuit: !own.inherited,
       outputAtDesign: atDesign.watts,
       adequateAtDesign: adequate,
+      helped,
+      extraWatts: helped ? Math.max(0, groupLoad - atDesign.watts) : 0,
       shortfall: adequate ? 0 : (atDesign.watts == null ? null : groupLoad - atDesign.watts),
       requiredNominal,
       /** How much bigger the emitter must be. 1 means it already fits. */
@@ -156,8 +162,11 @@ export function supplyStudy(project, { spread = null } = {}) {
   // its own circuit does not constrain the rest. So the binding group is the
   // hardest among those that INHERIT the project temperature, which is the
   // level the generator has to serve.
-  const shared = groups.filter((g) => g.requiredSupply != null && !g.ownCircuit);
-  const solvable = shared.length ? shared : groups.filter((g) => g.requiredSupply != null);
+  // Nor does a room that extra heating fills up, unless there is no other.
+  const known = groups.filter((g) => g.requiredSupply != null);
+  const shared = known.filter((g) => !g.ownCircuit);
+  const alone = (shared.length ? shared : known).filter((g) => !g.helped);
+  const solvable = alone.length ? alone : shared.length ? shared : known;
   const binding = solvable.length
     ? solvable.reduce((a, b) => (b.requiredSupply > a.requiredSupply ? b : a))
     : null;
@@ -193,6 +202,10 @@ export function supplyStudy(project, { spread = null } = {}) {
         });
       }
     }
+  }
+
+  for (const g of groups.filter((x) => x.helped && x !== binding && x.extraWatts >= 0.5)) {
+    findings.push({ code: 'study.extraHeating', severity: SEVERITY.INFORMATIONAL, params: { group: g.group, watts: Math.round(g.extraWatts), supply: g.designSupply, ret: g.designReturn } });
   }
 
   const short = groups.filter((g) => g.adequateAtDesign === false);

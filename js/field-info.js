@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.198.0
+/* Veonin — js/field-info.js — v0.198.1
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -315,7 +315,7 @@ export const VALUES = Object.freeze({
   Nominaal: ['Wat de radiator geeft bij de temperaturen van de fabrikant.', RAD, 'Uit het datablad.'],
   Nodig: ['Wat hier nodig is: watt per ruimte, of de aanvoer die een groep vraagt.', LOAD, 'Aanvoer: de temperatuur waarbij de afgifte gelijk is aan de vraag.'],
   'Bij ontwerp': ['Wat de radiator geeft bij jouw temperaturen.', RAD, 'Nominaal × (jouw temperatuurverschil / 50) tot de macht n.'],
-  Voorstel: ['Nominaal vermogen dat wel genoeg is, met de factor erbij.', RAD, 'Nominaal × vraag / afgifte bij ontwerp.'],
+  Voorstel: ['Nominaal vermogen dat wel genoeg is, met de factor erbij. Met extra verwarming: wat die moet geven.', RAD, 'Nominaal × vraag / afgifte bij ontwerp.'],
 
   // Floor circuits
   Kringen: ['Warmte uit de eigen kringen van deze ruimte.', FLOOR, 'kh × temperatuurverschil × belegd oppervlak.'],

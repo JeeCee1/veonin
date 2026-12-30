@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.193.0
+/* Veonin — js/groups-form.js — v0.198.1
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -315,10 +315,10 @@ function sizingPanel(project, group, table = genericTable()) {
     const have = group.emitter?.watts ?? null;
     if (have != null) {
       lines.push(el('p', {
-        class: have >= need.watts ? 'vf-hint' : 'vf-hint vf-warn',
+        class: have >= need.watts || mine.extraWatts > 0 ? 'vf-hint' : 'vf-hint vf-warn',
         text: have >= need.watts
           ? `De opgegeven ${shown(showNumber(have), 'power', 'W')} haalt dat.`
-          : `De opgegeven ${shown(showNumber(have), 'power', 'W')} is ${shown(showNumber(need.watts - have), 'power', 'W')} te weinig.`,
+          : `De opgegeven ${shown(showNumber(have), 'power', 'W')} is ${shown(showNumber(need.watts - have), 'power', 'W')} te weinig.${mine.extraWatts > 0 ? ` Dat hoeft niet: de extra verwarming in deze ruimte geeft op de koudste dag de ${shown(showNumber(Math.round(mine.extraWatts)), 'power', 'W')} die tekortkomt.` : ''}`,
       }));
     }
     const sized = proposals(need.watts, table, { nominalCondition: group.emitter?.condition ?? null });

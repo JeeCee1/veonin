@@ -103,6 +103,9 @@ console.log('\nwhich mode, and what the alternative costs');
   check('...marked generic, being guidance and not a norm figure',
     r.basis[0].provenance === PROVENANCE.GENERIC);
 
+  const held = recommendMode({ topology: TOPOLOGY.TWO_PIPE, designFlow: 1, designHead: 30000, limiterDp: 20000 });
+  check('limiters that need 20 of the 30 kPa want constant pressure', held.mode === CONTROL_MODE.CONSTANT_PRESSURE && held.findings[0].code === 'pump.limiterWantsConstant' && held.findings[0].params.half === 15);
+  check('with little to hold proportional stays', recommendMode({ topology: TOPOLOGY.TWO_PIPE, designFlow: 1, designHead: 60000, limiterDp: 10000 }).mode === CONTROL_MODE.PROPORTIONAL_PRESSURE);
   const one = recommendMode({ topology: TOPOLOGY.ONE_PIPE, ...DESIGN });
   check('a single-pipe system is the exception', one.mode === CONTROL_MODE.CONSTANT_PRESSURE);
   check('...and says why', codes(one.findings).includes('pump.onePipeWantsConstant'));

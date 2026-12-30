@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.214.0
+/* Veonin — js/project.js — v0.223.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -289,6 +289,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        */
       balancingMethod: null,
       /** Control difference of the thermostatic valves, K or 'open'; null reads as 2. A group may have its own. */
+      limiter: null,            // { minKPa, fromLph, toLph } of the automatic limiters; null is the usual
       valveXp: null,
       /** The pipe of the whole house, see pipe-system.js. Storeys and rooms may have their own. */
       piping: null,

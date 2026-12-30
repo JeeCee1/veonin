@@ -1,4 +1,4 @@
-/* Veonin — js/pump.js — v0.28.0
+/* Veonin — js/pump.js — v0.223.0
  * Choosing and setting the circulator.
  *
  * The sizing arithmetic is the easy part: the design flow is the sum of the
@@ -118,8 +118,13 @@ export function surplusAtPartLoad({ mode, setHead, designFlow, designHead }, loa
  * in the same way; on a two-pipe system with thermostatic valves the answer is
  * proportional pressure, and the module quantifies the alternative rather than
  * merely preferring it.
+ *
+ * `limiterDp` is the least that automatic flow limiters need, Pa, at any flow.
+ * Proportional pressure falls to half when little water runs, and below that
+ * least they stop holding their flow. Then constant pressure is the answer, and
+ * the surplus does no harm: a limiter takes it up by itself.
  */
-export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5 }) {
+export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5, limiterDp = 0 }) {
   const findings = [];
   if (topology == null) {
     return { mode: null, findings: [{ code: 'group.topologyUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
@@ -128,6 +133,14 @@ export function recommendMode({ topology, designFlow, designHead, atLoadFraction
     return {
       mode: CONTROL_MODE.CONSTANT_PRESSURE,
       findings: [{ code: 'pump.onePipeWantsConstant', severity: SEVERITY.INFORMATIONAL, params: {} }],
+      basis: [{ provenance: PROVENANCE.GENERIC, inputs: ['control-mode guidance'] }],
+    };
+  }
+
+  if (limiterDp > 0 && designHead > 0 && [0, 0.25, 0.5, 0.75].some((q) => designHead * (0.5 + 0.5 * q) < limiterDp + Math.max(0, designHead - limiterDp) * q * q)) {
+    return {
+      mode: CONTROL_MODE.CONSTANT_PRESSURE,
+      findings: [{ code: 'pump.limiterWantsConstant', severity: SEVERITY.INFORMATIONAL, params: { half: Number(toKPa(designHead / 2).toFixed(1)), least: Number(toKPa(limiterDp).toFixed(1)) } }],
       basis: [{ provenance: PROVENANCE.GENERIC, inputs: ['control-mode guidance'] }],
     };
   }

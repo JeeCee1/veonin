@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.220.0
+/* Veonin — js/balancing.js — v0.223.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -22,11 +22,12 @@
 
 import { SEVERITY, PROVENANCE, KVS, settingOrder, kvAt, isDiagramOnly, settingFloor, intermediateSettingsAllowed, fingerprint, hasValve, xpOf } from './valves.js';
 import { volumeFlow, outputAt } from './emitter.js';
+import { limiterOf } from './flow-limiter.js';
 import { dpAt, solveKvRelation, authority, noiseRisk, MIN_AUTHORITY, toKPa } from './hydraulics.js';
 import { buildingHeatLoad } from './heatload.js';
 import { balanceLoops } from './manifold-balance.js';
 import { BALANCING_METHOD, effectiveMethod, roomShares, shareOf, supplyFor } from './project.js';
-import { GENERATOR, groupPipeComplete, solveNetwork } from './pipe-network.js';
+import { GENERATOR, groupPipeComplete, manifoldHolder, solveNetwork } from './pipe-network.js';
 
 /**
  * The setting whose kv is at least `required`, taking the smallest such.
@@ -334,12 +335,16 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
     }
     const method = effectiveMethod(project, group);
     const needsValve = method == null || method === BALANCING_METHOD.PRESET;
-    if (!hasValve(group) && !needsValve && method !== BALANCING_METHOD.FLOW_METER) {
+    const limiter = method === BALANCING_METHOD.FLOW_LIMITER ? limiterOf(project, group) : null;
+    if (limiter && f.flow > 0 && ((limiter.from != null && f.flow < limiter.from - 1e-6) || (limiter.to != null && f.flow > limiter.to + 1e-6))) {
+      findings.push({ code: 'bal.limiterRange', severity: SEVERITY.NOT_RECOMMENDED, params: { group: group.name ?? group.id, flow: f.flow * 1000, from: limiter.from == null ? null : limiter.from * 1000, to: limiter.to == null ? null : limiter.to * 1000, above: limiter.to != null && f.flow > limiter.to } });
+    }
+    if (!hasValve(group) && !needsValve && limiter == null && method !== BALANCING_METHOD.FLOW_METER) {
       findings.push({ code: 'bal.valveLossUnknown', severity: SEVERITY.NOT_RECOMMENDED, params: { group: group.name ?? group.id } });
     } else if (!hasValve(group) && needsValve) {
       findings.push({ code: 'bal.valveUnset', severity: SEVERITY.NOT_PERMITTED, params: { group: group.name ?? group.id } });
     }
-    return { group, method, needsValve, flow: f.flow, load: f.load, spread: f.spread, emitter, findings, loss: loss.dp, lossSource: loss.source, domain: network.domainOf(group) };
+    return { group, method, needsValve, limiter, flow: f.flow, load: f.load, spread: f.spread, emitter, findings, loss: loss.dp, lossSource: loss.source, domain: network.domainOf(group) };
   });
 
   for (const p of prepared) roomShort(project, house, prepared, p);
@@ -360,11 +365,13 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
   // Step 3 and 4: each circuit's floor, and the highest of them.
   for (const p of solvable) {
     // Set in another way than by a preset: what is known of its loss counts.
-    if (!hasValve(p.group)) { p.floor = p.loss; continue; }
+    // An automatic limiter only holds its flow while enough pressure stands over it, at every one of them.
+    const least = p.limiter?.minDp ?? 0;
+    if (!hasValve(p.group)) { p.floor = p.loss + least; continue; }
     const open = kvAt(p.group.valve.definition, p.group.valve.openSetting ?? 'N', xpOf(project, p.group), { allowInterpolation });
     p.openKv = open.ok ? open.kv : null;
     p.valveMinDp = p.openKv != null ? dpAt(p.openKv, p.flow) : null;
-    p.floor = p.valveMinDp != null ? p.loss + p.valveMinDp : null;
+    p.floor = p.valveMinDp != null ? p.loss + p.valveMinDp + least : null;
   }
   const withFloor = solvable.filter((p) => p.floor != null);
   if (!withFloor.length) {
@@ -405,6 +412,8 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
   const groups = prepared.map((p) => {
     const base = { id: p.group.id, group: p.group.name ?? p.group.id, circuitLoss: p.loss, lossSource: p.lossSource, flow: p.flow, load: p.load, findings: [...p.findings] };
     base.method = p.method;
+    base.domain = p.domain;
+    base.limiterDp = p.limiter?.minDp ?? (p.group.floorHeating != null && !hasValve(p.group) && p.group.deviceLoss == null ? 1000 * (manifoldHolder(project, p.group.distributorId ?? null)?.manifoldKv?.autoKPa ?? 0) : 0);
     if (!withFloor.includes(p)) return { ...base, setting: null };
 
     const { index, head } = domains.find((d) => d.id === p.domain);
@@ -477,6 +486,7 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
 
   return {
     head: main.head,
+    mainDomain: main.id,
     headKPa: toKPa(main.head),
     indexCircuit: main.indexCircuit,
     /** What the pump at the source moves; the sum of the groups when nothing mixes. */

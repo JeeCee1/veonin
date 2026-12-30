@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.194.0
+/* Veonin — js/pipe-network.js — v0.223.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -119,9 +119,11 @@ export function turnsFor(table, kv) {
 /** Loss of the open manifold at this flow, Pa; null while neither kv is known. */
 export function manifoldLoss(project, id, m3PerHour) {
   const holder = manifoldHolder(project, id);
-  const known = [meterKv(holder), holder?.manifoldKv?.valve].filter((kv) => kv > 0);
-  if (!known.length || m3PerHour == null) return null;
-  return known.reduce((sum, kv) => sum + (m3PerHour / kv) ** 2 * 100000, 0);
+  // One that holds the flow by itself asks a pressure of its own, whatever flows.
+  const auto = holder?.manifoldKv?.autoKPa > 0 ? holder.manifoldKv.autoKPa * 1000 : null;
+  const known = [auto == null ? meterKv(holder) : null, holder?.manifoldKv?.valve].filter((kv) => kv > 0);
+  if ((!known.length && auto == null) || m3PerHour == null) return null;
+  return known.reduce((sum, kv) => sum + (m3PerHour / kv) ** 2 * 100000, auto ?? 0);
 }
 
 /** Above this every published range for the place is exceeded, m/s. */

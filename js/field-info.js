@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.222.1
+/* Veonin — js/field-info.js — v0.223.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -237,6 +237,10 @@ export const FIELDS = Object.freeze({
   U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'Alle lagen samen, plus het laagje lucht binnen en buiten. U = 1 gedeeld door die som. Vul je lagen in, dan volgt hij daaruit.'],
   'Deellast bij lage temperatuur (35 °C)': ['Wat de warmtepomp geeft en verbruikt als hij niet alles hoeft te geven, met koel water: 35 °C op de koudste dag, 24 °C bij zacht weer.', 'EN 14825, gemiddeld klimaat.', 'Tussen de punten rekent Veonin met het deel van de ideale COP dat elk punt haalt. Vraagt het huis meer, dan schuift het naar de tabel op vol vermogen.'],
   'Deellast bij middentemperatuur (55 °C)': ['Hetzelfde met warmer water: 55 °C op de koudste dag, 30 °C bij zacht weer.', 'EN 14825, gemiddeld klimaat.', 'Water ertussenin ligt tussen de twee reeksen in.'],
+  'Minimale druk over de begrenzer': ['Het drukverschil dat een automatische debietbegrenzer nodig heeft om het ingestelde debiet vast te houden.', NONE, 'Leidingverlies + dit minimum = wat de pomp bij die radiator moet overhouden. De zwaarste bepaalt de pompdruk.'],
+  'Instelbereik vanaf': ['Het kleinste debiet dat op het ventiel in te stellen is.', NONE, 'Alleen een controle.'],
+  'Instelbereik tot': ['Het grootste debiet dat op het ventiel in te stellen is.', NONE, 'Alleen een controle.'],
+  'Minimale druk van de automatische debietregeling': ['Het drukverschil dat een zelfregelende verdeler per kring nodig heeft.', NONE, 'Komt in de plaats van de weerstand van de flowmeter, en telt op bij het verlies van elke kring.'],
   'Regeldifferentie xp': ['Hoeveel graden de kamer warmer moet worden voordat de thermostaatknop het ventiel vanuit zijn ingeregelde stand helemaal dicht heeft.', 'EN 215 meet bij 2 K.', `Bij 2 K staat het ventiel verder open: grotere kv, minder drukverlies, maar de kamer kan 2 graden te warm worden. Bij 1 K regelt hij scherper, met een kleinere kv en dus een hogere voorinstelling. ${KV}`],
   'Eigen aanvoer': ['Temperatuur van het water voor deze groep.', null, FLOW],
   'Eigen retour': ['Temperatuur waarmee het water uit deze groep terugkomt.', null, FLOW],

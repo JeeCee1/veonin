@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.207.0
+/* Veonin — js/merge.js — v0.223.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -51,7 +51,7 @@ export const TOGETHER = Object.freeze({
   group: Object.freeze({
     water: ['supplyDesign', 'returnDesign'],
     rooms: ['rooms', 'roomShare'],
-    valve: ['valve', 'method'],
+    valve: ['valve', 'method', 'limiter'],
   }),
   distributor: Object.freeze({}),
   construction: Object.freeze({

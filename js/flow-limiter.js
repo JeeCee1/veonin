@@ -1,4 +1,4 @@
-/* Veonin — js/flow-limiter.js — v0.17.0
+/* Veonin — js/flow-limiter.js — v0.223.0
  * Automatic flow limiters, and what choosing them costs.
  *
  * A limiter holds its flow constant across a band of differential pressures,
@@ -29,6 +29,19 @@ import { dpAt, toKPa, fromKPa } from './hydraulics.js';
 
 /** Typical regulating band, used only when the datasheet gives none. */
 export const GENERIC_BAND_KPA = Object.freeze({ min: 10, max: 200 });
+
+/** What is reckoned with until someone reads the sheet: on the high side, since too little pump is worse. */
+export const USUAL_MIN_KPA = 20;
+/**
+ * The limiter of a group: its own figures, else those of the project, else the
+ * usual. { minDp in Pa, from and to in m³/h or null, assumed }.
+ */
+export function limiterOf(project, group) {
+  const pick = (key) => group?.limiter?.[key] ?? project?.design?.limiter?.[key] ?? null;
+  const min = pick('minKPa');
+  const flow = (x) => (x == null ? null : x / 1000);
+  return { minDp: fromKPa(min ?? USUAL_MIN_KPA), from: flow(pick('fromLph')), to: flow(pick('toLph')), assumed: min == null };
+}
 
 /** How a group's flow is held. */
 export const LIMITER_KIND = Object.freeze({

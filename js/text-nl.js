@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.222.0
+// Veonin — js/text-nl.js — v0.223.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -171,8 +171,8 @@ const T = {
   'pumpCurve.unread': () => 'niet elke regel is een debiet, een dubbele punt en een druk',
   'pumpCurve.onePoint': () => 'een lijn heeft minstens twee punten nodig',
   'pumpCurve.twice': () => 'hetzelfde debiet staat er twee keer',
-  'pumpCurve.beyond': (p) => `de lijn van deze pomp loopt niet tot ${shown(bare(Math.round(p.flow)), 'water', 'l/h')}, het debiet dat hier nodig is. Kies een hogere stand of een grotere pomp`,
-  'pumpCurve.short': (p) => `deze pomp levert ${shown(bare(p.have.toFixed(1).replace('.', ',')), 'pressure', 'kPa')} bij ${shown(bare(Math.round(p.flow)), 'water', 'l/h')}, en de leidingen vragen ${shown(bare(p.need.toFixed(1).replace('.', ',')), 'pressure', 'kPa')}. Kies een hogere stand, een grotere pomp of een dikkere leiding naar de zwaarste groep`,
+  'pumpCurve.beyond': (p) => `de lijn van deze pomp loopt niet tot ${shown(Math.round(p.flow), 'water', 'l/h')}, het debiet dat hier nodig is. Kies een hogere stand of een grotere pomp`,
+  'pumpCurve.short': (p) => `deze pomp levert ${shown(p.have.toFixed(1).replace('.', ','), 'pressure', 'kPa')} bij ${shown(Math.round(p.flow), 'water', 'l/h')}, en de leidingen vragen ${shown(p.need.toFixed(1).replace('.', ','), 'pressure', 'kPa')}. Kies een hogere stand, een grotere pomp of een dikkere leiding naar de zwaarste groep`,
   'pump.designPointMissing': () => 'ontwerpdebiet of opvoerhoogte ontbreekt',
   'pump.designPointInvalid': (p) =>
     `een ontwerppunt van ${shown(p.designFlow, 'water', 'm\u00b3/h')} bij ${p.designHead} Pa kan niet`,
@@ -181,6 +181,7 @@ const T = {
   'pump.setHeadMissing': () => 'de ingestelde opvoerhoogte van de pomp is niet opgegeven',
   'pump.onePipeWantsConstant': () =>
     'bij een eenpijpssysteem ligt het debiet vast en is constante druk de passende regelstand; de afweging die bij tweepijps speelt, speelt hier niet',
+  'pump.limiterWantsConstant': (p) => `zet de pomp op constante druk. Bij proportionele druk zakt hij tot ${shown(String(p.half).replace('.', ','), 'pressure', 'kPa')} als er weinig water stroomt, en de automatische begrenzers hebben altijd minstens ${shown(String(p.least).replace('.', ','), 'pressure', 'kPa')} nodig om hun debiet vast te houden. Wat er bij constante druk over is vangen ze zelf op`,
   'pump.proportionalPreferred': (p) =>
     `bij ${p.loadPercent} % belasting laat constante druk ${shown(String(p.constantKPa).replace('.', ','), 'pressure', 'kPa')} op de ventielen staan (${p.constantShare} % van alles wat de pomp levert) en proportionele druk ${shown(String(p.proportionalKPa).replace('.', ','), 'pressure', 'kPa')} (${p.proportionalShare} %). Het leidingnet vraagt bij half debiet maar een kwart van de ontwerpdruk; de rest moeten de regelventielen wegsmoren, en dat is precies waar hun autoriteit instort. Voor een tweepijpssysteem met thermostaatventielen is proportionele druk de juiste stand.`,
   'pump.setBelowDesign': (p) =>
@@ -561,6 +562,7 @@ const T = {
   'bal.roomUndersized': (p) =>
     `${p.room}: ${p.count > 1 ? `de ${p.count} radiatoren geven samen` : 'de radiator geeft'} ${shown(Math.round(p.output), 'power', 'W')} bij deze watertemperatuur. ${p.asked - p.load > 1 ? `Van de ${shown(Math.round(p.asked), 'power', 'W')} die de ruimte vraagt moet daar ${shown(Math.round(p.load), 'power', 'W')} vandaan komen` : `De ruimte vraagt ${shown(Math.round(p.load), 'power', 'W')}`}, dus er is ${shown(Math.round(p.load - p.output), 'power', 'W')} te weinig. ${MORE_HEAT}`,
   'bal.circuitLossUnknown': (p) => `de leidingweerstand van ${p.group} is niet bekend`,
+  'bal.limiterRange': (p) => `${p.group} heeft ${shown(Math.round(p.flow), 'water', 'l/h')} nodig, en de begrenzer is in te stellen ${p.from == null ? '' : `van ${shown(Math.round(p.from), 'water', 'l/h')} `}${p.to == null ? 'en hoger' : `tot ${shown(Math.round(p.to), 'water', 'l/h')}`}. ${p.above ? 'Neem een groter ventiel, of een groter verschil tussen aanvoer en retour' : 'Neem een kleiner ventiel; op de laagste stand krijgt hij te veel water'}`,
   'bal.valveLossUnknown': (p) => `voor ${p.group} is geen ventiel gekozen; dat hoeft bij deze inregelmethode niet, maar zijn weerstand telt nu niet mee in de pompdruk`,
   'bal.valveUnset': (p) => `voor ${p.group} is nog geen ventiel gekozen`,
   'bal.nothingSolvable': () =>

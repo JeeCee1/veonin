@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.219.0
+/* Veonin — js/report.js — v0.223.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -384,7 +384,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   // everything needed, and the declaration asks for pump data.
   if (solved.head != null) {
     const designFlow = solved.mainFlow ?? solved.groups.reduce((t, g) => t + (g.flow ?? 0), 0);
-    const recommended = recommendMode({ topology: project.design.topology, designFlow, designHead: solved.head });
+    const recommended = recommendMode({ topology: project.design.topology, designFlow, designHead: solved.head,
+      limiterDp: Math.max(0, ...solved.groups.filter((g) => g.domain === solved.mainDomain).map((g) => g.limiterDp ?? 0)) });
     optional.pump = {
       ...pumpData({
         designFlow,

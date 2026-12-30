@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.221.0
+/* Veonin — js/merge-text.js — v0.223.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -37,7 +37,7 @@ export const FIELD = Object.freeze({
     'design/airtightness': ['gemeten luchtdichtheid', (v) => plain(v.qv10 ?? v.qEnv50)], 'design/airtightnessClass': ['luchtdichtheidsklasse', plain],
     'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M],
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],
-    'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/valveXp': ['regeldifferentie xp van de ventielen', (v) => (v == null ? null : xpText(v))], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
+    'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/limiter': ['gegevens van de debietbegrenzers'], 'design/valveXp': ['regeldifferentie xp van de ventielen', (v) => (v == null ? null : xpText(v))], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
     'design/roomTemps': ['temperatuur per soort ruimte'], 'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
     'design/annualMeanTemp': ['grond, gemiddeld over het jaar', C], 'design/groundFactor': ['jaarschommeling van de grond', plain], 'design/groundwaterFactor': ['factor grondwater', plain],
     'design/buildingMass': ['zwaarte van het gebouw', words(of.mass)], 'design/unheatedTemp': ['temperatuur van onverwarmde ruimten', C], 'design/maxSupply': ['maximale aanvoer', C],

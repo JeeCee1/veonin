@@ -48,6 +48,10 @@ check('only a flow: what is left over', against({ points: line, flow: 1 }).have 
 
 check('one point says nothing', against({ points: [[0, 50]], flow: 1, headKPa: 10 }).findings.length === 0);
 
+const { t } = await import('../js/text-nl.js');
+const said = (o) => { const [f] = against(o).findings; return t(f.code, f.params); };
+check('and it can be said', said({ points: line, flow: 1.5, headKPa: 30 }).startsWith('deze pomp levert 25,0 kPa bij 1500 l/h') && said({ points: line, flow: 3, headKPa: 5 }).includes('niet tot 3000 l/h'), said({ points: line, flow: 1.5, headKPa: 30 }));
+
 console.log('\ntyped');
 check('there and back', readPoints(pointsText(line)).points.join('|') === line.join('|'));
 check('what cannot be read is said', readPoints('0: 5; x').problem === 'pumpCurve.unread' && readPoints('0: 5').problem === 'pumpCurve.onePoint' && readPoints('1: 5; 1: 4').problem === 'pumpCurve.twice');

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.199.0
+/* Veonin — js/rooms-form.js — v0.201.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -57,7 +57,7 @@ import {
 } from './derived-geometry.js';
 import { openFields } from './blocking-fields.js';
 import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
-import { pipingFields, pipingPart, pipingSays } from './pipe-system-form.js';
+import { pipingFields, pipingSays } from './pipe-system-form.js';
 import { storeyLevels } from './pipe-system.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
 import { SOIL } from './ground.js';
@@ -1009,7 +1009,6 @@ function emitterSummary(project, room, redraw) {
     ...(serving.length ? serving.map((g) => el('p', { text: line(g) }))
       : [el('p', { class: 'vf-hint vf-warn', text: 'Geen enkele groep verwarmt deze ruimte.' })]),
     topUpField(project, room, redraw),
-    pipingPart(`room:${room.id}`, room, storeyLevels(project, (project.storeys ?? []).find((x) => x.id === room.storeyId)), { manifold: false, redraw }),
     about('Aanpassen doe je op het tabblad Groepen: een radiator of vloerkring hoort bij een groep, en die kan meer ruimten bedienen.'),
   ];
 }
@@ -1024,6 +1023,7 @@ const ROOM_GROUPS = [
   { value: 'envelope', label: 'Schil', fields: ['envelope'] },
   { value: 'air', label: 'Ventilatie', fields: ['roomSystem', 'grilleFlow', 'airSource', 'airChangePerHour', 'volumeM3'] },
   { value: 'emitter', label: 'Afgifte', fields: ['topUp'] },
+  { value: 'pipes', label: 'Leidingen', fields: [] },
 ];
 
 /**
@@ -1571,6 +1571,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     const confirming = room != null && pendingDelete === room.id ? confirmStrip(room) : null;
 
     const cold = room != null && isUnheated(project, room);
+    const pipesAbove = () => storeyLevels(project, (project.storeys ?? []).find((x) => x.id === room.storeyId));
     const contents = {
       general: () => [
         textField(room, 'name', { label: 'Naam', onChange: () => redraw() }),
@@ -1646,9 +1647,13 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       air: () => (cold ? spaceAirFields(project, room, new Set([...needs].filter((k) => k.startsWith(`room:${room.id}:`)).map((k) => k.split(':').at(-1))), redraw)
         : airFields(project, room, needs, redraw)),
       emitter: () => emitterSummary(project, room, redraw),
+      pipes: () => [
+        about('Voor de leidingen naar de radiatoren van deze ruimte. Een leeg veld volgt de verdieping of het project. Voor \u00e9\u00e9n groep kies je iets anders bij die groep, onder Leidingen.'),
+        ...pipingFields(room, pipesAbove(), { manifold: false, redraw }),
+      ],
     };
     // An unheated room has nothing that heats it.
-    const shown = ROOM_GROUPS.filter((g) => !(cold && g.value === 'emitter'));
+    const shown = ROOM_GROUPS.filter((g) => !(cold && ['emitter', 'pipes'].includes(g.value)));
     if (!shown.some((g) => g.value === view.group)) view.group = null;
 
     if (room != null) {
@@ -1659,6 +1664,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         general: () => temperatureOf(room), plan: () => m2(planAreaOf(room)) ?? 'niet ingevuld',
         envelope: () => `${(room.envelope ?? []).length} ${room.envelope?.length === 1 ? 'vlak' : 'vlakken'}`, air: () => null,
         emitter: () => (serving.length ? serving.map((g) => (g.floorHeating != null ? 'vloer' : 'radiator')).filter((x, k, all) => all.indexOf(x) === k).join(' en ') : 'geen'),
+        pipes: () => pipingSays(room, pipesAbove()),
       };
       const open = shown.find((g) => g.value === view.group) ?? null;
       const on = here[here.indexOf(room) + 1] ?? null;

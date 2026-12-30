@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.193.0
+/* Veonin — js/schema-form.js — v0.201.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -12,112 +12,24 @@ import { shown } from './display-units.js';
 import { SOURCE_NL } from './text-nl.js';
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
-import { button, el, fieldset, numberField, parseNumber, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
+import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf } from './distributors.js';
-import { PIPE_SYSTEMS } from './pipes.js';
-import { createPipeRun, GENERATOR, groupPipeComplete } from './pipe-network.js';
+import { createPipeRun, GENERATOR } from './pipe-network.js';
 import { solveProject } from './balancing.js';
-import { schemaSvg, zoneLegend, sizeLabel } from './schema-svg.js';
+import { schemaSvg, zoneLegend } from './schema-svg.js';
 import { zoneMarks, zonesOf } from './zoning.js';
 import { separates } from './separation.js';
-import { fromKPa, toKPa } from './hydraulics.js';
-import { SEVERITY } from './valves.js';
-import { PART_NL, t } from './text-nl.js';
+import { toKPa } from './hydraulics.js';
+import { t } from './text-nl.js';
 import { roomPicker } from './groups-form.js';
 
-import { openFields } from './blocking-fields.js';
-import { jointField, jointName, sizesOf, systemLabel } from './pipe-system-form.js';
-import { inheritedPipe, wholePipe } from './pipe-system.js';
-import { jointsOn, KV_PARTS, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
+import { groupPipeFields, pipeFields } from './pipe-fields.js';
 import { RETURN_TIP } from './return-tip.js';
 
 const VIEWS = new WeakMap();
 
 const warn = (f) => remark(f.severity, t(f.code, f.params ?? {}));
-
-/** What sits in the pipe, counted in supply and return together. */
-function partFields(pipe, redraw, whole = pipe, up = {}) {
-  const parts = pipe.parts ?? (pipe.parts = []);
-  const cap = (x) => x[0].toUpperCase() + x.slice(1);
-  const pick = el('select', { class: 'vf-input', 'aria-label': 'Onderdeel toevoegen' }, [
-    el('option', { value: '', text: 'Onderdeel toevoegen…' }),
-    ...[...Object.keys(ZETA_PARTS), ...KV_PARTS].filter((k) => !parts.some((x) => x.kind === k)).map((k) => el('option', { value: k, text: cap(PART_NL[k]) })),
-  ]);
-  pick.addEventListener?.('change', () => { if (pick.value) { parts.push({ kind: pick.value, count: 1, zeta: null, kv: null }); redraw(); } });
-  const cell = (x, key, i, label, placeholder = null) => {
-    const input = el('input', { type: 'text', inputmode: 'decimal', class: 'vf-input vf-narrow', value: showNumber(x[key]), placeholder, 'aria-label': `${label} ${PART_NL[x.kind]}`, 'data-focus-key': `part-${key}-${i}` });
-    input.addEventListener?.('input', () => { x[key] = parseNumber(input.value); redraw(); });
-    return input;
-  };
-  return [
-    el('p', { class: 'vv-sub', text: 'Wat zit erin' }),
-    whole.system ? jointField(pipe, whole.system, { emptyLabel: up.joint && whole.system === up.system ? `Volgt ${up.from}: ${jointName(up.joint)}` : `Reken met ${jointName(jointsOn(whole)[0])}`, onChange: () => redraw(), hint: 'Hoe wijder de fitting van binnen, hoe minder weerstand. Je eigen merk maak je op Importeren, bij Datablad.' }) : null,
-    parts.length ? el('table', { class: 'vv-table vf-table' }, [
-      el('thead', {}, [el('tr', {}, ['Onderdeel', 'Aantal', 'ζ of kv', ''].map((text) => el('th', { text })))]),
-      el('tbody', {}, parts.map((x, i) => el('tr', {}, [
-        el('td', { class: 'vf-wrap', text: cap(PART_NL[x.kind] ?? x.kind) }), el('td', {}, [cell(x, 'count', i, 'Aantal')]),
-        el('td', {}, [ZETA_PARTS[x.kind] ? cell(x, 'zeta', i, 'Zeta van', showNumber(zetaGuide(x.kind, whole))) : cell(x, 'kv', i, 'Kv van', 'kv')]),
-        el('td', {}, [dropButton('×', () => { parts.splice(i, 1); redraw(); })]),
-      ]))),
-    ]) : null,
-    el('div', { class: 'vf-control' }, [pick]),
-    about(parts.length
-      ? 'Tel aanvoer en retour samen. Een T-stuk hoort in de aanvoer bij de leiding na de splitsing, in de retour bij de leiding vóór het samenkomen. Een grijze ζ is een richtwaarde; een waarde van het datablad gaat voor. Filters en afscheiders tellen dubbel, omdat ze vervuilen.'
-      : 'Bochten, T-stukken, filters en meters. Dan rekent Veonin per onderdeel, in plaats van met 45 %.'),
-    textField(pipe, 'note', { label: 'Notitie', placeholder: 'Merk, type, plek', onChange: () => redraw() }),
-  ];
-}
-
-function pipeFields(pipe, { key = null,  floor = null, project = null, routeM = null, owner = null, redraw }) {
-  const drawnMm = floor?.pipeMm ?? null;
-  const needs = project && key ? openFields(project) : new Set();
-  const ask = (field) => needs.has(`${key}:${field}`) && `${key}:${field}`;
-  const typed = () => redraw();
-  // The drawing estimates its own length again and again; a typed one stays.
-  const drawn = floor?.areaByRoom != null;
-  const loop = {
-    get m() { return drawn && !floor.lengthKnown ? null : floor.lengthM; },
-    set m(v) { floor.lengthM = v; if (drawn) { floor.lengthKnown = v > 0; if (!floor.lengthKnown) syncLoops(project); } },
-  };
-  // What the levels above say; a floor circuit has its own pipe.
-  const up = owner && !floor ? inheritedPipe(project, owner) : { system: null };
-  const kind = pipe.system ?? up.system;
-  const same = pipe.system == null || pipe.system === up.system;
-  const whole = owner && !floor ? wholePipe(project, owner, pipe) : pipe;
-  return [
-    selectField(pipe, 'system', PIPE_SYSTEMS.map((x) => ({ value: x.id, label: x.label })), {
-      label: 'Buissoort', needed: ask('pipeSystem'), emptyLabel: drawnMm != null ? `Uit de vloerkringen: kunststof ${drawnMm}×2` : up.from ? `Volgt ${up.from}: ${systemLabel(up.system)}` : undefined,
-      onChange: () => { if (pipe.size !== 'other') pipe.size = null; pipe.joint = null; redraw(); },
-      hint: owner && !floor && !up.from ? 'Voor het hele huis kies je dit één keer op het tabblad Project.' : null,
-    }),
-    kind ? selectField(pipe, 'size', [...sizesOf(kind), { value: 'other', label: 'Andere maat' }], {
-      label: 'Maat', needed: ask('pipeSize'), emptyLabel: same && up.size ? `Volgt ${up.from}: ${sizeLabel({ size: up.size })}` : undefined, hint: 'Buitenmaat maal wanddikte, zoals het op de buis staat.', onChange: () => redraw(),
-    }) : null,
-    pipe.size === 'other' ? numberField(pipe, 'innerMm', { label: 'Inwendige diameter', unit: 'mm', hint: 'Buitenmaat min twee keer de wand: 16×2 is 12 mm.', onChange: typed }) : null,
-    floor ? numberField(loop, 'm', {
-      label: 'Lengte van de kring', needed: ask('loopLength'), unit: 'm', onChange: typed,
-      placeholder: drawn && !floor.lengthKnown && floor.lengthM != null ? showNumber(floor.lengthM) : null,
-      hint: drawn ? 'Volgt uit de tekening bij Vloerkringen op de plattegrond, met aanvoer en retour erbij. Een lengte die je hier invult telt daarboven.' : 'De hele buis in de vloer, heen en terug samen.',
-    }) : null,
-    numberField(pipe, 'lengthM', {
-      label: floor ? 'Aanvoerlengte naar de kring' : 'Lengte', needed: ask('pipeLength'), unit: 'm', onChange: typed, placeholder: routeM == null ? null : showNumber(routeM),
-      hint: routeM != null ? 'Grijs volgt uit de plattegrond: langs de muren en door de deuren, enkele reis.' : floor ? 'Van de verdeler tot de ruimte, enkele reis. Leeg als dat al in de kring zit.' : 'Enkele reis; de retour telt vanzelf mee. Vul 0 in als het er direct op zit.',
-    }),
-    numberField(pipe, 'zeta', {
-      label: 'Weerstand van bochten en T-stukken', unit: 'ζ samen', onChange: typed,
-      placeholder: zetaOf({ ...whole, parts: pipe.parts }) == null ? null : showNumber(Number(zetaOf({ ...whole, parts: pipe.parts }).toFixed(1))),
-      hint: zetaOf({ ...whole, parts: pipe.parts }) == null ? 'Leeg: 45 % erbij op de rechte buis. Of tel hieronder wat erin zit.' : 'Grijs volgt uit de lijst hieronder.',
-      tip: {
-        title: 'Bochten en T-stukken',
-        body: 'Elke bocht, koppeling en aftakking kost druk. Zeta is het getal dat de fabrikant daarvoor opgeeft; tel ze op voor aanvoer en retour samen.',
-        source: 'Zonder opgave rekent Veonin met een vaste opslag van 45 % op de rechte buis, een gangbare vuistregel.',
-        consequence: 'Op een kort stuk met veel bochten is de vuistregel te laag. Vul daar de zeta in.',
-      },
-    }),
-    ...partFields(pipe, redraw, whole, up),
-  ];
-}
 
 export function mountSchemaForm(project, root, { onChange = null, library = null } = {}) {
   if (!project) throw new Error('mountSchemaForm: geen project');
@@ -256,30 +168,12 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   }
 
   function groupFields(group, solved) {
-    group.pipeRun = group.pipeRun ?? createPipeRun();
-    const mine = solved.groups.find((g) => g.id === group.id);
-    const loss = mine?.circuitLoss ?? null;
-    const fromPipes = groupPipeComplete(group, project);
     return [
       el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
       roomPicker(project, group, redraw),
       ...(drawnOn(group) ? [el('p', { class: 'vf-hint', text: `Hangt aan ${distributorName(project, project.distributors.find((d) => d.id === group.distributorId)) ?? 'de opwekker'}.` }), about('Dat volgt uit Vloerkringen op de plattegrond; kies daar per ruimte een andere verdeler.')] : [hangsOn({ node: group, kind: 'group' }, 'distributorId')]),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
-      ...pipeFields(group.pipeRun, { key: `group:${group.id}`, floor: group.floorHeating, project, owner: group, redraw, routeM: group.routeM ?? null }),
-      numberField({
-        get v() { return group.deviceLoss == null ? null : toKPa(group.deviceLoss); },
-        set v(x) { group.deviceLoss = x == null ? null : fromKPa(x); },
-      }, 'v', {
-        label: 'Verlies in het toestel zelf', unit: 'kPa', onChange: () => redraw(),
-        hint: group.floorHeating != null
-          ? 'Leeg: volgt uit de kv van de verdeler, bij Vloerkringen inregelen.'
-          : 'Van de radiator of convector, zonder het ventiel. Leeg telt als 0.',
-      }),
-      el('p', { class: 'vf-hint', text: fromPipes
-        ? loss == null ? 'Het verlies tot de pomp is nog niet te bepalen.' : `Verlies tot de pomp, zonder ventiel: ${shown(showNumber(Number(toKPa(loss).toFixed(1))), 'pressure', 'kPa')}.`
-        : group.circuitLoss != null
-          ? `Tot de leiding is ingevuld geldt het getypte circuitverlies van ${shown(showNumber(toKPa(group.circuitLoss)), 'pressure', 'kPa')}, voor de hele weg.`
-          : 'Vul buissoort, maat en lengte in; dan volgt het verlies.' }),
+      ...groupPipeFields(project, group, { solved, redraw }),
     ];
   }
 

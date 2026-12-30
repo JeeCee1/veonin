@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.200.0
+/* Veonin — js/groups-form.js — v0.201.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -17,6 +17,8 @@
  */
 
 import { shown } from './display-units.js';
+import { distributorName } from './distributors.js';
+import { groupPipeFields, groupPipeSays } from './pipe-fields.js';
 import { freshId } from './ids.js';
 import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
@@ -161,6 +163,21 @@ export function followSize(emitter) {
   // The table holds at 75/65/20 on the arithmetic mean, and says so with the figure.
   if (got.watts != null) Object.assign(emitter, { condition: { ...got.condition }, basis: MEAN_BASIS.ARITHMETIC });
   return got;
+}
+
+/** The pipe that feeds this group. Where it hangs is chosen in the drawing on Schema. */
+function pipePanel(project, group, redraw) {
+  const from = (project.distributors ?? []).find((d) => d.id === group.distributorId) ?? null;
+  return fieldset('Leidingen', [
+    about('De leiding naar deze groep. Wat je leeg laat volgt de ruimte, de verdieping of het project; wat je invult geldt alleen hier. Hetzelfde staat op het tabblad Schema, bij dit onderdeel.'),
+    el('p', { class: 'vf-hint', text: `Komt van: ${from ? distributorName(project, from) : 'de opwekker'}. Dat kies je op het tabblad Schema.` }),
+    ...groupPipeFields(project, group, { solved: solveProject(project), redraw }),
+    groupPipeComplete(group, project) ? null : numberField(circuitProxy(group), 'kPa', {
+      label: 'Circuitverlies', unit: 'kPa',
+      hint: 'Weet je de leiding niet, vul dan hier het drukverlies van de hele weg tot de pomp in, zonder het ventiel. Is de leiding bekend, dan volgt het vanzelf.',
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+  ]);
 }
 
 /** The radiator fields, reachable on their own or under a floor panel. */
@@ -691,7 +708,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const needs = openFields(project);
     const group = (project.groups ?? []).find((g) => g.id === view.group) ?? null;
     if (!group) view.group = null;
-    const waiting = (g) => [...needs].filter((k) => k.startsWith(`group:${g.id}:`) && !/:(pipe\w+|loopLength)$/.test(k)).length;
+    const waiting = (g) => [...needs].filter((k) => k.startsWith(`group:${g.id}:`)).length;
 
     if (group == null) {
       const add = addButton('radiator', 'Groep toevoegen', () => {
@@ -763,21 +780,11 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
             return s.inherited ? `Volgt de opwekker: ${level}.` : `Eigen temperatuur: ${level}, rechtstreeks van de opwekker.`;
           })(),
         }),
-        groupPipeComplete(group, project)
-          ? el('p', { class: 'vf-hint', text: (() => {
-            const loss = solveProject(project).groups.find((g) => g.id === group.id)?.circuitLoss ?? null;
-            return loss == null ? 'Circuitverlies: volgt uit het tabblad Schema, zodra daar alles tot de pomp is ingevuld.'
-              : `Circuitverlies: ${shown(showNumber(Number(toKPa(loss).toFixed(1))), 'pressure', 'kPa')}, uit de leidingen op het tabblad Schema.`;
-          })() })
-          : numberField(circuitProxy(group), 'kPa', {
-            label: 'Circuitverlies', unit: 'kPa',
-            hint: 'Het drukverlies van leiding en appendages tot de pomp, zonder het ventiel. Vul je de leidingen in op het tabblad Schema, dan volgt het vanzelf.',
-            onChange: () => redraw({ keepFocus: true }),
-          }),
         needs.has(`group:${group.id}:rooms`) ? neededBox(`group:${group.id}:rooms`, 'Bedient welke ruimten') : el('p', { class: 'vv-sub', text: 'Bedient welke ruimten' }),
         roomPicker(project, group, redraw),
       ]) },
       ...emitterPanel(project, group, redraw).map((node) => ({ node, value: group.floorHeating != null && node.querySelector?.('legend')?.textContent !== 'Afgifte' ? null : kindOfGroup({ emitter: group.emitter }) })),
+      { node: pipePanel(project, group, redraw), value: groupPipeSays(project, group) },
       { node: valvePanel(project, group, library, redraw), value: hasValve(group) ? `${group.valve.definition.brand} ${group.valve.definition.model}` : group.valve ? 'nog te kiezen' : 'geen' },
     ], { to: group.name ?? group.id, after: on ? { title: on.name ?? on.id, onNext: () => { go(on.id); view.part.open = 'Groep'; draw(); } } : null });
 

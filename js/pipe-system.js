@@ -41,7 +41,7 @@ const fits = (system, size) => size === 'other' || (PIPE_SYSTEMS.find((s) => s.i
 
 /**
  * What the levels come to, nearest first: { system, joint, size, from }. `from`
- * names the level that gave the kind of pipe.
+ * names the level that gave the kind of pipe, `sizeFrom` the one that gave its size.
  */
 export function settle(levels, wide = false) {
   const key = wide ? 'manifoldSize' : 'size';
@@ -52,7 +52,8 @@ export function settle(levels, wide = false) {
   let reach = at;
   while (reach + 1 < levels.length && [null, undefined, system].includes(levels[reach + 1].piping?.system)) reach += 1;
   const pick = (k, ok = () => true) => levels.slice(0, reach + 1).map((l) => l.piping?.[k]).find((v) => v != null && ok(v)) ?? null;
-  return { system, joint: pick('joint'), size: pick(key, (v) => fits(system, v)), from: levels[at].name };
+  return { system, joint: pick('joint'), size: pick(key, (v) => fits(system, v)), from: levels[at].name,
+    sizeFrom: levels.slice(0, reach + 1).find((l) => l.piping?.[key] != null && fits(system, l.piping[key]))?.name ?? null };
 }
 
 /** What a stretch gets when nothing is filled in there. */

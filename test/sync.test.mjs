@@ -220,5 +220,31 @@ check('coming back to the page keeps the question the code was asked with', link
 await askUrl('sleutel'); unlink();
 check('unlinked keeps the app key only', !isLinked() && linkOf().appKey === 'sleutel' && Object.keys(linkOf()).length === 1);
 
+// Another device, where nobody is logged in at Dropbox.
+{
+  const { endInvite, inviteText, inviteUrl, invitePending, linkFrom, readInvite } = await import('../js/dropbox.js');
+  await askUrl('sleutel'); await link('mijn'); const mine = JSON.stringify(linkOf());
+  const page = new URL(await inviteUrl());
+  check('coming back keeps the question of the other device', (await inviteUrl()) === page.href && invitePending());
+  const text = inviteText(' code_van-Dropbox ');
+  check('the text has only letters, digits and dashes', /^[a-z0-9-]+$/.test(text), text);
+  check('no code, no text', inviteText('') === null && inviteText(null) === null);
+  const inside = readInvite(`Hoi!\n${text.toUpperCase().replace(/(.{40})/g, '$1\n')} groet`);
+  const fits = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inside.verifier))).toString('base64url');
+  check('read back out of a broken-off mail, with the question the code was asked with', inside.code === 'code_van-Dropbox' && inside.appKey === 'sleutel' && fits === page.searchParams.get('code_challenge'));
+  check('the key of this device is not in it, and it stays linked', !Object.values(inside).includes(linkOf().refresh) && JSON.stringify(linkOf()) === mine);
+  check('half a text is refused', readInvite(text.slice(0, -4)) === null && readInvite('zomaar wat tekst') === null);
+  endInvite(); check('done is done', !invitePending() && inviteText('x') === null);
+  unlink(); localStorage.removeItem('veonin:dropbox'); asked = [];
+  await linkFrom(text);
+  check('the other device is linked without typing a key', isLinked() && linkOf().appKey === 'sleutel' && asked[0][1].body.get('code_verifier') === inside.verifier);
+  unlink();
+  const good = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"error":"invalid_grant"}', { status: 400 });
+  check('used twice says so', await linkFrom(text).then(() => false, (e) => e.code === 'sync.textUsed') && !isLinked());
+  check('and not a whole text says so', await linkFrom('veonin-koppel-12').then(() => false, (e) => e.code === 'sync.textBroken'));
+  globalThis.fetch = good;
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

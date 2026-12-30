@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.196.0
+// Veonin — js/text-nl.js — v0.198.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -689,6 +689,9 @@ const T = {
   'sync.offline': () => 'geen verbinding met Dropbox; straks opnieuw',
   'sync.busy': () => 'Dropbox is even druk; straks opnieuw',
   'sync.linkRefused': () => 'Dropbox accepteert de koppeling niet. Controleer de app key en vraag een nieuwe code',
+  'sync.textBroken': () => 'dit is geen hele koppeltekst. Kopieer hem van \u201eveonin-koppel\u201d tot en met \u201eeinde\u201d',
+  'sync.textUsed': () => 'deze koppeltekst is al gebruikt of verlopen. Maak op je andere apparaat een nieuwe',
+  'sync.textLater': () => 'Dropbox is nu niet bereikbaar. Plak de koppeltekst zo nog een keer',
   'sync.noPermission': () => 'de app bij Dropbox mist een recht. Zet op het tabblad Permissions de drie rechten aan en koppel daarna opnieuw',
   'sync.full': () => 'je Dropbox is vol',
   'sync.notFound': () => 'een bestand in Dropbox is verdwenen; probeer het opnieuw',

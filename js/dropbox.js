@@ -1,4 +1,4 @@
-/* Veonin — js/dropbox.js — v0.163.0
+/* Veonin — js/dropbox.js — v0.198.0
  * A folder in your own Dropbox, reached straight from the browser.
  *
  * There is no server of ours and no secret in the app. You make an app of your
@@ -10,6 +10,9 @@
  */
 
 const LINK = 'veonin:dropbox';
+/** A question asked here for another device, until its code is passed on. */
+const INVITE = 'veonin:dropbox-invite';
+const INVITE_MS = 15 * 60000;
 const API = 'https://api.dropboxapi.com';
 const CONTENT = 'https://content.dropboxapi.com';
 
@@ -28,9 +31,12 @@ export async function askUrl(appKey) {
   const verifier = (now.appKey === appKey.trim() && now.verifier) || base64url(crypto.getRandomValues(new Uint8Array(48)));
   // Before anything is waited for: this is asked again at every letter typed.
   write(LINK, { appKey: appKey.trim(), verifier });
+  return pageFor(appKey.trim(), verifier);
+}
+async function pageFor(appKey, verifier) {
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   return `https://www.dropbox.com/oauth2/authorize?${new URLSearchParams({
-    client_id: appKey.trim(), response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline',
+    client_id: appKey, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline',
   })}`;
 }
 
@@ -56,11 +62,51 @@ async function token(fields) {
 export async function link(code) {
   const { appKey, verifier } = linkOf();
   if (!verifier) throw new DropboxError('sync.linkRefused');
+  await redeem(appKey, code, verifier);
+}
+async function redeem(appKey, code, verifier) {
   const got = await token({ grant_type: 'authorization_code', code: code.trim(), code_verifier: verifier, client_id: appKey });
   if (!got.refresh_token) throw new DropboxError('sync.linkRefused');
   write(LINK, { appKey, refresh: got.refresh_token, access: got.access_token, until: Date.now() + (got.expires_in - 120) * 1000 });
 }
-export function unlink() { const { appKey } = linkOf(); write(LINK, appKey ? { appKey } : null); }
+
+/**
+ * LINKING A DEVICE WHERE YOU ARE NOT LOGGED IN AT DROPBOX
+ *
+ * A code only fits the question it was asked with, so a code alone is of no
+ * use elsewhere. This device asks with a question made for the other one, and
+ * passes on the code together with that question. Whoever uses the text first
+ * is let in, once; the key of this device itself never leaves it.
+ */
+export const invitePending = () => { const now = read(INVITE); return now?.verifier != null && now.appKey === linkOf().appKey && Date.now() - now.at < INVITE_MS; };
+export async function inviteUrl() {
+  const { appKey } = linkOf();
+  if (!invitePending()) write(INVITE, { appKey, at: Date.now(), verifier: base64url(crypto.getRandomValues(new Uint8Array(48))) });
+  return pageFor(appKey, read(INVITE).verifier);
+}
+export const endInvite = () => write(INVITE, null);
+
+// Only letters and digits: a chat program takes _ and ~ for italics and strikes.
+const toHex = (text) => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const fromHex = (hex) => new TextDecoder().decode(new Uint8Array(hex.match(/../g).map((x) => parseInt(x, 16))));
+export function inviteText(code) {
+  const now = read(INVITE);
+  return code?.trim() && now?.verifier ? `veonin-koppel-${toHex([now.appKey, code.trim(), now.verifier].join(' '))}-einde` : null;
+}
+/** What is in such a text, wherever a mail program broke it off; null when it is not a whole one. */
+export function readInvite(text) {
+  const hex = /veonin-koppel-((?:[0-9a-f]{2})+)-einde/i.exec(String(text ?? '').replace(/\s+/g, ''))?.[1];
+  const [appKey, code, verifier, ...rest] = hex ? fromHex(hex).split(' ') : [];
+  return verifier && !rest.length ? { appKey, code, verifier } : null;
+}
+export async function linkFrom(text) {
+  const got = readInvite(text);
+  if (got == null) throw new DropboxError('sync.textBroken');
+  try { await redeem(got.appKey, got.code, got.verifier); } catch (err) {
+    throw err.code === 'sync.linkRefused' ? new DropboxError('sync.textUsed', err.detail) : err.code === 'sync.offline' || err.code === 'sync.busy' ? new DropboxError('sync.textLater', err.detail) : err;
+  }
+}
+export function unlink() { endInvite(); const { appKey } = linkOf(); write(LINK, appKey ? { appKey } : null); }
 
 async function access(fresh = false) {
   const now = linkOf();

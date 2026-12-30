@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.221.0
+/* Veonin — js/project-store.js — v0.222.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -236,7 +236,7 @@ export async function listProjects() {
   }));
 }
 
-/** Put a project in a folder or in the archive, without opening it. */
+/** Give a project a name, a folder or a place in the archive, without opening it. */
 export async function fileProject(id, change, now = new Date()) {
   const was = await get(STORE, id);
   if (was == null) return false;
@@ -247,8 +247,9 @@ export async function fileProject(id, change, now = new Date()) {
   await put(STORE, record);
   return true;
 }
-/** Both are only there when they say something. */
-export function shelve(project, { folder, archived }) {
+/** Folder and archive are only there when they say something. */
+export function shelve(project, { folder, archived, name }) {
+  if (name) project.name = name;
   if (folder !== undefined) { if (folder) project.folder = folder; else delete project.folder; }
   if (archived !== undefined) { if (archived) project.archived = true; else delete project.archived; }
 }

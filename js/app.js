@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.219.0
+/* Veonin — js/app.js — v0.222.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -53,7 +53,7 @@ import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountBarLoss, mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
-import { saveProjectWithHistory, fileProject, listProjects, shelve, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
+import { saveProjectWithHistory, fileProject, listProjects, shelve, loadProject, deleteProjectWithHistory, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
 import { mountProjectsPage } from './projects-page.js';
 import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject, fieldKey } from './project.js';
@@ -355,6 +355,8 @@ function setProject(next, id = null) {
   if (shell) shell.refresh();
 }
 
+/** What the app says about itself, taken along to the page Projecten. */
+const projectFoot = document.getElementById('project-foot');
 /** The mounted tabs, for the report to lead to. */
 const forms = {};
 const toField = (target) => leadTo(project, target, { shell, forms, panelOf: (id) => document.getElementById(`vt-panel-${id}`) });
@@ -470,9 +472,32 @@ function tabs() {
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },
     { id: 'projecten', label: 'Projecten', render: (panel) => { forms.projecten = mountProjectsPage(panel, {
-      list: listProjects, openId: () => projectId,
+      list: listProjects, openId: () => projectId, library: valves, foot: projectFoot,
+      flush: async () => { if (autosaver.pending) await autosaver.flush(project); },
       onOpen: async (id) => { await bar?.open(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
+      // A version brought back or a file taken in: what is stored gives way at the next save.
+      onLoad: async (next, id) => { setProject(next, id); await bar?.refresh(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
       onNew: async () => { await begin(createProject({ name: 'Nieuw project' })); await bar?.refresh(projectId); shell.select('project'); },
+      // A copy to experiment in. It gets a new id by having none, so the
+      // original is left exactly as it was.
+      onDuplicate: async (id) => {
+        const from = id === projectId ? project : (await loadProject(id, valves)).project;
+        if (from == null) return;
+        await begin({ ...structuredClone(from), id: undefined, importedFrom: null, name: `${from.name ?? 'Project'} (kopie)` });
+        await bar?.refresh(projectId);
+      },
+      onRename: async (id, name) => {
+        if (id === projectId) { project.name = name; changed(); await ownName(); await autosaver.flush(project); } else await fileProject(id, { name: await nameFor(name, id) });
+        await bar?.refresh(); sync?.round();
+      },
+      onDelete: async (id) => {
+        // What still waits to be saved would bring it back.
+        await autosaver.flush(project);
+        await deleteProjectWithHistory(id);
+        // At once: waiting for the next change left it standing on the other devices.
+        if (id === projectId) { bar?.forget(); setProject(demoProject(), null); await openMostRecent(); }
+        await bar?.refresh(projectId); sync?.round();
+      },
       onFile: async (id, change) => {
         // The open one is in hand, and is written the way it always is.
         if (id === projectId) { shelve(project, change); changed(); await autosaver.flush(project); } else await fileProject(id, change);
@@ -506,7 +531,6 @@ function tabs() {
           onAdded: () => { applyConstructions(project); changed(); if (shell) { shell.refresh('ruimten'); shell.select('ruimten'); } },
         });
         mountImportView(printout, {
-          country: project.country,
           projects: listProjects,
           onAdopt: async (next, id) => { await begin(next, id); shell?.select('ruimten'); },
           onOpen: async (id, read) => { await openStored(id); if (addPrinted(project, read)) changed(); shell?.select('ruimten'); },
@@ -534,25 +558,12 @@ function start() {
   const barRoot = document.getElementById('project-bar');
   if (barRoot) {
     bar = mountProjectBar(barRoot, {
-      menu: document.getElementById('project-menu'), list: document.getElementById('project-list'), note: document.getElementById('project-note'),
+      note: document.getElementById('project-note'),
       library: valves,
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
       onAll: () => { shell.select('projecten'); globalThis.scrollTo?.({ top: 0 }); },
       onCloud: () => { shell.select('instellingen'); globalThis.scrollTo?.({ top: 0 }); },
-      onNew: () => begin(createProject({ name: 'Nieuw project' })),
-      onRename: async (name) => {
-        project.name = name;
-        changed();
-        await ownName();
-        await autosaver.flush(project);
-      },
-      // A copy to experiment in. It gets a new id by having none, so the
-      // original is left exactly as it was.
-      onDuplicate: () => begin({ ...structuredClone(project), id: undefined, importedFrom: null, name: `${project.name ?? 'Project'} (kopie)` }),
-      // At once: waiting for the next change left it standing on the other devices.
-      onDeleted: async () => { setProject(demoProject(), null); await openMostRecent(); sync?.round(); },
-      flush: async () => { await autosaver.flush(project); return projectId; },
     });
   }
 

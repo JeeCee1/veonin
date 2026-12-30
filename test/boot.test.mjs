@@ -179,14 +179,10 @@ console.log('\nthe page boots without errors');
   check('...and comes back to the tab that was open in it', window.document.querySelector('#vt-tab-schema').getAttribute('aria-selected') === 'true');
   press('Huis');
   check('every tab is in a group', window.document.querySelectorAll('.vt-heading').length === 4 && [...window.document.querySelectorAll('.vt-tab')].length === 11);
-  const menu = window.document.querySelector('#project-menu');
-  check('the project menu starts closed', menu.hasAttribute('hidden'));
   window.document.querySelector('.vp-name').click();
-  check('...opens on the name', !menu.hasAttribute('hidden'));
-  check('...and holds all that could be done before', ['Nieuw', 'Dupliceren', 'Bestand openen', 'Opslaan als bestand', 'Eerdere versies', 'Dropbox'].every((w) => menu.textContent.includes(w)), menu.textContent);
-  window.document.querySelector('.vp-name').click();
-  check('...and closes on it', menu.hasAttribute('hidden'));
-  check('...and it is NOT inside a tab panel, so it survives switching',
+  await new Promise((r) => { setTimeout(r, 50); });
+  check('the name leads to the page with all projects', window.document.querySelector('#vt-tab-projecten').getAttribute('aria-selected') === 'true' && window.document.querySelector('#vt-panel-projecten #project-foot') != null);
+  check('the strip is NOT inside a tab panel, so it survives switching',
     window.document.querySelector('.vt-panel #status-strip') == null);
 
   // Five tabs, one panel each, exactly one of them open.

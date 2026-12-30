@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.221.0
+/* Veonin — js/floor-loops.js — v0.222.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -648,7 +648,7 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     });
   };
   const lost = (feeds) => wind(feeds).reduce((s, w, k) => s + (w ? w.cut : areaOf(circuits[k].lead.floor)) / 1e4, 0);
-  const fed = hubs.list.length ? feeders(grid, hubs.list[0], circuits.map((c) => ({ from: c.manifold, rects: rectsOf(c), via: c.via, begin: c.begin })), { tries, lost: tries > 1 ? lost : undefined }) : [];
+  const fed = hubs.list.length ? feeders(grid, hubs.list[0], circuits.map((c) => ({ from: c.manifold, rects: rectsOf(c), via: c.via, begin: c.begin })), { tries, lost: tries > 1 ? lost : undefined, pipe: (storey.loops?.size ?? 16) / 10 }) : [];
   // Now that the ways are known: the longest first, as they go in. Who was given a
   // number keeps it, and the others fill the places between.
   const byLength = circuits.map((c, i) => ({ c, f: fed[i] ?? null, hub: hubs.list.indexOf(c.manifold), far: fed[i] ? lengthOf(fed[i].points) / 100 : c.away })).sort((a, b) => a.hub - b.hub || (Math.abs(b.far - a.far) > 0.05 ? b.far - a.far : 0));

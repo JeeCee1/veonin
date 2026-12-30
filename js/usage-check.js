@@ -1,4 +1,4 @@
-/* Veonin — js/usage-check.js — v0.219.0
+/* Veonin — js/usage-check.js — v0.222.0
  * What the house really used, beside what is calculated.
  *
  * The heat a house takes over a period, divided by how cold that period was,
@@ -157,7 +157,7 @@ export function usageCheck(project, usage, weather, house) {
   const hot = usage.hotWater ?? hotWaterOf(project, usage, weather).amount;
   if (hot == null) return stop('usage.needHotWater');
   const apart = hot + (cooksOn(usage.carrier) ? usage.cooking ?? 0 : 0);
-  if (apart >= usage.amount) return stop('usage.hotWaterTooMuch');
+  if (apart >= usage.amount) return stop('usage.hotWaterTooMuch', { cooks: cooksOn(usage.carrier) });
   const efficiency = usage.efficiency ?? carrier.efficiency;
   if (!(efficiency > 0)) return stop('usage.needScop');
   if (!weather) return stop('usage.needWeather');

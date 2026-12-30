@@ -34,7 +34,7 @@ check('never seen a file of it: both', whatToDo(b, c, null) === 'both');
 check('a name every system takes', fileName('Huis: 1/2 “nieuw” & zo') === 'Huis 1 2 nieuw zo.json', fileName('Huis: 1/2 “nieuw” & zo'));
 check('or one of ours', fileName('') === 'Veonin project.json' && fileName('..') === 'Veonin project.json');
 
-const { labelOf } = await import('../js/project-bar.js');
+const { labelOf } = await import('../js/projects-page.js');
 const twins = [{ id: 'a', name: 'Huis', rooms: 13, savedAt: '2026-12-29T17:00:00Z' }, { id: 'b', name: 'Huis', rooms: 15, savedAt: '2026-12-29T17:05:00Z' }, { id: 'c', name: 'Schuur', rooms: 1 }];
 check('two of one name are told apart, one alone keeps its name', labelOf(twins[0], twins) !== labelOf(twins[1], twins) && labelOf(twins[0], twins).startsWith('Huis (13 ruimten, ') && labelOf(twins[2], twins) === 'Schuur');
 

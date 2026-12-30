@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.221.0
+/* Veonin — js/loop-layout.js — v0.222.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -200,7 +200,7 @@ const WEIGHTS = [
  * with the least pipe stands, a crossing or a floor cut off counting as more.
  * `lost(feeds)` says how many m² the coils cannot reach.
  */
-export function feeders(grid, manifold, list, { tries = 1, lost = () => 0 } = {}) {
+export function feeders(grid, manifold, list, { tries = 1, lost = () => 0, pipe = 1.6 } = {}) {
   // On a storey with several manifolds each circuit has its own.
   const hub = (i) => list[i].from ?? manifold;
   const hubs = [...new Set(list.map((_, i) => hub(i)))];
@@ -214,7 +214,7 @@ export function feeders(grid, manifold, list, { tries = 1, lost = () => 0 } = {}
     let bad = 0; let tight = null;
     for (const h of hubs) {
       const mine = list.map((c, index) => ({ index, begin: c.begin })).filter(({ index }) => hub(index) === h && !list[index].via?.length);
-      const got = feedTree(grid, h, near ? mine.reverse() : mine, owner, weights);
+      const got = feedTree(grid, h, near ? mine.reverse() : mine, owner, { ...weights, pipe });
       bad += got.bad; tight = got.tight ?? tight;
       for (const [index, f] of got.made) made[index] = f;
     }

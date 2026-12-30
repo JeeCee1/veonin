@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.197.0
+ * Veonin — js/import-view.js — v0.222.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *
@@ -37,6 +37,7 @@ import { extractText } from './pdf-import.js';
 import { importDanBasic, DIALECT } from './danbasic-import.js';
 import { toProject } from './danbasic-project.js';
 import { t } from './text-nl.js';
+import { COUNTRY } from './project.js';
 import { SEVERITY } from './valves.js';
 
 /** Severity order, worst first, so the refusals are read before the notes. */
@@ -47,21 +48,14 @@ const ORDER = [SEVERITY.NOT_PERMITTED, SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORM
  * @param {object} opts
  * @param {(project: object) => void} opts.onAdopt  called only when the user
  *   accepts the import; this is the only path that changes anything.
- * @param {string|null} opts.country  the country of the open project, offered
- *   as the default because a printout does not state one.
  * @param {() => Promise<object[]>} opts.projects  what is stored, to see whether
  *   this file is there already; opts.onOpen(id) opens one of them.
  */
-export function mountImportView(root, { onAdopt = null, country = null, projects = async () => [], onOpen = null, onReadAgain = null, read = extractText } = {}) {
+export function mountImportView(root, { onAdopt = null, projects = async () => [], onOpen = null, onReadAgain = null, read = extractText } = {}) {
   if (!root) throw new Error('mountImportView: geen doelelement');
 
   const result = el('div', {});
   const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', });
-
-  const countrySelect = el('select', {}, [
-    el('option', { value: 'NL', selected: country === 'NL' ? 'selected' : null }, ['Nederland']),
-    el('option', { value: 'DE', selected: country === 'DE' ? 'selected' : null }, ['Duitsland']),
-  ]);
 
   const take = async (chosen) => {
     result.replaceChildren(el('p', { class: 'vf-hint' }, ['Bezig met lezen…']));
@@ -79,7 +73,7 @@ export function mountImportView(root, { onAdopt = null, country = null, projects
         return;
       }
       const name = chosen.name.replace(/\.pdf$/i, '');
-      const converted = toProject(imported, { country: countrySelect.value, name });
+      const converted = toProject(imported, { country: COUNTRY.DE, name });
       if (mark) converted.project.importedFrom = { id: mark, name: chosen.name };
       // The same file by its contents; from before that was kept, by its name.
       const all = await projects().catch(() => []);
@@ -98,11 +92,6 @@ export function mountImportView(root, { onAdopt = null, country = null, projects
 
   root.replaceChildren(card('Bestaand DanBasic-project inlezen', [
     about('Kies de PDF-afdruk van een DanBasic-project. Veonin leest hem en laat zien wat eruit kwam. Pas als je hem overneemt komt hij bij je projecten.'),
-    el('label', { class: 'vf-field' }, [
-      el('span', {}, ['Land van het project']),
-      countrySelect,
-      el('span', { class: 'vf-hint' }, [t('danbasic.countryNotInPrintout', {})]),
-    ]),
     el('label', { class: 'vf-field' }, [
       el('span', {}, ['DanBasic-afdruk (PDF)']),
       file,
@@ -145,6 +134,7 @@ function preview(imported, converted, { onAdopt, id, again }) {
 
   const kids = [
     el('h3', {}, ['Wat er uit de afdruk kwam']),
+    el('p', { class: 'vf-hint' }, ['DanBasic rekent met de Duitse norm, dus dit wordt een Duits project. Staat het huis in Nederland, kies dat dan na het overnemen bij Project. Rekenregels, ventilatie en grijze waarden volgen dan Nederland; wat uit de afdruk komt of door jou is ingevuld blijft staan. Kijk daarna de buitentemperatuur na.']),
     el('table', { class: 'vf-table' }, [
       el('tbody', {}, rows.map(([k, v]) => el('tr', {}, [el('th', {}, [k]), el('td', {}, [v])]))),
     ]),

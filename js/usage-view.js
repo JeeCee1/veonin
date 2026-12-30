@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.219.0
+/* Veonin — js/usage-view.js — v0.222.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -130,7 +130,7 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
       : `Grijs volgt uit Opwekker, Warm water: ${n(got.heat)} kWh warmte in deze periode, ${got.measured ? 'uit je meting' : 'uit het aantal personen'}. ${usage.carrier === 'heat' ? '' : usage.carrier === 'heatPump' ? `Gedeeld door ${got.own ? 'de SCOP voor warm water' : 'de COP uit je tabel bij de watertemperatuur van het vat'}, ${n(got.cop, 1)}.` : `Dat is ${n(got.amount)} ${carrier.unit} bij hetzelfde rendement als voor verwarming; voor warm water ligt het vaak iets lager.`}`;
     return numberField(usage, 'hotWater', {
       label: 'Daarvan voor warm water', unit: carrier.unit, onChange: typed, placeholder: got.amount == null ? null : n(got.amount), needed: false, note: got.amount == null ? how : null,
-      hint: `${got.amount == null ? '' : `${how} `}Zelf meten kan ook: neem het verbruik van juli en augustus samen, min het koken, en doe dat keer zes voor een heel jaar. Zit het er niet in, vul dan 0 in.`,
+      hint: `${got.amount == null ? '' : `${how} `}Zelf meten kan ook: neem het verbruik van juli en augustus samen${cooksOn(usage.carrier) ? ', min het koken,' : ''} en doe dat keer zes voor een heel jaar. Zit het er niet in, vul dan 0 in.`,
     });
   }
 

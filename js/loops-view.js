@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.221.0
+/* Veonin — js/loops-view.js — v0.222.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -602,7 +602,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
             about(`Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.`),
           ] : [];
         })(),
-        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. De dikke lijnen zijn de leidingen naar de verdeler, de dunne liggen in de kring zelf. Leidingen die samen lopen liggen 5 cm uit elkaar, en waar het nauw is dichter. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
+        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. De dikke lijnen zijn de leidingen naar de verdeler, de dunne liggen in de kring zelf. Leidingen die samen lopen liggen 5 cm uit elkaar. Waar het nauw is dichter, en vlak bij de verdeler mogen ze tegen elkaar. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
           el('tbody', {}, laid.circuits.map((c) => el('tr', {}, [

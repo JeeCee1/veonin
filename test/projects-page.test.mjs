@@ -23,6 +23,7 @@ const root = document.getElementById('r');
 const did = [];
 const page = mountProjectsPage(root, {
   list: async () => all, openId: () => 1, onOpen: (id) => did.push(`open ${id}`),
+  onDuplicate: async (id) => did.push(`copy ${id}`), onRename: async (id, name) => did.push(`name ${id} ${name}`), onDelete: async (id) => did.push(`gone ${id}`),
   onFile: async (id, change) => { did.push(JSON.stringify([id, change])); all = all.map((p) => { if (p.id !== id) return p; const q = { ...p }; shelve(q, change); return q; }); },
 });
 await page.ready;
@@ -31,10 +32,24 @@ check('the archive is closed', rows().length === 4 && root.querySelector('[data-
 root.querySelector('[data-project="2"]').click();
 check('a tap opens a project', did.at(-1) === 'open 2');
 root.querySelector('[data-project="1"]').parentElement.querySelector('.vp-file-in').click();
-const press = (text) => [...root.querySelectorAll('button')].find((n) => n.textContent === text).click();
+const wait = () => new Promise((r) => { setTimeout(r, 20); });
+const press = (text) => [...root.querySelectorAll('button')].find((n) => n.textContent === text || n.querySelector('.vn-row-name')?.textContent === text).click();
+await wait();
+check('behind a project stands all that can be done with it', ['Map', 'Dupliceren', 'Eerdere versies', 'Opslaan als bestand', 'Archiveren', 'Verwijderen'].every((w) => [...root.querySelectorAll('.vn-row-name')].some((n) => n.textContent === w)));
+press('Dupliceren'); await wait();
+check('a copy of that one', did.includes('copy 1'));
+root.querySelector('[data-project="2"]').parentElement.querySelector('.vp-file-in').click(); await wait();
+const nameBox = root.querySelector('#vp-name-box'); nameBox.focus(); nameBox.value = 'Bouwhuis'; nameBox.blur(); await wait();
+check('a name is kept on leaving the box', did.includes('name 2 Bouwhuis'));
+press('Verwijderen');
+check('it asks before it goes', root.querySelector('.vf-confirm') != null && !did.some((d) => String(d).startsWith('gone')));
+press('Ja, verwijderen'); await wait();
+check('and then it goes', did.includes('gone 2'));
+root.querySelector('[data-project="1"]').parentElement.querySelector('.vp-file-in').click(); await wait();
+press('Map');
 press('bakker'); await new Promise((r) => { setTimeout(r, 5); });
 check('one press puts it in a folder that is there', did.at(-1) === '[1,{"folder":"bakker"}]' && root.querySelector('[data-shelf="map:bakker"]').textContent.includes('2'));
-root.querySelector('[data-project="1"]').parentElement.querySelector('.vp-file-in').click();
+root.querySelector('[data-project="1"]').parentElement.querySelector('.vp-file-in').click(); await wait();
 press('Archiveren'); await new Promise((r) => { setTimeout(r, 5); });
 check('and into the archive', all[0].archived === true && all[0].folder === 'bakker' && rows().length === 3);
 const box = root.querySelector('input[type=search]'); box.value = 'alfa'; box.dispatchEvent(new window.Event('input'));
@@ -44,7 +59,7 @@ check('nothing is left behind of either', Object.keys(p).length === 0);
 
 const many = Array.from({ length: 100 }, (_, i) => make(i + 1, `Huis ${i + 1}`, { folder: `Klant ${i % 10}` }));
 all = many; box.value = ''; box.dispatchEvent(new window.Event('input')); await page.reload();
-check('with a hundred only the folder of the open one is open', rows().length === 10);
+check('with a hundred only the folder of the open one is open', rows().length === 13 && root.querySelectorAll('[data-shelf=recent] + div .vp-project').length === 3);
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

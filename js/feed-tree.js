@@ -1,4 +1,4 @@
-/* Veonin — js/feed-tree.js — v0.221.0
+/* Veonin — js/feed-tree.js — v0.222.0
  * The pipes from a manifold to its circuits, as an installer lays them: in one
  * bundle, from which a pair turns off at each circuit.
  *
@@ -20,6 +20,8 @@
 /** Pipes in a bundle lie so far apart, middle to middle, and at the least. */
 const PITCH = 5;
 const LEAST = 2.5;
+/** Up to here from the manifold they may lie against each other. */
+const CLOSE = 200;
 /** This near the manifold they still sort themselves out. */
 export const FAN = 60;
 const CLEAR = 4;
@@ -97,7 +99,7 @@ const pieces = (line) => line.slice(1).map((p, i) => [line[i], p]).filter(([p, q
  * no way; `bad`, turns that were too tight to lay as drawn; and `tight`, where the
  * pipes had to lie closer than can be done: { pitch, pipes }.
  */
-export function feedTree(grid, hub, list, owner, { through = 2, turn = 4, near = 2 } = {}) {
+export function feedTree(grid, hub, list, owner, { through = 2, turn = 4, near = 2, pipe = 1.6 } = {}) {
   const { w, kind, at } = grid;
   const steps = [1, w, -1, -w];
   const root = grid.nearest(hub.x, hub.y);
@@ -161,19 +163,27 @@ export function feedTree(grid, hub, list, owner, { through = 2, turn = 4, near =
     const n = order.length * 2;
     // What every pipe has room for, over the stretch it lies in.
     const lo = new Float64Array(n).fill(-Infinity); const hi = new Float64Array(n).fill(Infinity);
+    // The same without what lies close to the manifold: there they may touch.
+    const farLo = new Float64Array(n).fill(-Infinity); const farHi = new Float64Array(n).fill(Infinity);
     cells.slice(1).forEach((cell, k) => {
       const here = k ? beyond.get(cell) : order;
       const loose = here.some((c) => blocked.has(c));
+      const beyondClose = Math.hypot(at(cell)[0] - hub.x, at(cell)[1] - hub.y) > CLOSE;
       const [l, r] = [-room(cell, (d + LEFT) % 4, loose), room(cell, (d + RIGHT) % 4, loose)];
-      for (const c of here) for (const p of [2 * place.get(c), 2 * place.get(c) + 1]) { lo[p] = Math.max(lo[p], l); hi[p] = Math.min(hi[p], r); }
+      for (const c of here) for (const p of [2 * place.get(c), 2 * place.get(c) + 1]) { lo[p] = Math.max(lo[p], l); hi[p] = Math.min(hi[p], r); if (beyondClose) { farLo[p] = Math.max(farLo[p], l); farHi[p] = Math.min(farHi[p], r); } }
     });
-    let pitch = PITCH; let shift = 0;
-    for (; ; pitch -= 0.5) {
-      const a = Math.max(...lo.map((v, k) => v - k * pitch)); const b = Math.min(...hi.map((v, k) => v - k * pitch));
+    const fits = (low, high, p) => [Math.max(...low.map((v, k) => v - k * p)), Math.min(...high.map((v, k) => v - k * p))];
+    // As far apart as goes; closer than LEAST only for the sake of what lies near the manifold.
+    let pitch = PITCH; let shift = 0; let a; let b;
+    for (; ; pitch -= 0.1) {
+      [a, b] = fits(lo, hi, pitch);
       if (a <= b) { shift = Math.min(b, Math.max(a, -(n - 1) * pitch / 2)); break; }
-      if (pitch <= LEAST) { shift = (a + b) / 2; break; }
+      const [c, d2] = fits(farLo, farHi, Math.max(pitch, LEAST));
+      if (pitch - 0.1 < (c <= d2 ? pipe : LEAST)) { shift = (a + b) / 2; break; }
     }
-    if (pitch < 3.5 && !(tight?.pitch <= pitch)) tight = { pitch, pipes: n };
+    // Too close is what cannot be laid: over each other, or this close on the way.
+    const [c, d2] = fits(farLo, farHi, 3.5);
+    if ((a > b || c > d2) && !(tight?.pitch <= pitch)) tight = { pitch, pipes: n };
     const [x, y] = at(start);
     const run = { d, base: LEVEL(d) ? y : x, from: LEVEL(d) ? x : y, side: (c, s) => shift + (2 * place.get(c) + s) * pitch, low: shift, high: shift + (n - 1) * pitch };
     const chain = [...before, run];
@@ -208,7 +218,10 @@ export function feedTree(grid, hub, list, owner, { through = 2, turn = 4, near =
         }
         const p = LEVEL(r.d) ? [along, mine] : [mine, along];
         const q = out.at(-1);
-        if (((LEVEL(r.d) ? p[0] - q[0] : p[1] - q[1]) * AHEAD[r.d]) < -0.5 && k) bad += 1;
+        if (((LEVEL(r.d) ? p[0] - q[0] : p[1] - q[1]) * AHEAD[r.d]) < -0.5) {
+          // It turns off before it has set out: then it begins at the turn.
+          if (k) bad += 1; else out[0] = [...p];
+        }
         out.push(p);
       });
       return out;

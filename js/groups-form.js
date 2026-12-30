@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.202.0
+/* Veonin — js/groups-form.js — v0.204.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -38,6 +38,8 @@ import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
 import { followSize, kindOfRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
 import { keepRadiator, radiators } from './valve-library.js';
+import { beginBulk, bulkView, sealUndo, setBulkMode, undoLine } from './bulk-edit.js';
+import { groupFields } from './bulk-fields.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
 import { coveringOf, coveringRFromLayers, setCovering } from './floor-heating.js';
@@ -747,7 +749,24 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     if (onChange) onChange(project);
   }
 
+  const GROUPS = ['groep', 'groepen'];
+  function drawBulk() {
+    const all = project.groups ?? [];
+    root.replaceChildren(bulkView({
+      state: view.bulk, noun: GROUPS,
+      lists: perStorey(project).map((x) => ({ title: x.title, items: perRoom(project, x.groups).flatMap((y) => y.groups).map((g) => ({ id: g.id, name: g.name ?? g.id, value: kindOfGroup(g), item: g })) })),
+      quick: all.some((g) => g.floorHeating != null) && all.some((g) => g.floorHeating == null) ? [
+        { label: 'Alle radiatoren', ids: all.filter((g) => g.floorHeating == null).map((g) => g.id) }, { label: 'Alle vloerkringen', ids: all.filter((g) => g.floorHeating != null).map((g) => g.id) }] : [],
+      fields: groupFields(project, { library, methods: METHODS, covering: COVERING_OPTIONS.filter((o) => o.value !== 'ownLayers'), types: TYPES, radiators }),
+      onCancel: () => { view.bulk = null; draw(); },
+      onApply: (_, undo) => { view.bulk = null; view.undo = undo; redraw(); sealUndo(view.undo); draw(); },
+      redraw: () => rebuildKeepingFocus(root, draw),
+    }));
+  }
+
   function draw() {
+    setBulkMode('groups', view.bulk != null);
+    if (view.bulk) { drawBulk(); return; }
     const needs = openFields(project);
     const group = (project.groups ?? []).find((g) => g.id === view.group) ?? null;
     if (!group) view.group = null;
@@ -761,15 +780,17 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         redraw();
       });
       const lists = perStorey(project);
-      root.replaceChildren(
+      root.replaceChildren(...[
         subheading('Groepen', 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
+        undoLine(view, GROUPS, () => redraw()),
+        (project.groups ?? []).length > 1 ? el('div', { class: 'vf-rowbar' }, [button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } })]) : null,
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
           ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
-      );
+      ].filter(Boolean));
       return;
     }
 

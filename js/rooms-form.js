@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.203.0
+/* Veonin — js/rooms-form.js — v0.204.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -58,6 +58,8 @@ import {
 import { openFields } from './blocking-fields.js';
 import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
 import { pipingFields, pipingSays } from './pipe-system-form.js';
+import { beginBulk, bulkView, sealUndo, setBulkMode, undoLine } from './bulk-edit.js';
+import { roomFields, storeyFields } from './bulk-fields.js';
 import { storeyLevels } from './pipe-system.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
 import { SOIL } from './ground.js';
@@ -1541,8 +1543,34 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     if (view.storey === '' ? !allRooms(project).some((r) => placeOf(r) === '') : !storeys.some((x) => x.id === view.storey)) view.storey = null;
   }
 
+  const ROOMS = ['ruimte', 'ruimten']; const STOREYS = ['verdieping', 'verdiepingen'];
+  /** Storeys or rooms, never both: they have other fields. */
+  function drawBulk() {
+    const state = view.bulk;
+    const storeys = [...(project.storeys ?? [])].reverse();
+    const line = (r) => ({ id: r.id, name: r.name ?? r.id, value: temperatureOf(r), item: r });
+    const warm = (project.rooms ?? []).filter((r) => !isUnheated(project, r));
+    const rooms = state.kind === 'rooms';
+    const kinds = [storeys.length ? { value: 'storeys', label: 'Verdiepingen' } : null, warm.length ? { value: 'rooms', label: 'Ruimten' } : null].filter(Boolean);
+    root.replaceChildren(bulkView({
+      state, kinds, noun: rooms ? ROOMS : STOREYS,
+      lists: rooms ? [...storeys.map((s) => ({ title: s.name ?? s.id, items: warm.filter((r) => placeOf(r) === s.id).map(line) })), { title: storeys.length ? 'Zonder verdieping' : null, items: warm.filter((r) => placeOf(r) === '').map(line) }]
+        : [{ title: null, items: storeys.map((s) => ({ id: s.id, name: s.name ?? s.id, value: s.height == null ? null : `${showNumber(s.height)} m hoog`, item: s })) }],
+      fields: rooms ? roomFields(project, { types: userRoomTypes(project), floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, onType: (r) => prefillTemp(project, r) })
+        : storeyFields(project, { floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, covering: STOREY_COVERING_OPTIONS }),
+      onKind: (kind) => { view.bulk = beginBulk(kind); draw(); },
+      onCancel: () => { view.bulk = null; draw(); },
+      onApply: (_, undo) => { view.bulk = null; view.undo = { ...undo, noun: rooms ? ROOMS : STOREYS }; redraw(); sealUndo(view.undo); draw(); },
+      redraw: () => rebuildKeepingFocus(root, draw),
+    }));
+  }
+  const bulkButton = (kind) => button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(kind); draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } });
+
   function draw() {
     settle();
+    setBulkMode('rooms', view.bulk != null);
+    if (view.bulk) { drawBulk(); return; }
+    const undone = undoLine(view, view.undo?.noun, () => redraw());
     const needs = openFields(project);
     const temps = resolveUnheatedSpaces(project, project.design?.outdoorDesignTemp ?? null);
     for (const space of project.unheatedSpaces ?? []) {
@@ -1727,6 +1755,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           here.length ? partOf(planTable(project, storey), 'tabel') : null,
         ] : [el('p', { class: 'vf-hint', text: 'Deze ruimten horen nog bij geen verdieping. Kies er een bij de ruimte, onder Algemeen; dan volgen hoogte en dak vanzelf.' })]),
         subheading('Ruimten', null, storey ? [addRoom] : []),
+        undone,
+        here.filter((r) => !isUnheated(project, r)).length > 1 ? el('div', { class: 'vf-rowbar' }, [bulkButton('rooms')]) : null,
         here.length ? roomList(here) : el('p', { class: 'vv-empty', text: 'Nog geen ruimten op deze verdieping. Voeg er een toe.' }),
       ], { to: name });
       root.replaceChildren(screen([el('div', { class: 'vn-home-head' }, [el('h2', { text: name })]), page.node], { to: 'Ruimten', onBack: () => go({ storey: null }), next }));
@@ -1740,6 +1770,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       redraw();
     });
     root.replaceChildren(sections(view.home, [
+      undone,
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
       subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       storeys.length ? rowList([
@@ -1749,6 +1780,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       storeys.length ? null : subheading('Ruimten', null, [addRoom]),
       !allRooms(project).length ? neededBox('rooms:add', storeys.length ? 'Nog geen ruimten. Kies een verdieping en voeg ze daar toe.' : 'Nog geen ruimten. Voeg er een toe.')
         : storeys.length ? null : roomList(loose),
+      (project.storeys ?? []).length > 1 || (project.rooms ?? []).length > 1 ? el('div', { class: 'vf-rowbar' }, [bulkButton((project.rooms ?? []).length > 1 ? 'rooms' : 'storeys')]) : null,
     ]).node);
   }
 

@@ -123,12 +123,12 @@ console.log('\nflow crosses boundaries in m³/h, never kg/h');
 console.log('\nlength is metres, with roughness the stated exception');
 {
   check('the convention says so', UNITS.length === 'm' && UNITS.lengthException.unit === 'mm');
-  check('roughness is tabulated in millimetres', ROUGHNESS_MM.copper[SERVICE.HEATING] === 0.045);
-  // Not an exactness claim: 0,045 / 1000 is not exactly 0,000045 in binary, and
+  check('roughness is tabulated in millimetres', ROUGHNESS_MM.copper[SERVICE.HEATING] === 0.0015);
+  // Not an exactness claim: 0,0015 / 1000 need not be exactly 0,0000015 in binary, and
   // asserting that it is would be asserting something false about the machine
   // rather than something true about the code.
   check('...and returned in metres',
-    near(roughness('copper', SERVICE.HEATING).k, 0.000045, 1e-18),
+    near(roughness('copper', SERVICE.HEATING).k, 0.0000015, 1e-18),
     String(roughness('copper', SERVICE.HEATING).k));
   check('...a thousandfold apart, as it should be',
     near(roughness('copper', SERVICE.HEATING).mm / roughness('copper', SERVICE.HEATING).k, 1000, 1e-6));

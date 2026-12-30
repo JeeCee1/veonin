@@ -101,8 +101,8 @@ console.log('\nthe covering dominates everything else');
   check('...naming the cap', COVERING_R_MAX === 0.15);
   check('neither K_H nor a build-up is refused',
     codes(specificOutput({ supply: 35, ret: 28, indoorTemp: 20 }).findings).includes('floor.needKhOrBuildUp'));
-  check('tile is zero resistance and thick carpet the cap',
-    COVERING_R.tile === 0 && COVERING_R.thickCarpet === COVERING_R_MAX);
+  check('a tile has little resistance and thick carpet is the cap',
+    COVERING_R.tile === 0.012 && COVERING_R.thickCarpet === COVERING_R_MAX);
 }
 
 console.log('\nwhich limit binds, and whether it can be worked around');

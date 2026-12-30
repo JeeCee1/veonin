@@ -131,7 +131,7 @@ console.log('\nwhy the datasheet exponent matters at low temperature');
 
   const low = exponentSensitivity('22', { dtActual: 20, dtNominal: 50, nominalWatts: 1500 });
   check('at Δt 20 the band is worth real watts', low.spread > 10, `${low.spread?.toFixed(1)} W`);
-  check('...and that is flagged', low.findings.some((f) => f.code === 'rad.exponentMattersHere'));
+  check('...and below that it is flagged', exponentSensitivity('22', { dtActual: 10, dtNominal: 50, nominalWatts: 1500 }).findings.some((f) => f.code === 'rad.exponentMattersHere'));
   check('a higher exponent gives LESS output below nominal', low.low < low.high);
 
   // The monotone claim: the penalty grows as the design temperature falls.

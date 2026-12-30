@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.205.0
+ * Veonin — js/booster.js — v0.217.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -58,7 +58,7 @@ export const VENDOR_CLAIMS = Object.freeze([
   Object.freeze({ vendor: 'ClimateBooster', upliftUpTo: 0.35, provenance: PROVENANCE.EXAMPLE }),
   // Two ClimateBooster entries, not a duplicate: the same vendor publishes
   // 35 % on one page and 50-80 % on another. That disagreement is the point.
-  Object.freeze({ vendor: 'ClimateBooster', upliftUpTo: 0.80, provenance: PROVENANCE.EXAMPLE }),
+  Object.freeze({ vendor: 'ClimateBooster', upliftUpTo: 0.80, of: 'heat', provenance: PROVENANCE.EXAMPLE }),
 ]);
 
 /**
@@ -740,7 +740,7 @@ export const FAN_LIBRARY = Object.freeze([
   Object.freeze({
     id: 'arctic-p14-pwm-pst', brand: 'Arctic', model: 'P14 PWM PST',
     freeAirflowM3PerH: 123.76, maxStaticPressureMmH2O: 2.40,
-    widthMm: 140, depthMm: 27, watts: 2.04, maxRpm: 1700,
+    widthMm: 140, depthMm: 27, watts: 1.44, maxRpm: 1700,
     provenance: PROVENANCE.DATASHEET,
   }),
   Object.freeze({

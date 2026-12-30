@@ -1,4 +1,4 @@
-/* Veonin — js/pipes.js — v0.215.0
+/* Veonin — js/pipes.js — v0.217.0
  * Pipe pressure loss: friction along the run, and fittings.
  *
  *   dp = R · l + Z        R = (lambda/d) · (rho/2) · v²   [Pa/m]
@@ -6,10 +6,10 @@
  *
  * Three things this module refuses to simplify:
  *
- *   1. ROUGHNESS DEPENDS ON SERVICE, NOT ONLY MATERIAL. Copper is 0,0015 mm
- *      in drinking water and 0,045 mm in heating — a factor of thirty, from
- *      the same metal. Asking for "copper" without saying what runs through it
- *      is not a complete question.
+ *   1. ROUGHNESS DEPENDS ON SERVICE, NOT ONLY MATERIAL. A steel pipe in a
+ *      closed heating system is not one in drinking water. Asking for a
+ *      material without saying what runs through it is not a complete question.
+ *      The sources are on the page Gegevens.
  *
  *   2. ZETA BELONGS TO THE SYSTEM, NOT THE COMPONENT. A copper tee branch is
  *      about 1,17 while a composite tee of the same nominal size is about 3,8.
@@ -39,7 +39,8 @@ export const SERVICE = Object.freeze({
  * any particular installation, and a result that rests on one says so.
  */
 export const ROUGHNESS_MM = Object.freeze({
-  copper: { [SERVICE.DRINKING_WATER]: 0.0015, [SERVICE.HEATING]: 0.045 },
+  copper: { [SERVICE.DRINKING_WATER]: 0.0015, [SERVICE.HEATING]: 0.0015 },
+  steelPrecision: { [SERVICE.HEATING]: 0.0015 },   // EN 10305-3, drawn
   steelThreaded: { [SERVICE.HEATING]: 0.045 },      // EN 10255
   steelSeamless: { [SERVICE.HEATING]: 0.045 },      // EN 10210
   multilayerComposite: { [SERVICE.HEATING]: 0.0004, [SERVICE.DRINKING_WATER]: 0.0004 },
@@ -362,18 +363,18 @@ export function velocityCheck(v, where = 'radiatorConnection') {
 export const PIPE_SYSTEMS = Object.freeze([
   Object.freeze({
     id: 'plastic', label: 'Kunststof, zonder alu (PE-X, PE-RT)', material: 'plastic',
-    sizes: ['16.2x2.6', '16.2x2.0', '20.0x2.9', '20.0x2.25', '25.0x3.7', '25.0x2.5', '32.0x4.7', '32.0x3.0'],
+    sizes: ['14.0x2.0', '16.0x2.0', '16.2x2.6', '16.2x2.0', '17.0x2.0', '20.0x2.0', '20.0x2.9', '20.0x2.25', '25.0x3.7', '25.0x2.5', '32.0x4.7', '32.0x3.0'],
   }),
   Object.freeze({
     id: 'multilayer', label: 'Meerlaags, met alu-kern (alupex)', material: 'multilayerComposite',
-    sizes: ['16.0x2.0', '20.0x2.0', '26.0x3.0', '32.0x3.0'],
+    sizes: ['16.0x2.0', '20.0x2.0', '20.0x2.25', '25.0x2.5', '26.0x3.0', '32.0x3.0'],
   }),
   Object.freeze({
     id: 'copper', label: 'Koper', material: 'copper',
     sizes: ['15.0x1.0', '18.0x1.0', '22.0x1.0', '28.0x1.2', '35.0x1.5'],
   }),
   Object.freeze({
-    id: 'steelThin', label: 'Staal, dunwandig (EN 10305-3)', material: 'steelSeamless',
+    id: 'steelThin', label: 'Staal, dunwandig (EN 10305-3)', material: 'steelPrecision',
     sizes: ['12.0x1.2', '15.0x1.2', '18.0x1.2', '22.0x1.5', '28.0x1.5', '35.0x1.5', '42.0x1.5'],
   }),
   Object.freeze({

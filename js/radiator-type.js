@@ -1,4 +1,4 @@
-/* Veonin — js/radiator-type.js — v0.123.0
+/* Veonin — js/radiator-type.js — v0.217.0
  * Panel radiator type designations, and identifying one from a survey.
  *
  * The designation is two digits: the first is the number of water-carrying
@@ -38,18 +38,22 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 /**
  * Build depth bands in mm, and the generic exponent band per type.
  *
+ * The exponent bands span what the sheets of three makers print over all
+ * heights; which sheets is on the page Gegevens, with links. The earlier bands
+ * had no source and lay lower, most of all for the types without fins.
+ *
  * The depth bands are deliberately wider than any single catalogue: they have
  * to hold every maker, and a band that excludes a real radiator is worse than
  * one that occasionally returns two candidates.
  */
 export const RADIATOR_TYPES = Object.freeze({
-  '10': { panels: 1, fins: 0, depth: { min: 25, max: 50 }, exponent: { min: 1.20, max: 1.26 } },
-  '11': { panels: 1, fins: 1, depth: { min: 45, max: 68 }, exponent: { min: 1.24, max: 1.30 } },
-  '20': { panels: 2, fins: 0, depth: { min: 50, max: 72 }, exponent: { min: 1.20, max: 1.26 } },
-  '21': { panels: 2, fins: 1, depth: { min: 62, max: 82 }, exponent: { min: 1.26, max: 1.32 } },
-  '22': { panels: 2, fins: 2, depth: { min: 92, max: 118 }, exponent: { min: 1.28, max: 1.34 } },
-  '30': { panels: 3, fins: 0, depth: { min: 90, max: 115 }, exponent: { min: 1.20, max: 1.26 } },
-  '33': { panels: 3, fins: 3, depth: { min: 150, max: 180 }, exponent: { min: 1.29, max: 1.36 } },
+  '10': { panels: 1, fins: 0, depth: { min: 25, max: 50 }, exponent: { min: 1.29, max: 1.34 } },
+  '11': { panels: 1, fins: 1, depth: { min: 45, max: 68 }, exponent: { min: 1.29, max: 1.32 } },
+  '20': { panels: 2, fins: 0, depth: { min: 50, max: 72 }, exponent: { min: 1.27, max: 1.31 } },
+  '21': { panels: 2, fins: 1, depth: { min: 62, max: 82 }, exponent: { min: 1.28, max: 1.34 } },
+  '22': { panels: 2, fins: 2, depth: { min: 92, max: 118 }, exponent: { min: 1.31, max: 1.36 } },
+  '30': { panels: 3, fins: 0, depth: { min: 90, max: 115 }, exponent: { min: 1.29, max: 1.34 } },
+  '33': { panels: 3, fins: 3, depth: { min: 150, max: 180 }, exponent: { min: 1.31, max: 1.37 } },
   // Listed by at least one maker, but no depth or exponent band is held for
   // it. Null rather than a guess: it can be identified by counting, and
   // asking for its datasheet is the honest answer for its exponent.

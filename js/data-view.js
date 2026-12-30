@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.189.0
+ * Veonin — js/data-view.js — v0.217.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -25,6 +25,7 @@
 
 import { BRIDGES, REHEAT } from './assumed-design.js';
 import { roomTypeNl } from './text-nl.js';
+import { RADIATOR_TYPES } from './radiator-type.js';
 import { el, subheading } from './form.js';
 import { sections } from './sections.js';
 import { GENERIC_CONDITION, GENERIC_SPREAD, genericTable } from './radiator-table.js';
@@ -67,11 +68,60 @@ const cellText = (c) => {
 const row = (cells, cls = null) => el('tr', cls ? { class: cls } : {}, cells.map((c) => el('td', { text: cellText(c) })));
 const head = (cells) => el('thead', {}, [el('tr', {}, cells.map((c) => el('th', { text: c })))]);
 
-function section({ title, standing, source, limit, columns, rows, words = false }) {
+/**
+ * Where a figure can be checked, looked up on 30 December 2026.
+ * A figure without one says so on the page, in `unfound`.
+ */
+const LINK = Object.freeze({
+  erratum: ['ISSO: erratum ISSO 51:2023, 1 september 2023', 'https://documenten.isso.nl/s/rXyirFGw20gnnLF7s91CR7teJ4UDuFeq/23.09.01%20Erratum%20ISSO%2051_2023.pdf'],
+  erratumJuly: ['ISSO: erratum ISSO 51:2023, 30 juli 2023', 'https://documenten.isso.nl/s/PsEWGCK13Ej35ZMGz6zcQL2zxFGLyZte/Erratum%20ISSO-publicatie%2051.pdf'],
+  tvvl: ['TVVL Magazine 3, 2018: nieuwe ISSO-publicaties warmteverlies', 'https://tvvl.nl/wp-content/uploads/2023/05/44_Klimaatinstallaties-Nieuwe-ISSO-publicaties-warmteverliesberekening-TM03-2018.pdf'],
+  vabiTables: ['Vabi: tabellenboek', 'https://support.vabi.nl/en/support/elements/online-help/additional-information/table-book/'],
+  vabiPlace: ['Vabi: buitentemperatuur volgens ISSO 51 (2024)', 'https://support.vabi.nl/en/support/elements/online-help/project-data-2/location/'],
+  vabi2017: ['Vabi: wijzigingen ISSO 51, 53 en 57 van 2017', 'https://support.vabi.nl/wp-content/uploads/sites/2/2020/04/Wijzigingen_ISSO_51_53_57_overzicht_2017.pdf'],
+  vabi2023: ['Vabi: wijzigingen ISSO 51 van 2017 naar 2023', 'https://files.vabi.nl/Elements/WebinarWVUpdate2023.pdf'],
+  vabiNotes: ['Vabi: releasenotes', 'https://files.vabi.nl/elements/Releasenotes_Elements.pdf'],
+  mepbau: ['mepbau.com: Heizlastberechnung stap voor stap', 'https://mepbau.com/wissen/heizlastberechnung-schritt-fuer-schritt'],
+  calculpro: ['calculpro.de: Heizlastberechnung, met tabelnummers', 'https://calculpro.de/rechner/heizung/heizlastberechnung'],
+  heiznorm: ['heiznorm.de: Norm-Raumtemperaturen', 'https://heiznorm.de/raumtemperaturen'],
+  makerA: ['Stelrad: tabel met watt per meter en n', 'https://www.stelrad.eu/en-gb/radiator/novello/'],
+  makerB: ['Radson: technische fiche met n', 'https://www.radson.com/docs/TF_std_vanaf_01072020.pdf'],
+  makerC: ['Purmo: type 10, 20 en 30 met n', 'https://www.purmo.com/au/products/panels/purmo-hygiene.htm'],
+  schoeck: ['Sch\u00f6ck: GEG en DIN 4108 Beiblatt 2', 'https://www.schoeck.com/en/normen-und-regelwerke'],
+  bosy: ['bosy-online: tabel 10b uit DIN EN 12831 Beiblatt 1', 'http://www.bosy-online.de/klimazonen/02b_anlagen_heizlast.pdf'],
+  floorTemp: ['vloerverwarmingspomp.nl: grenzen uit EN 1264', 'https://www.vloerverwarmingspomp.nl/aanvoertemperatuur-vloerverwarming/'],
+  coveringA: ['selfio.de: tabel met R\u03bb per vloerbedekking', 'https://www.selfio.de/blog/fussbodenheizung-welcher-bodenbelag-ist-geeignet'],
+  coveringB: ['shk-direkt.de: idem, met pvc', 'https://fussbodenheizung.shk-direkt.de/ratgeber/fussbodenheizung/fussbodenheizung-bodenbelag/'],
+  deltaQ: ['delta-q.de: ruwheid van leidingen in verwarmingen', 'https://www.delta-q.de/wp-content/uploads/druckverluste_rohrstrecken.pdf'],
+  uponorA: ['Uponor: PE-Xa, ruwheid 0,007 mm', 'https://brandportal.uponor.com/m/366a92c64bd79225/original/TI-Ceiling-Heating-Cooling-DE-1092315.pdf'],
+  uponorB: ['heizung-billiger.de: Uponor Uni Pipe PLUS, ruwheid 0,0004 mm', 'https://heizung-billiger.de/236264-uponor-uni-pipe-plus-16x20-50m-weiss-uponor-1096008-6414905480548.html'],
+  loopA: ['selfio.de: kringlengte bij 16 tot 20 mm', 'https://www.selfio.de/blog/planung-fussbodenheizung-heizkreise-rohr-berechnen'],
+  loopB: ['rechner-info.de: kringlengte bij 14 tot 17 mm', 'https://rechner-info.de/energie/fussbodenheizung-rechner'],
+  p14: ['Arctic: P14 PWM PST', 'https://www.arctic.de/media/1d/98/04/1693306037/Spec_Sheet_P14_PWM_PST_EN.pdf'],
+  p8: ['Arctic: P8 PWM PST', 'https://arctic.de/en/P8-PWM-PST/P8PWMPST'],
+  p12: ['Arctic: P12 PWM', 'https://www.arctic.ac/en/P12-PWM/'],
+  speed: ['SpeedComfort: onze beloften', 'https://speedcomfort.com/en/pages/onze-beloften'],
+  claims: ['duurzaamthuislab.nl: wat fabrikanten beloven', 'https://duurzaamthuislab.nl/posts/radiatorventilator-wat-levert-het-op/'],
+  radiation: ['VDE Verlag: Stefan-Boltzmann, proefhoofdstuk', 'https://www.vde-verlag.de/buecher/leseprobe/9783800741243_PROBE_01.pdf'],
+  paint: ['Wikipedia: emissiviteit van verf', 'https://en.wikipedia.org/wiki/Emissivity'],
+  wien: ['TU Wien: tabel 7 uit EN ISO 6946', 'https://publik.tuwien.ac.at/files/publik_289834.pdf'],
+  stimular: ['Stichting Stimular: isolatie per bouwjaar', 'https://www.stimular.nl/maatregelen/grootschalige-isolatiemaatregelen/'],
+  tno: ['TNO 2023 P12572', 'https://publications.tno.nl/publication/34642039/rdc0GA/TNO-2023-P12572.pdf'],
+  iploNew: ['Informatiepunt Leefomgeving: ventilatie, nieuwbouw', 'https://iplo.nl/regelgeving/regels-voor-activiteiten/technische-bouwactiviteit/nieuwbouw/rijksregels/ventilatie-bbl/'],
+  iploOld: ['Informatiepunt Leefomgeving: ventilatie, bestaande bouw', 'https://iplo.nl/regelgeving/regels-voor-activiteiten/in-stand-houden-bestaand-bouwwerk/rijksregels/luchtverversing/'],
+  airA: ['halmburger.eu: afvoer per ruimte, DIN 1946-6:2019', 'https://www.halmburger.eu/1810-wohnraumlueftung-planung-lueftungsgeraet.html'],
+  airB: ['heinze.de: verdeling van de toevoer, DIN 1946-6', 'https://heinze.de/m2/60/65560/pdf/91/15710291px595x842.pdf'],
+  infil: ['warmteverliesberekeningen.nl: infiltratie, 0,46', 'https://warmteverliesberekeningen.nl/nieuws-kennis/infiltratie-warmteverlies'],
+  oem: ['OpenEnergyMonitor: EN 12831-1 als broncode', 'https://github.com/openenergymonitor/heatlossjs'],
+});
+
+function section({ title, standing, source, links = [], unfound = null, limit, columns, rows, words = false }) {
   const body = [
     el('h3', { class: 'vd-title', text: title }),
     el('p', { class: `vd-standing vd-standing--${standing.key}`, text: `${standing.label} — ${standing.note}` }),
     source ? el('p', { class: 'vd-source', text: `Bron: ${source}` }) : null,
+    links.length ? el('ul', { class: 'vd-links' }, links.map(([text, href]) => el('li', {}, [el('a', { href, target: '_blank', rel: 'noopener', text })]))) : null,
+    unfound ? el('p', { class: 'vd-unfound', text: `Geen openbare bron gevonden: ${unfound}` }) : null,
   ];
   if (rows?.length) {
     body.push(el('table', { class: `vv-table vd-table${words ? ' vd-words' : ''}` }, [head(columns), el('tbody', {}, rows.map((r) => row(r)))]));
@@ -105,8 +155,6 @@ export function dataSections() {
       ['Windfactor boven 13 m (NL)', 'ISSO 51:2023', 'Weigert te rekenen'],
       ['Ontwerpbuitentemperatuur per postcode (DE)', 'DIN/TS 12831-1:2020, bijlage',
         'Stelt een eigen waarde voor uit DWD-metingen; niet de tabelwaarde'],
-      ['Ontwerpbuitentemperatuur (NL)', 'ISSO 51',
-        'Rekent met −10 °C; de correctie voor een traag huis (formule uit de uitgave van 2017) zet je zelf aan'],
       ['Tijdconstante van het huis (NL)', 'ISSO 51:2023', 'Rekent met de formule van 2017, alleen als je die aanzet. Onzeker: of 2023 dezelfde heeft, welke laagdikte telt (Veonin: hoogstens 10 cm vanaf binnen, tot aan de isolatie) en of ventilatie meetelt (Veonin: nee)'],
       ['ISSO 51:2023 zelf', 'ISSO — niet in bezit',
         'Binnentemperaturen, luchtdichtheid en systeemfactoren komen uit tweede hand'],
@@ -131,6 +179,7 @@ export function dataSections() {
       title: `Norm per rekenstap \u2014 ${name}`,
       standing: STANDING.PUBLISHED,
       source: 'Per stap waar het getal gelezen is',
+      links: country === 'NL' ? [LINK.erratum, LINK.erratumJuly, LINK.vabi2023, LINK.tvvl] : [LINK.mepbau, LINK.calculpro],
       columns: ['Stap', 'Rust op', 'Stand'], words: true,
       rows: NORM_STEPS[country].map(({ step, basis, state }) => [step, basis, STATE_NL[state]]),
       limit: '„Volgens de norm” is gelezen bij de uitgever zelf. „Uit tweede hand” is dezelfde norm, overgenomen uit een vakboek of rekenprogramma. „Wijkt af” is nog iets anders: de tabel ontbreekt, of er is bewust anders gekozen.',
@@ -138,9 +187,20 @@ export function dataSections() {
   }
 
   out.push(section({
+    title: 'Ontwerpbuitentemperatuur (Nederland)',
+    standing: STANDING.PUBLISHED,
+    source: 'ISSO 51, overgenomen door Vabi en TVVL Magazine',
+    links: [LINK.vabiPlace, LINK.vabi2017, LINK.tvvl],
+    columns: ['Grootheid', 'Waarde'],
+    rows: [['Basiswaarde', '\u221210 °C'], ['Correctie voor een traag huis', '0 tot 4 K warmer'], ['Uitkomst', '\u221210 tot \u22126 °C'], ['Formule van de correctie (uitgave 2017)', '0,016 × tijdconstante in uren \u2212 0,8']],
+    limit: 'Leeg rekent met \u221210 °C. De correctie zet je zelf aan, want de uitgave van 2023 kan de tijdconstante anders berekenen.',
+  }));
+
+  out.push(section({
     title: 'Warme lucht bij het plafond (Nederland)',
     standing: STANDING.PUBLISHED,
     source: 'ISSO 51:2023, tabel 2.12 in het erratum van 1 september 2023',
+    links: [LINK.erratum],
     columns: ['Verwarming', 'Dak en plafond', 'Vloer', 'Ventilatielucht'],
     rows: Object.entries(LAYERS).map(([k, v]) => [LAYER_NL[k], `${signed(v.up)} °C`, `${signed(v.down)} °C`, v.air[0] === v.air[1] ? `${signed(v.air[0])} °C` : `${signed(v.air[0])} °C, of ${signed(v.air[1])} °C bij een goede schil`]),
     limit: `Hoog is een gemiddelde watertemperatuur boven ${HIGH_TEMP_C} °C. Een goede schil is gemiddeld hoogstens U ${String(POOR_U).replace('.', ',')}. Boven 4 m hoogte telt de correctie bij het plafond naar rato zwaarder.`,
@@ -149,7 +209,8 @@ export function dataSections() {
   out.push(section({
     title: 'Radiatorafgifte per strekkende meter',
     standing: STANDING.GENERIC,
-    source: 'Gepubliceerde omrekentabel per meter; de conditie staat er niet bij en is bevestigd doordat de type 22 / 600 mm-waarde exact gelijk is aan een onafhankelijk bij 75/65/20 opgegeven rating',
+    source: 'Tabel van één fabrikant bij 75/65/20, EN 442',
+    links: [LINK.makerA],
     columns: ['Hoogte (mm)', 'Type 11', 'Type 21', 'Type 22', 'Type 33'],
     rows: [...new Set(genericTable().map((r) => r.heightMm))].sort((a, b) => a - b).map((h) => [
       h,
@@ -161,9 +222,20 @@ export function dataSections() {
   }));
 
   out.push(section({
+    title: 'Radiatorexponent n per type',
+    standing: STANDING.GENERIC,
+    source: 'Bladen van drie fabrikanten, alle hoogten samen',
+    links: [LINK.makerA, LINK.makerB, LINK.makerC],
+    columns: ['Type', 'Van', 'Tot', 'Veonin rekent met'],
+    rows: Object.entries(RADIATOR_TYPES).filter(([, t]) => t.exponent).map(([type, { exponent }]) => [type, ...[exponent.min, exponent.max, (exponent.min + exponent.max) / 2].map((x) => String(Number(x.toFixed(3))).replace('.', ','))]),
+    limit: 'n zegt hoe snel de afgifte daalt bij koeler water. Staat n op het blad van jouw radiator, vul die in. Type 44 heeft geen waarde.',
+  }));
+
+  out.push(section({
     title: 'Koudebruggentoeslag ΔU (Duitsland)',
     standing: STANDING.PUBLISHED,
     source: 'GEG en DIN 4108 Beiblatt 2',
+    links: [LINK.schoeck],
     columns: ['Geval', 'ΔU (W/m²K)'],
     rows: [
       ['Binnenisolatie, doorbroken door massieve delen', BRIDGE_VALUES[BRIDGE_CASE.INTERNAL_INSULATION]],
@@ -179,6 +251,7 @@ export function dataSections() {
     title: 'Koudebruggentoeslag ΔU (Nederland)',
     standing: STANDING.PUBLISHED,
     source: 'ISSO 51:2017, gelezen in TVVL Magazine 3, 2018',
+    links: [LINK.tvvl],
     columns: ['Geval', 'ΔU (W/m²K)'],
     rows: [
       ['Al verwerkt in de U-waarde', 0], ['Nieuwbouw, met extra zorg voor de aansluitingen', 0.02], ['Nieuwbouw', 0.05],
@@ -192,7 +265,8 @@ export function dataSections() {
       title: `Opwarmtoeslag, ${mass} (W/m² vloer)`,
       standing: STANDING.PUBLISHED,
       source: 'Nederland: ISSO 51:2017, gelezen in TVVL Magazine 3, 2018. Duitsland: DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek',
-      columns: ['Uur', ...REHEAT.cooled.map((k) => `${String(k).replace('.', ',')} K`)],
+      links: [LINK.tvvl, LINK.bosy],
+    columns: ['Uur', ...REHEAT.cooled.map((k) => `${String(k).replace('.', ',')} K`)],
       rows: REHEAT.hours.map((h, i) => [h, ...table[i]]),
       limit: 'Boven: hoeveel graden het huis afkoelt. Links: binnen hoeveel uur het weer warm is. De twee tabellen geven dezelfde getallen; die van een half en een heel uur zijn naast elkaar gelegd.',
     }));
@@ -202,6 +276,7 @@ export function dataSections() {
     title: 'Maximale vloeroppervlaktetemperatuur',
     standing: STANDING.PUBLISHED,
     source: 'EN 1264',
+    links: [LINK.floorTemp],
     columns: ['Zone', 'Maximum (°C)'],
     rows: Object.entries(SURFACE_MAX_C).map(([z, v]) => [
       ({ occupied: 'Verblijfszone', bathroom: 'Badkamer', peripheral: 'Randzone' })[z] ?? z, v,
@@ -213,7 +288,8 @@ export function dataSections() {
   out.push(section({
     title: 'Weerstand van de vloerbedekking Rλ',
     standing: STANDING.GENERIC,
-    source: 'Gangbare waarden per soort afwerking',
+    source: 'Tabellen van vakhandels: tegel 13 mm, pvc 2 mm, laminaat 9 mm, parket 16 mm, tapijt 0,05 tot 0,15',
+    links: [LINK.coveringA, LINK.coveringB],
     columns: ['Vloerbedekking', 'Rλ (m²K/W)'],
     rows: Object.entries(COVERING_R).map(([k, v]) => [COVERING_NL[k], v]),
     limit: 'Staat er een Rλ op het blad van jouw vloerbedekking, neem die. Dik tapijt kan een vloer ontoereikend maken.',
@@ -222,20 +298,22 @@ export function dataSections() {
   out.push(section({
     title: 'Wandruwheid van leidingen',
     standing: STANDING.GENERIC,
-    source: 'Materiaaleigenschap, geijkt tegen een gepubliceerde fabrikantentabel',
+    source: 'Vakdocument over drukverlies in verwarmingen, en bladen van een fabrikant',
+    links: [LINK.deltaQ, LINK.uponorA, LINK.uponorB],
     columns: ['Materiaal', 'Ruwheid (mm)'],
-    rows: Object.entries(ROUGHNESS_MM).flatMap(([m, byService]) => (typeof byService === 'object'
-      ? Object.entries(byService).map(([s, v]) => [`${m} (${s})`, v])
-      : [[m, byService]])),
-    limit: 'Met deze waarden reproduceert de Darcy-Weisbach-berekening een gepubliceerde RAUTITAN-tabel binnen een paar procent.',
+    rows: [['Koper', 'copper'], ['Staal, dunwandig', 'steelPrecision'], ['Staal, draad of naadloos', 'steelSeamless'], ['Kunststof (PE-X, PE-RT)', 'plastic'], ['Meerlaags, met alu-kern', 'multilayerComposite']]
+      .map(([name, key]) => [name, String(ROUGHNESS_MM[key].heating).replace('.', ',')]),
+    limit: 'Voor kunststof lopen de bronnen uiteen van 0,0004 tot 0,007 mm. Op het drukverlies scheelt dat bij deze maten hoogstens een paar procent.',
   }));
 
   out.push(section({
     title: 'Maximale kringlengte vloerverwarming',
     standing: STANDING.GENERIC,
-    source: 'Vuistregel uit de praktijk; feitelijk een drukverliesgrens',
-    columns: ['Buitenmaat (mm)', 'Maximale lengte (m)'],
-    rows: Object.entries(MAX_LENGTH_BY_SIZE_M).map(([d, l]) => [d, l]),
+    source: 'Vuistregels van vakhandels; Veonin houdt de voorzichtige kant aan',
+    links: [LINK.loopA, LINK.loopB],
+    unfound: 'de lengte bij 12 mm.',
+    columns: ['Buitenmaat (mm)', 'Veonin (m)', 'Bronnen (m)'],
+    rows: Object.entries(MAX_LENGTH_BY_SIZE_M).map(([d, l]) => [d, l, { 14: 'tot 80', 16: '80 tot 100', 17: '100 tot 120', 20: '120' }[d] ?? '\u2014']),
     limit: `Standaard ${MAX_CIRCUIT_LENGTH_M} m, met ${DEFAULT_LEAD_M} m aanvoer per kring erbij gerekend. `
       + 'In een slakkenhuis geeft overschrijding geen koud uiteinde maar een lagere gemiddelde watertemperatuur.',
   }));
@@ -244,26 +322,30 @@ export function dataSections() {
     title: 'Ventilatoren onder radiatoren',
     standing: STANDING.PUBLISHED,
     source: 'Bladen van de fabrikant',
+    links: [LINK.p14, LINK.p12, LINK.p8],
     columns: ['Ventilator', 'Debiet vrij (m³/h)', 'Max. druk (mmH₂O)', 'Breedte (mm)', 'Vermogen (W)'],
     rows: FAN_LIBRARY.map((f) => [`${f.brand} ${f.model}`, f.freeAirflowM3PerH, f.maxStaticPressureMmH2O, f.widthMm, f.watts]),
     limit: 'Het opgegeven debiet geldt bij nul tegendruk. Door lamellen heen blijft er aanzienlijk minder van over.',
   }));
 
   out.push(section({
-    title: 'Meeropbrengst van radiatorventilatoren',
+    title: 'Beloften bij radiatorventilatoren',
     standing: STANDING.ASSUMED,
-    source: 'Claims van leveranciers, geen onafhankelijke meting',
-    columns: ['Leverancier', 'Claim (tot)'],
-    rows: VENDOR_CLAIMS.map((c) => [c.vendor, `${Math.round(c.upliftUpTo * 100)} %`]),
-    limit: 'Er bestaat geen onafhankelijk vastgesteld percentage, en één onafhankelijke test van een ander type booster mat juist '
-      + `een afname. De berekening leunt op één onbekende: hoeveel beter gedwongen convectie geleidt dan natuurlijke, aangenomen op ${CONDUCTANCE_RATIO.ANCHOR}× `
+    source: 'Beloften van leveranciers, geen onafhankelijke meting',
+    links: [LINK.speed, LINK.claims],
+    unfound: 'hoeveel beter gedwongen luchtstroming werkt. Dat is een aanname.',
+    columns: ['Leverancier', 'Tot', 'Waarvan'],
+    rows: VENDOR_CLAIMS.map((c) => [c.vendor, `${Math.round(c.upliftUpTo * 100)} %`, c.of === 'heat' ? 'warmteafgifte' : 'besparing op energie']),
+    limit: 'Er is geen onafhankelijk vastgesteld percentage gevonden. '
+      + `De berekening leunt op één onbekende: hoeveel beter gedwongen convectie geleidt dan natuurlijke, aangenomen op ${CONDUCTANCE_RATIO.ANCHOR}× `
       + `binnen een plausibel bereik van ${CONDUCTANCE_RATIO.LOW}× tot ${CONDUCTANCE_RATIO.HIGH}×.`,
   }));
 
   out.push(section({
     title: 'Straling van een radiator',
     standing: STANDING.PUBLISHED,
-    source: 'Stefan-Boltzmann',
+    source: 'Wet van Stefan-Boltzmann',
+    links: [LINK.radiation, LINK.paint],
     columns: ['Grootheid', 'Waarde'],
     rows: [['σ (W/m²K⁴)', SIGMA], ['Emissiviteit gelakt staal', EMISSIVITY]],
     limit: 'Het stralende oppervlak is aangenomen op twee maal de hoogte — alleen de buitenvlakken zien de kamer.',
@@ -273,6 +355,7 @@ export function dataSections() {
     title: 'Oppervlakteweerstanden',
     standing: STANDING.PUBLISHED,
     source: 'EN ISO 6946',
+    links: [LINK.wien],
     columns: ['Vlak', 'Rsi', 'Rse'],
     rows: Object.entries(SURFACE_R).map(([k, v]) => [k, v.si ?? v.Rsi ?? '—', v.se ?? v.Rse ?? '—']),
     limit: 'Rc is niet U: U = 1/(Rsi + Rc + Rse). Bij Rc 0,43 scheelt dat verschil al zo’n 40 %.',
@@ -282,6 +365,7 @@ export function dataSections() {
     title: 'Isolatiewaarden per bouwperiode',
     standing: STANDING.GENERIC,
     source: 'Tabel van Stichting Stimular van wat per periode gebouwd werd. De vloer van 2004–2011 en alles vanaf 2022 is de eis uit het Bouwbesluit (TNO 2023 P12572)',
+    links: [LINK.stimular, LINK.tno],
     columns: ['Periode', 'Gevel', 'Dak', 'Vloer'],
     rows: Object.entries(ERA_FABRIC).map(([era, f]) => [fabricLabel(era), f.wall ?? '—', f.roof ?? '—', f.floor ?? '—']),
     limit: 'Alleen als startwaarde. Een gemeten of opgezochte waarde voor dit huis gaat altijd voor.',
@@ -291,12 +375,13 @@ export function dataSections() {
     title: 'Norm-binnentemperaturen',
     standing: STANDING.PUBLISHED,
     source: 'Nederland: ISSO 51:2023. Duitsland: DIN/TS 12831-1:2020, tabel 32. Beide uit tweede hand',
+    links: [LINK.vabiTables, LINK.mepbau, LINK.heiznorm, LINK.calculpro],
     columns: ['Land', 'Ruimtesoort', 'Temperatuur (°C)'],
     // byRoomType, not the whole entry: the table also carries `source` and
     // `previousEdition`, which are not temperatures.
     rows: Object.entries(ROOM_TEMPERATURE).flatMap(([country, table]) =>
       Object.entries(table.byRoomType ?? {}).map(([roomType, v]) => [country, roomTypeNl(roomType), v])),
-    limit: 'De Nederlandse waarden komen uit tweede hand (Vabi-tabellenboek, ISSO 51:2023). Voor Duitsland zijn bergruimte en bijkeuken aangenomen op 20 °C.',
+    limit: 'De Nederlandse waarden komen uit tweede hand (Vabi-tabellenboek, ISSO 51:2023). Voor Duitsland zijn bergruimte en bijkeuken aangenomen op 20 °C; heiznorm.de noemt daar en in de gang 15 °C.',
   }));
 
   const n = (x) => String(x).replace('.', ',');
@@ -307,6 +392,7 @@ export function dataSections() {
     title: 'Ventilatie per ruimte (Nederland)',
     standing: STANDING.PUBLISHED,
     source: 'Bouwbesluit; niet het debiet uit ISSO 51 zelf, dat is hier niet bekend',
+    links: [LINK.iploNew, LINK.iploOld],
     columns: ['Ruimtesoort', 'Luchtdebiet', 'Temperatuur (°C)'],
     rows: ROOM_TYPES_BY_COUNTRY.NL.map((type) => [roomTypeNl(type), nlFlow(type), ROOM_TEMPERATURE.NL.byRoomType[type]]),
     limit: 'De lucht komt van buiten of uit de installatie; bij badkamer en toilet uit de gang. Per ruimte aan te passen.',
@@ -316,6 +402,7 @@ export function dataSections() {
     title: 'Ventilatie per ruimte (Duitsland)',
     standing: STANDING.PUBLISHED,
     source: DE_AIR.source.document,
+    links: [LINK.airA, LINK.airB, LINK.mepbau],
     columns: ['Ruimtesoort', 'Per uur', 'Afvoer', 'Toevoer', '°C'],
     rows: ROOM_TYPES_BY_COUNTRY.DE.map((type) => [
       roomTypeNl(type), n(DE_AIR.airChange[type]), DE_AIR.extract[type] ?? '—', n(DE_AIR.supplyShare[type] ?? '—'), ROOM_TEMPERATURE.DE.byRoomType[type],
@@ -328,6 +415,8 @@ export function dataSections() {
     title: 'Infiltratie',
     standing: STANDING.GENERIC,
     source: 'Publicaties en open rekenprogramma’s; ISSO 53 voor de bouwjaarfactor; EN 12831-1 tabel B.8 voor de Duitse windfactor',
+    links: [LINK.infil, LINK.vabiNotes, LINK.oem],
+    unfound: 'de factoren per ventilatiesysteem, dak en ligging, de kromme per bouwjaar (alleen de grenzen 0,7 en 4,3), de Duitse lekklassen, en de windfactoren behalve 0,05.',
     columns: ['Grootheid', 'Waarde'],
     rows: [
       ['NL: van luchtdichtheid bij 10 Pa naar infiltratie', n(NL_AIR.infiltrationFactor)],
@@ -348,6 +437,7 @@ export function dataSections() {
     title: 'Vloerverwarming: verlies naar beneden (Nederland)',
     standing: STANDING.PUBLISHED,
     source: 'ISSO 51:2023, tabel 2.17 — uit tweede hand; het erratum geeft dezelfde reeks voor wandverwarming',
+    links: [LINK.erratumJuly, LINK.erratum],
     columns: ['Rc van de vloer (m²K/W)', 'Deel van het vermogen van de ruimte'],
     rows: NL_FLOOR_LOSS.map((step, i) => [
       Number.isFinite(step.upTo) ? `tot en met ${String(step.upTo).replace('.', ',')}` : `boven ${NL_FLOOR_LOSS[i - 1].upTo}`,

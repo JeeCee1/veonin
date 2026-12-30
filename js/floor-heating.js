@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.206.1
+/* Veonin — js/floor-heating.js — v0.217.0
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -50,24 +50,34 @@ export const SURFACE_MAX_C = Object.freeze({
  */
 export const COVERING_R = Object.freeze({
   none:          0.00,
-  tile:          0.00,
-  thinVinyl:     0.05,
-  laminate:      0.06,
+  tile:          0.012,  // 13 mm
+  thinVinyl:     0.01,   // 2 mm
+  laminate:      0.05,   // 9 mm
   engineeredWood:0.08,
   thickWood:     0.10,
   carpet:        0.10,
   thickCarpet:   0.15,
 });
 export const COVERING_R_MAX = 0.15;
+/** What stood here before v0.217.0, without a source. A project keeps it until it is opened. */
+const EARLIER_R = Object.freeze({ tile: 0, thinVinyl: 0.05, laminate: 0.06 });
 
 /**
  * The covering of a storey or a circuit as a choice, for a list. What was
  * chosen is kept beside its resistance: some have the same, so from the
  * resistance alone carpet came back as solid wood.
  */
-export const coveringOf = (holder) => (holder.coveringR == null ? null
-  : COVERING_R[holder.covering] === holder.coveringR ? holder.covering
-    : Object.keys(COVERING_R).find((k) => k !== 'none' && COVERING_R[k] === holder.coveringR) ?? null);
+export const coveringOf = (holder) => {
+  const { coveringR: r = null, covering = null } = holder;
+  if (r == null) return null;
+  if (covering != null && (COVERING_R[covering] === r || EARLIER_R[covering] === r)) return covering;
+  return Object.keys(COVERING_R).find((k) => k !== 'none' && COVERING_R[k] === r) ?? Object.keys(EARLIER_R).find((k) => EARLIER_R[k] === r) ?? null;
+};
+/** Bring a covering chosen by name to the figure that goes with it now. */
+export function settleCovering(holder) {
+  const name = holder?.covering ?? null;
+  if (name in EARLIER_R && holder.coveringR === EARLIER_R[name]) holder.coveringR = COVERING_R[name];
+}
 export function setCovering(holder, key) {
   holder.coveringR = key == null ? null : COVERING_R[key];
   if (key == null) delete holder.covering; else holder.covering = key;

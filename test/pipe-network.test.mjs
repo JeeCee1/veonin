@@ -42,7 +42,7 @@ function small() {
   return p;
 }
 const flows = new Map([['a', 0.2], ['b', 0.1]]);
-const BRANCH = 867.41, GROUPDP = 2766.92, ZETADP = 2427.48;
+const BRANCH = 789.8, GROUPDP = 2409.0, ZETADP = 2180.9;
 
 console.log('\nflow and loss per pipe');
 {
@@ -50,11 +50,11 @@ console.log('\nflow and loss per pipe');
   const net = solveNetwork(p, flows);
   const row = (k) => net.byId.get(k);
   check('the pipe to the manifold carries both: 300 l/h', near(row('distributor:v').flow, 0.3, 1e-9) && near(net.flow, 0.3, 1e-9));
-  check('300 l/h through 10 m of 20 mm: 867 Pa', near(row('distributor:v').dp, BRANCH, BRANCH * 0.002), row('distributor:v').dp);
-  check('200 l/h through 8 m of 13 mm: 2767 Pa', near(row('group:a').dp, GROUPDP, GROUPDP * 0.002), row('group:a').dp);
+  check('300 l/h through 10 m of 20 mm: 790 Pa', near(row('distributor:v').dp, BRANCH, BRANCH * 0.002), row('distributor:v').dp);
+  check('200 l/h through 8 m of 13 mm: 2409 Pa', near(row('group:a').dp, GROUPDP, GROUPDP * 0.002), row('group:a').dp);
   check('a group\'s loss is its own pipe plus the way up', near(net.lossOf(p.groups[0]).dp, BRANCH + GROUPDP, 5));
   p.groups[0].pipeRun.zeta = 6;
-  check('with zeta 6 instead of the uplift: 2427 Pa', near(solveNetwork(p, flows).byId.get('group:a').dp, ZETADP, ZETADP * 0.002));
+  check('with zeta 6 instead of the uplift: 2181 Pa', near(solveNetwork(p, flows).byId.get('group:a').dp, ZETADP, ZETADP * 0.002));
   p.groups[0].deviceLoss = 1000;
   check('the emitter itself is added', near(solveNetwork(p, flows).lossOf(p.groups[0]).dp, BRANCH + ZETADP + 1000, 5));
 }

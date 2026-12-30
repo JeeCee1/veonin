@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.215.0
+/* Veonin — js/app.js — v0.216.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -52,7 +52,8 @@ import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountBarLoss, mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
-import { saveProjectWithHistory, listProjects, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
+import { saveProjectWithHistory, fileProject, listProjects, shelve, loadProject, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
+import { mountProjectsPage } from './projects-page.js';
 import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject, fieldKey } from './project.js';
 import { demoProject } from './demo-project.js';
@@ -372,11 +373,14 @@ const GROUPS = [
   { id: 'huis', label: 'Huis', icon: icon('house'), tabs: ['project', 'ruimten'] },
   { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['schema', 'opwekker'] },
   { id: 'resultaat', label: 'Resultaat', icon: icon('result'), tabs: ['ontwerp', 'rapport'] },
-  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens', 'instellingen', 'hulp'] },
+  { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['projecten', 'importeren', 'gegevens', 'instellingen', 'hulp'] },
 ];
 
 /** Which part of a tab is open, as long as the app is. */
 const PAGES = {};
+/** The Dropbox panel: one node for as long as the app runs, shown on Instellingen. */
+const syncRoot = document.createElement('div');
+syncRoot.className = 'vp-root';
 const pageOf = (tab) => (PAGES[tab] ??= {});
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -419,6 +423,16 @@ function tabs() {
       mountUsageView(project, usage, { onChange: changed });
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },
+    { id: 'projecten', label: 'Projecten', render: (panel) => { forms.projecten = mountProjectsPage(panel, {
+      list: listProjects, openId: () => projectId,
+      onOpen: async (id) => { await bar?.open(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
+      onNew: async () => { await begin(createProject({ name: 'Nieuw project' })); await bar?.refresh(projectId); shell.select('project'); },
+      onFile: async (id, change) => {
+        // The open one is in hand, and is written the way it always is.
+        if (id === projectId) { shelve(project, change); changed(); await autosaver.flush(project); } else await fileProject(id, change);
+        await bar?.refresh(); sync?.round();
+      },
+    }); } },
     /**
      * Importing sits next to the reference material rather than among the
      * working tabs, because it is something you do once at the start and then
@@ -461,7 +475,7 @@ function tabs() {
     // Last, because it is reference rather than work: every table and
     // constant the app calculates with, and what it does not have.
     { id: 'gegevens', label: 'Gegevens', render: (panel) => mountDataView(panel) },
-    { id: 'instellingen', label: 'Instellingen', render: (panel) => mountSettingsView(panel, { onChange: () => { refreshStrip(); shell.refresh(); } }) },
+    { id: 'instellingen', label: 'Instellingen', render: (panel) => mountSettingsView(panel, { sync: syncRoot, onChange: () => { refreshStrip(); shell.refresh(); } }) },
     { id: 'hulp', label: 'Hulp', render: (panel) => mountHelpView(panel) },
   ];
 }
@@ -478,6 +492,8 @@ function start() {
       library: valves,
       currentId: projectId,
       onOpen: (next, id) => setProject(next, id),
+      onAll: () => { shell.select('projecten'); globalThis.scrollTo?.({ top: 0 }); },
+      onCloud: () => { shell.select('instellingen'); globalThis.scrollTo?.({ top: 0 }); },
       onNew: () => begin(createProject({ name: 'Nieuw project' })),
       onRename: async (name) => {
         project.name = name;
@@ -500,10 +516,10 @@ function start() {
     // What another tab changed shows here too: what is followed, what is still needed.
     if (id === 'ruimten') forms.ruimten?.show();
     if (id === 'project' || id === 'opwekker') shell?.refresh(id);
+    if (id === 'projecten') forms.projecten?.reload();
   } });
 
   refreshStrip();
-  const syncRoot = document.getElementById('sync-bar');
   if (syncRoot) {
     sync = mountSync(syncRoot, {
       onState: (now) => bar?.setCloud(now),
@@ -556,7 +572,8 @@ async function openMostRecent() {
   try {
     const all = await listProjects();
     if (!all.length) return;
-    const newest = [...all].sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0];
+    const live = all.filter((p) => !p.archived);
+    const newest = [...(live.length ? live : all)].sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0];
     const { project: loaded } = await loadProject(newest.id, valves);
     if (loaded == null) return;
     setProject(loaded, newest.id);

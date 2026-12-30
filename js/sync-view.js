@@ -1,5 +1,5 @@
-/* Veonin — js/sync-view.js — v0.198.0
- * The Dropbox panel under the project bar, and when a round is made.
+/* Veonin — js/sync-view.js — v0.216.0
+ * The Dropbox panel on Instellingen, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
  * the last change. Being offline is normal and is no error: it is said, and the
@@ -42,7 +42,8 @@ const clock = (d) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2
 const names = (all) => all.map((n) => `„${n}”`).join(', ');
 
 export function mountSync(root, { flush = null, openId = () => null, onChanged = null, onDone = null, onState = null } = {}) {
-  let shown = false;
+  /** On a page of its own it stands open. */
+  let shown = true;
   let busy = false;
   /** Changes counted, and up to which one the other side has them. */
   let changes = 1;
@@ -182,7 +183,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     return [
       el('p', { class: 'vf-hint', text: 'Je projecten, plattegronden en eigen ventielen blijven gelijk op al je apparaten, via een map in je eigen Dropbox. Veonin ziet alleen die map.' }),
       el('p', { class: 'vv-sub', text: 'Heb je al een gekoppeld apparaat?' }),
-      el('p', { class: 'vf-hint', text: 'Kies daar in het projectmenu onder Dropbox \u201eNog een apparaat koppelen\u201d en stuur jezelf de koppeltekst. Plak hem hier, dan gaat het vanzelf verder.' }),
+      el('p', { class: 'vf-hint', text: 'Kies daar bij Instellingen, onder Dropbox, \u201eNog een apparaat koppelen\u201d en stuur jezelf de koppeltekst. Plak hem hier, dan gaat het vanzelf verder.' }),
       textField(form, 'text', { label: 'Koppeltekst', onChange: async (text) => {
         // Pasted it is there at once; a few letters are somebody typing.
         if (taking || (text ?? '').length < 20) return;

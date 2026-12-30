@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.187.0
+/* Veonin — js/project-bar.js — v0.216.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * One line with the name. All that can be done with projects is behind it, since
@@ -63,12 +63,11 @@ function when(iso) {
  * the working one. `onNew()` and `onDuplicate()` are the caller's, because
  * what a new project contains is not this module's business.
  */
-/** How many stand in the menu at once, and from how many on there is a box to search in. */
+/** How many stand in the menu at once. */
 const RECENT = 3;
-const SEARCH_FROM = 8;
 
 export function mountProjectBar(root, {
-  library = [], currentId = null, onOpen = null, onNew = null, onDuplicate = null, onDeleted = null, onRename = null, flush = null,
+  library = [], currentId = null, onOpen = null, onNew = null, onDuplicate = null, onDeleted = null, onRename = null, onAll = null, onCloud = null, flush = null,
   menu = null, list = null, note = null,
 } = {}) {
   if (!root) throw new Error('mountProjectBar: geen doelelement');
@@ -76,8 +75,6 @@ export function mountProjectBar(root, {
   let projects = [];
   let versions = [];
   let showVersions = false;
-  /** Every project in view, or the last few. */
-  let all = false;
   let saveState = { state: 'idle', lastSavedAt: null };
   let id = currentId;
   let notice = null;
@@ -90,7 +87,7 @@ export function mountProjectBar(root, {
   const places = list && note ? null : [document.createElement('div'), document.createElement('div'), document.createElement('div')];
   const [listAt, noteAt, barAt] = places ?? [list, note, root];
   if (places) root.replaceChildren(barAt, noteAt, listAt);
-  const show = (on) => { shown = on; if (!on) { sure = false; showVersions = false; all = false; } if (menu) { if (on) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', ''); } draw(); };
+  const show = (on) => { shown = on; if (!on) { sure = false; showVersions = false; } if (menu) { if (on) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', ''); } draw(); };
   globalThis.document?.addEventListener?.('keydown', (e) => { if (e.key === 'Escape' && shown) show(false); });
   globalThis.document?.addEventListener?.('pointerdown', (e) => { if (shown && menu && !menu.contains(e.target) && !root.contains(e.target)) show(false); });
 
@@ -193,24 +190,25 @@ export function mountProjectBar(root, {
     return box;
   }
 
+  const choose = async (wanted) => {
+    if (wanted === id) { show(false); return; }
+    const { project, findings } = await loadProject(wanted, library);
+    if (project == null) {
+      notice = findings.map((f) => t(f.code, f.params ?? {})).join(' ') || 'Kon dit project niet openen.';
+      draw();
+      return;
+    }
+    id = wanted;
+    notice = findings.length ? findings.map((f) => t(f.code, f.params ?? {})).join(' ') : null;
+    show(false);
+    if (onOpen) onOpen(project, id);
+    await reload();
+  };
+
   function draw() {
     const options = projects.length
       ? projects
       : [{ id: id ?? 'nieuw', name: 'Niet opgeslagen', rooms: 0, groups: 0 }];
-    const choose = async (wanted) => {
-      if (wanted === id) { show(false); return; }
-      const { project, findings } = await loadProject(wanted, library);
-      if (project == null) {
-        notice = findings.map((f) => t(f.code, f.params ?? {})).join(' ') || 'Kon dit project niet openen.';
-        draw();
-        return;
-      }
-      id = wanted;
-      notice = findings.length ? findings.map((f) => t(f.code, f.params ?? {})).join(' ') : null;
-      show(false);
-      if (onOpen) onOpen(project, id);
-      await reload();
-    };
     const row = (p) => {
       const here = p.id === id;
       const node = el('button', { type: 'button', class: `vp-project${here ? ' is-here' : ''}`, 'data-project': p.id, 'aria-current': here ? 'true' : null }, [
@@ -242,7 +240,7 @@ export function mountProjectBar(root, {
     const equal = cloud.linked && cloud.synced && !['pending', 'saving', 'failed'].includes(saveState.state);
     const said = !cloud.linked ? 'Dropbox: niet gekoppeld' : `Dropbox: ${equal ? cloud.text ?? 'gelijk' : cloud.text == null || !cloud.warn ? 'nog niet gelijk' : cloud.text}`;
     const sign = el('button', { type: 'button', class: `vp-cloud${cloud.warn || cloud.ask ? ' is-warn' : ''}${equal ? ' is-equal' : ''}`, 'aria-label': said, title: said }, [icon(cloud.linked ? 'cloud' : 'uncloud')]);
-    sign?.addEventListener?.('click', () => show(!shown));
+    sign?.addEventListener?.('click', () => { if (onCloud) { show(false); onCloud(); } else show(!shown); });
     barAt.replaceChildren(...[
       name,
       el('span', { class: `vp-marker${failed ? ' is-failed' : ' vn-unseen'}`, role: 'status', 'aria-live': 'polite', text: t(marker.code, marker.params) }),
@@ -250,30 +248,20 @@ export function mountProjectBar(root, {
     ].filter(Boolean));
 
     const shut = button('Sluiten', () => { notice = null; draw(); });
-    const settle = button('Bekijken', () => show(true));
+    const settle = button('Bekijken', () => { if (onCloud) onCloud(); else show(true); });
     noteAt.replaceChildren(...[
       notice ? el('div', { class: 'vp-note', role: 'status' }, [el('p', { text: notice }), shut]) : null,
       (cloud.warn || cloud.ask) && cloud.text ? el('div', { class: 'vp-note is-warn', role: 'status' }, [el('p', { text: `Dropbox: ${cloud.text}` }), settle]) : null,
     ].filter(Boolean));
 
-    /**
-     * The open one and the last two you worked on; the others behind one row,
-     * with a box to search in once there are many.
-     */
+    // The open one and the last two you worked on; the others are on the page with all of them.
     const at = (p) => p.edited?.at ?? p.savedAt ?? '';
-    const sorted = [...options].sort((a, b) => (b.id === id) - (a.id === id) || (at(a) < at(b) ? 1 : -1));
-    const few = sorted.length <= RECENT + 1;
-    const seen = few || all ? sorted : sorted.slice(0, RECENT);
-    const rows = seen.map(row);
-    const search = all && sorted.length > SEARCH_FROM ? el('input', { type: 'search', class: 'vf-input vp-search', placeholder: 'Zoek een project', 'aria-label': 'Zoek een project' }) : null;
-    search?.addEventListener?.('input', () => {
-      const want = search.value.trim().toLowerCase();
-      seen.forEach((p, k) => { rows[k].hidden = !labelOf(p, options).toLowerCase().includes(want); });
-    });
-    const more = few ? null : el('button', { type: 'button', class: 'vp-project vp-more', 'aria-expanded': String(all) }, [
-      el('span', { class: 'vp-project-sign' }, [icon('down')]), el('span', { class: 'vp-project-name', text: all ? 'Minder tonen' : `Alle projecten (${sorted.length})` }),
-    ]);
-    more?.addEventListener?.('click', () => { all = !all; draw(); });
+    const sorted = [...options].filter((p) => !p.archived || p.id === id).sort((a, b) => (b.id === id) - (a.id === id) || (at(a) < at(b) ? 1 : -1));
+    const rows = sorted.slice(0, RECENT).map(row);
+    const more = onAll && projects.length ? el('button', { type: 'button', class: 'vp-project vp-more' }, [
+      el('span', { class: 'vp-project-sign' }, [icon('folder')]), el('span', { class: 'vp-project-name', text: `Alle projecten (${projects.length})` }),
+    ]) : null;
+    more?.addEventListener?.('click', () => { show(false); onAll(); });
     const [openFile, input] = opener();
     const acts = [
       onDuplicate ? { title: 'Dupliceren', value: 'om te proberen', onOpen: async () => { await onDuplicate(); show(false); await reload(); } } : null,
@@ -287,7 +275,6 @@ export function mountProjectBar(root, {
     if (shown && typing?.matches?.('input[type="text"]') && listAt.contains(typing)) return;
     listAt.replaceChildren(...[
       subheading('Projecten', null, [onNew ? addButton('file', 'Nieuw project', async () => { await onNew(); show(false); await reload(); }) : null, openFile, input].filter(Boolean)),
-      search,
       el('div', { class: 'vp-projects' }, [...rows, more].filter(Boolean)),
       subheading('Dit project'),
       onRename && mine ? nameBox(mine.name ?? '') : null,
@@ -327,6 +314,8 @@ export function mountProjectBar(root, {
       cloud = next;
       draw();
     },
+    /** Open another one, from the page with all of them. */
+    open: choose,
     /** Something to say about the project that is open. */
     say(text) { notice = text; draw(); },
     /** Called after a save, so a new id and a new version are picked up. */

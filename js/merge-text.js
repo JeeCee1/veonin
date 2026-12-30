@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.214.0
+/* Veonin — js/merge-text.js — v0.216.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -24,7 +24,7 @@ const of = SETTING_LABELS;
 /** kind -> field -> [name, how its value is said]. No way of saying it: it is called by the device. */
 export const FIELD = Object.freeze({
   project: {
-    name: ['naam'], where: ['land en postcode', (r) => [of.country[r.country], r.location].filter(Boolean).join(', ')], profile: ['soort gebruik'], deliverable: ['waarvoor het rapport is'],
+    name: ['naam'], folder: ['map', (v) => v], archived: ['archief', (v) => (v ? 'gearchiveerd' : null)], where: ['land en postcode', (r) => [of.country[r.country], r.location].filter(Boolean).join(', ')], profile: ['soort gebruik'], deliverable: ['waarvoor het rapport is'],
     construction: ['bouwjaar', (r) => (r.construction?.year ? String(r.construction.year) : null)],
     water: ['aanvoer en retour', (r) => `${r['design/supplyDesign'] == null ? 'aanvoer volgt uit het huis' : temp(r['design/supplyDesign'])}${r['design/spread'] == null ? '' : `, ${plain(r['design/spread'])} graden spreiding`}`],
     outdoor: ['buiten op de koudste dag', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],

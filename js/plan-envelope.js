@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.203.0
+/* Veonin — js/plan-envelope.js — v0.205.1
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -277,7 +277,7 @@ function syncRoom(project, room, storey, wanted) {
       unheatedSpace: own.adjacency != null ? own.unheatedSpace ?? null : w.unheatedSpace ?? null,
       neighbourTemp: own.adjacency != null ? own.neighbourTemp ?? null : w.neighbourTemp ?? null,
       construction: own.construction ?? planConstruction(project, w.storey ?? storey, w.field),
-      constructionOwn: own.construction != null, askStorey: (w.storey ?? storey).id,
+      constructionOwn: own.construction != null, askStorey: (w.storey ?? storey)?.id ?? null,
     });
     if (w.side != null && e.adjacency === 'outdoor' && e.area != null) outer.push(e);
   }
@@ -332,7 +332,8 @@ export function derivePlanEnvelope(project) {
       syncRoom(project, room, storey, [...drawn, ...ceilingOver(project, storey, room), ...(under == null ? [] : floorUnder(project, room, under))]);
     }
   }
-  for (const room of allRooms(project)) if (!seen.has(room)) syncRoom(project, room, null, []);
+  // On no storey there is no plan either; what was said for the room itself still counts.
+  for (const room of allRooms(project)) if (!seen.has(room)) syncRoom(project, room, null, [...ceilingOver(project, null, room), ...(room.floorOver == null ? [] : floorUnder(project, room, room.floorOver))]);
 }
 
 /** The plan's outside wall beside the walls someone typed, or null. */

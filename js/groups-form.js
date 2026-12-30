@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.205.0
+/* Veonin — js/groups-form.js — v0.205.1
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -765,7 +765,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         subheading('Groepen', 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
-        undoLine(view, GROUPS, () => redraw()),
+        undoLine(view, GROUPS, () => redraw(), () => draw()),
         view.bulk ? sets(lists) : null,
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),

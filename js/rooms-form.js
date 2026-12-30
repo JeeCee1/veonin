@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.205.0
+/* Veonin — js/rooms-form.js — v0.205.1
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -735,12 +735,11 @@ function openFloor(project, storey, drawn) {
 /** What lies under one room, or that its floor was entered by itself. */
 function roomFloorField(project, room, redraw) {
   const storey = storeyOf(project, room);
-  if (!storey) return null;
   if ((room.envelope ?? []).some((e) => e.derived == null && kindOf(project, e) === 'floor')) {
     return el('p', { class: 'vf-hint', text: 'Onder de vloer: de vloer van deze ruimte is zelf ingevoerd of ingelezen. Wat eronder zit kies je in de tabel hieronder, bij Grenst aan.' });
   }
   return selectField(room, 'floorOver', FLOOR_OVER, {
-    label: 'Onder de vloer', emptyLabel: storey.floorOver != null ? `\u2014 volgt de verdieping: ${FLOOR_ON_NL[storey.floorOver]} \u2014` : '\u2014 volgt de verdieping \u2014', onChange: () => redraw(),
+    label: 'Onder de vloer', emptyLabel: storey == null ? '\u2014 kies \u2014' : storey.floorOver != null ? `\u2014 volgt de verdieping: ${FLOOR_ON_NL[storey.floorOver]} \u2014` : '\u2014 volgt de verdieping \u2014', onChange: () => redraw(),
   });
 }
 
@@ -1585,7 +1584,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     if (view.bulk && view.bulk.at !== pageNow()) view.bulk = null;
     if (view.bulk) for (const id of [...view.bulk.ids]) if (!(view.bulk.kind === 'rooms' ? allRooms(project) : project.storeys ?? []).some((x) => x.id === id)) view.bulk.ids.delete(id);
     if (view.bulk?.step === 'edit' && view.bulk.ids.size) { drawFields(); return; }
-    const undone = undoLine(view, view.undo?.noun, () => redraw());
+    const undone = undoLine(view, view.undo?.noun, () => redraw(), () => draw());
     const needs = openFields(project);
     const temps = resolveUnheatedSpaces(project, project.design?.outdoorDesignTemp ?? null);
     for (const space of project.unheatedSpaces ?? []) {
@@ -1697,7 +1696,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         about('Per element het oppervlak en de constructie. Een muur is wat overblijft zonder de ramen en deuren erin; die voer je apart in. De U komt uit de constructie; de temperatuurcorrectiefactor volgt uit waar het element aan grenst en wordt niet apart ingevoerd.'),
         planCutout(project, storeyOf(project, room), { room: room.id, label: `${room.name ?? room.id} op de plattegrond` }),
         selectField(room, 'topKind', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }], {
-          label: 'Dak of plafond', emptyLabel: `\u2014 volgt de verdieping${{ roof: ': dak', ceiling: ': plafond' }[storeyTop(storeyOf(project, room))] ?? ''} \u2014`, onChange: () => redraw(),
+          label: 'Dak of plafond', emptyLabel: storeyOf(project, room) == null ? '\u2014 kies \u2014' : `\u2014 volgt de verdieping${{ roof: ': dak', ceiling: ': plafond' }[storeyTop(storeyOf(project, room))] ?? ''} \u2014`, onChange: () => redraw(),
         }),
         room.topKind !== 'ceiling' ? null : selectField(room, 'ceilingOn', CEILING_ON, {
           label: 'Boven het plafond', needed: needs.has(`room:${room.id}:ceilingOn`) && `room:${room.id}:ceilingOn`,

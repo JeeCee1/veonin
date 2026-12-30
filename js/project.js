@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.203.0
+/* Veonin — js/project.js — v0.205.1
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -1057,7 +1057,7 @@ export function missingInputs(project) {
     need(r.envelope.some((e) => e.derived === 'roof' && e.construction == null), 'need.roofConstruction', { room: who },
       { scope: 'storey', id: r.storeyId, field: 'roofConstruction' });
     for (const e of r.envelope.filter((x) => x.derived === 'plan')) {
-      need(e.construction == null, 'need.planConstruction', { room: who, element: e.name }, { scope: 'storey', id: e.askStorey, field: e.field });
+      need(e.construction == null, 'need.planConstruction', { room: who, element: e.name }, e.askStorey == null ? { scope: 'room', id: r.id, field: 'envelope' } : { scope: 'storey', id: e.askStorey, field: e.field });
       need(e.adjacency == null && e.key !== 'top', 'need.floorOn', { room: who }, { scope: 'storey', id: r.storeyId, field: 'floorOn' });
       need(e.adjacency == null && e.key === 'top', 'need.ceilingOn', { room: who }, r.topKind === 'ceiling' ? { scope: 'room', id: r.id, field: 'ceilingOn' } : { scope: 'storey', id: r.storeyId, field: 'ceilingOn' });
       need(e.area == null, 'need.kneeWall', { room: who }, { scope: 'storey', id: r.storeyId, field: 'roofKneeWallHeight' });

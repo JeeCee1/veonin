@@ -64,6 +64,10 @@ console.log('\nrooms, in the list itself');
   check('the others do not', JSON.stringify(p.rooms[0]) === untouched && p.rooms[6].indoorTemp === 20);
   check('heard once, so the rest is worked out once', heard === 1, heard);
   check('back on that page, without boxes', heads().replaceAll(' extra verwarming', '') === before && !R.querySelector('.vb-row'), heads());
+  press(R, 'OK');
+  check('OK takes the message away, not the change', !R.querySelector('.vb-done') && beds.every((r) => r.indoorTemp === 18));
+  Object.assign(p.rooms[4], { indoorTemp: 20, topUp: null }); Object.assign(p.rooms[5], { indoorTemp: 20, topUp: null });
+  press(R, 'Meer tegelijk'); tick(R, 'Slaapkamer 1'); tick(R, 'Slaapkamer 2'); press(R, 'Wijzigen'); fill(R, 'indoorTemp', '18'); fill(R, 'topUp', 'yes'); press(R, '2 velden');
   press(R, 'Ongedaan maken');
   check('and back again', beds.every((r) => r.indoorTemp === 20 && r.topUp == null) && !has(R, 'Ongedaan maken'));
 }

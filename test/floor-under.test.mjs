@@ -42,6 +42,14 @@ console.log('\nwithout a plan');
   check('a floor somebody entered goes first', floor(p, 'x') === 'ground 19 VL');
 }
 
+{
+  const p = house(); p.storeys = []; for (const r of p.rooms) r.storeyId = null;
+  mountRoomsForm(p, root).show({ room: 'x', group: 'envelope' });
+  check('a room on no storey is asked it too', [...root.querySelectorAll('label')].some((l) => l.textContent === 'Onder de vloer'));
+  Object.assign(p.rooms[0], { floorOver: 'ground' });
+  check('and it counts there', floor(p, 'x') === 'ground 20 VL' && floor(p, 'y') === '');
+}
+
 console.log('\nwith a plan');
 {
   const p = house();

@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-edit.js — v0.205.0
+/* Veonin — js/bulk-edit.js — v0.205.1
  * Several rooms, storeys or groups at once: tick them, fill in what has to be
  * the same, apply it.
  *
@@ -189,11 +189,14 @@ export function bulkFields({ state, items, fields, noun, to, apart = null, onBac
 }
 
 /** What was just done, with the way back; null when there is nothing to undo. */
-export function undoLine(view, noun, redraw) {
+export function undoLine(view, noun, redraw, draw = redraw) {
   if (!canUndo(view.undo)) return null;
   const { undo } = view;
   return el('div', { class: 'vb-done', role: 'status' }, [
     el('span', { text: `${words(undo.fields, ['veld', 'velden'])} gewijzigd bij ${words(undo.n, noun)}.` }),
-    button('Ongedaan maken', () => { undoBulk(undo); view.undo = null; redraw(); }),
+    el('div', { class: 'vb-acts' }, [
+      button('Ongedaan maken', () => { undoBulk(undo); view.undo = null; redraw(); }),
+      button('OK', () => { view.undo = null; draw(); }),
+    ]),
   ]);
 }

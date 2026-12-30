@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.222.1
+/* Veonin — js/project-form.js — v0.222.2
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -15,7 +15,7 @@
 
 import { shown } from './display-units.js';
 import { buildingHeatLoad } from './heatload.js';
-import { USUAL_XP, xpChoices, xpFrom, xpText } from './valves.js';
+import { USUAL_XP, xpChoices, xpFrom, xpText, namesValve } from './valves.js';
 import { XP_TIP } from './xp-tip.js';
 import { settle } from './pipe-system.js';
 import { pipeText, pipingFields } from './pipe-system-form.js';
@@ -761,10 +761,11 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '10', onChange: () => redraw({ keepFocus: true }),
         hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 10 cm.',
       }),
-      selectField({ get v() { const x = project.design.valveXp; return x == null ? null : String(x); }, set v(x) { project.design.valveXp = xpFrom(x); } }, 'v', xpChoices(), {
+      // It is about the knob on a valve: without one there is nothing to choose.
+      (project.groups ?? []).some(namesValve) ? selectField({ get v() { const x = project.design.valveXp; return x == null ? null : String(x); }, set v(x) { project.design.valveXp = xpFrom(x); } }, 'v', xpChoices(), {
         label: 'Regeldifferentie xp', emptyLabel: `Reken met ${xpText(USUAL_XP)}`, tip: XP_TIP, onChange: () => redraw(),
         hint: 'Voor alle ventielen met een thermostaatknop. Een groep kan een eigen waarde hebben, bij Ventiel.',
-      }),
+      }) : null,
     ]),
     part('Leidingen', () => (project.design.piping ? pipeText(settle([{ name: 'Project', piping: project.design.piping }])) : ''), [
       about('Voor het hele huis. Een verdieping, een ruimte of één leiding kan afwijken; dat vul je alleen daar in, op Ruimten of Schema.'),

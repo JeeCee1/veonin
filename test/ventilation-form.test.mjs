@@ -154,5 +154,15 @@ console.log('\nwhat the calculation asks, a form offers');
   }
 }
 
+console.log('\na setting for valves');
+{
+  const p = project('NL', 'exhaust', {}, 1975);
+  const shown = (groups) => { p.groups = groups; mountProjectForm(p, root); return labels('Systeem en inregelen').some((l) => l.startsWith('Regeldifferentie xp')); };
+  check('no groups, no valves: not asked', !shown([]));
+  check('nor with floor circuits, or a radiator without a valve', !shown([{ id: 'a', rooms: [], floorHeating: {}, valve: null }, { id: 'b', rooms: [], emitter: {}, valve: null }]));
+  check('it is there with a valve', shown([{ id: 'b', rooms: [], emitter: {}, valve: { definition: { id: 'x' } } }]));
+  check('and with one that is only named', shown([{ id: 'b', rooms: [], emitter: {}, valve: { productName: 'X' } }]));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

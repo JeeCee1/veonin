@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.214.0
+// Veonin — js/valves.js — v0.222.2
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -27,6 +27,8 @@ export const PROVENANCE = {
  * from a printout has only a name until it is chosen from the own list.
  */
 export const hasValve = (group) => group?.valve?.definition != null;
+/** A valve is there, also when it still has to be found in the list: named by an import, or not on this device. */
+export const namesValve = (group) => hasValve(group) || [group?.valve?.valveId, group?.valve?.productName, group?.valve?.valveLabel].some(Boolean);
 
 /** The kvs row is the fully-open value; it has no xp. */
 export const KVS = null;

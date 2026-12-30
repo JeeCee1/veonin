@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.182.0
+/* Veonin — js/heatpump-view.js — v0.200.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -135,7 +135,7 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
 function outcome(project, { chart, now, report, loadW }) {
   if (now.empty || now.problems.length || !now.power.length) return [];
   const { outdoorDesignTemp, supplyDesign } = project.design;
-  if (outdoorDesignTemp == null || supplyDesign == null) return [hint('Vul de aanvoer ontwerp in om het vermogen op de koudste dag te zien.')];
+  if (outdoorDesignTemp == null || supplyDesign == null) return [hint('Kies bij Ontwerp een aanvoer en retour om het vermogen op de koudste dag te zien.')];
   const points = (report?.heatingCurve?.points ?? []).filter((p) => p.supply != null);
   const supplyAt = (out) => {
     if (!points.length || out <= outdoorDesignTemp) return supplyDesign;

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/radiator-table.js — v0.65.0
+ * Veonin — js/radiator-table.js — v0.200.0
  *
  * A GENERIC watts-per-metre table for steel panel radiators.
  *
@@ -86,6 +86,19 @@ export function genericTable({ types = null, heights = null } = {}) {
   return rows;
 }
 
+/**
+ * W per metre at any height the table spans. Between two heights in a straight
+ * line: the output of a panel grows almost evenly with its height.
+ */
+export function perMetreAt(type, heightMm) {
+  const hs = Object.keys(PER_METRE).map(Number).sort((a, b) => a - b);
+  if (type == null || !(heightMm >= hs[0] && heightMm <= hs.at(-1)) || PER_METRE[hs[0]][type] == null) return null;
+  const hi = hs.find((h) => h >= heightMm);
+  const lo = hs.filter((h) => h <= heightMm).at(-1);
+  if (lo === hi) return PER_METRE[hi][type];
+  return PER_METRE[lo][type] + (PER_METRE[hi][type] - PER_METRE[lo][type]) * (heightMm - lo) / (hi - lo);
+}
+
 /** The heights the generic table covers, ascending. */
 export function genericHeights() {
   return Object.keys(PER_METRE).map(Number).sort((a, b) => a - b);
@@ -109,7 +122,8 @@ export function genericTypes() {
  */
 export function nominalFromDimensions({ type, heightMm, lengthMm }) {
   const findings = [];
-  if (type == null || PER_METRE[heightMm]?.[type] == null) {
+  const wattsPerM = perMetreAt(type, heightMm);
+  if (wattsPerM == null) {
     findings.push({
       code: 'rad.noGenericForDimensions',
       severity: 'not-permitted',
@@ -121,12 +135,11 @@ export function nominalFromDimensions({ type, heightMm, lengthMm }) {
   }
   if (findings.length) return { watts: null, findings };
 
-  const wattsPerM = PER_METRE[heightMm][type];
   const watts = wattsPerM * (lengthMm / 1000);
   findings.push({
     code: 'rad.nominalFromGeneric',
     severity: 'informational',
-    params: { watts: Math.round(watts), type, height: heightMm, perMetre: wattsPerM },
+    params: { watts: Math.round(watts), type, height: heightMm, perMetre: Math.round(wattsPerM) },
   });
   return {
     watts,

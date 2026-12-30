@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.197.0
+/* Veonin — js/app.js — v0.200.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -405,12 +405,14 @@ function tabs() {
     { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed, onGo: toField }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, usage] = [document.createElement('div'), document.createElement('div')];
-      panel.replaceChildren(sections(pageOf('ontwerp'), [
-        { node: design, title: 'Aanvoer en spreiding uitproberen', value: project.design?.supplyDesign == null ? null : `nu ${showNumber(project.design.supplyDesign)} °C` },
+      const page = sections(pageOf('ontwerp'), [
+        { node: design, title: 'Aanvoer en retour', value: () => (project.design?.supplyDesign == null || project.design?.returnDesign == null ? null : `${showNumber(project.design.supplyDesign)} / ${showNumber(project.design.returnDesign)} °C`) },
         { node: usage, title: 'Klopt het met je verbruik?', value: project.usage?.amount == null ? 'niet ingevuld' : 'ingevuld' },
-      ]).node);
-      // Moving a slider changes a trial; only adopting it changes the project.
-      mountDesignView(project, design, { onChange: (_, which) => { if (which === project) changed(); } });
+      ]);
+      panel.replaceChildren(page.node);
+      // Typing changes a trial; only adopting it changes the project.
+      mountDesignView(project, design, { onChange: (_, which) => { if (which === project) { changed(); page.look(); } } });
+      page.look();
       mountUsageView(project, usage, { onChange: changed });
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },

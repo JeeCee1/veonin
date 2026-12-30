@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.198.1
+// Veonin — js/text-nl.js — v0.200.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -620,7 +620,7 @@ const T = {
   'hp.rowWidth': (p) => `regel ${p.row} heeft ${p.got} ${p.got === 1 ? 'getal' : 'getallen'}, en er zijn ${p.want} watertemperaturen`,
   'hp.rowTwice': (p) => `${nf(p.out)} \u00b0C buiten staat er twee keer`,
   'design.assumed': (p) => `op Project heeft niemand deze waarden ingevuld, Veonin heeft ze afgeleid of aangenomen: ${p.fields.map((f) => `${ASSUMED_NL[f.key] ?? f.key} ${typeof f.value === 'number' ? nf(f.value) : CHOICE_NL[f.value] ?? f.value}`).join(', ')}`,
-  'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Opwekker',
+  'need.waterTemps': () => 'aanvoer- en retourtemperatuur, op het tabblad Ontwerp',
   'need.pipeSystem': () => 'buissoort van de leidingen, bij Project, Leidingen',
   'need.pipeSize': (p) => `buismaat van de leiding naar ${p.group}`,
   'need.manifoldSize': () => 'buismaat naar verdelers, bij Project, Leidingen',
@@ -883,10 +883,10 @@ const T = {
   'booster.shortEvenWithFans': (p) =>
     `ook m\u00e9t ventilatoren blijft deze ruimte ${shown(nf(p.short), 'power', 'W')} tekort komen op een vraag van ${shown(nf(p.loadW), 'power', 'W')}`,
 
-  'rad.noGenericForDimensions': (p) => `voor type ${p.type} op ${nf(p.height)} mm hoogte staat geen generieke waarde in de tabel`,
+  'rad.noGenericForDimensions': (p) => `voor type ${p.type} op ${nf(p.height)} mm hoogte heeft Veonin geen algemene waarde. Die zijn er voor type 11, 21, 22 en 33, van 300 tot 900 mm hoog. Neem het vermogen van het blad van jouw radiator`,
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
-    `${shown(nf(p.watts), 'power', 'W')} volgt uit ${nf(p.perMetre)} W/m voor type ${p.type} op ${nf(p.height)} mm, bij 75/65/20. Generiek \u2014 staat er een datablad van j\u00f3uw radiator, neem dat getal`,
+    `${shown(nf(p.watts), 'power', 'W')} is een algemene waarde: ${nf(p.perMetre)} W per meter voor type ${p.type}, ${nf(p.height)} mm hoog, bij 75/65/20. Plaatradiatoren van verschillende merken liggen daar een paar procent omheen. Heb je het blad van jouw radiator, neem dan dat getal`,
 
   // recognising a floor plan
   'recog.noRooms': () => 'op deze tekening zijn geen gesloten ruimten gevonden. Veonin zoekt naar dikke, donkere muren. Een lichte of scheve foto, of een tekening met heel dunne muren, lukt vaak niet; probeer een scan of een schermafdruk',

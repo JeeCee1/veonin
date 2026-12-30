@@ -17,7 +17,7 @@ const { mountProjectForm } = await import('../js/project-form.js');
 const { mountRoomsForm } = await import('../js/rooms-form.js');
 const { mountGroupsForm } = await import('../js/groups-form.js');
 const { mountSchemaForm } = await import('../js/schema-form.js');
-const { mountGeneratorForm } = await import('../js/generator-form.js');
+const { mountDesignView } = await import('../js/design-view.js');
 const { closeScreens } = await import('../js/sections.js');
 
 let pass = 0; const fails = [];
@@ -34,7 +34,7 @@ const floor = createGroup({ id: 'f', name: 'Vloer', rooms: ['a'] });
 floor.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
 p.groups = [floor, createGroup({ id: 'r', name: 'Bad', rooms: ['b'] }), createGroup({ id: 'leeg', name: 'Leeg' })];
 
-const mount = { project: mountProjectForm, ruimten: mountRoomsForm, groepen: mountGroupsForm, schema: mountSchemaForm, opwekker: mountGeneratorForm };
+const mount = { project: mountProjectForm, ruimten: mountRoomsForm, groepen: mountGroupsForm, schema: mountSchemaForm, ontwerp: mountDesignView };
 const panels = {}; const forms = {};
 for (const id of Object.keys(mount)) {
   panels[id] = document.body.appendChild(document.createElement('section'));

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.199.0
+/* Veonin — js/groups-form.js — v0.200.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -152,9 +152,22 @@ function emitterPanel(project, group, redraw) {
   return [radiatorPanel(project, group, redraw)];
 }
 
+/** The output that goes with type, height and length, as long as nobody typed one. */
+export function followSize(emitter) {
+  if (emitter.watts != null && emitter.wattsProvenance !== 'generic') return null;
+  const got = nominalFromDimensions({ type: emitter.radiatorType ?? null, heightMm: emitter.heightMm ?? null, lengthMm: emitter.lengthMm ?? null });
+  emitter.watts = got.watts == null ? null : Math.round(got.watts);
+  emitter.wattsProvenance = got.watts == null ? null : 'generic';
+  // The table holds at 75/65/20 on the arithmetic mean, and says so with the figure.
+  if (got.watts != null) Object.assign(emitter, { condition: { ...got.condition }, basis: MEAN_BASIS.ARITHMETIC });
+  return got;
+}
+
 /** The radiator fields, reachable on their own or under a floor panel. */
 function radiatorPanel(project, group, redraw) {
   const emitter = group.emitter;
+  const sized = followSize(emitter);
+  const measured = emitter.radiatorType != null && emitter.heightMm > 0 && emitter.lengthMm > 0;
   const condition = emitter.condition ?? (emitter.condition = { supply: null, ret: null, room: null });
 
   // Choosing a type fills the exponent from its band and says so.
@@ -183,19 +196,26 @@ function radiatorPanel(project, group, redraw) {
     selectField(typeProxy, 'radiatorType', TYPES, {
       label: 'Radiatortype',
       hint: 'Uit de inbouwdiepte en het aantal panelen. Vult de exponent in als middenwaarde van de band voor dat type.',
-      onChange: () => redraw(),
-    }),
-    numberField(emitter, 'watts', {
-      label: 'Nominale afgifte', unit: 'W',
-      hint: 'Van het blad van jouw radiator. Laat je hem leeg en vul je type, hoogte en lengte in, dan volgt een generieke waarde uit de tabel.',
-      derived: emitter.wattsProvenance === 'generic',
-      onChange: () => { emitter.wattsProvenance = 'manual'; redraw({ keepFocus: true }); },
+      onChange: () => { followSize(emitter); redraw(); },
     }),
     numberField(emitter, 'heightMm', {
       label: 'Hoogte radiator', unit: 'mm',
-      hint: 'Samen met type en lengte bepaalt dit de generieke afgifte.',
-      onChange: () => redraw({ keepFocus: true }),
+      hint: 'Samen met type en lengte bepaalt dit de algemene afgifte.',
+      onChange: () => { followSize(emitter); redraw({ keepFocus: true }); },
     }),
+    numberField(emitter, 'lengthMm', {
+      label: 'Lengte radiator', unit: 'mm',
+      hint: 'Voor de algemene afgifte, radiatorfolie en ventilatoren.',
+      onChange: () => { followSize(emitter); redraw({ keepFocus: true }); },
+    }),
+    numberField(emitter, 'watts', {
+      label: 'Nominale afgifte', unit: 'W',
+      hint: 'Van het blad van jouw radiator. Leeg: Veonin schat hem uit type, hoogte en lengte.',
+      derived: emitter.wattsProvenance === 'generic',
+      onChange: () => { emitter.wattsProvenance = emitter.watts == null ? null : 'manual'; followSize(emitter); redraw({ keepFocus: true }); },
+    }),
+    emitter.wattsProvenance === 'generic' ? el('p', { class: 'vf-hint', text: t('rad.nominalFromGeneric', sized.findings[0].params) })
+      : sized != null && measured ? el('p', { class: 'vf-hint vf-warn', text: t('rad.noGenericForDimensions', { type: emitter.radiatorType, height: emitter.heightMm }) }) : null,
     numberField(emitter, 'exponent', {
       label: 'Exponent n', unit: '',
       hint: 'Uit het datablad. Bij lage ontwerptemperaturen doet deze waarde het meeste werk.',
@@ -216,11 +236,6 @@ function radiatorPanel(project, group, redraw) {
     numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => redraw({ keepFocus: true }) }),
     numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
-    numberField(emitter, 'lengthMm', {
-      label: 'Lengte radiator', unit: 'mm',
-      hint: 'Voor de generieke afgifte, radiatorfolie en ventilatoren.',
-      onChange: () => redraw({ keepFocus: true }),
-    }),
     sizingPanel(project, group),
     ...foilFields(project, group, redraw),
     boosterPanel(project, group, redraw),
@@ -727,7 +742,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
          */
         numberField(group, 'supplyDesign', {
           label: 'Eigen aanvoer', unit: '°C',
-          hint: 'Leeg: deze groep volgt het tabblad Opwekker. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt (tabblad Schema), laat dit dan leeg.',
+          hint: 'Leeg: deze groep volgt de aanvoer van het huis, bij Ontwerp. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt (tabblad Schema), laat dit dan leeg.',
           onChange: () => redraw({ keepFocus: true }),
         }),
         numberField(group, 'returnDesign', {

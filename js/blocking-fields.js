@@ -1,4 +1,4 @@
-/* Veonin — js/blocking-fields.js — v0.194.0
+/* Veonin — js/blocking-fields.js — v0.200.0
  * Which box a remark is waiting for.
  *
  * A remark is read in the report and answered somewhere else. Every place is a
@@ -129,7 +129,7 @@ export function placeOf(project, target) {
   const { scope, id, field } = target;
   const named = (list) => { const x = (list ?? []).find((y) => y.id === id); return x ? x.name ?? x.id : null; };
   if (scope === 'rooms') return { tab: 'ruimten', name: null };
-  if (scope === 'generator') return { tab: 'opwekker', name: null };
+  if (scope === 'generator') return { tab: ['supplyDesign', 'returnDesign'].includes(field) ? 'ontwerp' : 'opwekker', name: null };
   if (scope === 'project') return { tab: 'project', name: null };
   if (scope === 'storey') return { tab: 'ruimten', name: named(project.storeys) };
   if (scope === 'room') return { tab: 'ruimten', name: named(project.rooms) ?? named(project.unheatedSpaces) };

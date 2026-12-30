@@ -1,4 +1,4 @@
-/* Veonin — js/project-refs.js — v0.206.0
+/* Veonin — js/project-refs.js — v0.210.0
  * Everything in a project that points at another part of it, in one place.
  *
  * Merging two versions needs it twice: to give a part another id with all that
@@ -24,7 +24,7 @@ export function* references(p) {
   for (const room of roomsOf(p)) {
     yield* say('storey', room, [field(room, 'storeyId')]);
     yield* say('group', room, inList(room, 'servedBy').map((r) => ({ ...r, quiet: true })));
-    for (const e of [...(room.envelope ?? []), ...(room.wallsWas?.envelope ?? [])]) { yield* say('construction', room, [field(e, 'construction')]); yield* say('room', room, [field(e, 'unheatedSpace')]); }
+    for (const e of [...(room.envelope ?? []), ...(room.wallsWas?.envelope ?? [])]) { yield* say('construction', room, [field(e, 'construction')]); yield* say('room', room, [field(e, 'unheatedSpace'), field(e, 'besideRoom')]); }
     for (const c of Object.values(room.planChoices ?? {})) { yield* say('construction', room, [field(c, 'construction')]); yield* say('room', room, [{ id: c.unheatedSpace, set: (v) => { c.unheatedSpace = v; if (v == null) c.adjacency = null; } }]); }
     for (const set of [room.loops, room.loopsWas]) {
       if (!set) continue;

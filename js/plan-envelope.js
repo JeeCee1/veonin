@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.206.0
+/* Veonin — js/plan-envelope.js — v0.210.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -144,6 +144,36 @@ export function floorRestsOn(project, storey) {
   if (storey.floorOn != null) return storey.floorOn;
   const base = storeyBase(project, storey.id);
   return base != null && base > (project.design?.groundLevel ?? 0) + 0.01 ? 'outdoor' : null;
+}
+
+/**
+ * Every wall of one room as it lies on the plan: { key, name, lines, same }, the
+ * key being the one its surface has. `same`: as warm on the other side, so
+ * that it loses nothing and has no surface.
+ */
+export function planWalls(project, storey, room) {
+  const drawn = drawnStorey(project, storey);
+  const geometry = drawn && wallSegments(drawn.plan, { gap: WALL_GAP });
+  if (!geometry?.rooms) return [];
+  const byId = new Map(allRooms(project).map((r) => [r.id, r]));
+  const walls = new Map();
+  const add = (key, name, line, same = false) => { if (!walls.has(key)) walls.set(key, { key, name, lines: [], same }); walls.get(key).lines.push(line); };
+  const inward = (id) => {
+    const other = byId.get(id);
+    return [other.name ?? id, !isUnheated(project, other) && !isUnheated(project, room) && (room.indoorTemp == null || other.indoorTemp == null || Math.abs(room.indoorTemp - other.indoorTemp) < SAME)];
+  };
+  for (const g of geometry.rooms.filter((x) => roomOfPart(x.id) === room.id)) {
+    for (const [side, { at, exterior, shared }] of Object.entries(g.sides)) {
+      const line = (s) => ([SIDE.NORTH, SIDE.SOUTH].includes(side) ? [[s.from, at], [s.to, at]] : [[at, s.from], [at, s.to]]);
+      for (const s of exterior) add(`out:${side}`, `Buitenmuur ${SIDE_NAME[side]}`, line(s));
+      for (const s of shared) { const id = roomOfPart(s.with); if (id !== room.id) { const [name, same] = inward(id); add(`in:${side}:${id}`, `Muur naar ${name}`, line(s), same); } }
+    }
+    for (const w of g.slants) {
+      if (w.exterior.length) add(`out:${w.corner}`, `Buitenmuur ${SIDE_NAME[w.corner]}`, [w.from, w.to]);
+      for (const s of w.shared) { const id = roomOfPart(s.with); if (id !== room.id) { const [name, same] = inward(id); add(`in:${w.corner}:${id}`, `Schuine muur naar ${name}`, [w.from, w.to], same); } }
+    }
+  }
+  return [...walls.values()];
 }
 
 /** Everything the plan says about one storey: Map(room id -> elements). */

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.208.0
+/* Veonin — js/plan-cutout.js — v0.210.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -117,7 +117,7 @@ async function drawingOf(project, storey, parts) {
  * `onEdit(index, rect)` the sides of the room can be dragged; it hears which
  * part changed into what.
  */
-export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, roof = null, label = 'Plattegrond' } = {}) {
+export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, roof = null, walls = null, onWall = null, label = 'Plattegrond' } = {}) {
   const parts = partsOn(project, storey);
   const named = (q) => (near ? clash.includes(q.id) : q.room === room);
   if (!parts.length || ((near || room != null) && !parts.some(named))) return null;
@@ -169,6 +169,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
       word(node, seen.q.title, (seen.box.x0 + seen.box.x1) / 2, (seen.box.y0 + seen.box.y1) / 2, size, 'vc-name', turned);
     }
     if (roof) roofLines(node, unit, roof, b);
+    if (walls) wallLines(node, unit, walls(), onWall);
     if (!near) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
     has = url != null && !below;
     const inner = el('div', { class: 'vc-inner' }, [node]);
@@ -228,6 +229,18 @@ function anchor(node, unit, part) {
   line(0, -unit * 3, 0, unit * 3, 'vc-anchor');
   node.append(s('circle', { cx: 0, cy: 0, r: unit * 1.5, class: 'vc-anchor', 'stroke-width': unit * 0.5 }));
   word(node, '0', -unit * 2.6, -unit * 2.8, unit * 3.4, 'vc-size');
+}
+
+/** The walls of a room, each to be tapped: [{ row, name, lines, state }]. The line that is seen is thin, the one for a finger wide. */
+function wallLines(node, unit, walls, onWall) {
+  for (const w of walls) {
+    const g = s('g', { class: `vc-wall is-${w.state}`, 'data-row': w.row ?? '', role: 'button', tabindex: '0', 'aria-label': w.name });
+    for (const [width, cls] of [[unit * 7, 'vc-touch'], [unit * 1.8, 'vc-line']]) for (const [[x1, y1], [x2, y2]] of w.lines) g.append(s('line', { x1, y1: -y1, x2, y2: -y2, class: cls, 'stroke-width': width }));
+    const pick = (e) => { e.stopPropagation(); onWall(w); };
+    g.addEventListener('click', pick);
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
+    node.append(g);
+  }
 }
 
 /** The gutters and the ridge over the rooms, where they were said to be or follow from the rooms. */

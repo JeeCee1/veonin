@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.209.0
+/* Veonin — js/project.js — v0.210.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -532,7 +532,8 @@ export function applyConstructions(project) {
   const said = new Set();
   for (const room of [...(project.rooms ?? []), ...(project.unheatedSpaces ?? [])]) {
     for (const element of room.envelope ?? []) {
-      if (element.construction == null) continue;
+      // What the plan or the roof gave has its U from a construction only: none left, none known.
+      if (element.construction == null) { if (element.derived != null) element.u = null; continue; }
       const found = byId.get(element.construction);
       if (found == null) {
         element.u = null;
@@ -561,7 +562,9 @@ export function applyConstructions(project) {
         });
         continue;
       }
-      element.u = resolved.u;
+      // Between two rooms the air stands still on both sides. A typed U is left as it is.
+      const inside = resolved.derived && resolved.rse != null && ['heated-neighbour', 'same-temperature', 'neighbour-dwelling', 'unheated'].includes(element.adjacency);
+      element.u = inside ? 1 / (resolved.r - resolved.rse + resolved.rsi) : resolved.u;
       element.provenance = resolved.provenance ?? found.provenance ?? PROVENANCE.MANUAL;
       applied++;
     }

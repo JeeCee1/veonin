@@ -1,4 +1,4 @@
-/* Veonin — js/build-sorts.js — v0.206.0
+/* Veonin — js/build-sorts.js — v0.210.0
  * The sorts of surface a house is made of. Imports nothing, so that everything
  * may read it; what is done with them stands in build-up.js.
  *
@@ -15,8 +15,8 @@ export const SORTS = Object.freeze([
   { key: 'outerDoor', at: 'outerDoor', label: 'Buitendeuren', one: 'Buitendeur', kinds: ['door'], prefix: 'BD', adjacency: 'outdoor' },
   { key: 'innerDoor', at: 'innerDoor', label: 'Binnendeuren', one: 'Binnendeur', kinds: ['door'], prefix: 'ID', adjacency: null },
   { key: 'groundFloor', at: 'floorConstruction', label: 'Vloer boven grond, kruipruimte of kelder', one: 'Vloer', kinds: ['floor', 'ceiling'], prefix: 'VL', adjacency: null },
-  { key: 'betweenFloor', at: 'floorConstruction', label: 'Vloer tussen verdiepingen', one: 'Tussenvloer', kinds: ['floor', 'ceiling'], prefix: 'TV', adjacency: 'heated-neighbour' },
-  { key: 'ceiling', at: 'ceilingConstruction', label: 'Plafond onder een onverwarmde zolder', one: 'Plafond', kinds: ['ceiling', 'floor'], prefix: 'PL', adjacency: 'unheated' },
+  { key: 'betweenFloor', at: 'floorConstruction', label: 'Vloer/plafond tussen verwarmde ruimten', one: 'Tussenvloer', kinds: ['floor', 'ceiling'], prefix: 'TV', adjacency: 'heated-neighbour' },
+  { key: 'ceiling', at: 'ceilingConstruction', label: 'Plafond onder een onverwarmde ruimte', one: 'Plafond', kinds: ['ceiling', 'floor'], prefix: 'PL', adjacency: 'unheated' },
   { key: 'roof', at: 'roofConstruction', label: 'Dak', one: 'Dak', kinds: ['roof'], prefix: 'DK', adjacency: 'outdoor' },
 ].map(Object.freeze));
 export const sortBy = (key) => SORTS.find((s) => s.key === key) ?? null;

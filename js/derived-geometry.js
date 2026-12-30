@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.208.0
+/* Veonin — js/derived-geometry.js — v0.210.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -359,6 +359,18 @@ function syncRoof(project, room, areas) {
  * `replaced`, when given, collects the floor area a rectangle took the place
  * of: it was somebody's measurement, and the form says so.
  */
+/** A surface that borders on a named room takes what that room is: just as warm, another temperature, or not heated. */
+export function settleBeside(project) {
+  const byId = new Map(allRooms(project).map((r) => [r.id, r]));
+  for (const room of allRooms(project)) for (const e of room.envelope ?? []) {
+    const other = e.besideRoom == null ? null : byId.get(e.besideRoom);
+    if (other == null) continue;
+    if (isUnheated(project, other)) { Object.assign(e, { adjacency: 'unheated', unheatedSpace: other.id, neighbourTemp: null }); continue; }
+    const apart = room.indoorTemp != null && other.indoorTemp != null && Math.abs(room.indoorTemp - other.indoorTemp) >= 0.05;
+    Object.assign(e, { adjacency: apart ? 'heated-neighbour' : 'same-temperature', unheatedSpace: null, neighbourTemp: apart ? other.indoorTemp : null });
+  }
+}
+
 export function deriveGeometry(project, { replaced = null } = {}) {
   for (const room of allRooms(project)) {
     const area = planAreaOf(room);
@@ -369,6 +381,7 @@ export function deriveGeometry(project, { replaced = null } = {}) {
   for (const space of project.unheatedSpaces ?? []) {
     for (const e of space.envelope ?? []) if (e.adjacency == null) e.adjacency = 'outdoor';
   }
+  settleBeside(project);
   const areas = roofAreas(project);
   for (const room of allRooms(project)) syncRoof(project, room, areas);
   derivePlanEnvelope(project);
@@ -431,7 +444,7 @@ function cellarFloorDt(project, storey, wallThicknessM, soilLambda) {
 }
 
 /** Whether the U of a floor construction already counts the soil under it. */
-export const soilIncluded = (con) => con?.soilIncluded ?? con?.provenance === PROVENANCE.COMPUTED;
+export const soilIncluded = (con) => (con?.layers?.length ? false : con?.soilIncluded) ?? con?.provenance === PROVENANCE.COMPUTED;
 
 function slabFor(project, storey, e, con, cache, unheated) {
   const floorR = con?.floorR ?? Math.max(0, 1 / e.u - RSI_FLOOR);

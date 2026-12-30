@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.208.0
+/* Veonin — js/layers-form.js — v0.210.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -11,7 +11,7 @@
 import { button, el, fieldset, numberField, parseNumber, selectField, showNumber, textField, about, dropButton } from './form.js';
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
-import { compareTypedU, layerResistance } from './construction-layers.js';
+import { compareTypedU, layerResistance, surfaceResistance } from './construction-layers.js';
 import { guessedInsulation, layersOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, singlesFor, STUDS_PCT, usualLambda, whatIs } from './materials.js';
 import { FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
@@ -51,13 +51,16 @@ function outcomeOf(construction, solved, change = null) {
   for (const f of solved.flatMap((l) => layerResistance(l).findings).filter((f) => f.code === 'layer.bothRAndLambda')) kids.push(el('p', { class: 'vf-hint vf-warn', role: 'alert', text: `L${t(f.code, f.params).slice(1)}.` }));
   if (u.derived && u.u != null) {
     kids.push(el('p', { class: 'vv-kv', text: `U = ${n(u.u, 2)} W/m²K, Rc = ${n(u.rLayers, 2)} m²K/W` }));
-    if (u.rsi != null) kids.push(el('p', { class: 'vf-hint', text: `De lagen samen zijn Rc ${n(u.rLayers, 2)}. Daar komt de lucht langs de binnenkant (${n(u.rsi, 2)}) en langs de buitenkant (${n(u.rse, 2)}) bij: samen ${n(u.r, 2)}. U = 1 / ${n(u.r, 2)} = ${n(u.u, 2)}.` }));
+    if (u.rsi != null) {
+      kids.push(el('p', { class: 'vf-hint', text: `Lagen samen: Rc ${n(u.rLayers, 2)}. Met de lucht binnen (${n(u.rsi, 2)}) en buiten (${n(u.rse, 2)}) is dat ${n(u.r, 2)}. U = 1 / ${n(u.r, 2)} = ${n(u.u, 2)}.` }));
+      kids.push(el('p', { class: 'vf-hint', text: 'Waardoor die overgang? Vlak langs een muur staat de lucht bijna stil. Dat dunne laagje houdt warmte tegen, alsof het een laag van de muur is. Buiten blaast de wind het grotendeels weg, dus daar telt het minder. Naar boven gaat warmte makkelijker (0,10) dan opzij (0,13) of naar beneden (0,17), omdat warme lucht stijgt.' }));
+      if (['wall', 'floor', 'ceiling', 'door'].includes(construction.kind)) kids.push(el('p', { class: 'vf-hint', text: `Zit deze constructie tussen twee ruimten in huis, dan waait het aan geen van beide kanten. Dan telt twee keer ${n(u.rsi, 2)}, en is de U daar ${n(1 / (u.r - u.rse + u.rsi), 2)}. Dat doet Veonin per vlak vanzelf.` }));
+    }
     if (construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
       const said = compareTypedU({ typedU: construction.u, layers: solved, kind: construction.kind });
       kids.push(...said.findings.map((f) => el('p', { class: `vf-hint${said.agrees ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })));
       if (!said.agrees && change) kids.push(button(`U van ${showNumber(construction.u)} vergeten`, () => { construction.u = null; change(); }));
     }
-    if (layers.filter((l) => l.material === 'nlBrick').length > 1) kids.push(about('Beide spouwbladen zijn baksteen, maar met een andere λ: het buitenblad wordt nat van de regen, en natte steen laat meer warmte door dan droge.'));
     if (construction.preset === 'roofRafters' || construction.preset === 'roofBare') kids.push(about('De pannen en de lucht eronder tellen niet mee: daar waait het door.'));
   } else if (solved.some((l) => layerResistance(l).r == null) || construction.kind == null) {
     const open = solved.filter((l) => layerResistance(l).r == null && !clashes(l)).length;
@@ -73,9 +76,18 @@ function layerTable(construction, solved, change, toggle, tell) {
   const open = OPEN.get(construction);
   const lines = [];
   const many = construction.layers.length > 1;
+  // The still air on both sides: no layer of the wall, but it counts in its U.
+  const { rsi, rse } = surfaceResistance({ kind: construction.kind });
+  const film = (name, why, r) => (r == null ? null : el('tr', { class: 'vl-film' }, [
+    el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [el('span', { text: name }), el('p', { class: 'vf-hint', text: why })]),
+    el('td', { class: 'vf-used', text: '\u2014' }), el('td', { class: 'vf-used', text: '\u2014' }), el('td', { class: 'vf-used', text: n(r, 2) }),
+  ]));
+  const bricks = construction.layers.map((l, i) => (l.material === 'nlBrick' ? i : -1)).filter((i) => i >= 0);
+  const leaf = (i) => (bricks.length < 2 || !bricks.includes(i) ? null
+    : i === bricks.at(-1) ? 'Buitenblad: wordt nat van de regen, en natte steen laat meer warmte door. Daarom een hogere \u03bb.' : 'Binnenblad: blijft droog. Daarom een lagere \u03bb dan het buitenblad.');
   const table = el('table', { class: 'vv-table vf-table' }, [
     el('thead', {}, [el('tr', {}, ['Laag, van binnen naar buiten', 'Dikte in mm', 'λ', 'R'].map((text) => el('th', { text })))]),
-    el('tbody', {}, construction.layers.map((layer, i) => {
+    el('tbody', {}, [film('Lucht langs de binnenkant', 'Overgang binnen, vast', rsi), ...construction.layers.map((layer, i) => {
       const air = layer.material === 'air';
       const { r } = layerResistance(solved[i]);
       const clash = clashes(solved[i]);
@@ -93,14 +105,14 @@ function layerTable(construction, solved, change, toggle, tell) {
       const sort = it && layer.type ? MATERIAL_TYPE_NL[layer.type] : null;
       const handle = many ? grip(titleOf(layer), `layer${i}`) : null;
       const row = el('tr', {}, [
-        el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [handle, button(`${open === layer ? '▾' : '▸'} ${titleOf(layer)}`, () => toggle(layer)), sort ? el('p', { class: 'vf-hint', text: sort }) : null]),
+        el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [handle, button(`${open === layer ? '▾' : '▸'} ${titleOf(layer)}`, () => toggle(layer)), sort ? el('p', { class: 'vf-hint', text: sort }) : null, leaf(i) ? el('p', { class: 'vf-hint', text: leaf(i) }) : null]),
         box('thicknessMm', 'Dikte', layer.r == null ? layer.usualMm : layer.lambda != null && layer.thicknessMm == null ? Number(solved[i].thicknessMm.toFixed(0)) : null, lacks('thicknessMm', layer.usualMm)),
         air ? el('td', { class: 'vf-used', text: '\u2014' }) : box('lambda', 'Lambda', follows, lacks('lambda', usual) && it != null),
         box('r', 'R', layer.r == null && r != null ? Number(r.toFixed(2)) : null, false),
       ]);
       if (many) lines.push({ node: row, handle, key: i });
       return row;
-    })),
+    }), film('Lucht langs de buitenkant', 'Overgang buiten, vast', rse)].filter(Boolean)),
   ]);
   if (many) dragOrder(lines, (order) => { const was = [...construction.layers]; construction.layers.splice(0, was.length, ...order.map((k) => was[k])); change(); });
   return table;
@@ -167,7 +179,7 @@ export function layersPanel(project, construction, { change, close }) {
     const table = layerTable(construction, solved, change, toggle, () => {
       const now = resolveLayers(construction);
       outcome.replaceChildren(...outcomeOf(construction, now, change));
-      [...table.querySelectorAll('tbody tr')].forEach((row, i) => { const off = clashes(now[i]); for (const cell of row.querySelectorAll('.vf-figure')) cell.classList.toggle('is-clash', off); });
+      [...table.querySelectorAll('tbody tr:not(.vl-film)')].forEach((row, i) => { const off = clashes(now[i]); for (const cell of row.querySelectorAll('.vf-figure')) cell.classList.toggle('is-clash', off); });
     });
     kids.push(table);
     const open = layers.indexOf(OPEN.get(construction));

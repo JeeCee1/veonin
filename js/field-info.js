@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.209.0
+/* Veonin — js/field-info.js — v0.210.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -134,8 +134,8 @@ export const FIELDS = Object.freeze({
   'Buitendeuren': ['Waar de deuren naar buiten van gemaakt zijn. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   'Binnendeuren': ['Waar de deuren tussen de ruimten van gemaakt zijn. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, 'Telt alleen naar een ruimte die kouder of warmer is.'],
   'Vloer boven grond, kruipruimte of kelder': ['De onderste vloer van het verwarmde huis. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
-  'Vloer tussen verdiepingen': ['De vloer die ook plafond is van de verdieping eronder. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, 'Warmteverlies alleen waar het eronder kouder of warmer is. Zijn gewicht telt altijd mee in hoe zwaar het huis is.'],
-  'Plafond onder een onverwarmde zolder': ['Het plafond naar een ruimte die niet verwarmd is. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
+  'Vloer/plafond tussen verwarmde ruimten': ['Eén constructie: het plafond beneden is de vloer boven. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, 'Warmteverlies alleen waar het eronder kouder of warmer is. Zijn gewicht telt altijd mee in hoe zwaar het huis is.'],
+  'Plafond onder een onverwarmde ruimte': ['Het plafond naar een ruimte die niet verwarmd is, zoals een zolder. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   'Dak': ['Waaruit het dak is opgebouwd. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   Vloer: ['Waaruit de vloer van deze verdieping bestaat. Leeg volgt het huis.', LAMBDA, SUM_R],
   'U-waarde van': ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'Staat op het gegevensblad, of volgt uit de lagen bij Constructies.'],

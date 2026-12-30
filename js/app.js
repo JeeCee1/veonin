@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.193.0
+/* Veonin — js/app.js — v0.195.1
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -66,6 +66,8 @@ const BASE = new URL('.', new URL('../', import.meta.url)).pathname;
 
 /** The project under edit. Replaced when another is opened or restored. */
 let project = demoProject();
+/** After this the app shows what it has, whatever storage is doing. */
+const LONGEST_START_MS = 5000;
 let projectId = null;
 /** The id each project is stored under: one can still be waiting to be saved when another is opened. */
 const IDS = new WeakMap();
@@ -513,7 +515,13 @@ function start() {
       },
     });
   }
-  loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
+  // The worked example stands in until the own project is read. Shown for a
+  // moment, it was taken for that project with another heat loss.
+  const html = document.documentElement;
+  const appear = () => html.classList.remove('is-starting');
+  html.classList.add('is-starting');
+  setTimeout(appear, LONGEST_START_MS);
+  loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).finally(appear).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.

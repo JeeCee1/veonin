@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.220.0
+// Veonin — js/text-nl.js — v0.221.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -35,6 +35,11 @@ const nf = (n, decimals = null) => {
 };
 const xpf = (n) => (n === KVS ? 'kvs' : `xp ${Number(n).toFixed(1).replace('.', ',')} K`);
 const list = (a) => (Array.isArray(a) ? a.join('; ') : String(a ?? ''));
+
+/** 1, 2 en 3 */
+const inARow = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} en ${list.at(-1)}` : String(list[0]));
+const circuitsOf = (p) => `${p.numbers.length > 1 ? 'de kringen' : 'kring'} ${inARow(p.numbers)}`;
+const feedsOf = (p, one, more) => (p.numbers.length > 1 ? `De aanvoeren van de kringen ${inARow(p.numbers)} ${more}` : `De aanvoer van kring ${p.numbers[0]} ${one}`);
 
 export const STATE = {
   [VALIDATION_STATE.UNVALIDATED]: 'niet gevalideerd',
@@ -798,12 +803,13 @@ const T = {
     `het opgegeven debiet van ${shown(nf(p.free), 'air', 'm\u00b3/h')} geldt bij n\u00fal tegendruk. Door lamellen heen blijft daar ongeveer ${shown(nf(p.working), 'air', 'm\u00b3/h')} van over, ${nf(p.percent)} %. Rekenen met het opgegeven debiet is de makkelijkste manier om een booster te overschatten`,
   'booster.beyondAnchorRange': (p) =>
     `${shown(nf(p.airflow), 'air', 'm\u00b3/h')} is ${nf(p.stretch, 1)}x het ankerpunt van ${shown(nf(p.anchor), 'air', 'm\u00b3/h')}. Voorbij ${nf(p.limit)}x levert dit model getallen op die gezaghebbend \u00f3glijken maar het niet zijn; meet de temperatuurval na of kies minder of langzamere ventilatoren`,
-  'loops.crossing': (p) => `De aanvoer van kring ${p.number} kruist een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
-  'loops.cutOff': (p) => `In kring ${p.number} blijft ${nf(Number(p.area.toFixed(1)))} m² zonder buis in de buurt, omdat er leidingen van andere kringen of een geblokkeerd vlak voor liggen. Dat stuk telt niet mee als vloerverwarming. Sleep die leidingen langs de wand, of geef het een eigen kring`,
-  'loops.noRoomLeft': (p) => `In kring ${p.number} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
+  'loops.tight': (p) => `Op de smalste plek moeten ${p.pipes} leidingen naast elkaar, en dat past niet goed. Maak de doorgang op de plattegrond breder als dat in het echt kan, teken er een doorgang bij, of zet er een verdeler bij`,
+  'loops.crossing': (p) => `${feedsOf(p, 'kruist', 'kruisen')} een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders`,
+  'loops.cutOff': (p) => `Vloer zonder buis in de buurt: ${inARow(p.numbers.map((n, i) => `${nf(Number(p.areas[i].toFixed(1)))} m² in kring ${n}`))}. Daar liggen leidingen van andere kringen of een geblokkeerd vlak voor. Dat stuk telt niet mee als vloerverwarming. Sleep die leidingen langs de wand, of geef het een eigen kring`,
+  'loops.noRoomLeft': (p) => `In ${circuitsOf(p)} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
   'loops.noWay': (p) => `Van de verdeler naar kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen weg te vinden: die ruimten liggen nergens tegen elkaar. Teken een doorgang, of raak de kring aan en sleep het witte punt`,
   'loops.wallAssumed': (p) => `Op de weg naar de verdeler is niet overal een deur bekend. Veonin heeft daarom op ${p.count === 1 ? 'één plek' : `${p.count} plekken`} een doorgang door de muur aangenomen, met een stippellijn. Raak hem aan om hem te verslepen, of teken de echte deur met Doorgang tekenen`,
-  'loops.throughBlock': (p) => `De aanvoer van kring ${p.number} gaat door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
+  'loops.throughBlock': (p) => `${feedsOf(p, 'gaat', 'gaan')} door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
   'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,
   'usage.needAmount': () => 'Vul het verbruik in, dan volgt de vergelijking',
   'usage.needHotWater': () => 'Vul in hoeveel daarvan voor warm water is, of 0',

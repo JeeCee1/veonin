@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.219.0
+/* Veonin — js/project-store.js — v0.221.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -418,6 +418,8 @@ export function fillDefaults(project) {
   // Until v0.206.0 every surface had its own build-up and the house had none.
   const loose = !Object.prototype.hasOwnProperty.call(project, 'build');
   singleIds(project);
+  // Until v0.221.0 a manifold on another storey meant 4 m for every circuit and nothing drawn.
+  for (const s of project.storeys ?? []) if (s.loops?.manifold === 'elsewhere' && s.loops.riser === undefined) s.loops.riser = { x: null, y: null };
   // Until v0.209.0 a circuit lay 15 cm apart unless told otherwise. What was drawn like that stays like that.
   if (project.design && !Object.prototype.hasOwnProperty.call(project.design, 'roomTemps') && project.design.loopSpacingM == null && (project.rooms ?? []).some((r) => r.loops)) project.design.loopSpacingM = 0.15;
   // A radiator from a printout stood there with the water of the house as if that were its data sheet.

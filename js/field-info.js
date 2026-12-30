@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.220.0
+/* Veonin — js/field-info.js — v0.221.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -252,6 +252,8 @@ export const FIELDS = Object.freeze({
   'Hangt aan': ['Waar deze leiding of verdeler vanaf komt.', null, 'Het debiet telt op naar de opwekker toe.'],
   'Aantal groepen': ['Hoeveel aansluitingen de verdeler heeft.', NONE, 'Vergeleken met het aantal kringen.'],
   'Ruimte of kring': ['Waarvan je de gegevens wilt zien.', null, 'Alleen een keuze op het scherm.'],
+  'Extra lengte naar de verdeler': ['Hoe ver het nog is van de plek waar de leidingen de verdieping verlaten tot de verdeler.', NONE, 'Telt per kring twee keer mee, heen en terug. Grijs is de hoogte van een verdieping.'],
+  'Nummer van de kring': ['De plaats van deze kring op de verdeler.', NONE, 'Vanzelf krijgt de kring met de langste aanvoer nummer 1. Kies je zelf een nummer, dan schuiven de andere eromheen.'],
   'De verdeler hangt': ['Waar de verdeler zit.', DRAWN, 'Bepaalt hoe lang de leiding naar elke kring is.'],
   'De opwekker staat op': ['Op welke verdieping het toestel staat.', DRAWN, 'Bepaalt hoe lang de leidingen omhoog en omlaag zijn.'],
   Buis: ['Maat van de buis in de vloer.', PIPE, 'Dunnere buis: meer drukverlies, dus kortere kringen.'],

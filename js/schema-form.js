@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.220.0
+/* Veonin — js/schema-form.js — v0.221.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -279,6 +279,9 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       ]) : null,
       ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
       open || ticking || view.order ? null : pumpList(project, solved, (key) => { view.pump = { key }; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } }),
+      open || ticking || view.order || !(project.storeys ?? []).length ? null : selectField({ get on() { return project.design.sourcePlace?.storeyId ?? null; }, set on(v) { project.design.sourcePlace = v == null ? null : { storeyId: v, x: null, y: null }; } }, 'on',
+        project.storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet gekozen', onChange: () => redraw(),
+          hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker. De plek zelf sleep je bij Vloerkringen op de plattegrond, daar staat hij als O.' }),
       ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
       ticking || view.order ? null : el('div', { class: 'vf-rowbar' }, [
         addButton('radiator', 'Groep toevoegen', addGroup),

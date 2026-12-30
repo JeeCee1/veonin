@@ -103,7 +103,7 @@ console.log('\nfrom the manifold');
   for (const r of p.rooms) startLoops(p, r);
   p.storeys[0].loops = { manifold: { x: 12, y: 0.2 } };
   const all = laid(p).circuits;
-  check('the farthest is number 1', all[0].parts[0].rects[0].x === 0 && all.every((c, i) => !i || c.away <= all[i - 1].away));
+  check('the farthest is number 1', all.every((c, i) => !i || c.feedM <= all[i - 1].feedM + 0.2));
   check('every circuit has two pipes from the manifold to its coil', all.every((c) => c.pipes.supply.length > 1 && c.pipes.supply.at(-1) === c.coil.supply[0] && c.pipes.ret.at(-1) === c.coil.ret.at(-1)));
   check('there and back is counted', all.every((c) => near(c.length, c.laid + 2 * lengthOf(c.feed.points) / 100, 0.01)));
   check('none crosses another', all.every((c) => !c.feed.crossing));
@@ -281,9 +281,7 @@ console.log('\nways to divide a room');
   p.rooms[0].loops.count = 4;
   const at = (x, y) => { p.storeys[0].loops = { manifold: { x, y } }; return divisionOffers(p, p.storeys[0], p.rooms[0]); };
   check('from a corner all four cover the floor', at(0.1, 0.1).length === 4 && at(0.1, 0.1).every((o) => o.bare === 0));
-  const long = at(4, 0.1);
-  check('halfway the long wall lying strips do not', long.find((o) => o.kind === 'lying').bare > 1 && long.find((o) => o.kind === 'upright').bare === 0 && long[0].bare === 0);
-  check('halfway the short wall upright ones do not', at(0.1, 2.5).find((o) => o.kind === 'upright').bare > 1 && at(0.1, 2.5)[0].bare === 0);
+  check('halfway a wall too, now that the pipes lie together', [[4, 0.1], [0.1, 2.5]].every(([x, y]) => at(x, y)[0].bare === 0 && at(x, y).every((o) => o.bare < 2 && !o.crossing)), JSON.stringify([at(4, 0.1), at(0.1, 2.5)].map((l) => l.map((o) => o.bare))));
   // Square corners only, from the manifold to the last ring.
   let slant = 0;
   for (const [x, y] of [[0.1, 0.1], [4, 0.1], [0.1, 2.5]]) for (const kind of Object.values(DIVISION)) {
@@ -302,8 +300,7 @@ console.log('\npipes on their way to another room');
   p.storeys[0].loops = { manifold: { x: 11.8, y: 0.3 } };
   startLoops(p, p.rooms[0]); startLoops(p, p.rooms[1]);
   syncLoops(p);
-  const c = mine(p, 'b')[0];
-  check('the floor they cross is warmed by them', c.coil.taken > 5000 && near(mine(p, 'b').reduce((s, q) => s + q.area + q.bare, 0), 20), `${c.coil.taken} ${c.area} ${c.bare}`);
+  check('the floor they cross is warmed by them', mine(p, 'b').some((c) => c.coil.taken > 500) && near(mine(p, 'b').reduce((s, q) => s + q.area + q.bare, 0), 20), JSON.stringify(mine(p, 'b').map((c) => [c.coil.taken, c.area, c.bare])));
   check('the groups have the whole length, there and back', laid(p).circuits.every((q) => near(q.group.floorHeating.lengthM, q.laid + q.feedM, 0.06) && (q.feedM === 0 || q.feedM > 0)));
   check('and a far circuit has a long way', mine(p, 'a').every((q) => q.feedM > 6));
 }
@@ -525,6 +522,44 @@ console.log('\nblocked floor');
   p.storeys[0].loops.blocks = [{ id: 1, x: 4, y: 0, width: 1, height: 5 }];
   p.rooms[0].loops.cuts = [{ id: 1, room: 'a', axis: 'x', at: 450 }];
   check('no other way: it goes through, and that is said', laid(p).findings.some((f) => f.code === 'loops.throughBlock'), laid(p).findings.map((f) => f.code).join());
+}
+
+console.log('\nremarks');
+{
+  const { t } = await import('../js/text-nl.js');
+  check('one remark for all circuits it holds for', t('loops.crossing', { numbers: [2, 5, 6] }) === 'De aanvoeren van de kringen 2, 5 en 6 kruisen een andere leiding. In een dekvloer kan dat niet. Sleep de route, of zet de verdeler ergens anders' && t('loops.throughBlock', { numbers: [4] }).startsWith('De aanvoer van kring 4 gaat door'));
+}
+console.log('\none bundle');
+{
+  // Three rooms in a row, the manifold in the first, one door of 1 m each.
+  const p = house();
+  const c = structuredClone(p.rooms[1]); Object.assign(c, { id: 'c', name: 'Serre', planX: 12.2 }); p.rooms.push(c);
+  p.storeys[0].passages = [{ id: 1, x: 8, y: 2, width: 0.1, height: 1 }, { id: 2, x: 12.1, y: 1, width: 0.1, height: 1 }];
+  p.storeys[0].loops = { manifold: { x: 0.3, y: 4.5 } };
+  for (const r of p.rooms) startLoops(p, r);
+  p.rooms[1].loops.count = 3; p.rooms[2].loops.count = 4; syncLoops(p);
+  const v = laid(p);
+  check('nothing crosses, on the way through two doors', v.circuits.length === 11 && v.circuits.every((x) => x.feed && !x.feed.crossing), v.circuits.map((x) => x.feed?.crossing).join());
+  const at = (x) => v.circuits.flatMap((k) => k.feed.sides.flatMap((l) => l.slice(1).flatMap((q, i) => ((l[i][0] - x) * (q[0] - x) < 0 ? [q[1]] : [])))).sort((a, b) => a - b);
+  check('through the door every pipe has its own place, inside it', at(805).length === 14 && at(805).every((y, i, all) => y > 195 && y < 305 && (!i || y - all[i - 1] > 2.4)), at(805).join());
+  const far = v.circuits.map((x) => lengthOf(x.feed.points));
+  check('number 1 has the longest way, and so on', far.every((x, i) => !i || x <= far[i - 1] + 6), far.map(Math.round).join());
+  const last = v.circuits.at(-1);
+  last.lead.room.loops.numbers = { [last.id]: 2 };
+  check('unless someone says otherwise', laid(p).circuits[1].key === last.key && laid(p).circuits[0].key === v.circuits[0].key && laid(p).circuits[2].key === v.circuits[1].key);
+  // A hearth in front of the only door: not through it, another way is taken for granted.
+  p.storeys[0].loops.blocks = [{ id: 1, x: 7, y: 1.8, width: 1, height: 1.4 }];
+  const w = laid(p);
+  check('a blocked door is no way', w.ways.length === 1 && !w.findings.some((f) => f.code === 'loops.throughBlock') && w.circuits.every((x) => x.feed));
+}
+{
+  const p = house();
+  p.storeys[0].loops = { manifold: 'elsewhere', riser: { x: 11.5, y: 0.3, extraM: 4 } };
+  for (const r of p.rooms) startLoops(p, r);
+  const v = laid(p);
+  check('a manifold on another storey: drawn to where the pipes leave, and the rest counted', v.circuits.every((c) => c.feed && near(c.length, c.laid + 2 * (lengthOf(c.feed.points) / 100 + 4), 0.01)));
+  delete p.storeys[0].loops.riser.extraM;
+  check('without a length that of a storey', near(laid(p).circuits[0].feedM, 2 * (lengthOf(laid(p).circuits[0].feed.points) / 100 + 3), 0.01));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

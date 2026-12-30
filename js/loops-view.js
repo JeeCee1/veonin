@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.215.0
+/* Veonin — js/loops-view.js — v0.221.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -21,7 +21,7 @@ import { createDistributor, distributorName, portsOf } from './distributors.js';
 import { besides, isRadiator, radiatorsOn, sourceOn } from './plan-routes.js';
 import { createGroup } from './project.js';
 import { EDGE_MAX_M } from './floor-heating.js';
-import { edgeOf, usualEdgeSpacing, asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
+import { edgeOf, usualEdgeSpacing, asideOf, blocksOn, drawnRooms, mirroredBegin, passagesOn, roomSpacing, projectSpacing, riserLength, roomsToDraw, startLoops, stopLoops, storeyLoops, syncLoops, touching, turnedDivision } from './floor-loops.js';
 import { lengthOf } from './loop-layout.js';
 import { floorHeat } from './passing-heat.js';
 import { buildingHeatLoad } from './heatload.js';
@@ -82,9 +82,9 @@ function picture(view, rooms, laid, { active, blocks, doors, door, still, pickRo
       for (const kind of ['ret', 'supply']) pieces(c.coil[kind], 16).forEach((list, i) => { if (list.length > 1) out.append(svg('polyline', { points: list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '), class: `vl-${kind}`, style: `stroke:${mix(...SHADES[kind], i / 15)}`, 'stroke-width': Math.min(unit * 0.6, c.spacingM * 40) })); });
     } else { line(c.coil?.ret, 'ret'); line(c.coil?.supply, 'supply'); }
   }
-  // What runs to the manifold lies over all of it, in colours of its own and on a light edge.
-  const feeds = laid.circuits.flatMap((c) => ['ret', 'supply'].map((kind) => ({ kind, list: c.pipes?.[kind], width: Math.min(unit * 0.55, c.spacingM * 40), dim: active && c !== active ? ' vl-dim' : '' }))).filter((f) => f.list?.length > 1);
-  for (const edge of [true, false]) for (const f of feeds) out.append(svg('polyline', { points: f.list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '), class: edge ? `vl-feed-edge${f.dim}` : `vl-feed vl-feed-${f.kind}${f.dim}`, 'stroke-width': edge ? f.width * 1.9 : f.width }));
+  // What runs to the manifold lies over all of it, thicker and on a light edge.
+  const feeds = laid.circuits.flatMap((c) => ['ret', 'supply'].map((kind) => ({ kind, list: c.pipes?.[kind], width: Math.min(unit * 0.4, 2.8), dim: active && c !== active ? ' vl-dim' : '' }))).filter((f) => f.list?.length > 1);
+  for (const edge of [true, false]) for (const f of feeds) out.append(svg('polyline', { points: f.list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '), class: edge ? `vl-feed-edge${f.dim}` : `vl-feed vl-feed-${f.kind}${f.dim}`, 'stroke-width': edge ? f.width + 4 : f.width }));
   // The lines that divide rooms; in the room itself they can be dragged.
   for (const [id, r] of laid.rooms) for (const l of r.lines) {
     if (still === id) continue;
@@ -198,6 +198,12 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     const others = c.parts.filter((p) => p !== c.lead);
     return [
       el('p', { class: 'vv-sub', text: `Kring ${c.number}: ${c.rooms.map(nameOf).join(' + ')}` }),
+      laid.circuits.length > 1 ? selectField({ get n() { return set.numbers?.[c.id] ?? null; }, set n(v) {
+        // A number belongs to one: whoever had it by hand goes back to its own place.
+        if (v != null) for (const o of laid.circuits) { const all = o.lead.room.loops; if (all.numbers?.[o.id] === Number(v)) { all.numbers = { ...all.numbers }; delete all.numbers[o.id]; } }
+        set.numbers = { ...set.numbers }; if (v == null) delete set.numbers[c.id]; else set.numbers[c.id] = Number(v);
+        if (!Object.keys(set.numbers).length) delete set.numbers;
+      } }, 'n', laid.circuits.map((_, i) => ({ value: String(i + 1), label: String(i + 1) })), { label: 'Nummer van de kring', emptyLabel: `Vanzelf, van ver naar dichtbij (${c.number})`, onChange: again }) : null,
       el('p', { class: `vf-hint${c.length > laid.max ? ' vf-warn' : ''}`, text: `${one(c.area)} m², ${one(c.length, 0)} m buis${c.known ? ' (opgegeven)' : laid.manifold ? `, waarvan ${one(c.feedM, 0)} m aanvoer en retour` : ''}${c.length > laid.max ? `. Dat is langer dan ${laid.max} m` : ''}.` }),
       laid.manifold ? about(c.feed ? 'Sleep een wit punt om de aanvoer te verleggen; dan mag hij ook door een muur. Sleep het zwarte punt naar waar de kring moet beginnen.' : 'Er is geen deur bekend op de weg naar de verdeler. Sleep het witte punt om de leidingen toch door de muur te leggen, of teken een doorgang.') : null,
       about(meander ? 'Donkerrood is waar het water het warmst binnenkomt. Draaien legt de banen andersom.' : 'Donkerrood is waar het water het warmst binnenkomt. Draaien laat de aansluiting waar hij is en laat de buis eerst langs de andere muur lopen. De hele vloer blijft vol.'),
@@ -481,9 +487,10 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
     if (!still) {
       hangs.forEach((m, i) => {
         if (!within(m.x, m.y)) return;
-        dragMarker(wrap, image, view, { x: m.x, y: m.y, text: hangs.length > 1 ? `V${i + 1}` : 'V', kind: m.derived ? 'is-guess' : '', label: m.node ? distributorName(project, m.node) : 'Verdeler', moved: (x, y) => {
+        dragMarker(wrap, image, view, { x: m.x, y: m.y, text: m.riser ? '\u2195' : hangs.length > 1 ? `V${i + 1}` : 'V', kind: m.derived ? 'is-guess' : '', label: m.riser ? 'Hier komen de leidingen samen' : m.node ? distributorName(project, m.node) : 'Verdeler', moved: (x, y) => {
           const [mx, my] = metres(x, y);
-          if (m.node) { m.node.place = { storeyId: storey.id, x: cm(mx), y: cm(my) }; if (i === 0 && settings.manifold) change({ manifold: null }); } else change({ manifold: { x: mx, y: my } });
+          if (m.riser) change({ riser: { ...settings.riser, x: cm(mx), y: cm(my) } });
+          else if (m.node) { m.node.place = { storeyId: storey.id, x: cm(mx), y: cm(my) }; if (i === 0 && settings.manifold) change({ manifold: null }); } else change({ manifold: { x: mx, y: my } });
           again();
         } });
       });
@@ -541,20 +548,33 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
 
     const pipe = { get size() { return String(settings.size ?? 16); }, set size(v) { change({ size: Number(v) }); } };
     const longest = { get max() { return settings.maxLengthM ?? null; }, set max(v) { change({ maxLengthM: v > 0 ? v : null }); } };
-    const where = { get spot() { return settings.manifold === 'elsewhere' ? 'elsewhere' : 'here'; }, set spot(v) { change({ manifold: v === 'elsewhere' ? 'elsewhere' : null }); if (v === 'elsewhere') for (const d of nodes) if (d.place?.storeyId === storey.id) d.place = null; } };
-    const heatSource = { get on() { return project.design.sourcePlace?.storeyId ?? null; }, set on(v) { project.design.sourcePlace = v == null ? null : { storeyId: v, x: null, y: null }; } };
-    const guessed = [hangs.some((m) => m.derived) && laid.circuits.length ? 'V is een verdeler' : null, radiators.some((r) => r.derived) ? 'R een radiator' : null, source?.derived ? 'O de opwekker' : null].filter(Boolean);
+    const where = { get spot() { return settings.manifold === 'elsewhere' ? 'elsewhere' : 'here'; }, set spot(v) { change(v === 'elsewhere' ? { manifold: 'elsewhere', riser: settings.riser ?? { x: null, y: null } } : { manifold: null }); if (v === 'elsewhere') for (const d of nodes) if (d.place?.storeyId === storey.id) d.place = null; } };
+    const riser = { get extra() { return settings.riser?.extraM ?? null; }, set extra(v) { change({ riser: { x: null, y: null, ...settings.riser, extraM: v } }); } };
+    const guessed = [hangs.some((m) => m.derived) && laid.circuits.length ? (hangs.some((m) => m.riser) ? '\u2195 is waar de leidingen naar de andere verdieping gaan' : 'V is een verdeler') : null, radiators.some((r) => r.derived) ? 'R een radiator' : null, source?.derived ? 'O de opwekker' : null].filter(Boolean);
     const addManifold = () => {
       const spot = besides(rooms, hangs[0] ?? { x: rooms[0].rects[0].x, y: rooms[0].rects[0].y });
       nodes.push(createDistributor({ id: freshId('d', nodes), place: { storeyId: storey.id, x: cm(spot.x / 100), y: cm(back - spot.y / 100) } }));
       again();
+    };
+    /** Too many circuits: what can be done, and the way there. */
+    const tooMany = (m, used, ports) => {
+      const here = laid.circuits.filter((c) => c.manifold?.id === m.id);
+      const byRoom = rooms.map((r) => ({ r, n: here.filter((c) => c.lead.room === r.room).length })).filter((x) => x.n > 1).sort((a, b) => b.n - a.n).slice(0, 4);
+      const go = (label, act) => button(label, () => { act(); draw(); try { root.scrollIntoView?.({ block: 'start' }); } catch { /* nothing to scroll */ } });
+      return [
+        el('p', { class: 'vf-hint vf-warn', text: `Er zitten ${used} kringen op en er passen er ${ports}: ${used - ports} te veel. Dit kan je doen:` }),
+        byRoom.length ? el('p', { class: 'vf-hint', text: '1. Minder kringen in een ruimte. Tik er een aan en verlaag daar Aantal delen. Een kring wordt dan wel langer.' }) : null,
+        byRoom.length ? el('div', { class: 'vf-rowbar' }, byRoom.map(({ r, n }) => go(`${nameOf(r.room)}: ${n} kringen`, () => hold({ room: r.id })))) : null,
+        el('p', { class: 'vf-hint', text: `${byRoom.length ? '2' : '1'}. ${hangs.length > 1 ? 'Een ruimte op de andere verdeler zetten. Tik de ruimte aan op de tekening en kies daar bij Verdeler de andere.' : 'Een tweede verdeler, met de knop hieronder. Sleep hem op zijn plek; elke ruimte gaat dan vanzelf naar de dichtstbijzijnde.'}` }),
+        el('p', { class: 'vf-hint', text: `${byRoom.length ? '3' : '2'}. Een grotere verdeler. Pas dan hierboven het aantal groepen aan.` }),
+      ].filter(Boolean);
     };
     const manifoldPart = () => hangs.filter((m) => m.node).flatMap((m, i) => {
       const { used, ports, over } = portsOf(project, m.node);
       return [
         el('p', { class: 'vv-sub', text: `${hangs.length > 1 ? `V${i + 1}: ` : ''}${distributorName(project, m.node)}` }),
         numberField(m.node, 'ports', { label: `Aantal groepen${hangs.length > 1 ? ` op V${i + 1}` : ''}`, unit: '', min: 1, onChange: typed, note: `${used} in gebruik.` }),
-        over ? el('p', { class: 'vf-hint vf-warn', text: `Er zitten ${used} kringen op en er passen er ${ports}. Geef een ruimte minder delen, of hang ruimten aan een andere verdeler.` }) : null,
+        ...(over ? tooMany(m, used, ports) : []),
         hangs.length > 1 ? dropButton(`V${i + 1} weghalen`, () => { for (const g of project.groups) if (g.distributorId === m.id) g.distributorId = hangs.find((x) => x !== m).id; for (const d of nodes) if (d.parentId === m.id) d.parentId = m.node.parentId ?? null; nodes.splice(nodes.indexOf(m.node), 1); again(); }) : null,
       ].filter(Boolean);
     });
@@ -582,19 +602,19 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
             about(`Tekent kringen in ${todo.map(nameOf).join(', ')}.${left.length ? ` Niet in ${left.join(', ')}: garage, onverwarmd of alleen radiatoren.` : ''} Daarna haal je per ruimte weg wat niet klopt.`),
           ] : [];
         })(),
-        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. De leidingen naar de verdeler zijn oranje (aanvoer) en paars (retour). Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
+        laid.circuits.length ? about(`${plural(laid.circuits.length)}, samen ${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m buis. Rood is aanvoer, blauw retour. De dikke lijnen zijn de leidingen naar de verdeler, de dunne liggen in de kring zelf. Leidingen die samen lopen liggen 5 cm uit elkaar, en waar het nauw is dichter. Nummer 1 ligt het verst van de verdeler en gaat er als eerste in. Oppervlak, legafstand en lengte staan vanzelf bij Groepen.`) : null,
         laid.circuits.length ? el('table', { class: 'vv-table vf-table' }, [
           el('thead', {}, [el('tr', {}, ['Kring', 'Ruimte', 'm²', 'Buis'].map((text) => el('th', { text })))]),
           el('tbody', {}, laid.circuits.map((c) => el('tr', {}, [
             el('td', { class: 'vf-used', text: String(c.number) }), el('td', { class: 'vf-wrap', text: c.rooms.map(nameOf).join(' + ') }),
             el('td', { text: one(c.area) }), el('td', { class: c.length > laid.max ? 'vf-warn' : null, text: `${one(c.length, 0)} m${c.known ? ' (opgegeven)' : ''}` }),
-          ]))),
+          ])).concat(laid.circuits.length > 1 ? [el('tr', { class: 'vl-total' }, [el('td', {}), el('td', { text: 'Totaal' }), el('td', { text: one(laid.circuits.reduce((s, c) => s + c.area, 0)) }), el('td', { text: `${one(laid.circuits.reduce((s, c) => s + c.length, 0), 0)} m` })])] : [])),
         ]) : null,
         ...heatPart(storey, rooms, laid),
         ...(laid.circuits.length ? manifoldPart() : []),
         laid.circuits.length && settings.manifold !== 'elsewhere' ? addButton('manifold', 'Verdeler toevoegen', addManifold, { text: true }) : null,
-        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Veonin rekent dan 4 m aanvoer en retour per kring en tekent die niet.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Is er geen deur bekend, dan neemt Veonin een plek in de muur aan en zegt dat erbij.', onChange: again }) : null,
-        selectField(heatSource, 'on', storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet op de plattegrond', hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker.', onChange: again }),
+        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Sleep \u2195 naar de plek waar de leidingen van deze verdieping samenkomen en naar boven of beneden gaan.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Is er geen deur bekend, dan neemt Veonin een plek in de muur aan en zegt dat erbij.', onChange: again }) : null,
+        settings.manifold === 'elsewhere' && laid.circuits.length ? numberField(riser, 'extra', { label: 'Extra lengte naar de verdeler', unit: 'm', min: 0, placeholder: one(riserLength(project, storey).metres), hint: 'Van \u2195 tot de verdeler, enkele reis. Veonin telt hem bij elke kring twee keer mee: heen en terug.', onChange: typed }) : null,
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
         numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),
         about(`Legafstand: ${one(projectSpacing(project) * 100)} cm, uit het tabblad Project. Per ruimte of kring kan het hier anders.`),

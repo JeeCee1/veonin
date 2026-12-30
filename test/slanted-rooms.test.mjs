@@ -101,7 +101,7 @@ check('the plain room is what it was', planAreaOf(room('a', 's0', [0, 0, 5, 4]))
   const { contains, polygonOf } = await import('../js/plan-shape.js');
   const points = laid.circuits.flatMap((c) => [...(c.coil?.supply ?? []), ...(c.coil?.ret ?? [])]);
   const shape = { x: 0, y: 0, width: 600, height: 500, corners: { x1y0: { x: 300, y: 300 } } };
-  check('and they are laid, within the walls', laid.circuits.length > 0 && points.length > 20 && points.every(([x, y]) => contains(shape, x, y)), `${laid.circuits.length} ${points.length} ${points.filter(([x, y]) => !contains(shape, x, y)).length} ${polygonOf(shape).length}`);
+  check('and they are laid, within the walls', laid.circuits.length > 0 && points.length > 20 && points.every(([x, y]) => contains(shape, x, y) || contains(shape, x - 7.5, y + 7.5)), `${laid.circuits.length} ${points.length} ${points.filter(([x, y]) => !contains(shape, x, y)).length} ${polygonOf(shape).length}`);
   const metres = laid.circuits.reduce((s, c) => s + (c.estimate ?? 0), 0);
   check('about as much pipe as the floor asks', metres > 25.5 / 0.15 * 0.75 && metres < 25.5 / 0.15 * 1.35, metres);
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.215.0
+/* Veonin — js/floor-loops.js — v0.221.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -278,9 +278,22 @@ export function manifoldOf(storey, rooms) {
   return { x: wall[0], y: wall[1], derived: true };
 }
 
-/** Every manifold on this storey: [{ id, x, y, derived }], in the drawing. */
+/** From the floor to a manifold on another storey, m one way: what someone gave, else the height of a storey. */
+export function riserLength(project, storey) {
+  const typed = storey.loops?.riser?.extraM;
+  if (typed != null) return { metres: typed, derived: false };
+  return { metres: Math.round(storey.height ?? 3), derived: true };
+}
+/** Every manifold on this storey: [{ id, x, y, derived }], in the drawing. With
+ * the manifold on another storey it is the place where the pipes come together
+ * to go there, `riser`, with `extraM` from there on. */
 export function manifoldsOf(project, storey, rooms) {
   const set = storey.loops?.manifold;
+  if (set === 'elsewhere' && rooms.length && storey.loops.riser) {
+    const { x, y } = storey.loops.riser;
+    const spot = x == null ? manifoldOf({ loops: null }, rooms) : { x: x * 100, y: (rooms[0].back - y) * 100, derived: false };
+    return [{ id: null, ...spot, riser: true, extraM: riserLength(project, storey).metres }];
+  }
   if (set === 'elsewhere' || !rooms.length) return [];
   const placed = (project.distributors ?? []).filter((d) => d.place?.storeyId === storey.id);
   if (!placed.length) return [{ id: null, ...manifoldOf(storey, rooms) }];
@@ -561,11 +574,14 @@ function assumedWays(storey, all, blocks, hubs) {
         const gap = second[across] - first[across] - first[deep];
         if (end - start < 60 || gap < -1 || gap > WALL) continue;
         const width = Math.min(WAY, end - start - 20);
-        // From the nearest corner of the shared wall to the middle, whichever lies nearest to the manifold.
-        const mid = Math.min(end - width / 2 - 10, Math.max(start + width / 2 + 10, hub[lo]));
+        // As near to the manifold as the shared wall allows, or beside a blocked piece.
+        const at = (v) => Math.min(end - width / 2 - 10, Math.max(start + width / 2 + 10, v));
         const wall = first[across] + first[deep] + gap / 2;
-        const cost = near[a] + Math.hypot(hub[lo] - mid, hub[across] - wall) / 100 + (out.includes(b) ? 0 : 50);
-        spots.push({ cost, box: { [lo]: mid - width / 2, [size]: width, [across]: wall - gap / 2 - 10, [deep]: Math.max(gap, 0) + 20 } });
+        for (const mid of new Set([hub[lo], ...blocks.flatMap((k) => [k[lo] - width / 2 - 15, k[lo] + k[size] + width / 2 + 15])].map(at))) {
+          const box = { [lo]: mid - width / 2, [size]: width, [across]: wall - gap / 2 - 10, [deep]: Math.max(gap, 0) + 20 };
+          if (blocks.some((k) => k.x < box.x + box.width && k.x + k.width > box.x && k.y < box.y + box.height + 30 && k.y + k.height > box.y - 30)) continue;
+          spots.push({ cost: near[a] + Math.hypot(hub[lo] - mid, hub[across] - wall) / 100 + (out.includes(b) ? 0 : 50), box });
+        }
       }
     }); });
     if (!spots.length) break;
@@ -604,7 +620,7 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
   const ways = assumedWays(storey, all, blocks, hubs);
   const grid = laneGrid(all, blocks, [...passagesOn(storey, all), ...ways]);
   const from = (c) => (c.manifold ? leadOf(c.parts.flatMap((p) => p.floor), c.manifold) : 0);
-  // Manifold by manifold, so that the numbers of one follow each other.
+  // Manifold by manifold, the farthest first as the crow flies: a first order to lay them in.
   circuits = circuits.map((c) => ({ ...c, manifold: hubs.list.find((m) => m.id != null && m.id === c.lead.room.loops.hang?.[c.id]) ?? hubs.of(c.lead.room.id) })).map((c) => ({ ...c, away: from(c) })).sort((a, b) => hubs.list.indexOf(a.manifold) - hubs.list.indexOf(b.manifold) || b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
   const place = (lay) => ({ via: (lay?.via ?? []).map(([x, y]) => [x * 100, (all[0].back - y) * 100]), begin: lay?.begin ? [lay.begin[0] * 100, (all[0].back - lay.begin[1]) * 100] : null });
   for (const c of circuits) {
@@ -619,12 +635,10 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
   const entry = (c) => closest(c.lead.floor, c.manifold ? [c.manifold.x, c.manifold.y] : [reach(c.lead.rects, 'x')[0], reach(c.lead.rects, 'y')[0]]);
   /** The coil of each circuit around these feeders. */
   const wind = (feeds) => {
-    // Lane by lane, with the way to the next: along a seam between two rows it
-    // still lies in one of them, so that never both think it is the other's.
-    const taken = feeds.flatMap((f, k) => (f?.lanes ?? []).map((p, i, list) => {
-      const q = i < list.length - 2 ? list[i + 1] : p;
-      return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]), k, last: i === list.length - 1 };
-    }));
+    const taken = feeds.flatMap((f, k) => (f?.sides ?? []).flatMap((line) => line.slice(1).map((q, i) => {
+      const p = line[i];
+      return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]), k, last: i === line.length - 2 };
+    })));
     return circuits.map((c, k) => {
       const { spacing, ...how } = settingsOf(c);
       return coil(c.parts.map((p) => p.floor), spacing, {
@@ -635,6 +649,16 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
   };
   const lost = (feeds) => wind(feeds).reduce((s, w, k) => s + (w ? w.cut : areaOf(circuits[k].lead.floor)) / 1e4, 0);
   const fed = hubs.list.length ? feeders(grid, hubs.list[0], circuits.map((c) => ({ from: c.manifold, rects: rectsOf(c), via: c.via, begin: c.begin })), { tries, lost: tries > 1 ? lost : undefined }) : [];
+  // Now that the ways are known: the longest first, as they go in. Who was given a
+  // number keeps it, and the others fill the places between.
+  const byLength = circuits.map((c, i) => ({ c, f: fed[i] ?? null, hub: hubs.list.indexOf(c.manifold), far: fed[i] ? lengthOf(fed[i].points) / 100 : c.away })).sort((a, b) => a.hub - b.hub || (Math.abs(b.far - a.far) > 0.05 ? b.far - a.far : 0));
+  const wished = (x) => x.c.lead.room.loops.numbers?.[x.c.id] ?? null;
+  const row = new Array(byLength.length).fill(null);
+  for (const x of byLength) { const n = wished(x); if (n >= 1 && n <= row.length && !row[n - 1]) { row[n - 1] = x; x.set = true; } }
+  const loose = byLength.filter((x) => !x.set);
+  row.forEach((x, i) => { if (!x) row[i] = loose.shift(); });
+  const { tight } = fed;
+  circuits = row.map((x) => x.c); fed.splice(0, fed.length, ...(fed.length ? row.map((x) => x.f) : []));
   const coils = wind(fed);
   circuits.forEach((c, i) => {
     const { room } = c.lead;
@@ -658,9 +682,9 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     c.edgeSpacingM = edged ? Math.min(...Object.keys(c.edgeByRoom).map((id) => edges.get(id).spacingM)) : null;
     // With one spacing the area says it best; with two it is what is drawn.
     c.laid = !c.coil ? 0 : edged ? c.coil.length / 100 * (c.area / gross) : c.coil.covered / 1e4 * (c.area / gross) / c.spacingM;
-    c.feedM = c.feed ? 2 * lengthOf(c.feed.points) / 100 : c.manifold ? c.away : DEFAULT_LEAD_M;
+    c.feedM = c.feed ? 2 * (lengthOf(c.feed.points) / 100 + (c.manifold.extraM ?? 0)) : c.manifold ? c.away : DEFAULT_LEAD_M;
     c.estimate = c.laid + c.feedM;
-    c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil) : null;
+    c.pipes = c.coil && c.feed ? tie(c.feed.points, c.coil, c.feed.sides) : null;
     const say = (code) => findings.push({ code, severity: 'not-recommended', params: { number: c.number } });
     if (c.feed?.crossing) say('loops.crossing');
     if (c.feed?.blocked) say('loops.throughBlock');
@@ -677,6 +701,15 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
     if (c.coil) findings.push({ code: 'loops.cutOff', severity: 'not-recommended', params: { number: c.number, area: c.bare } });
   });
   const noWay = hubs.list.length ? circuits.filter((c) => !c.feed).map((c) => c.number) : [];
+  // One remark for all circuits it holds for.
+  for (const code of ['loops.crossing', 'loops.throughBlock', 'loops.cutOff', 'loops.noRoomLeft']) {
+    const all = findings.filter((f) => f.code === code);
+    if (!all.length) continue;
+    const at = findings.indexOf(all[0]);
+    for (const f of all) findings.splice(findings.indexOf(f), 1);
+    findings.splice(at, 0, { ...all[0], params: { numbers: all.map((f) => f.params.number), areas: all.map((f) => f.params.area ?? null) } });
+  }
+  if (tight) findings.unshift({ code: 'loops.tight', severity: 'not-recommended', params: { pipes: tight.pipes } });
   if (ways.length) findings.unshift({ code: 'loops.wallAssumed', severity: 'not-recommended', params: { count: ways.length } });
   if (noWay.length) findings.unshift({ code: 'loops.noWay', severity: 'not-recommended', params: { numbers: noWay } });
   return { rooms, circuits, manifold: hubs.list[0] ?? null, manifolds: hubs.list, max, blocks, ways, kinds, laying: findings };

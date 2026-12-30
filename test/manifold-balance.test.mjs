@@ -50,7 +50,7 @@ console.log('\nwater per circuit');
   const p = house();
   const { rows, missing, lowestSupply } = balanceLoops(p);
   check('nothing is missing', missing.length === 0, JSON.stringify(missing));
-  const [r] = rows;
+  const r = rows.find((x) => x.rooms[0] === 'kamer');
   // K_H = 1 / (0,0925 · 1,5 + 0,02) = 6,30; ρ·c = 1,155 Wh per litre and K at 29 °C.
   check('K_H', near(r.kh, 6.30, 0.01));
   check('litres by hand', near(r.lpm, (r.up + r.down + r.lost) / (1.155 * (35 - r.ret)) / 60, 0.01), `${r.lpm}`);

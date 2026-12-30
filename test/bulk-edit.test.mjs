@@ -26,7 +26,6 @@ const has = (root, start) => [...root.querySelectorAll('button')].some((x) => x.
 const tick = (root, name) => [...root.querySelectorAll('.vb-row')].find((x) => x.querySelector('.vn-row-name').textContent === name).click();
 const box = (root, key) => root.querySelector(`[data-bulk="${key}"]`)?.querySelector('input, select');
 const fill = (root, key, v) => { const n = box(root, key); n.value = v; n.dispatchEvent(new window.Event(n.tagName === 'SELECT' ? 'change' : 'input')); };
-const mode = () => document.documentElement.classList.contains('is-bulk');
 function house() {
   const p = demoProject();
   p.storeys = [createStorey({ id: 'a', name: 'Beneden', height: 2.6 }), createStorey({ id: 'b', name: 'Boven', height: 2.4 })];
@@ -40,53 +39,68 @@ console.log('\nwhat they have now');
   check('the same, a range, nothing, and some of both', nowText(f, [{ v: 2.4 }, { v: 2.4 }]) === 'overal 2,4' && nowText(f, [{ v: 18 }, { v: 20 }]) === 'verschilt: 18 tot 20' && nowText(f, [{}]) === 'volgt de verdieping' && nowText(f, [{ v: 2 }, {}]) === 'verschilt, deels volgt de verdieping');
 }
 
-console.log('\nrooms');
+console.log('\nrooms, in the list itself');
 {
   const p = house(); let heard = 0;
-  mountRoomsForm(p, R, { onChange: () => { heard += 1; } });
+  const form = mountRoomsForm(p, R, { onChange: () => { heard += 1; } });
   const untouched = JSON.stringify(p.rooms[0]);
+  form.show({ storey: 'b' });
+  const heads = () => [...R.querySelectorAll('h2, h3, .vn-row-name')].map((x) => x.textContent.trim()).join('|');
+  const before = heads();
   press(R, 'Meer tegelijk');
-  check('a mode of its own', mode() && R.querySelectorAll('.vb-row').length === 8);
+  check('the same page, with boxes to tick', heads() === before && R.querySelectorAll('.vb-row').length === 4 && !R.querySelector('.has-grips'), heads());
+  check('only the rooms have them', [...R.querySelectorAll('.vn-row:not(.vb-row)')].some((x) => x.textContent.startsWith('Vloer')));
+  check('nothing ticked, nothing to change', !has(R, 'Wijzigen') && R.querySelector('.vb-count').textContent === 'Vink ruimten aan');
   tick(R, 'Slaapkamer 1'); tick(R, 'Slaapkamer 2');
   check('it counts along', R.querySelector('.vb-count').textContent === '2 ruimten gekozen');
-  press(R, 'Wijzig 2 ruimten');
-  check('nothing filled in, nothing to apply', has(R, 'Nog niets gewijzigd'));
+  press(R, 'Wijzigen');
+  check('nothing filled in, nothing to apply', has(R, 'Nog niets gewijzigd') && R.textContent.includes('Slaapkamer 1, Slaapkamer 2'));
   fill(R, 'indoorTemp', '18'); fill(R, 'outerWall', 'AW1'); fill(R, 'topUp', 'yes');
   check('the button says what it will do, while typing', has(R, '3 velden toepassen op 2 ruimten') && R.querySelectorAll('.vb-field.is-on').length === 3);
   check('and nothing has changed yet', p.rooms[4].indoorTemp === 20 && heard === 0);
   press(R, '3 velden toepassen');
   const beds = [p.rooms[4], p.rooms[5]];
-  check('both have it', beds.every((r) => r.indoorTemp === 18 && r.topUp === true && r.indoorTempProvenance === 'manual') && !mode());
+  check('both have it', beds.every((r) => r.indoorTemp === 18 && r.topUp === true && r.indoorTempProvenance === 'manual'));
   check('the others do not', JSON.stringify(p.rooms[0]) === untouched && p.rooms[6].indoorTemp === 20);
   check('heard once, so the rest is worked out once', heard === 1, heard);
+  check('back on that page, without boxes', heads().replaceAll(' extra verwarming', '') === before && !R.querySelector('.vb-row'), heads());
   press(R, 'Ongedaan maken');
   check('and back again', beds.every((r) => r.indoorTemp === 20 && r.topUp == null) && !has(R, 'Ongedaan maken'));
 }
 {
   const p = house();
-  mountRoomsForm(p, R);
-  press(R, 'Meer tegelijk'); press(R, 'Alles bij Boven');
+  const form = mountRoomsForm(p, R);
+  const all = () => { form.show({ storey: 'b' }); press(R, 'Meer tegelijk'); press(R, 'Alles'); };
+  all();
   check('a whole storey in one press', R.querySelectorAll('[aria-checked="true"]').length === 4);
-  press(R, 'Wijzig 4'); fill(R, 'height', '2.2'); fill(R, 'floorOver', 'heated');
+  press(R, 'Wijzigen'); fill(R, 'height', '2.2'); fill(R, 'floorOver', 'heated');
+  press(R, 'Boven');
+  check('back keeps what was ticked', R.querySelectorAll('[aria-checked="true"]').length === 4);
   press(R, 'Annuleren');
-  check('cancelling changes nothing', p.rooms.every((r) => r.height !== 2.2 && r.floorOver == null) && !mode());
-  press(R, 'Meer tegelijk'); press(R, 'Alles bij Boven'); press(R, 'Wijzig 4'); fill(R, 'height', '2.2'); press(R, '1 veld toepassen');
+  check('cancelling changes nothing', p.rooms.every((r) => r.height !== 2.2 && r.floorOver == null) && !R.querySelector('.vb-row'));
+  press(R, 'Meer tegelijk'); tick(R, 'Zolder'); form.show({ storey: 'a' });
+  check('on another page the boxes are gone', !R.querySelector('.vb-row'));
+  all(); press(R, 'Wijzigen'); fill(R, 'height', '2.2'); press(R, '1 veld toepassen');
   p.rooms[5].name = 'Logeerkamer';
-  mountRoomsForm(p, R);
+  form.show({ storey: 'b' });
   check('something else changed since: undoing would lose that', !has(R, 'Ongedaan maken'));
-  press(R, 'Meer tegelijk'); press(R, 'Alles bij Boven'); press(R, 'Wijzig 4'); press(R, 'Laat weer de verdieping volgen'); press(R, '1 veld toepassen');
+  all(); press(R, 'Wijzigen'); press(R, 'Laat weer de verdieping volgen'); press(R, '1 veld toepassen');
   check('a figure of their own can go again', p.rooms.slice(4).every((r) => r.height === null));
 }
 
-console.log('\nstoreys, never with rooms');
+console.log('\nstoreys, and all rooms on them');
 {
   const p = house();
-  mountRoomsForm(p, R);
-  press(R, 'Meer tegelijk'); tick(R, 'Keuken'); press(R, 'Verdiepingen');
-  check('another sort begins anew', R.querySelectorAll('.vb-row').length === 2 && !R.querySelector('[aria-checked="true"]'));
-  press(R, 'Alles'); press(R, 'Wijzig 2 verdiepingen');
+  const form = mountRoomsForm(p, R); form.show({ storey: null });
+  press(R, 'Meer tegelijk');
+  check('the list of storeys gets the boxes', R.querySelectorAll('.vb-row').length === 2);
+  press(R, 'Alles'); press(R, 'Wijzigen');
   fill(R, 'covering', 'tile'); fill(R, 'pipeSystem', 'multilayer'); fill(R, 'size', '16.0x2.0'); press(R, '3 velden');
   check('covering and pipe on both', p.storeys.every((s) => s.coveringR != null && s.piping.system === 'multilayer' && s.piping.size === '16.0x2.0'));
+  press(R, 'Meer tegelijk'); tick(R, 'Beneden'); tick(R, 'Boven');
+  press(R, 'Hun 8 ruimten wijzigen');
+  fill(R, 'topUp', 'yes'); press(R, '1 veld toepassen op 8 ruimten');
+  check('rooms over more storeys at once', p.rooms.every((r) => r.topUp === true));
 }
 
 console.log('\ngroups');
@@ -94,9 +108,9 @@ console.log('\ngroups');
   const p = house();
   p.groups.push(Object.assign(createGroup({ id: 'v1', name: 'Kring 1', rooms: ['r0'] }), { floorHeating: { zone: 'occupied', spacingM: 0.15, coveringR: null, kh: null } }));
   mountGroupsForm(p, G, { library: EXAMPLE_VALVES });
-  press(G, 'Meer tegelijk'); press(G, 'Alle radiatoren'); press(G, 'Wijzig 8 groepen');
+  press(G, 'Meer tegelijk'); press(G, 'Alle radiatoren'); press(G, 'Wijzigen');
   check('only the fields they have', box(G, 'pipeSize') != null && box(G, 'spacing') == null);
-  press(G, 'Terug naar kiezen'); tick(G, 'Kring 1'); press(G, 'Wijzig 9 groepen');
+  press(G, 'Groepen'); tick(G, 'Kring 1'); press(G, 'Wijzigen');
   check('with a floor loop those too', box(G, 'spacing') != null);
   fill(G, 'spacing', '10'); fill(G, 'pipeSystem', 'multilayer'); fill(G, 'pipeSize', '20.0x2.0'); fill(G, 'heightMm', '600');
   check('and it says for how many', G.querySelector('[data-bulk="spacing"] .vb-says').textContent.includes('1 van de 9'));

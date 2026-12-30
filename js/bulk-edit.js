@@ -1,12 +1,12 @@
-/* Veonin — js/bulk-edit.js — v0.204.0
+/* Veonin — js/bulk-edit.js — v0.204.1
  * Several rooms, storeys or groups at once: tick them, fill in what has to be
  * the same, apply it.
  *
- * It is a mode, and looks like one: a blue bar instead of the orange one, no
- * menu, and only two ways out, applying or cancelling. Nothing changes before
- * that. A box left alone leaves every one of them as it is; what they have now
- * stands in grey. What was done can be undone in one press, until something
- * else changes one of them.
+ * The list itself gets boxes to tick, on the page where it always stands. What
+ * is ticked is blue, and a blue strip says how many and leads on to the fields.
+ * Nothing changes before they are applied. A box left alone leaves every one of
+ * them as it is; what they have now stands in grey. What was done can be undone
+ * in one press, until something else changes one of them.
  *
  * A field is { key, label, section, kind: 'number' | 'select', unit, options,
  * get(item), set(item, value), applies(item), reset }. `reset` names what an
@@ -16,20 +16,15 @@
  */
 
 import { button, el, numberField, selectField, showNumber } from './form.js';
+import { screen } from './sections.js';
 
 const RESET = '__follow';
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const words = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
 const applies = (field, item) => field.applies == null || field.applies(item);
 
-/** One that is on hides the menu; the forms each say it for themselves. */
-const ON = new Set();
-export function setBulkMode(owner, on) {
-  if (on) ON.add(owner); else ON.delete(owner);
-  globalThis.document?.documentElement?.classList?.toggle('is-bulk', ON.size > 0);
-}
-
-export const beginBulk = (kind = null) => ({ kind, step: 'pick', ids: new Set(), values: {} });
+/** `at` is the page the boxes stand on; elsewhere there are none. */
+export const beginBulk = (kind = null, at = null) => ({ kind, at, step: 'pick', ids: new Set(), values: {} });
 
 /** What these have now: 'overal 2,4', 'verschilt: 18 tot 20', or that it is empty. */
 export function nowText(field, items) {
@@ -69,48 +64,39 @@ export function undoBulk(undo) {
   });
 }
 
+/** For the list: a tap ticks. */
+export const picker = (state, redraw) => ({ ids: state.ids, toggle: (id) => { if (!state.ids.delete(id)) state.ids.add(id); redraw(); } });
+
+/** Buttons above the list that tick a set at once: [{ label, ids }]. */
+export function pickSets(state, sets, redraw) {
+  return el('div', { class: 'vf-rowbar' }, sets.filter((x) => x.ids.length).map(({ label, ids }) => {
+    const on = ids.every((id) => state.ids.has(id));
+    const b = button(label, () => { for (const id of ids) if (on) state.ids.delete(id); else state.ids.add(id); redraw(); });
+    b.setAttribute('aria-pressed', String(on));
+    b.classList?.add('vb-set');
+    return b;
+  }));
+}
+
 /**
- * The screen. `lists` are [{ title, items: [{ id, name, value, item }] }],
- * `kinds` the sorts to choose from, `quick` more buttons to tick a set with.
+ * The strip under the list, which stays in view. `more` are other things to do
+ * with what is ticked: [{ label, onPress }].
  */
-export function bulkView({ state, lists, fields, noun, kinds = [], quick = [], onKind = null, onCancel, onApply, redraw }) {
-  const all = lists.flatMap((x) => x.items);
-  for (const id of [...state.ids]) if (!all.some((x) => x.id === id)) state.ids.delete(id);
-  const items = all.filter((x) => state.ids.has(x.id)).map((x) => x.item);
-  const picking = state.step === 'pick';
-  const top = () => { try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } };
-  const bar = el('div', { class: 'vb-bar' }, [
-    el('span', { class: 'vb-count', role: 'status', 'aria-live': 'polite', text: picking ? (items.length ? `${words(items.length, noun)} gekozen` : 'Kies wat je wilt wijzigen') : `Wijzig ${words(items.length, noun)}` }),
-    button('Annuleren', onCancel),
+export function pickStrip({ state, noun, more = [], onCancel, onNext }) {
+  const n = state.ids.size;
+  return el('div', { class: 'vb-strip' }, [
+    el('span', { class: 'vb-count', role: 'status', 'aria-live': 'polite', text: n ? `${words(n, noun)} gekozen` : `Vink ${noun[1]} aan` }),
+    el('div', { class: 'vb-acts' }, [
+      n ? button('Wijzigen', onNext) : null,
+      ...(n ? more.map((m) => button(m.label, m.onPress)) : []),
+      button('Annuleren', onCancel),
+    ]),
   ]);
-  const foot = (label, onPress) => el('div', { class: 'vb-foot' }, [(() => { const b = button(label, onPress); b.classList?.add('vb-go'); b.classList?.toggle('is-idle', !items.length); return b; })()]);
+}
 
-  if (picking) {
-    const tick = (ids, on) => { for (const id of ids) if (on) state.ids.add(id); else state.ids.delete(id); redraw(); };
-    const set = (ids, label) => { const on = !ids.every((id) => state.ids.has(id)); return button(on ? label : 'Geen', () => tick(ids, on)); };
-    return el('div', { class: 'vb-frame' }, [
-      bar,
-      kinds.length > 1 ? el('div', { class: 'vf-rowbar vb-kinds' }, kinds.map((k) => {
-        const b = button(k.label, () => { if (k.value !== state.kind) onKind(k.value); });
-        b.setAttribute('aria-pressed', String(k.value === state.kind));
-        return b;
-      })) : null,
-      quick.some((q) => q.ids.length) ? el('div', { class: 'vf-rowbar' }, quick.filter((q) => q.ids.length).map((q) => button(q.label, () => { state.ids = new Set(q.ids); redraw(); }))) : null,
-      ...lists.filter((x) => x.items.length).flatMap(({ title, items: here }) => [
-        el('div', { class: 'vb-head' }, [el('h3', { text: title ?? '' }), here.length > 1 ? set(here.map((x) => x.id), title ? `Alles bij ${title}` : 'Alles') : null]),
-        el('div', { class: 'vn-list' }, here.map((x) => {
-          const on = state.ids.has(x.id);
-          const row = el('button', { type: 'button', class: 'vn-row vb-row', role: 'checkbox', 'aria-checked': String(on), 'data-row': x.id }, [
-            el('span', { class: 'vb-tick', 'aria-hidden': 'true', text: on ? '\u2713' : '' }), el('span', { class: 'vn-row-name', text: x.name }), el('span', { class: 'vn-row-value', text: x.value ?? '' }),
-          ]);
-          row.addEventListener?.('click', () => tick([x.id], !on));
-          return row;
-        })),
-      ]),
-      foot(items.length ? `Wijzig ${words(items.length, noun)}` : 'Kies er eerst een', () => { if (items.length) { state.step = 'edit'; redraw(); top(); } }),
-    ]);
-  }
-
+/** The fields for what was ticked: a page like any other, with the way back on top. */
+export function bulkFields({ state, items, fields, noun, to, onBack, onApply, redraw }) {
+  const top = () => { try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } };
   // Nothing here is rebuilt while it is filled in: a box that is typed in stays,
   // and the button always says what pressing it will do.
   const mine = fields.filter((f) => items.some((x) => applies(f, x)));
@@ -145,13 +131,12 @@ export function bulkView({ state, lists, fields, noun, kinds = [], quick = [], o
   let last = null;
   const kids = mine.flatMap((f) => { const head = f.section !== last ? el('h3', { class: 'vb-section', text: f.section }) : null; last = f.section; return [head, line(f)]; });
   look();
-  return el('div', { class: 'vb-frame' }, [
-    bar,
-    el('div', { class: 'vf-rowbar' }, [button('Terug naar kiezen', () => { state.step = 'pick'; redraw(); top(); })]),
-    el('p', { class: 'vf-hint', text: 'Vul alleen in wat je wilt veranderen. Grijs staat wat er nu geldt.' }),
+  return screen([
+    el('div', { class: 'vn-home-head' }, [el('h2', { text: `Wijzig ${words(items.length, noun)}` })]),
+    el('p', { class: 'vf-hint', text: `${items.map((x) => x.name ?? x.id).join(', ')}. Vul alleen in wat je wilt veranderen; grijs staat wat er nu geldt.` }),
     ...kids,
     el('div', { class: 'vb-foot' }, [go]),
-  ]);
+  ].filter(Boolean), { to, onBack });
 }
 
 /** What was just done, with the way back; null when there is nothing to undo. */

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.204.0
+/* Veonin — js/groups-form.js — v0.204.1
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -38,7 +38,7 @@ import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
 import { followSize, kindOfRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
 import { keepRadiator, radiators } from './valve-library.js';
-import { beginBulk, bulkView, sealUndo, setBulkMode, undoLine } from './bulk-edit.js';
+import { beginBulk, bulkFields, picker, pickSets, pickStrip, sealUndo, undoLine } from './bulk-edit.js';
 import { groupFields } from './bulk-fields.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
@@ -750,23 +750,29 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
   }
 
   const GROUPS = ['groep', 'groepen'];
-  function drawBulk() {
-    const all = project.groups ?? [];
-    root.replaceChildren(bulkView({
-      state: view.bulk, noun: GROUPS,
-      lists: perStorey(project).map((x) => ({ title: x.title, items: perRoom(project, x.groups).flatMap((y) => y.groups).map((g) => ({ id: g.id, name: g.name ?? g.id, value: kindOfGroup(g), item: g })) })),
-      quick: all.some((g) => g.floorHeating != null) && all.some((g) => g.floorHeating == null) ? [
-        { label: 'Alle radiatoren', ids: all.filter((g) => g.floorHeating == null).map((g) => g.id) }, { label: 'Alle vloerkringen', ids: all.filter((g) => g.floorHeating != null).map((g) => g.id) }] : [],
+  function drawFields() {
+    const state = view.bulk;
+    root.replaceChildren(bulkFields({
+      state, noun: GROUPS, to: 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
       fields: groupFields(project, { library, methods: METHODS, covering: COVERING_OPTIONS.filter((o) => o.value !== 'ownLayers'), types: TYPES, radiators }),
-      onCancel: () => { view.bulk = null; draw(); },
+      onBack: () => { state.step = 'pick'; draw(); },
       onApply: (_, undo) => { view.bulk = null; view.undo = undo; redraw(); sealUndo(view.undo); draw(); },
-      redraw: () => rebuildKeepingFocus(root, draw),
+      redraw: draw,
     }));
+  }
+  /** Above the list, while ticking: whole sets in one press. */
+  function sets(lists) {
+    const all = project.groups ?? []; const ids = (list) => list.map((g) => g.id);
+    const [floors, rads] = [all.filter((g) => g.floorHeating != null), all.filter((g) => g.floorHeating == null)];
+    return pickSets(view.bulk, [{ label: 'Alles', ids: ids(all) },
+      ...(floors.length && rads.length ? [{ label: 'Alle radiatoren', ids: ids(rads) }, { label: 'Alle vloerkringen', ids: ids(floors) }] : []),
+      ...(lists.length > 1 ? lists.map((x) => ({ label: x.title, ids: ids(x.groups) })) : [])], draw);
   }
 
   function draw() {
-    setBulkMode('groups', view.bulk != null);
-    if (view.bulk) { drawBulk(); return; }
+    if (view.bulk && view.group != null) view.bulk = null;
+    if (view.bulk) for (const id of [...view.bulk.ids]) if (!(project.groups ?? []).some((g) => g.id === id)) view.bulk.ids.delete(id);
+    if (view.bulk?.step === 'edit' && view.bulk.ids.size) { drawFields(); return; }
     const needs = openFields(project);
     const group = (project.groups ?? []).find((g) => g.id === view.group) ?? null;
     if (!group) view.group = null;
@@ -785,11 +791,13 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
         undoLine(view, GROUPS, () => redraw()),
-        (project.groups ?? []).length > 1 ? el('div', { class: 'vf-rowbar' }, [button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } })]) : null,
+        view.bulk ? sets(lists) : null,
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
-          ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
+          ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { pick: view.bulk ? picker(view.bulk, draw) : null, onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
+        (project.groups ?? []).length < 2 ? null : !view.bulk ? el('div', { class: 'vf-rowbar' }, [button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); draw(); })])
+          : pickStrip({ state: view.bulk, noun: GROUPS, onCancel: () => { view.bulk = null; draw(); }, onNext: () => { view.bulk.step = 'edit'; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } } }),
       ].filter(Boolean));
       return;
     }

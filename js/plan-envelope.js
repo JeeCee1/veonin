@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.192.0
+/* Veonin — js/plan-envelope.js — v0.203.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -232,12 +232,9 @@ export function planElements(project, storey) {
   }
   const below = at > 0 ? between(drawnStorey(project, storeys[at - 1]), drawn) : null;
   for (const room of drawn.rooms) {
-    // Said for the whole storey, whatever the plan has under it.
-    if (storey.floorOver != null) {
-      const same = storey.floorOver === 'heated' || (storey.floorOver === 'unheated' && isUnheated(project, room));
-      if (!same) out.get(room.id).push({ key: 'floor', name: 'Vloer', kind: 'floor', field: 'floorConstruction', area: planAreaOf(room), adjacency: storey.floorOver });
-      continue;
-    }
+    // Said, for it or for its whole storey: that goes before the plan.
+    const said = floorOverOf(storey, room);
+    if (said != null) { out.get(room.id).push(...floorUnder(project, room, said)); continue; }
     const f = below?.floors?.find((x) => x.room === room.id);
     if (at > 0 && !f) continue;                  // the storey below is not drawn: unknown
     if (!isUnheated(project, room)) {
@@ -313,6 +310,15 @@ function ceilingOver(project, storey, room) {
   return [{ key: 'top', name: 'Plafond', kind: 'ceiling', field: 'ceilingConstruction', area: open ?? planAreaOf(room) ?? room.area ?? null, adjacency: on }];
 }
 
+/** What was said to lie under a room: of itself, else of its whole storey. */
+export const floorOverOf = (storey, room) => room.floorOver ?? storey?.floorOver ?? null;
+
+/** The floor of a room where that was said, whatever the plan has under it and also without a plan. */
+function floorUnder(project, room, on) {
+  if (on === 'heated' || (on === 'unheated' && isUnheated(project, room))) return [];
+  return [{ key: 'floor', name: 'Vloer', kind: 'floor', field: 'floorConstruction', area: planAreaOf(room) ?? room.area ?? null, adjacency: on }];
+}
+
 /** Bring what the plan says into every envelope. Called by deriveGeometry. */
 export function derivePlanEnvelope(project) {
   const seen = new Set();
@@ -321,8 +327,9 @@ export function derivePlanEnvelope(project) {
     for (const room of roomsOn(project, storey)) {
       seen.add(room);
       const over = topOverrides(project, storey, room);
-      const drawn = (elements?.get(room.id) ?? []).filter((w) => !(over && w.key.startsWith('up:')));
-      syncRoom(project, room, storey, [...drawn, ...ceilingOver(project, storey, room)]);
+      const under = floorOverOf(storey, room);
+      const drawn = (elements?.get(room.id) ?? []).filter((w) => !(over && w.key.startsWith('up:')) && !(under != null && (w.key === 'floor' || w.key.startsWith('down:'))));
+      syncRoom(project, room, storey, [...drawn, ...ceilingOver(project, storey, room), ...(under == null ? [] : floorUnder(project, room, under))]);
     }
   }
   for (const room of allRooms(project)) if (!seen.has(room)) syncRoom(project, room, null, []);

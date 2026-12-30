@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.201.0
+/* Veonin — js/rooms-form.js — v0.203.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -725,6 +725,24 @@ function openTop(project, s) {
   return bare.length ? el('p', { class: 'vf-hint vf-warn', text: `Verlies naar boven telt nu niet mee in: ${bare.map((r) => r.name ?? r.id).join(', ')}.` }) : null;
 }
 
+/** The same for what lies under them, where no plan says so. */
+function openFloor(project, storey, drawn) {
+  if (drawn || storey.floorOver != null) return null;
+  const bare = roomsOn(project, storey).filter((r) => !isUnheated(project, r) && r.floorOver == null && !(r.envelope ?? []).some((e) => kindOf(project, e) === 'floor'));
+  return bare.length ? el('p', { class: 'vf-hint vf-warn', text: `Verlies naar beneden telt nu niet mee in: ${bare.map((r) => r.name ?? r.id).join(', ')}.` }) : null;
+}
+/** What lies under one room, or that its floor was entered by itself. */
+function roomFloorField(project, room, redraw) {
+  const storey = storeyOf(project, room);
+  if (!storey) return null;
+  if ((room.envelope ?? []).some((e) => e.derived == null && kindOf(project, e) === 'floor')) {
+    return el('p', { class: 'vf-hint', text: 'Onder de vloer: de vloer van deze ruimte is zelf ingevoerd of ingelezen. Wat eronder zit kies je in de tabel hieronder, bij Grenst aan.' });
+  }
+  return selectField(room, 'floorOver', FLOOR_OVER, {
+    label: 'Onder de vloer', emptyLabel: storey.floorOver != null ? `\u2014 volgt de verdieping: ${FLOOR_ON_NL[storey.floorOver]} \u2014` : '\u2014 volgt de verdieping \u2014', onChange: () => redraw(),
+  });
+}
+
 /** The same two for a storey and for one room. */
 const CEILING_ON = [{ value: 'heated', label: 'Een verwarmde ruimte: geen verlies' }, { value: 'unheated', label: 'Een onverwarmde zolder of ruimte' }];
 
@@ -905,6 +923,7 @@ const FLOOR_ON = [
   { value: ADJACENCY.UNHEATED, label: 'Kruipruimte of onverwarmde ruimte' },
   { value: ADJACENCY.OUTDOOR, label: 'Buitenlucht' },
 ];
+const FLOOR_OVER = [...FLOOR_ON, { value: 'heated', label: 'Een verwarmde ruimte: geen verlies' }];
 const FLOOR_ON_NL = { heated: 'verwarmd', [ADJACENCY.GROUND]: 'grond', [ADJACENCY.UNHEATED]: 'kruipruimte', [ADJACENCY.OUTDOOR]: 'buitenlucht' };
 /** The floor of the storey: what is under it, what it is made of and what lies on it. */
 function floorPanel(project, storey, redraw) {
@@ -917,26 +936,28 @@ function floorPanel(project, storey, redraw) {
   const lower = (project.storeys ?? [])[(project.storeys ?? []).indexOf(storey) - 1] ?? null;
   const under = lower == null ? null : lower.name ?? lower.id;
   // Nothing open to the ground or the air: then the choice goes before the plan, for all of the storey.
-  const over = drawn && (storey.floorOver != null || !rests);
+  // Without a full plan nothing else says it, so then it is asked too.
+  const over = !drawn || storey.floorOver != null || !rests;
   const known = lower == null || planElements(project, lower).elements != null;
-  const says = !drawn || storey.floorOver != null || rests ? null
+  const says = typed.length && (!drawn || storey.floorOver != null) ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
+    : !drawn || storey.floorOver != null || rests ? null
     : typed.length ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
       : !known ? `Wat eronder zit is nog niet bekend: ${under} is nog niet helemaal getekend. Kies het hier, of teken ${under}.`
         : used.has('floorConstruction') ? `Eronder ligt ${under}. Waar het daar kouder of warmer is telt de vloer mee.`
           : `Eronder ligt ${under}, en daar is het even warm. Er gaat geen warmte verloren.`;
   return fieldset('Vloer', [
-    over ? selectField(storey, 'floorOver', [...FLOOR_ON, { value: 'heated', label: 'Een verwarmde ruimte: geen verlies' }], {
-      label: 'Onder de vloer', emptyLabel: known && under != null ? `— volgt de plattegrond: ${under} —` : '— kies —',
-      hint: 'Geldt voor deze hele verdieping en gaat voor de plattegrond. Per ruimte kan het anders, bij Schil.', onChange: () => redraw(),
+    over ? selectField(storey, 'floorOver', FLOOR_OVER, {
+      label: 'Onder de vloer', emptyLabel: drawn && known && under != null ? `— volgt de plattegrond: ${under} —` : '— kies —',
+      hint: 'Geldt voor deze hele verdieping en gaat voor de plattegrond. Per ruimte kan het anders, bij de ruimte onder Schil.', onChange: () => redraw(),
     }) : null,
     says ? el('p', { class: 'vf-hint', text: says }) : null,
+    openFloor(project, storey, drawn),
     !over && rests ? selectField(storey, 'floorOn', FLOOR_ON, {
       label: 'Onder de vloer', needed: needs.has(`storey:${storey.id}:floorOn`) && `storey:${storey.id}:floorOn`,
       emptyLabel: base != null ? '— vooraf ingevuld: buitenlucht —' : '— kies —',
       hint: 'Voor het deel waar geen ruimte onder zit.', onChange: () => redraw(),
     }) : null,
     choose('floorConstruction', ['floor', 'ceiling'], 'Constructie van de vloer'),
-    !drawn && !typed.length && rooms.length ? el('p', { class: 'vf-hint', text: 'Zodra alle ruimten hier op de plattegrond staan, komt hun vloer vanzelf in de schil en kies je hier wat eronder zit. Tot dan voer je de vloer per ruimte in, bij Schil.' }) : null,
     selectField({
       get covering() { return coveringOf(storey); },
       set covering(v) { setCovering(storey, v); },
@@ -1639,6 +1660,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           label: 'Boven het plafond', needed: needs.has(`room:${room.id}:ceilingOn`) && `room:${room.id}:ceilingOn`,
           emptyLabel: { heated: '\u2014 volgt de verdieping: verwarmd \u2014', unheated: '\u2014 volgt de verdieping: onverwarmd \u2014' }[storeyOf(project, room)?.ceilingOn] ?? '\u2014 kies \u2014', onChange: () => redraw(),
         }),
+        roomFloorField(project, room, redraw),
         cold ? about('Voer hier alleen in wat aan buiten of aan de grond grenst. Een muur naar een verwarmde ruimte hoort bij die ruimte; dan telt hij aan beide kanten mee.') : null,
         ...(cold ? spaceRoofFields(project, room, redraw) : []),
         envelopeTable(project, room, redraw),

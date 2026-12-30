@@ -75,7 +75,7 @@ console.log('\nhow a zone is fed follows from the scheme');
   check('a cooler zone without mixing is reported', has(zoneConfigurationCheck(twoZones()), 'zone.notMixed'));
 
   // And the separation field must actually exist somewhere a user can reach.
-  const form = readFileSync(new URL('../js/generator-form.js', import.meta.url), 'utf8');
+  const form = readFileSync(new URL('../js/separation-form.js', import.meta.url), 'utf8');
   check('hydraulicSeparation is in a form', /hydraulicSeparation/.test(form));
   check('through the kind of separation, which may stay unchosen',
     /hydraulicSeparation = separates\(v\)/.test(form));

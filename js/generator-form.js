@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.211.0
+/* Veonin — js/generator-form.js — v0.213.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -18,30 +18,23 @@ import { hotWater, TANK_TEMP, USE_KWH, heatOf, litresOf, STANDING_KWH, TAP_C } f
 import { heatPumpPart } from './heatpump-view.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { zonesOf } from './zoning.js';
-import { separates, SEPARATION } from './separation.js';
 import { SEVERITY } from './valves.js';
 
 const KINDS = Object.values(GENERATOR).map((value) => ({ value, label: SOURCE_NL[value] }));
 const BLANK = { kind: null, ratedW: null, minimumW: null, minFlowM3PerHour: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null };
 
 /** One field of the generator, which exists as long as something is filled in. */
-const part = (project, key, factor = 1) => ({
+export const generatorPart = (project, key, factor = 1) => ({
   get v() { const x = project.generator?.[key]; return x == null ? null : typeof x === 'number' ? Number((x / factor).toFixed(4)) : x; },
   set v(x) {
     const next = { ...BLANK, ...project.generator, [key]: typeof x === 'number' ? x * factor : x };
     project.generator = Object.values(next).every((y) => y == null) ? null : next;
   },
 });
+const part = generatorPart;
 
 /** Which part is open, per project. */
 const OPEN = new WeakMap();
-const BETWEEN = Object.freeze([
-  { value: SEPARATION.NONE, label: 'Niets — één pomp voor alles' },
-  { value: SEPARATION.HEADER, label: 'Open verdeler' },
-  { value: SEPARATION.BUFFER, label: 'Buffervat parallel, als scheiding' },
-  { value: SEPARATION.SERIES, label: 'Buffervat in serie — scheidt niet' },
-  { value: SEPARATION.BYPASS, label: 'Overstortventiel — scheidt niet' },
-]);
 
 /** `report` gives the current report; it is asked again after every change. */
 export function mountGeneratorForm(project, root, { report = null, onChange = null, onGo = null } = {}) {
@@ -62,8 +55,6 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const rated = project.generator?.ratedW == null ? ratedGenerator(project) : null;
     const fromTable = rated?.ratedFrom ? rated.ratedW : null;
     const number = (target, key, options) => numberField(target, key, { ...options, onChange: () => redraw() });
-    const apart = separates(design.separationKind);
-    const vessel = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(design.separationKind);
 
     const remarks = groupFindings(Object.values(now?.findings ?? {}).flat().filter((f) => ['generator', 'separation', 'zoning'].includes(f.where)));
     const { zones } = zonesOf(project);
@@ -84,25 +75,6 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
       pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
       pump ? { node: hotWaterPart(project, { number, asked }), value: project.generator?.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,
       zones.length < 2 ? null : { node: zonesPart(zones, onGo), value: String(zones.length) },
-      { value: BETWEEN.find((x) => x.value === design.separationKind)?.label.split(' \u2014 ')[0] ?? 'niet gekozen', node: fieldset('Tussen opwekker en groepen', [
-        selectField({
-          get kind() { return design.separationKind ?? null; },
-          set kind(v) { design.separationKind = v; design.hydraulicSeparation = separates(v); },
-        }, 'kind', BETWEEN, {
-          label: 'Wat zit ertussen',
-          note: design.separationKind == null && design.hydraulicSeparation === true ? 'Eerder ingevuld als "gescheiden". Kies nu waarmee.' : null,
-          tip: {
-            title: 'Hydraulische scheiding',
-            body: 'Een open verdeler of een parallel buffervat verbindt twee kringen zonder weerstand. Elke kant heeft een eigen pomp en een eigen debiet. '
-              + 'Een buffervat in serie geeft alleen meer water, en een overstortventiel houdt het debiet van de opwekker op peil als de groepen dichtlopen. Die twee scheiden niets.',
-            consequence: 'Vraagt de groepenkant meer water dan de opwekker levert, dan mengt er retourwater bij en komt de aanvoer lager uit. Veonin rekent dat na.',
-          },
-          onChange: redraw,
-        }),
-        apart ? number(design, 'sourceFlowLph', { label: 'Debiet van de opwekker', unit: 'l/h', hint: 'Van het gegevensblad. Nodig om te zien of de aanvoer in de scheiding wordt bijgemengd.' }) : null,
-        vessel ? number(part(project, 'bufferL'), 'v', { label: 'Inhoud van het buffervat', unit: 'liter' }) : null,
-        about('Of een groep gemengd water krijgt volgt uit het tabblad Schema: daar geef je bij een verdeler op naar welke temperatuur hij terugmengt.'),
-      ]) },
       remarks.length ? fieldset('Wat daaruit volgt', remarks.map((g) => el('p', { class: `vf-hint${g.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: `${g.text.charAt(0).toUpperCase()}${g.text.slice(1).replace(/\.$/, '')}.` }))) : null,
     ]).node);
   }

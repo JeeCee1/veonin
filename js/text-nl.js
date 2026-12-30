@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.208.0
+// Veonin — js/text-nl.js — v0.213.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1535,7 +1535,7 @@ export function t(code, params = {}) {
 /** The sorts of surface, in a sentence. */
 const SORT_NL = Object.fromEntries(SORTS.map((s) => [s.key, s.label.toLowerCase()]));
 export const PART_NL = {
-  elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk aanvoer, aftakkend', teeThrough: 'T-stuk aanvoer, rechtdoor', joinBranch: 'T-stuk retour, vanuit de aftakking', joinThrough: 'T-stuk retour, rechtdoor', coupling: 'koppeling', tap: 'kogelkraan, volle doorlaat',
+  elbow: 'knie 90°', bend: 'gebogen buis 90°', teeBranch: 'T-stuk aanvoer, aftakkend', teeThrough: 'T-stuk aanvoer, rechtdoor', joinBranch: 'T-stuk retour, vanuit de aftakking', joinThrough: 'T-stuk retour, rechtdoor', coupling: 'koppeling', reducer: 'verloop naar een andere diameter', tap: 'kogelkraan, volle doorlaat',
   filter: 'filter', 'dirt-separator': 'vuilafscheider', 'air-separator': 'luchtafscheider', 'heat-meter': 'warmtemeter', 'check-valve': 'terugslagklep', 'mixing-valve': 'mengventiel', other: 'ander onderdeel',
 };
 export const ROOM_TYPE_NL = {

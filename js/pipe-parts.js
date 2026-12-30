@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-parts.js — v0.170.0
+/* Veonin — js/pipe-parts.js — v0.213.0
  * What sits in a pipe: bends and tees by zeta, filters and meters by kv.
  *
  * Without a list a pipe gets a flat share on top for its bends. As soon as one
@@ -21,6 +21,7 @@
  */
 
 import { COMPONENT, componentLoss } from './components.js';
+import { internalDiameter, PIPE_SYSTEMS } from './pipes.js';
 
 export const JOINT = Object.freeze({ PRESS: 'press', SLEEVE: 'sleeve', FLOW: 'flow', METAL: 'metal', METAL_PRESS: 'metal-press', COMPRESSION: 'compression' });
 
@@ -50,6 +51,7 @@ export const ZETA_PARTS = Object.freeze({
   joinBranch: { metal: 1.5, 'metal-press': 1.5, compression: 2, sleeve: 8 },
   joinThrough: { metal: 1, 'metal-press': 3, compression: 1.5, sleeve: 15 },
   coupling: { metal: 0, 'metal-press': 0.4, compression: 0.3, sleeve: 0.5 },
+  reducer: {},
   tap: { metal: 0.2, 'metal-press': 0.2, compression: 0.2, sleeve: 0.2, press: 0.2, flow: 0.2 },
 });
 /** These differ too much to guess: without a kv they do not count. */
@@ -57,6 +59,8 @@ export const KV_PARTS = Object.freeze([
   COMPONENT.FILTER, COMPONENT.DIRT_SEPARATOR, COMPONENT.AIR_SEPARATOR, COMPONENT.HEAT_METER, COMPONENT.CHECK_VALVE, COMPONENT.MIXING_VALVE, 'other',
 ]);
 
+/** Density of water at about 45 °C, kg/m³. */
+const WARM_WATER = 990;
 export const isPlastic = (pipe) => pipe?.system === 'plastic' || pipe?.system === 'multilayer';
 const [PLASTIC, METALS] = [[JOINT.PRESS, JOINT.FLOW, JOINT.SLEEVE], [JOINT.METAL, JOINT.METAL_PRESS, JOINT.COMPRESSION]];
 /** The kinds that can sit on this pipe. */
@@ -71,7 +75,22 @@ export const jointOf = (pipe) => { const own = jointsOn(pipe); const k = kindOf(
 /** The column for a pipe: the size below, 26 mm counts as 25, an unknown size as the smallest. */
 const sizeAt = (sizes, pipe) => { const mm = Number.parseFloat(pipe.size); return sizes.filter((x) => x <= mm + 0.5).at(-1) ?? sizes[0]; };
 
+/**
+ * Another diameter: the water narrows on the way out and widens on the way back,
+ * or the other way round. The mean of the two (Borda-Carnot), on the speed in
+ * the thinner pipe, which is this one; one size of this kind of pipe apart. The
+ * fitting itself counts as a coupling.
+ */
+function reducerZeta(pipe) {
+  const sizes = (PIPE_SYSTEMS.find((x) => x.id === pipe?.system)?.sizes ?? []).map((x) => internalDiameter(x)).sort((a, b) => a - b);
+  const own = pipe?.size === 'other' ? pipe.innerMm : pipe?.size ? internalDiameter(pipe.size) : null;
+  const next = own == null ? null : sizes.find((x) => x > own * 1.1);
+  const beta = next == null ? 0.55 : (own / next) ** 2;
+  return Number((zetaGuide('coupling', pipe) + (0.5 * (1 - beta) + (1 - beta) ** 2) / 2).toFixed(1));
+}
+
 export function zetaGuide(kind, pipe) {
+  if (kind === 'reducer') return reducerZeta(pipe);
   const joint = jointOf(pipe);
   const own = pipe?.joint && typeof pipe.joint === 'object' && pipe.joint.base === joint ? pipe.joint : null;
   if (own?.zeta[kind]) {
@@ -127,3 +146,11 @@ export function partsLoss(pipe, flow) {
   }
   return { dp, missing };
 }
+
+/** What each listed part costs, Pa: by its zeta at this speed, or by its kv at this flow. Null where one of those lacks. */
+export const lossOfPart = (x, pipe, { velocity, flow }) => {
+  if (!(x.count > 0)) return 0;
+  if (!ZETA_PARTS[x.kind]) return x.kv > 0 && flow != null ? x.count * (componentLoss({ kind: x.kind, kv: x.kv }, flow).dp ?? 0) : null;
+  const zeta = x.zeta ?? zetaGuide(x.kind, pipe);
+  return velocity == null || zeta == null ? null : x.count * zeta * 0.5 * WARM_WATER * velocity ** 2;
+};

@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.211.0
+/* Veonin — js/bulk-fields.js — v0.213.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -194,7 +194,7 @@ export function groupFields(project, { library, methods, types, radiators, zones
   const byRadiator = (g, v) => !floor(g, v);
   const kind = (g, v) => chosen(v, 'kind', kindOfRadiator(g.emitter));
   const emit = (key, after = () => {}) => ({ applies: radiator, get: (g) => g.emitter?.[key] ?? null, set: (g, v) => { g.emitter[key] = v; after(g.emitter, v); } });
-  const cond = (key) => ({ applies: radiator, get: (g) => g.emitter?.condition?.[key] ?? null, set: (g, v) => { g.emitter.condition = { ...g.emitter.condition, [key]: v }; } });
+  const cond = (key) => ({ applies: radiator, get: (g) => g.emitter?.condition?.[key] ?? null, set: (g, v) => { if (g.emitter.wattsProvenance === 'import') g.emitter.wattsProvenance = 'manual'; g.emitter.condition = { ...g.emitter.condition, [key]: v }; } });
   const blows = (g, v) => radiator(g, v) && (v.booster == null ? g.emitter?.booster != null || (v.fanId != null && v.fanId !== RESET) : v.booster === 'yes');
   const fan = (key, after = () => {}) => ({ applies: blows, get: (g) => g.emitter?.booster?.[key] ?? null, set: (g, v) => { g.emitter.booster[key] = v; after(g.emitter.booster); } });
   const floors = (key) => ({ applies: floor, get: (g) => g.floorHeating?.[key] ?? null, set: (g, v) => { g.floorHeating[key] = v; } });

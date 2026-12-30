@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.212.0
+/* Veonin — js/field-info.js — v0.213.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -218,7 +218,7 @@ export const FIELDS = Object.freeze({
   Vloerbedekking: ['Wat er op de vloer ligt.', FLOOR, 'R = dikte / λ. Een hogere R vraagt warmer water.'],
   'Warmtedoorgang kh': ['Hoeveel warmte de vloer geeft per graad tussen water en ruimte.', FLOOR, 'Watt per m² = kh × temperatuurverschil. Leeg volgt uit legafstand en vloerbedekking.'],
   Afsluiter: ['Het ventiel waarmee deze groep geregeld wordt.', 'EN 215 voor radiatorventielen.', KV],
-  'Regeldifferentie xp': ['Hoeveel graden de knop mag afwijken voordat hij helemaal open staat.', 'EN 215 meet bij 2 K.', `Kleinere xp geeft een kleinere kv. ${KV}`],
+  'Regeldifferentie xp': ['Hoeveel graden de kamer warmer moet worden voordat de thermostaatknop het ventiel vanuit zijn ingeregelde stand helemaal dicht heeft.', 'EN 215 meet bij 2 K.', `Bij 2 K staat het ventiel verder open: grotere kv, minder drukverlies, maar de kamer kan 2 graden te warm worden. Bij 1 K regelt hij scherper, met een kleinere kv en dus een hogere voorinstelling. ${KV}`],
   'Eigen aanvoer': ['Temperatuur van het water voor deze groep.', null, FLOW],
   'Eigen retour': ['Temperatuur waarmee het water uit deze groep terugkomt.', null, FLOW],
   Circuitverlies: ['Drukverlies van deze groep zonder het ventiel.', null, 'Leeg volgt uit de leidingen op Schema.'],
@@ -251,7 +251,8 @@ export const FIELDS = Object.freeze({
   'Eigen pomp': ['Of dit deel een eigen pomp heeft.', null, 'Een eigen pomp overwint zijn eigen deel; de hoofdpomp hoeft dat niet meer.'],
   'Mengt terug naar': ['De temperatuur waarnaar deze groep het water koeler mengt.', null, 'Uit de hoofdleiding = debiet × (gemengd − retour) / (aanvoer − retour).'],
   'Retour van dit deel': ['Temperatuur waarmee het water uit dit deel terugkomt.', null, FLOW],
-  'Verlies in het toestel zelf': ['Drukverlies in de opwekker.', NONE, 'Telt op bij de opvoerhoogte van de pomp.'],
+  'Verlies in het toestel zelf': ['Drukverlies van het water door de radiator, de convector of de verdeler van een vloerkring, zonder het ventiel.', NONE, 'Telt op bij het verlies van de leiding naar deze groep, en zo bij wat de pomp moet leveren.'],
+  Drukverlies: ['Wat dit onderdeel samen kost aan druk, bij het debiet van de koudste dag.', NONE, 'Met ζ: aantal × ζ × ½ × dichtheid × snelheid². Met kv: (debiet / kv)² bar.'],
 
   // Manifold and datasheets
   'Verdeler uit mijn lijst': ['Een verdeler die je eerder hebt opgeslagen.', NONE, 'Vult de kv-waarden en de schaal in.'],

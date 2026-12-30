@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-fields.js — v0.209.0
+/* Veonin — js/pipe-fields.js — v0.213.0
  * The fields of one stretch of pipe, wherever that stretch is met: under the
  * drawing on Schema and with the group itself on Groepen.
  *
@@ -11,7 +11,8 @@ import { syncLoops } from './floor-loops.js';
 import { about, dropButton, el, numberField, parseNumber, selectField, showNumber, textField } from './form.js';
 import { fromKPa, toKPa } from './hydraulics.js';
 import { createPipeRun, groupPipeComplete, pipeOf, runOf } from './pipe-network.js';
-import { jointsOn, KV_PARTS, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
+import { solveProject } from './balancing.js';
+import { jointsOn, KV_PARTS, lossOfPart, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
 import { jointField, jointName, sizesOf, systemLabel } from './pipe-system-form.js';
 import { inheritedPipe, wholePipe } from './pipe-system.js';
 import { PIPE_SYSTEMS } from './pipes.js';
@@ -19,7 +20,9 @@ import { sizeLabel } from './schema-svg.js';
 import { PART_NL } from './text-nl.js';
 
 /** What sits in the pipe, counted in supply and return together. */
-function partFields(pipe, redraw, whole = pipe, up = {}) {
+function partFields(pipe, redraw, whole = pipe, up = {}, row = null) {
+  const kPa = (pa) => (pa == null ? '\u2014' : shown(showNumber(Number(toKPa(pa).toFixed(2))), 'pressure', 'kPa'));
+  const straight = row?.gradient != null && row.waterLength > 0 ? row.gradient * row.waterLength : null;
   const parts = pipe.parts ?? (pipe.parts = []);
   const cap = (x) => x[0].toUpperCase() + x.slice(1);
   const pick = el('select', { class: 'vf-input', 'aria-label': 'Onderdeel toevoegen' }, [
@@ -36,19 +39,21 @@ function partFields(pipe, redraw, whole = pipe, up = {}) {
     el('p', { class: 'vv-sub', text: 'Wat zit erin' }),
     whole.system ? jointField(pipe, whole.system, { emptyLabel: up.joint && whole.system === up.system ? `Volgt ${up.from}: ${jointName(up.joint)}` : `Reken met ${jointName(jointsOn(whole)[0])}`, onChange: () => redraw(), hint: 'Hoe wijder de fitting van binnen, hoe minder weerstand. Je eigen merk maak je op Importeren, bij Datablad.' }) : null,
     parts.length ? el('table', { class: 'vv-table vf-table' }, [
-      el('thead', {}, [el('tr', {}, ['Onderdeel', 'Aantal', 'ζ of kv', ''].map((text) => el('th', { text })))]),
+      el('thead', {}, [el('tr', {}, ['Onderdeel', 'Aantal', 'ζ of kv', 'Drukverlies', ''].map((text) => el('th', { text })))]),
       el('tbody', {}, parts.map((x, i) => el('tr', {}, [
         el('td', { class: 'vf-wrap', text: cap(PART_NL[x.kind] ?? x.kind) }), el('td', {}, [cell(x, 'count', i, 'Aantal')]),
         el('td', {}, [ZETA_PARTS[x.kind] ? cell(x, 'zeta', i, 'Zeta van', showNumber(zetaGuide(x.kind, whole))) : cell(x, 'kv', i, 'Kv van', 'kv')]),
+        el('td', { class: 'vf-used', text: kPa(pipe.zeta != null && ZETA_PARTS[x.kind] ? null : lossOfPart(x, whole, { velocity: row?.velocity ?? null, flow: row?.flow ?? null })) }),
         el('td', {}, [dropButton('×', () => { parts.splice(i, 1); redraw(); })]),
       ]))),
     ]) : null,
     el('div', { class: 'vf-control' }, [pick]),
+    straight == null || row.dp == null ? null : el('p', { class: 'vf-hint', text: `Drukverlies van deze leiding: ${kPa(row.dp)}. Rechte buis ${kPa(straight)}, bochten en wat erin zit ${kPa(Math.max(0, row.dp - straight))}${parts.length || pipe.zeta != null ? '' : ' (45 % erbij, tot je hier onderdelen kiest)'}.` }),
     about(parts.length
       ? 'Tel aanvoer en retour samen. Een T-stuk hoort in de aanvoer bij de leiding na de splitsing, in de retour bij de leiding vóór het samenkomen. Een grijze ζ is een richtwaarde; een waarde van het datablad gaat voor. Filters en afscheiders tellen dubbel, omdat ze vervuilen.'
       : 'Bochten, T-stukken, filters en meters. Dan rekent Veonin per onderdeel, in plaats van met 45 %.'),
     textField(pipe, 'note', { label: 'Notitie', placeholder: 'Merk, type, plek', onChange: () => redraw() }),
-  ];
+  ].filter(Boolean);
 }
 
 /** One stretch of pipe. What stays empty follows the room, the storey or the project. */
@@ -98,7 +103,7 @@ export function pipeFields(pipe, { key = null,  floor = null, project = null, ro
         consequence: 'Op een kort stuk met veel bochten is de vuistregel te laag. Vul daar de zeta in.',
       },
     }),
-    ...partFields(pipe, redraw, whole, up),
+    ...partFields(pipe, redraw, whole, up, project && key ? solveProject(project).network?.byId.get(key) ?? null : null),
   ];
 }
 

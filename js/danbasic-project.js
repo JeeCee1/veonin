@@ -1,5 +1,5 @@
 /**
- * Veonin — js/danbasic-project.js — v0.206.0
+ * Veonin — js/danbasic-project.js — v0.213.0
  *
  * Turns a parsed DanBasic printout into a Veonin project.
  *
@@ -64,6 +64,7 @@ import { createProject, createRoom, createGroup, createStorey, createConstructio
 import { createDistributor } from './distributors.js';
 import { nominalFromDimensions } from './radiator-table.js';
 import { outputAt, MEAN_BASIS, EXPONENT } from './emitter.js';
+import { takeAsPrinted, takeShape } from './radiator-kind.js';
 
 /**
  * German element names, as they print, to the adjacency each one means.
@@ -823,10 +824,10 @@ export function toProject(imported, { country = null, name = null } = {}) {
     const group = createGroup({ id: key, name: `${rad.room} ${roomKnown.name} pos ${rad.position}`, rooms: [rad.room] });
 
     /**
-     * The printed output is the rating, at the condition it was printed for.
-     * No conversion to 75/65/20 happens here: the printout states a condition
-     * and converting away from it would introduce an exponent where none is
-     * needed. The basis IS needed, and is the measured one.
+     * The printed output is what it gives at the condition it was printed for.
+     * Its nominal output is worked back from that, and `printed` keeps what was
+     * read: at the printed water the outcome is the printed one again.
+     * The basis is needed for it, and is the measured one.
      */
     if (rad.ret != null && rad.watts > 0) {
       group.emitter = {
@@ -838,6 +839,8 @@ export function toProject(imported, { country = null, name = null } = {}) {
         provenance: PROVENANCE.EXAMPLE,
         shape: { type: rad.type, depthMm: rad.depthMm, heightMm: rad.heightMm, lengthMm: rad.lengthMm },
       };
+      takeShape(group.emitter, { towel: /handtuch|handdoek/i.test(rad.maker ?? '') });
+      takeAsPrinted(group.emitter);
     } else {
       findings.push({ code: 'danbasic.radiatorIncomplete', severity: SEVERITY.NOT_RECOMMENDED, params: { room: rad.room, position: rad.position } });
     }

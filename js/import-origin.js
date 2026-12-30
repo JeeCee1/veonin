@@ -1,4 +1,4 @@
-/* Veonin — js/import-origin.js — v0.208.0
+/* Veonin — js/import-origin.js — v0.213.0
  * Which figures came from an import, for as long as they are what was read.
  *
  * Beside each part stands what the import put there. A figure is an imported
@@ -18,6 +18,8 @@ const PATHS = Object.freeze({
   group: ['emitter/watts', 'emitter/condition/supply', 'emitter/condition/ret', 'emitter/condition/room', 'emitter/shape/heightMm', 'emitter/shape/lengthMm',
     'floorHeating/lengthM', 'floorHeating/areaM2', 'valve/setting', 'valve/xp'],
 });
+/** Of a radiator from a printout these were converted; `printed` has what was read. */
+export const WORKED_OUT = Object.freeze(['emitter/watts', 'emitter/condition/supply', 'emitter/condition/ret', 'emitter/condition/room']);
 const reach = (owner, path) => {
   const steps = path.split('/');
   const key = steps.pop();
@@ -31,6 +33,7 @@ function stamp(kind, owner, paths, maybe) {
     const { holder, key } = reach(owner, path);
     if (holder?.[key] != null) values[path] = holder[key];
   }
+  if (owner.emitter?.printed != null) for (const k of WORKED_OUT) delete values[k];
   if (kind === 'room') values.envelope = (owner.envelope ?? []).filter((e) => e.derived == null && e.area != null).map(surface);
   owner.fromImport = { source: SOURCE, ...(maybe ? { maybe: true } : {}), values };
 }

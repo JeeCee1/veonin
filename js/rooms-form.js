@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.212.0
+/* Veonin — js/rooms-form.js — v0.213.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -622,6 +622,7 @@ function planTable(project, storey) {
   const roofOf = roofAreas(project);
 const cell = (x, by = null) => el('td', { class: 'vf-num' }, [x == null ? '\u2014' : x.toFixed(2).replace('.', ','), x != null && by ? el('div', { class: 'vf-used', text: by }) : null].filter(Boolean));
   const byOf = (holders, key) => (holders.every((h) => originOf(h, key)) ? 'import' : 'getypt');
+  const wasRead = (r, area) => { const read = r.fromImport?.values.area; return read == null || Math.abs(read - area) < 0.06 ? null : `import: ${showNumber(read)}`; };
   // Drawn and typed read differently: only the first follows the plan.
   const roofCell = (r) => {
     if (roofOf.has(r.id)) return cell(roofOf.get(r.id), usesHandRoof(project, r) ? 'getypt' : null);
@@ -641,12 +642,13 @@ const cell = (x, by = null) => el('td', { class: 'vf-num' }, [x == null ? '\u201
     return el('tr', {}, [
       el('td', { class: 'vv-rowhead' }, [r.name ?? r.id, under ? el('div', { class: 'vf-used', text: under }) : null].filter(Boolean)),
       ...spanOf(r).map((x) => cell(x)),
-      cell(area ?? r.area, area == null ? byOf([r], 'area') : null), roofCell(r), cell(effectiveHeight(project, r)),
+      // The plan goes before the import; where they differ both stand there.
+      cell(area ?? r.area, area == null ? byOf([r], 'area') : wasRead(r, area)), roofCell(r), cell(effectiveHeight(project, r)),
     ]);
   });
   return fieldset('Ruimten op deze verdieping', rows.length ? [
     about('Om te vergelijken: een hoek die niet aansluit op die van de buurkamer zie je in een kolom. Invullen doe je bij de ruimte zelf, onder Plattegrond.'),
-    about('x en y: de hoek linksvoor, gemeten vanaf het vaste punt van de verdieping. Breedte en lengte: binnen de muren; bij meer delen over alles heen. Dak: het dakvlak boven de ruimte. Staat er getypt of import onder een getal, dan volgt het niet uit de plattegrond.'),
+    about('x en y: de hoek linksvoor, gemeten vanaf het vaste punt van de verdieping. Breedte en lengte: binnen de muren; bij meer delen over alles heen. Dak: het dakvlak boven de ruimte. Vloer volgt uit breedte en lengte op de plattegrond; las de import iets anders, dan staat dat eronder. Staat er alleen getypt of import onder een getal, dan volgt het niet uit de plattegrond.'),
     // On a phone this one slides, and not the whole page.
     el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table vf-figures' }, [
       el('thead', {}, [el('tr', {}, [

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.211.0
+/* Veonin — js/groups-form.js — v0.213.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -38,7 +38,7 @@ import { toKPa, fromKPa } from './hydraulics.js';
 import { hasValve, KVS, settingOrder, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
-import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
+import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList, SOLD_AT } from './radiator-kind.js';
 import { keepRadiator, radiators } from './valve-library.js';
 import { beginBulk, bulkFields, picker, pickSets, pickStrip, sealUndo, undoLine } from './bulk-edit.js';
 import { groupFields } from './bulk-fields.js';
@@ -148,6 +148,10 @@ function emitterPanel(project, group, redraw) {
 /** Where the output above comes from, when it was not typed. */
 function outputNote(emitter, sized) {
   const say = (f, warn) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text: t(f.code, f.params ?? {}) });
+  if (emitter.wattsProvenance === 'import' && emitter.printed) {
+    const { watts, condition: c } = emitter.printed;
+    return el('p', { class: 'vf-hint', text: `In de import staat ${shown(showNumber(watts), 'power', 'W')} bij ${showNumber(c.supply)}/${showNumber(c.ret)} \u00b0C water en ${showNumber(c.room)} \u00b0C binnen. Dat is wat hij in huis geeft, niet wat op het blad staat. Hierboven staat het omgerekend naar 75/65/20, met exponent ${showNumber(emitter.exponent)}.` });
+  }
   if (emitter.wattsProvenance === 'list') return el('p', { class: 'vf-hint', text: `Uit je lijst: ${emitter.fromList.name}.` });
   if (sized == null) return null;
   const f = sized.findings[0];
@@ -195,6 +199,9 @@ function pipePanel(project, group, redraw) {
     }),
   ]);
 }
+
+/** Another condition typed: then the figures are those of a sheet, and no longer worked out from the import. */
+function ownCondition(emitter) { if (emitter.wattsProvenance === 'import') emitter.wattsProvenance = 'manual'; return false; }
 
 /** The radiator fields, reachable on their own or under a floor panel. */
 function radiatorPanel(project, group, redraw) {
@@ -254,6 +261,7 @@ function radiatorPanel(project, group, redraw) {
       onChange: () => {
         // A hand-typed exponent is no longer the generic one.
         emitter.exponentProvenance = 'manual';
+        followSize(emitter);
         redraw({ keepFocus: true });
       },
     }),
@@ -265,9 +273,9 @@ function radiatorPanel(project, group, redraw) {
     }),
     el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
     about('De temperaturen waarbij de fabrikant het vermogen hierboven heeft gemeten, meestal 75/65/20 volgens EN 442. Niet je eigen aanvoer en retour: Veonin rekent zelf om. Pas dit alleen aan als het blad van jouw radiator iets anders noemt.'),
-    numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => redraw({ keepFocus: true }) }),
-    numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => redraw({ keepFocus: true }) }),
-    numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => redraw({ keepFocus: true }) }),
+    numberField(condition, 'supply', { label: 'Aanvoer', unit: '°C', derived: condition.supply === 75, onChange: () => ownCondition(emitter) || redraw({ keepFocus: true }) }),
+    numberField(condition, 'ret', { label: 'Retour', unit: '°C', derived: condition.ret === 65, onChange: () => ownCondition(emitter) || redraw({ keepFocus: true }) }),
+    numberField(condition, 'room', { label: 'Ruimte', unit: '°C', derived: condition.room === 20, onChange: () => ownCondition(emitter) || redraw({ keepFocus: true }) }),
     sizingPanel(project, group),
     ...foilFields(project, group, redraw),
     boosterPanel(project, group, redraw),
@@ -346,31 +354,27 @@ function sizingPanel(project, group, table = genericTable()) {
     return el('p', { class: 'vf-hint', text: 'Benodigde maat verschijnt zodra de warmtevraag van de ruimten rond is.' });
   }
 
-  const supply = project.design?.supplyDesign ?? null;
-  const ret = project.design?.returnDesign ?? null;
+  const { supply = null, ret = null } = supplyFor(project, group);
   const need = requiredNominal({
     load: mine.load,
     exponent: group.emitter?.exponent ?? null,
     basis: group.emitter?.basis ?? MEAN_BASIS.ARITHMETIC,
     working: { supply, ret, room: mine.roomTemp ?? null },
-    nominalCondition: group.emitter?.condition ?? null,
+    nominalCondition: SOLD_AT,
   });
 
-  const lines = [el('p', { class: 'vv-sub', text: 'Benodigde maat' })];
-  for (const f of need.findings) {
-    lines.push(remark(f.severity, t(f.code, f.params)));
+  const lines = [el('p', { class: 'vv-sub', text: 'Genoeg voor de ruimte?' })];
+  const w = (x) => shown(showNumber(Math.round(x)), 'power', 'W');
+  const gives = mine.outputAtDesign ?? null;
+  if (gives != null && supply != null) {
+    const short = mine.load - gives;
+    lines.push(el('p', { class: short > 0.5 && !(mine.extraWatts > 0) ? 'vf-hint vf-warn' : 'vf-hint',
+      text: `Met jouw water van ${showNumber(supply)}/${showNumber(ret)} \u00b0C geeft deze radiator ${w(gives)}. Gevraagd wordt ${w(mine.load)}: ${short > 0.5 ? `${w(short)} te weinig.` : 'dat is genoeg.'}${short > 0.5 && mine.extraWatts > 0 ? ' Dat hoeft niet: de extra verwarming in deze ruimte geeft op de koudste dag de rest.' : ''}` }));
   }
+  for (const f of need.findings.filter((x) => x.code !== 'sizing.nominalIsShoppable')) lines.push(remark(f.severity, t(f.code, f.params)));
   if (need.watts != null) {
-    const have = group.emitter?.watts ?? null;
-    if (have != null) {
-      lines.push(el('p', {
-        class: have >= need.watts || mine.extraWatts > 0 ? 'vf-hint' : 'vf-hint vf-warn',
-        text: have >= need.watts
-          ? `De opgegeven ${shown(showNumber(have), 'power', 'W')} haalt dat.`
-          : `De opgegeven ${shown(showNumber(have), 'power', 'W')} is ${shown(showNumber(need.watts - have), 'power', 'W')} te weinig.${mine.extraWatts > 0 ? ` Dat hoeft niet: de extra verwarming in deze ruimte geeft op de koudste dag de ${shown(showNumber(Math.round(mine.extraWatts)), 'power', 'W')} die tekortkomt.` : ''}`,
-      }));
-    }
-    const sized = proposals(need.watts, table, { nominalCondition: group.emitter?.condition ?? null });
+    lines.push(el('p', { class: 'vf-hint', text: `Zoek je een radiator, neem er dan een van minstens ${w(need.watts)} bij 75/65/20. Zo staan ze in de winkel en op het blad.` }));
+    const sized = proposals(need.watts, table, { nominalCondition: SOLD_AT });
     for (const f of sized.findings) lines.push(remark(f.severity, t(f.code, f.params)));
     for (const o of (sized.options ?? []).slice(0, 3)) {
       lines.push(el('p', {
@@ -617,7 +621,16 @@ function valvePanel(project, group, library, redraw) {
     hasValve(group)
       ? numberField(proxy, 'xp', {
         label: 'Regeldifferentie xp', unit: 'K',
-        hint: 'Leeg betekent de volledig geopende kv-rij. De kv-curve bij xp 1 K en bij 2 K verschillen flink.',
+        hint: 'Hoeveel graden warmer het moet worden voordat de knop het ventiel van zijn ingeregelde stand helemaal dicht heeft. Leeg rekent met een helemaal open ventiel, dus zonder thermostaatknop.',
+        tip: {
+          title: 'xp 1 K of 2 K?',
+          body: 'Een thermostaatknop gaat niet in \u00e9\u00e9n keer dicht, maar geleidelijk. Bij het ontwerpdebiet staat hij een stukje open; xp zegt hoeveel graden hij daarvandaan nog heeft tot dicht. '
+            + 'Bij xp 2 K en 20 \u00b0C in de kamer is hij dicht bij 22 \u00b0C, bij xp 1 K al bij 21 \u00b0C.',
+          source: 'EN 215 meet ventielen bij 2 K; de meeste bladen geven een rij voor 1 K en voor 2 K.',
+          range: 'xp 2 K: het ventiel staat verder open, dus een grotere kv, minder drukverlies en een rustige regeling, maar de kamer kan 2 graden te warm worden door zon of mensen. '
+            + 'xp 1 K: scherper op temperatuur en minder verspilling, maar het ventiel staat bijna dicht. Dat geeft een kleinere kv, meer drukverlies, en bij weinig water sneller pendelen of ruis.',
+          consequence: 'De kv bepaalt de voorinstelling. Met xp 1 K kom je voor hetzelfde debiet op een hogere stand uit, en soms is de hoogste stand niet genoeg.',
+        },
         onChange: () => redraw({ keepFocus: true }),
       })
       : null,

@@ -1,4 +1,4 @@
-/* Veonin — js/project-refs.js — v0.210.0
+/* Veonin — js/project-refs.js — v0.211.0
  * Everything in a project that points at another part of it, in one place.
  *
  * Merging two versions needs it twice: to give a part another id with all that
@@ -18,12 +18,16 @@ const inKeys = (holder) => Object.keys(holder ?? {}).map((id) => ({
   id, quiet: true, set: (v) => { const was = holder[id]; delete holder[id]; if (v != null) holder[v] = was; },
 }));
 
+/** The values of an object: null takes the entry out. */
+const inKeysOf = (holder) => Object.keys(holder ?? {}).map((k) => ({ id: holder[k], quiet: true, set: (v) => { if (v == null) delete holder[k]; else holder[k] = v; } }));
+
 /** Every reference as { kind, id, set, owner }. `quiet`: gone without a word. */
 export function* references(p) {
   const say = function* (kind, owner, list) { for (const r of list) if (r.id != null) yield { kind, owner, id: r.id, set: r.set, quiet: r.quiet ?? false }; };
   for (const room of roomsOf(p)) {
     yield* say('storey', room, [field(room, 'storeyId')]);
     yield* say('group', room, inList(room, 'servedBy').map((r) => ({ ...r, quiet: true })));
+    if (room.ventilation?.airRooms) yield* say('room', room, inList(room.ventilation, 'airRooms').map((r) => ({ ...r, quiet: true })));
     for (const e of [...(room.envelope ?? []), ...(room.wallsWas?.envelope ?? [])]) { yield* say('construction', room, [field(e, 'construction')]); yield* say('room', room, [field(e, 'unheatedSpace'), field(e, 'besideRoom')]); }
     for (const c of Object.values(room.planChoices ?? {})) { yield* say('construction', room, [field(c, 'construction')]); yield* say('room', room, [{ id: c.unheatedSpace, set: (v) => { c.unheatedSpace = v; if (v == null) c.adjacency = null; } }]); }
     for (const set of [room.loops, room.loopsWas]) {
@@ -34,6 +38,7 @@ export function* references(p) {
         const at = String(to).lastIndexOf('|');
         return { id: String(to).slice(0, at), quiet: true, set: (v) => { if (v == null) delete set.joins[k]; else set.joins[k] = `${v}${String(to).slice(at)}`; } };
       }));
+      yield* say('distributor', room, inKeysOf(set.hang));
       for (const g of set.aside ?? []) { yield* say('room', room, inList(g, 'rooms').map((r) => ({ ...r, quiet: true }))); yield* say('distributor', room, [field(g, 'distributorId')].map((r) => ({ id: r.id, set: r.set, quiet: true }))); }
     }
   }

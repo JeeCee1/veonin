@@ -1,5 +1,6 @@
-/* Veonin — js/groups-form.js — v0.209.0
- * The Groepen tab: what serves each room, and with what.
+/* Veonin — js/groups-form.js — v0.211.0
+ * What serves each room, and with what: the list of groups, and the screen of
+ * one group, which the pipe scheme opens too.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
  * are chosen from the ones that exist, never typed, so a group cannot point
@@ -18,7 +19,7 @@
 
 import { waterModeField } from './water-field.js';
 import { shown } from './display-units.js';
-import { distributorName } from './distributors.js';
+import { groupHangs } from './hangs-field.js';
 import { groupPipeFields, groupPipeSays } from './pipe-fields.js';
 import { freshId } from './ids.js';
 import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
@@ -45,7 +46,7 @@ import { groupFields } from './bulk-fields.js';
 import { feeding, ZONE_SOURCE } from './zoning.js';
 import { SURFACE_MAX_C } from './floor-heating.js';
 import { coveringName } from './covering-form.js';
-import { roomSpacing, projectSpacing } from './floor-loops.js';
+import { hangOnManifold, roomSpacing, projectSpacing } from './floor-loops.js';
 
 import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType, chooseFan, FAN_LIBRARY, newBooster } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
@@ -97,7 +98,9 @@ export function roomPicker(project, group, redraw) {
       box.addEventListener('change', () => {
         const have = new Set(group.rooms ?? []);
         if (box.checked) have.add(room.id); else have.delete(room.id);
+        const first = !(group.rooms ?? []).length;
         group.rooms = [...have];
+        if (first) hangOnManifold(project, group);
         redraw();
       });
     }
@@ -133,6 +136,7 @@ function emitterPanel(project, group, redraw) {
       }, { text: true }),
       addButton('floor', 'Vloerverwarming toevoegen', () => {
         group.floorHeating = newFloor();
+        hangOnManifold(project, group);
         redraw();
       }, { text: true }),
     ])];
@@ -178,12 +182,11 @@ function keepFields(emitter, redraw) {
   ];
 }
 
-/** The pipe that feeds this group. Where it hangs is chosen in the drawing on Schema. */
+/** The pipe that feeds this group, and what it hangs on. */
 function pipePanel(project, group, redraw) {
-  const from = (project.distributors ?? []).find((d) => d.id === group.distributorId) ?? null;
   return fieldset('Leidingen', [
-    about('De leiding naar deze groep. Wat je leeg laat volgt de ruimte, de verdieping of het project; wat je invult geldt alleen hier. Hetzelfde staat op het tabblad Schema, bij dit onderdeel.'),
-    el('p', { class: 'vf-hint', text: `Komt van: ${from ? distributorName(project, from) : 'de opwekker'}. Dat kies je op het tabblad Schema.` }),
+    about('De leiding naar deze groep. Wat je leeg laat volgt de ruimte, de verdieping of het project; wat je invult geldt alleen hier.'),
+    ...groupHangs(project, group, { onChange: () => redraw() }),
     ...groupPipeFields(project, group, { solved: solveProject(project), redraw }),
     groupPipeComplete(group, project) ? null : numberField(circuitProxy(group), 'kPa', {
       label: 'Circuitverlies', unit: 'kPa',
@@ -273,6 +276,7 @@ function radiatorPanel(project, group, redraw) {
       ? button('Vervang door vloerverwarming', () => {
         group.emitter = null;
         group.floorHeating = newFloor();
+        hangOnManifold(project, group);
         redraw();
       })
       : dropButton('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
@@ -654,15 +658,16 @@ function perRoom(project, groups) {
   return plain ? [{ title: null, groups: lists.flatMap((x) => x.groups) }] : lists;
 }
 
-export function mountGroupsForm(project, root, { library = [], onChange = null } = {}) {
+/** `single`, { id, onBack }: only the screen of that group, with the way back to the scheme. */
+export function mountGroupsForm(project, root, { library = [], onChange = null, single = null } = {}) {
   if (!project) throw new Error('mountGroupsForm: geen project');
   if (!root) throw new Error('mountGroupsForm: geen doelelement');
 
   /** Which group is open, and which part of it, as long as the app is. */
-  const view = VIEWS.get(project) ?? { group: null, part: {} };
-  VIEWS.set(project, view);
+  const view = single ? { group: single.id, part: single.part ?? {} } : VIEWS.get(project) ?? { group: null, part: {} };
+  if (!single) VIEWS.set(project, view);
   const open = (id) => { if (id !== view.group) { view.part.open = null; if (id != null) view.top = globalThis.scrollY ?? 0; } view.group = id; };
-  const go = (id) => { open(id); draw(); try { globalThis.scrollTo?.({ top: id == null ? view.top ?? 0 : 0 }); } catch { /* no window */ } };
+  const go = (id) => { open(id); if (id != null) single?.onOpen?.(id); draw(); try { globalThis.scrollTo?.({ top: id == null ? view.top ?? 0 : 0 }); } catch { /* no window */ } };
 
   /** Always deferred while a box is being typed in, never optional. See
    *  the note on the same function in rooms-form.js. */
@@ -701,6 +706,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     if (!group) view.group = null;
     const waiting = (g) => [...needs].filter((k) => k.startsWith(`group:${g.id}:`)).length;
 
+    if (group == null && single) { single.onBack(); return; }
     if (group == null) {
       const add = addButton('radiator', 'Groep toevoegen', () => {
         const g = createGroup({ id: freshId('g', project.groups), name: `Groep ${(project.groups?.length ?? 0) + 1}` });
@@ -733,7 +739,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
       { value: level.supply == null ? null : `${showNumber(level.supply)} / ${showNumber(level.ret)} \u00b0C`, node: fieldset('Groep', [
         textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
         circuitFrom(group) == null ? null : el('p', { class: 'vf-hint', text: { 'uit tekening': 'Deze kring komt uit de tekening bij Vloerkringen op de plattegrond.', 'uit import': 'Deze kring komt uit de import. Teken je de kringen van deze ruimte, dan gaat de tekening voor.', 'zelf toegevoegd': 'Deze kring heb je zelf toegevoegd.' }[circuitFrom(group)] }),
-        group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat op het tabblad Schema, bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
+        group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
           emptyLabel: (() => { const m = METHODS.find((x) => x.value === project.design?.balancingMethod); return m ? `Volgt Project: ${m.label.toLowerCase()}` : '\u2014 nog niet gekozen, ook niet op Project \u2014'; })(),
           needed: needs.has(`group:${group.id}:method`) && `group:${group.id}:method`,
           label: 'Inregelmethode',
@@ -755,7 +761,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
          */
         numberField(group, 'supplyDesign', {
           label: 'Eigen aanvoer', unit: '°C',
-          hint: 'Leeg: deze groep volgt de aanvoer van het huis, bij Ontwerp. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt (tabblad Schema), laat dit dan leeg.',
+          hint: 'Leeg: deze groep volgt de aanvoer van het huis, bij Ontwerp. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt, laat dit dan leeg.',
           onChange: () => redraw({ keepFocus: true }),
         }),
         numberField(group, 'returnDesign', {
@@ -792,7 +798,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         redraw();
       })]),
       parts.node,
-    ], { to: 'Groepen', onBack: () => go(null), next }));
+    ], { to: single ? 'Leidingschema' : 'Groepen', onBack: () => go(null), next }));
   }
 
   draw();

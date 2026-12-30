@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.209.0
+/* Veonin — js/bulk-fields.js — v0.211.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -14,7 +14,7 @@ import { distributorName } from './distributors.js';
 import { allRooms, isUnheated, kindOf, planRoomOf, setHeated } from './derived-geometry.js';
 import { coveringOf, setCovering } from './floor-heating.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
-import { syncLoops } from './floor-loops.js';
+import { hangOnManifold, syncLoops } from './floor-loops.js';
 import { fromKPa, toKPa } from './hydraulics.js';
 import { createPipeRun, groupPipeComplete } from './pipe-network.js';
 import { createPiping, settle, storeyLevels, wholePipe } from './pipe-system.js';
@@ -27,7 +27,7 @@ import { DERIVABLE_SHAPES, normaliseShape, ROOF_SHAPE } from './roof-geometry.js
 import { footprintOfSpace } from './unheated.js';
 import { fittings } from './valve-library.js';
 import { hasValve, KVS, settingOrder } from './valves.js';
-import { AIR_SOURCE, airAsks, roomSource } from './ventilation.js';
+import { AIR_SOURCE, airAsks, conceptOf, roomSource } from './ventilation.js';
 
 /** Emptied: back to what it follows, or to nothing. */
 export const RESET = '__follow';
@@ -135,6 +135,7 @@ export function roomFields(project, { covering, types, floorOver, ceilingOn, onT
     air('airChangeOverride', 'Luchtdebiet: luchtwisseling', 'per uur', { reset: 'de norm' }),
     air('grilleFlow', 'Debiet van de roosters', 'm\u00b3/h', { air: true }),
     select('Ventilatie', 'roomSystem', 'Systeem in deze ruimte', [{ value: 'C', label: 'C \u2014 rooster, lucht op buitentemperatuur' }, { value: 'D', label: 'D \u2014 toevoer uit het toestel' }], { applies: (r, v) => warm(r, v) && airAsks(project, r)?.roomSystem === true, ...inAir('roomSystem') }),
+    select('Ventilatie', 'role', 'Lucht in deze ruimte', [{ value: 'supply', label: 'Toevoer uit het toestel' }, { value: 'extract', label: 'Afzuiging' }, { value: 'none', label: 'Geen van beide' }], { reset: 'de soort ruimte', applies: (r, v) => warm(r, v) && conceptOf(project) === 'balanced', ...inAir('role') }),
     select('Ventilatie', 'airSource', 'Herkomst van de lucht', [{ value: AIR_SOURCE.OUTSIDE, label: 'Buiten, of de installatie' }, { value: AIR_SOURCE.HALL, label: 'Gang' }, { value: AIR_SOURCE.NEIGHBOURS, label: 'Kamers eromheen' },
       ...(project.rooms ?? []).map((r) => ({ value: roomSource(r.id), label: r.name ?? r.id }))], { reset: 'de soort ruimte', applies: (r, v) => warm(r, v) && airAsks(project, r)?.airSource === true && v.airSource !== roomSource(r.id), ...inAir('airSource') }),
     number('Ventilatie', 'airChangePerHour', 'Luchtwisseling', 'per uur', { applies: cold, ...plain('airChangePerHour') }),
@@ -207,7 +208,7 @@ export function groupFields(project, { library, methods, types, radiators, zones
   return [
     select('Groep', 'gives', 'Soort afgifte', [{ value: 'radiator', label: 'Radiator' }, { value: 'floor', label: 'Vloerverwarming' }, { value: 'both', label: 'Vloerverwarming en radiator' }], {
       keep: true, applies: loose, get: gives,
-      set: (g, v) => { g.emitter = v === 'floor' ? null : g.emitter ?? newRadiator(); g.floorHeating = v === 'radiator' ? null : g.floorHeating ?? newFloor(); },
+      set: (g, v) => { g.emitter = v === 'floor' ? null : g.emitter ?? newRadiator(); g.floorHeating = v === 'radiator' ? null : g.floorHeating ?? newFloor(); hangOnManifold(project, g); },
       note: (gs, v) => (v.gives != null && gs.some((g) => loose(g) && ((v.gives === 'floor' && g.emitter) || (v.gives === 'radiator' && g.floorHeating))) ? 'Wat er nu bij de andere soort is ingevuld vervalt.' : null),
     }),
     select('Groep', 'room', 'Ruimte', (project.rooms ?? []).map((r) => ({ value: r.id, label: r.name ?? r.id })), {

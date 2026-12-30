@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.209.0
+/* Veonin — js/project-form.js — v0.211.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -727,7 +727,7 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         set method(v) { project.design.balancingMethod = v; },
       }, 'method', METHODS, {
         label: 'Inregelmethode', needed: needs.has('project:balancingMethod') && 'project:balancingMethod',
-        hint: 'Geldt voor alle groepen. Per groep aan te passen op het tabblad Groepen.',
+        hint: 'Geldt voor alle groepen. Per groep aan te passen op het tabblad Schema.',
         onChange: redraw,
       }),
       selectField(project.design, 'topology', TOPOLOGIES, {

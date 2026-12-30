@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.207.0
+/* Veonin — js/app.js — v0.211.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -297,7 +297,7 @@ function changed() {
   refreshStrip();
   autosaver.schedule(project);
   if (!shell) return;
-  for (const id of ['schema', 'ontwerp', 'rapport', ...(moved ? ['ruimten', 'groepen', 'opwekker'] : [])]) {
+  for (const id of ['schema', 'ontwerp', 'rapport', ...(moved ? ['ruimten', 'opwekker'] : [])]) {
     if (shell.current !== id) shell.refresh(id);
   }
 }
@@ -369,7 +369,7 @@ function nextField() {
 
 const GROUPS = [
   { id: 'huis', label: 'Huis', icon: icon('house'), tabs: ['project', 'ruimten'] },
-  { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['groepen', 'schema', 'opwekker'] },
+  { id: 'verwarming', label: 'Verwarming', icon: icon('heat'), tabs: ['schema', 'opwekker'] },
   { id: 'resultaat', label: 'Resultaat', icon: icon('result'), tabs: ['ontwerp', 'rapport'] },
   { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['importeren', 'gegevens', 'instellingen', 'hulp'] },
 ];
@@ -383,25 +383,23 @@ function tabs() {
   return [
     { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
     { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
-    {
-      id: 'groepen',
-      label: 'Groepen',
-      render: (panel) => { forms.groepen = mountGroupsForm(project, panel, { library: valves, onChange: changed }); },
-    },
     { id: 'schema', label: 'Schema', render: (panel) => {
-      const [scheme, loops, balance] = [1, 2, 3].map(() => document.createElement('div'));
+      const [scheme, list, loops, balance] = [1, 2, 3, 4].map(() => document.createElement('div'));
       const page = sections(pageOf('schema'), [
         { node: scheme, title: 'Leidingschema', value: () => count((project.groups ?? []).length, 'groep', 'groepen') },
+        { node: list, title: 'Groepen als lijst', value: 'meer tegelijk wijzigen' },
         { node: loops, title: 'Vloerkringen op de plattegrond', value: () => { const n = (project.groups ?? []).filter((g) => g.floorHeating != null).length; return n ? count(n, 'kring', 'kringen') : null; } },
         { node: balance, title: 'Vloerkringen inregelen', shown: () => balance.childNodes.length > 0 },
       ]);
       panel.replaceChildren(page.node);
       let setting = null;
-      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { onChange: () => { changed(); circuits?.draw(); setting?.draw(); page.look(); } }); };
+      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { library: valves, onChange: () => { changed(); forms.lijst?.show(); circuits?.draw(); setting?.draw(); page.look(); } }); };
       let circuits = null;
+      forms.lijst = null;
       drawScheme();
-      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); page.look(); } });
-      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); page.look(); } });
+      forms.lijst = mountGroupsForm(project, list, { library: valves, onChange: () => { syncLoops(project); changed(); drawScheme(); circuits?.draw(); setting?.draw(); page.look(); } });
+      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); forms.lijst?.show(); setting?.draw(); page.look(); } });
+      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); forms.lijst?.show(); page.look(); } });
       page.look();
       learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); page.look(); changed(); } });
     } },
@@ -439,7 +437,7 @@ function tabs() {
         // Another valve may be what an opened project was missing.
         mountDatasheetView(sheet, {
           onPump: (chart) => { project.generator = { ...project.generator, kind: 'heat-pump', chart }; changed(); shell.refresh('opwekker'); },
-          onChange: () => { attachValves(project); shell.refresh('groepen'); shell.refresh('schema'); refreshStrip(); } });
+          onChange: () => { attachValves(project); shell.refresh('schema'); refreshStrip(); } });
         // A plan adds to the open project; a printout replaces it.
         planImport = mountPlanImport(project, plan, {
           onChange: changed,
@@ -499,7 +497,6 @@ function start() {
     if (id === 'importeren') planImport?.redraw();
     // What another tab changed shows here too: what is followed, what is still needed.
     if (id === 'ruimten') forms.ruimten?.show();
-    if (id === 'groepen') forms.groepen?.show();
     if (id === 'project' || id === 'opwekker') shell?.refresh(id);
   } });
 

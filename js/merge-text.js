@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.209.0
+/* Veonin — js/merge-text.js — v0.211.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -58,7 +58,7 @@ export const FIELD = Object.freeze({
     topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], floorOver: ['wat onder de vloer ligt', words({ ...of.floorOn, heated: 'verwarmd' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
     circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], topUp: ['extra verwarming bij tekort'], wallsWas: ['eigen muren die bewaard zijn'], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
     ventilation: ['ventilatie'], 'ventilation/designFlow': ['luchtdebiet', unit('dm³/s')], 'ventilation/airChangeOverride': ['luchtwisseling', unit('per uur')], 'ventilation/supplyFlow': ['toevoer', unit('m³/h')],
-    'ventilation/extractFlow': ['afvoer', unit('m³/h')], 'ventilation/grilleFlow': ['rooster', unit('m³/h')], 'ventilation/airSource': ['waar de lucht vandaan komt'], 'ventilation/roomSystem': ['ventilatie per ruimte', plain],
+    'ventilation/role': ['toevoer of afzuiging'], 'ventilation/airRooms': ['ruimten waar de lucht uit komt'], 'ventilation/extractFlow': ['afvoer', unit('m³/h')], 'ventilation/grilleFlow': ['rooster', unit('m³/h')], 'ventilation/airSource': ['waar de lucht vandaan komt'], 'ventilation/roomSystem': ['ventilatie per ruimte', plain],
     temp: ['temperatuur', C], volumeM3: ['inhoud', unit('m³')], airChangePerHour: ['luchtwisseling', unit('per uur')], servedBy: ['groepen van toen hij verwarmd was'], imported: ['gegevens uit de import'],
   },
   group: {

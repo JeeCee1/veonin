@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.209.0
+/* Veonin — js/datasheet-view.js — v0.211.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -123,7 +123,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
         const { valve, ready } = judge();
         if (!ready) { notice = NOT_YET; draw(); return; }
         await keepValve(valve);
-        notice = `${[valve.brand, valve.model, valve.size].filter(Boolean).join(' ')} staat in je lijst. Kies hem op Groepen, bij Ventiel.`;
+        notice = `${[valve.brand, valve.model, valve.size].filter(Boolean).join(' ')} staat in je lijst. Kies hem op Schema: tik de groep aan, dan Ventiel.`;
         form = blank(); found = { tables: [], notes: [], file: null };
         onChange?.(); draw();
       }),
@@ -201,7 +201,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
         if (radiatorProblems({ name: form.name, radiator: form.radiator }).length) { notice = NOT_YET; draw(); return; }
         const name = form.name.trim();
         await keepRadiator({ name, radiator: form.radiator });
-        notice = `${name} staat in je lijst. Kies hem op Groepen, bij Afgifte.`;
+        notice = `${name} staat in je lijst. Kies hem op Schema: tik de groep aan, dan Afgifte.`;
         form = { ...blank(), kind: KIND.RADIATOR }; onChange?.(); draw();
       }),
     ];

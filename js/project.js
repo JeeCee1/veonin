@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.210.0
+/* Veonin — js/project.js — v0.211.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -776,6 +776,8 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
       extractFlow: null,         // DE with a fan: m³/h
       grilleFlow: null,          // DE with grilles: m³/h at 4 Pa
       airSource: null,           // see AIR_SOURCE in ventilation.js
+      airRooms: null,            // the rooms it comes from, when there are several
+      role: null,                // balanced: 'supply', 'extract' or 'none'; null follows the kind of room
       topUp: null,               // true: what the emitters cannot give comes from a heater outside the system
     roomSystem: null,          // NL system E: 'C' or 'D'
     },

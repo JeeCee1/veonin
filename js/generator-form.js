@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.209.0
+/* Veonin — js/generator-form.js — v0.211.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -144,7 +144,7 @@ function hotWaterPart(project, { number, asked }) {
   ].filter(Boolean));
 }
 
-const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Groepen', project: 'de aanvoer van het huis, bij Ontwerp' };
+const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Schema', project: 'de aanvoer van het huis, bij Ontwerp' };
 /** Which groups run at which temperature, and where that was said. */
 function zonesPart(zones, go) {
   return fieldset('Temperatuurzones', [

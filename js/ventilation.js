@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.209.0
+/* Veonin — js/ventilation.js — v0.211.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -54,6 +54,7 @@ export const AIR_SOURCE = Object.freeze({
   OUTSIDE: 'outside',        // outdoors, or the supply air where a fan brings it
   HALL: 'hall',              // the hallway
   NEIGHBOURS: 'neighbours',  // whichever rooms open onto this one
+  SEVERAL: 'several',        // the rooms named in ventilation.airRooms, by what is blown into each
 });
 export const roomSource = (id) => `room:${id}`;
 
@@ -335,11 +336,35 @@ function mechanicalSupply(country, concept, room) {
   return country === COUNTRY.NL && concept === VENTILATION_CONCEPT.SUPPLY;
 }
 
+/** What the unit does in a room, with a balanced system: 'supply', 'extract' or 'none'. By its kind, until someone says. */
+export const AIR_ROLE = Object.freeze({ SUPPLY: 'supply', EXTRACT: 'extract', NONE: 'none' });
+export function usualRole(type) {
+  const t = canonicalRoomType(type);
+  return ['kitchen', 'bath', 'wc', 'utility'].includes(t) ? AIR_ROLE.EXTRACT : ['living', 'bedroom', 'office'].includes(t) ? AIR_ROLE.SUPPLY : AIR_ROLE.NONE;
+}
+const saidRole = (project, room) => (conceptOf(project) === VENTILATION_CONCEPT.BALANCED ? room.ventilation?.role ?? null : null);
+/** What DIN 1946-6 extracts here, m³/h. A room it does not name, but that is said to extract, is taken as a utility room. */
+const extractOf = (project, room) => {
+  const [said, type] = [saidRole(project, room), canonicalRoomType(room.type)];
+  return said === AIR_ROLE.SUPPLY || said === AIR_ROLE.NONE ? 0 : DE_AIR.extract[type] ?? (said === AIR_ROLE.EXTRACT ? DE_AIR.extract.utility : 0);
+};
+/** Its part of the supply. One part for a room the norm has none for: Veonin's own choice. */
+const supplyPartOf = (project, room) => {
+  const [said, type] = [saidRole(project, room), canonicalRoomType(room.type)];
+  return said === AIR_ROLE.EXTRACT || said === AIR_ROLE.NONE ? 0 : DE_AIR.supplyShare[type] ?? (said === AIR_ROLE.SUPPLY ? 1 : 0);
+};
+
 /** Where the air comes from when nobody has said otherwise. */
 export function defaultAirSource(project, room) {
   const { country } = project;
   const concept = conceptOf(project);
   const type = canonicalRoomType(room.type);
+  const said = saidRole(project, room);
+  if (said === AIR_ROLE.SUPPLY) return AIR_SOURCE.OUTSIDE;
+  if (said === AIR_ROLE.NONE && type !== 'hall') return AIR_SOURCE.HALL;
+  // Extracted air is replaced by what flows over from the rooms with a supply.
+  if (country === COUNTRY.NL && concept === VENTILATION_CONCEPT.BALANCED && (said ?? usualRole(type)) === AIR_ROLE.EXTRACT && !['bath', 'wc'].includes(type)) return AIR_SOURCE.NEIGHBOURS;
+  if (country === COUNTRY.DE && said === AIR_ROLE.EXTRACT) return AIR_SOURCE.HALL;
   if (type === 'hall' || type === 'stairwellShared') {
     return type === 'hall' && country === COUNTRY.DE ? AIR_SOURCE.NEIGHBOURS : AIR_SOURCE.OUTSIDE;
   }
@@ -365,6 +390,16 @@ export function airSourceTemperature(project, room, source) {
       .filter((r) => ['living', 'bedroom', 'office'].includes(canonicalRoomType(r.type)))
       .map((r) => tempOf(project, r)).filter((x) => x != null);
     return { temp: temps.length ? Math.min(...temps) : usualIndoorTemp(project, 'living'), from: null };
+  }
+  if (source === AIR_SOURCE.SEVERAL) {
+    const from = others.filter((r) => room.ventilation?.airRooms?.includes(r.id));
+    const flows = project.country === COUNTRY.DE ? deRoomFlows(project).supply : (project.rooms ?? []).map((r) => r.ventilation?.designFlow ?? nlRequiredFlow(r, project.construction?.year ?? null).flow);
+    const list = from.map((r) => ({ temp: tempOf(project, r), flow: flows[project.rooms.indexOf(r)] ?? 0 }));
+    if (!list.length || list.some((x) => x.temp == null)) return { temp: null, from: null };
+    // By what each of them has to give; where that is not known, alike.
+    const all = list.reduce((s, x) => s + x.flow, 0);
+    const temp = all > 0 ? list.reduce((s, x) => s + x.temp * x.flow, 0) / all : list.reduce((s, x) => s + x.temp, 0) / list.length;
+    return { temp, from: from.map((r) => r.name ?? r.id).join(' + ') };
   }
   const found = others.find((r) => roomSource(r.id) === source);
   return found ? { temp: tempOf(project, found), from: found.name ?? found.id } : { temp: null, from: null };
@@ -758,9 +793,8 @@ export function deRoomFlows(project) {
   if (concept === VENTILATION_CONCEPT.NATURAL || concept == null) {
     return { extract: zeros, supply: zeros, total: 0, findings: [] };
   }
-  const types = rooms.map((r) => canonicalRoomType(r.type));
   const ownExtract = rooms.map((r) => r.ventilation?.extractFlow ?? null);
-  const standard = types.map((t) => DE_AIR.extract[t] ?? 0);
+  const standard = rooms.map((r) => extractOf(project, r));
   const extract = rooms.map((_, i) => ownExtract[i] ?? standard[i]);
   const missing = (code) => ({ code, severity: SEVERITY.NOT_PERMITTED, params: {} });
   if (!extract.some((x) => x > 0)) {
@@ -782,7 +816,7 @@ export function deRoomFlows(project) {
     return own.map((x, i) => x ?? (parts > 0 ? left * (weight[i] / parts) : 0));
   };
   const ownSupply = rooms.map((r) => r.ventilation?.supplyFlow ?? null);
-  const supply = spread(ownSupply, types.map((t) => DE_AIR.supplyShare[t] ?? 0));
+  const supply = spread(ownSupply, rooms.map((r) => supplyPartOf(project, r)));
   if (!supply.some((x) => x > 0)) return { extract, supply, total, findings: [missing('vent.noSupplyRoom')] };
   return { extract: spread(ownExtract, standard), supply, total, findings: [] };
 }
@@ -800,7 +834,7 @@ export function airAsks(project, room) {
   }
   const balanced = concept === VENTILATION_CONCEPT.BALANCED;
   const natural = concept === VENTILATION_CONCEPT.NATURAL;
-  const supplyFlow = balanced && (DE_AIR.supplyShare[type] != null || v.supplyFlow != null);
-  const extractFlow = !supplyFlow && !natural && (v.extractFlow != null || DE_AIR.extract[type] != null);
+  const supplyFlow = balanced && (supplyPartOf(project, room) > 0 || v.supplyFlow != null);
+  const extractFlow = !supplyFlow && !natural && (v.extractFlow != null || extractOf(project, room) > 0);
   return { supplyFlow, extractFlow, airChangeOverride: !supplyFlow && !extractFlow, grilleFlow: !balanced && project.design?.facadeVents === true, airSource: !natural && !supplyFlow };
 }

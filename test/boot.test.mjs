@@ -172,13 +172,13 @@ console.log('\nthe page boots without errors');
   const press = (name) => [...window.document.querySelectorAll('.vt-group')].find((g) => g.textContent.trim() === name).click();
   check('four groups in the main menu', window.document.querySelectorAll('.vt-group').length === 4);
   press('Verwarming');
-  check('a group shows its own tabs only', near() === 'Groepen,Schema,Opwekker', near());
+  check('a group shows its own tabs only', near() === 'Schema,Opwekker', near());
   window.document.querySelector('#vt-tab-schema').click();
   press('Huis');
   press('Verwarming');
   check('...and comes back to the tab that was open in it', window.document.querySelector('#vt-tab-schema').getAttribute('aria-selected') === 'true');
   press('Huis');
-  check('every tab is in a group', window.document.querySelectorAll('.vt-heading').length === 4 && [...window.document.querySelectorAll('.vt-tab')].length === 11);
+  check('every tab is in a group', window.document.querySelectorAll('.vt-heading').length === 4 && [...window.document.querySelectorAll('.vt-tab')].length === 10);
   const menu = window.document.querySelector('#project-menu');
   check('the project menu starts closed', menu.hasAttribute('hidden'));
   window.document.querySelector('.vp-name').click();
@@ -191,8 +191,8 @@ console.log('\nthe page boots without errors');
 
   // Five tabs, one panel each, exactly one of them open.
   const tabs = window.document.querySelectorAll('[role="tab"]');
-  // Project, Ruimten, Groepen, Ontwerp, Rapport, Gegevens.
-  const EXPECTED_TABS = ['Project', 'Ruimten', 'Groepen', 'Schema', 'Opwekker', 'Ontwerp', 'Rapport', 'Importeren', 'Gegevens', 'Instellingen', 'Hulp'];
+  // Groepen went into Schema in v0.211.0.
+  const EXPECTED_TABS = ['Project', 'Ruimten', 'Schema', 'Opwekker', 'Ontwerp', 'Rapport', 'Importeren', 'Gegevens', 'Instellingen', 'Hulp'];
   check(`${EXPECTED_TABS.length} tabs are rendered`, tabs.length === EXPECTED_TABS.length, `${tabs.length}`);
   // NodeList, not an array: spread it before mapping.
   const labels = [...tabs].map((t) => t.textContent.trim());

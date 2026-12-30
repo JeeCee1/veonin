@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.210.0
+/* Veonin — js/field-info.js — v0.211.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -79,6 +79,7 @@ export const FIELDS = Object.freeze({
   Luchtdebiet: ['Hoeveel verse lucht deze ruimte krijgt.', per('Bouwbesluit.', 'DIN 1946-6.'), AIR],
   'Systeem in deze ruimte': ['Of deze ruimte lucht krijgt van een rooster of van een toestel.', 'ISSO 51:2023, systeem E.', 'Bepaalt de temperatuur van de binnenkomende lucht.'],
   'Debiet van de roosters': ['Hoeveel lucht de roosters in deze ruimte doorlaten.', 'DIN 1946-6; het getal staat op het datablad.', 'Wordt opgeteld bij de kierlucht.'],
+  'Lucht in deze ruimte': ['Of het toestel hier lucht inblaast of afzuigt. Kies het voor een berging of een andere ruimte die afwijkt.', per('ISSO 51:2023 noemt dit niet per ruimte; de vulling per soort is van Veonin.', 'DIN 1946-6 voor de ruimten met afzuiging.'), 'Afgezogen lucht stroomt over uit ruimten met toevoer en is dus al warm.'],
   'Herkomst van de lucht': ['Waar de lucht in deze ruimte vandaan komt.', 'ISSO 51:2023.', 'Het temperatuurverschil wordt gerekend vanaf die plek, dus de gang in plaats van buiten.'],
   Inpandig: ['Of de ruimte geen buitenmuur heeft.', LOAD, 'Een inpandige ruimte krijgt haar lucht uit een andere ruimte.'],
 

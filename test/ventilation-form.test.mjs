@@ -82,8 +82,8 @@ console.log('\nthe Ruimten tab, per country, system and room');
     ['DE', 'natural', 'bath', { facadeVents: true }, 'Luchtdebiet: luchtwisseling|Debiet van de roosters'],
     ['DE', 'exhaust', 'bath', { facadeVents: false }, 'Luchtdebiet: afvoer|Herkomst van de lucht'],
     ['DE', 'exhaust', 'bedroom', { facadeVents: true }, 'Luchtdebiet: luchtwisseling|Debiet van de roosters|Herkomst van de lucht'],
-    ['DE', 'balanced', 'bedroom', {}, 'Luchtdebiet: toevoer'],
-    ['DE', 'balanced', 'kitchen', {}, 'Luchtdebiet: afvoer|Herkomst van de lucht'],
+    ['DE', 'balanced', 'bedroom', {}, 'Lucht in deze ruimte|Luchtdebiet: toevoer'],
+    ['DE', 'balanced', 'kitchen', {}, 'Lucht in deze ruimte|Luchtdebiet: afvoer|Herkomst van de lucht'],
   ];
   for (const [country, concept, type, design, want] of cases) {
     const got = roomLabels(country, concept, type, design).join('|');

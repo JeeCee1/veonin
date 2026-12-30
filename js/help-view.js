@@ -1,4 +1,4 @@
-/* Veonin — js/help-view.js — v0.207.0
+/* Veonin — js/help-view.js — v0.211.0
  * What goes for every screen, said once and not at each box.
  *
  * Not a manual: that is still to be written.
@@ -17,7 +17,7 @@ const PARTS = [
   ['Van groot naar klein', [
     ['Eén keer invullen', 'Wat je bij Project of een verdieping invult geldt voor alles daaronder. Vul je het ook bij een ruimte of groep in, dan geldt het daar anders.'],
     ['Per ruimte anders', 'Hoogte, ontwerptemperatuur, ventilatie, constructies, dak of plafond en leidingen.'],
-    ['Per groep anders', 'Aanvoer en retour, vloerbedekking en inregelmethode.'],
+    ['Per ruimte anders', 'Vloerbedekking, temperatuur en hoogte.'], ['Per groep anders', 'Aanvoer en retour, legafstand en inregelmethode.'],
   ]],
   ['Hoe het water je huis verwarmt', [
     ['Aanvoer: hoe warm', 'Een ruimte verliest warmte, en de radiator of vloer moet precies zoveel geven. Hoeveel hij geeft hangt af van hoe warm hij gemiddeld is: ongeveer halverwege aanvoer en retour.'],

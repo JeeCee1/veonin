@@ -182,14 +182,16 @@ console.log('\nthe Schema tab');
   check('and comes back with nothing chosen', root.querySelectorAll('.vs-row').length === 4 && root.querySelector('#vf-part-picker') == null);
   // The groups on the source come before the manifold.
   root.querySelectorAll('.vs-row[role="button"]')[0].dispatchEvent(new dom.window.Event('click'));
-  check('a tap on the drawing opens that part', root.querySelector('#vf-part-picker').value === 'group:a');
+  check('a tap on the drawing opens that part', root.querySelectorAll('.vs-row').length === 0 && root.querySelector('.vs-group h2').textContent === (p.groups[0].name ?? 'a'));
+  [...root.querySelectorAll('.vs-group .vn-row')].find((x) => x.textContent.startsWith('Leidingen')).click();
   choose('Hangt aan', p.distributors[0].id);
   choose('Buissoort', 'copper');
   choose('Maat', '15.0x1.0');
   check('its choices land in the group', p.groups[0].distributorId === p.distributors[0].id && p.groups[0].pipeRun.size === '15.0x1.0');
   const floor = { id: 'fl', name: 'F', rooms: [], distributorId: p.distributors[0].id, floorHeating: { lengthM: 60 }, pipeRun: null };
   p.groups.push(floor);
-  press('▸ Schema tonen');
+  root.querySelectorAll('.vs-group .vn-back').forEach((b) => { if (b.textContent.includes('Leidingschema')) b.click(); });
+  check('and back to the whole scheme', root.querySelector('.vs-group') == null && root.querySelectorAll('.vs-row').length > 3);
   root.querySelectorAll('.vs-row[role="button"]').forEach((r) => { if (r.getAttribute('aria-label') === 'Verdeler 1') r.dispatchEvent(new dom.window.Event('click')); });
   choose('Buismaat van de vloerkringen', '16');
   press('▸ Schema tonen');

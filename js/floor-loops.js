@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.209.0
+/* Veonin — js/floor-loops.js — v0.211.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -185,6 +185,27 @@ export const roomSpacing = (project, room) => room.loops?.spacingM ?? projectSpa
 
 /** Closer than the rest, and no closer than a pipe can be bent: what is offered, m. */
 export const usualEdgeSpacing = (spacing) => (spacing > 0.1001 ? 0.1 : 0.05);
+/**
+ * A floor that hangs on the source goes on the manifold of its storey, which is
+ * made when there is none. Once, when it becomes a floor: after that it hangs
+ * where someone put it.
+ */
+export function hangOnManifold(project, group) {
+  if (group.floorHeating == null || group.distributorId != null) return;
+  const room = (project.rooms ?? []).find((r) => r.id === group.rooms?.[0]);
+  if (room == null) return;
+  const all = project.distributors ?? (project.distributors = []);
+  const storey = (project.storeys ?? []).find((s) => s.id === room.storeyId) ?? null;
+  const serves = (d) => (d.place != null ? d.place.storeyId === storey?.id : (project.groups ?? []).some((g) => g !== group && g.distributorId === d.id && g.floorHeating != null && (project.rooms ?? []).find((r) => r.id === g.rooms?.[0])?.storeyId === room.storeyId));
+  let node = all.find((d) => d.kind !== 'tee' && serves(d));
+  if (!node) {
+    const own = storey ? `d-${storey.id}` : 'd-vloer';
+    node = createDistributor({ id: all.some((d) => d.id === own) ? freshId('d', all) : own });
+    all.push(node);
+  }
+  group.distributorId = node.id;
+}
+
 /** A circuit that is not drawn and got no spacing follows its room, else the project. */
 export function settleSpacing(project) {
   const drawn = new Set((project.rooms ?? []).flatMap((r) => Object.values(r.loops?.groups ?? {})));
@@ -535,7 +556,7 @@ function layOut(project, storey, all, looped, hubs, max, extra, tries, kinds = n
   const grid = laneGrid(all, blocks, passagesOn(storey, all));
   const from = (c) => (c.manifold ? leadOf(c.parts.flatMap((p) => p.floor), c.manifold) : 0);
   // Manifold by manifold, so that the numbers of one follow each other.
-  circuits = circuits.map((c) => ({ ...c, manifold: hubs.of(c.lead.room.id) })).map((c) => ({ ...c, away: from(c) })).sort((a, b) => hubs.list.indexOf(a.manifold) - hubs.list.indexOf(b.manifold) || b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
+  circuits = circuits.map((c) => ({ ...c, manifold: hubs.list.find((m) => m.id != null && m.id === c.lead.room.loops.hang?.[c.id]) ?? hubs.of(c.lead.room.id) })).map((c) => ({ ...c, away: from(c) })).sort((a, b) => hubs.list.indexOf(a.manifold) - hubs.list.indexOf(b.manifold) || b.away - a.away || a.lead.rects[0].y - b.lead.rects[0].y || a.lead.rects[0].x - b.lead.rects[0].x);
   const place = (lay) => ({ via: (lay?.via ?? []).map(([x, y]) => [x * 100, (all[0].back - y) * 100]), begin: lay?.begin ? [lay.begin[0] * 100, (all[0].back - lay.begin[1]) * 100] : null });
   for (const c of circuits) {
     const { via, begin } = place(c.lead.room.loops.lay?.[c.id]);
@@ -749,7 +770,9 @@ export function syncLoops(project) {
       linked.add(group.id);
       room.loops.groups[c.id] = group.id;
       group.rooms = c.rooms.map((r) => r.id);
-      if (c.manifold?.id != null) group.distributorId = c.manifold.id;
+      const hang = room.loops.hang?.[c.id];
+      if (hang != null && project.distributors.some((d) => d.id === hang)) group.distributorId = hang;
+      else if (c.manifold?.id != null) group.distributorId = c.manifold.id;
       // Its number is its place in the drawing, unless someone named it.
       if (group.fromLoops && (group.name == null || group.name === group.numbered)) group.name = group.numbered = `Kring ${c.number} — ${c.rooms.map((r) => r.name ?? r.id).join(' + ')}`;
       const fh = group.floorHeating;

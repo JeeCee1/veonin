@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.210.0
+/* Veonin — js/rooms-form.js — v0.211.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -43,7 +43,7 @@ import {
   normIndoorTemp, usualIndoorTemp, storeyBase, canonicalRoomType, roomIsInternal, effectiveHeight,
   storeyDepth, storeyOf, ROOM_TYPES_BY_COUNTRY, COUNTRY, VENTILATION_CONCEPT } from './project.js';
 import {
-  AIR_SOURCE, deAirChange, roomSource, conceptOf, nlSystem, nlRequiredFlow, deRoomFlows, defaultAirSource,
+  AIR_SOURCE, deAirChange, roomSource, usualRole, conceptOf, nlSystem, nlRequiredFlow, deRoomFlows, defaultAirSource,
   airAsks, airSourceTemperature, asksRoomSystem, needsGrilleFlow,
 } from './ventilation.js';
 import { coveringOf, setCovering } from './floor-heating.js';
@@ -362,6 +362,12 @@ function airFields(project, room, needs, redraw) {
   const at = (project.rooms ?? []).indexOf(room);
   const nl = project.country === COUNTRY.NL;
   const fields = [];
+  if (concept === VENTILATION_CONCEPT.BALANCED) {
+    const roles = { supply: 'Toevoer uit het toestel', extract: 'Afzuiging: verse lucht stroomt over uit andere ruimten', none: 'Geen van beide' };
+    fields.push(selectField(v, 'role', Object.entries(roles).map(([value, label]) => ({ value, label })), {
+      label: 'Lucht in deze ruimte', emptyLabel: `\u2014 volgt de soort ruimte: ${{ supply: 'toevoer', extract: 'afzuiging', none: 'geen van beide' }[usualRole(type)]} \u2014`, onChange: () => redraw(),
+    }));
+  }
   let withSource;
 
   if (nl) {
@@ -437,10 +443,10 @@ function airFields(project, room, needs, redraw) {
     const own = defaultAirSource(project, room);
     const named = (source) => {
       if (source === AIR_SOURCE.OUTSIDE) {
-        return nl && (['B', 'D'].includes(nlSystem(project)) || v.roomSystem === 'D') ? 'toevoer van de installatie' : 'buiten';
+        return nl && ((['B', 'D'].includes(nlSystem(project)) && (v.role ?? usualRole(type)) !== 'extract') || v.roomSystem === 'D') ? 'toevoer van de installatie' : 'buiten';
       }
       const { temp, from } = airSourceTemperature(project, room, source);
-      const name = source === AIR_SOURCE.HALL ? (from ?? 'gang') : source === AIR_SOURCE.NEIGHBOURS ? 'kamers eromheen' : from;
+      const name = source === AIR_SOURCE.HALL ? (from ?? 'gang') : source === AIR_SOURCE.NEIGHBOURS ? 'kamers eromheen' : source === AIR_SOURCE.SEVERAL ? 'meer ruimten' : from;
       return `${name}${temp == null ? '' : `, ${showNumber(temp)} \u00b0C`}`;
     };
     const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -448,14 +454,29 @@ function airFields(project, room, needs, redraw) {
     fields.push(selectField(v, 'airSource', [
       ...[AIR_SOURCE.OUTSIDE, AIR_SOURCE.HALL, AIR_SOURCE.NEIGHBOURS].map((value) => ({ value, label: cap(named(value)) })),
       ...others.map((r) => ({ value: roomSource(r.id), label: cap(named(roomSource(r.id))) })),
+      ...(others.length > 1 ? [{ value: AIR_SOURCE.SEVERAL, label: cap(named(AIR_SOURCE.SEVERAL)) }] : []),
     ], {
-      label: 'Herkomst van de lucht', emptyLabel: `\u2014 vooraf ingevuld: ${named(own)} \u2014`, onChange: () => redraw(),
+      label: 'Herkomst van de lucht', emptyLabel: `\u2014 vooraf ingevuld: ${named(own)} \u2014`,
+      onChange: () => {
+        // To begin with: the rooms on this storey that get fresh air.
+        if (v.airSource === AIR_SOURCE.SEVERAL && !v.airRooms?.length) { const fresh = others.filter((r) => (r.ventilation?.role ?? usualRole(r.type)) === 'supply'); const here = fresh.filter((r) => r.storeyId === room.storeyId); v.airRooms = (here.length ? here : fresh).map((r) => r.id); }
+        redraw();
+      },
       tip: {
         title: 'Waarom dit uitmaakt',
         body: 'Lucht van buiten moet helemaal worden opgewarmd. Lucht die onder de deur door uit de gang komt is oorspronkelijk ook buitenlucht, maar al opgewarmd in de kamers waar zij binnenkwam. Daar telt dat verlies al mee. Een badkamer die uit de gang trekt vraagt daardoor een fractie van het vermogen.',
-        range: 'Vooraf ingevuld: badkamer en toilet uit de gang, een inpandige kamer uit de ruimte ernaast, de rest van buiten of uit de installatie.',
+        range: 'Vooraf ingevuld: badkamer en toilet uit de gang, een inpandige kamer uit de ruimte ernaast, de rest van buiten of uit de installatie. Met een WTW trekt ook een keuken zijn lucht uit de kamers eromheen.',
       },
     }));
+    if (v.airSource === AIR_SOURCE.SEVERAL) {
+      fields.push(el('p', { class: 'vv-sub', text: 'Lucht komt uit' }), el('div', { class: 'vf-checks' }, others.map((r) => {
+        const id = `vf-air-${room.id}-${r.id}`;
+        const box = el('input', { type: 'checkbox', id });
+        if (v.airRooms?.includes(r.id)) box.setAttribute('checked', '');
+        box.addEventListener?.('change', () => { v.airRooms = others.filter((x) => (x === r ? box.checked : v.airRooms?.includes(x.id))).map((x) => x.id); redraw(); });
+        return el('label', { class: 'vf-check', for: id }, [box, el('span', { text: r.name ?? r.id })]);
+      })), el('p', { class: 'vf-hint', text: v.airRooms?.length ? 'Verdeeld naar hoeveel verse lucht elke ruimte zelf krijgt.' : 'Vink minstens \u00e9\u00e9n ruimte aan.' }));
+    }
   }
   return fields;
 }
@@ -1004,7 +1025,7 @@ function emitterSummary(project, room, redraw) {
     ...(serving.length ? serving.map((g) => el('p', { text: line(g) }))
       : [el('p', { class: 'vf-hint vf-warn', text: 'Geen enkele groep verwarmt deze ruimte.' })]),
     topUpField(project, room, redraw),
-    about('Aanpassen doe je op het tabblad Groepen: een radiator of vloerkring hoort bij een groep, en die kan meer ruimten bedienen.'),
+    about('Aanpassen doe je op het tabblad Schema: een radiator of vloerkring hoort bij een groep, en die kan meer ruimten bedienen.'),
   ];
 }
 
@@ -1016,7 +1037,7 @@ const ROOM_GROUPS = [
   { value: 'general', label: 'Algemeen', fields: ['type', 'indoorTemp', 'coveringR'] },
   { value: 'plan', label: 'Plattegrond', fields: ['area', 'height'] },
   { value: 'envelope', label: 'Schil', fields: ['envelope'] },
-  { value: 'air', label: 'Ventilatie', fields: ['roomSystem', 'grilleFlow', 'airSource', 'airChangePerHour', 'volumeM3'] },
+  { value: 'air', label: 'Ventilatie', fields: ['roomSystem', 'grilleFlow', 'airSource', 'role', 'airChangePerHour', 'volumeM3'] },
   { value: 'emitter', label: 'Afgifte', fields: ['topUp'] },
   { value: 'pipes', label: 'Leidingen', fields: [] },
 ];

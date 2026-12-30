@@ -53,7 +53,7 @@ console.log('\na group');
   check('and then its row says which pipe leads there', row(G, 'Leidingen').textContent.includes('16') && row(G, 'Leidingen').textContent.includes('8 m'), row(G, 'Leidingen').textContent);
   row(G, 'Leidingen').click();
   check('the typed loss of the whole way goes once the pipe is known', !box(G, 'Circuitverlies') && G.textContent.includes('Verlies tot de pomp'));
-  const scheme = mountSchemaForm(p, S); scheme.pick('group:g0');
+  const scheme = mountSchemaForm(p, S); scheme.pick('group:g0'); row(S, 'Leidingen').click();
   check('Schema shows the same pipe', box(S, 'Lengte').value === '8' && box(S, 'Maat').value === '16.0x2.0');
   form.show('g1');
   row(G, 'Leidingen').click();

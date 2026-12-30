@@ -1,4 +1,4 @@
-/* Veonin — js/build-form.js — v0.208.0
+/* Veonin — js/build-form.js — v0.211.1
  * What the house is made of, on screen: the nine questions of the house, and
  * the same per storey where that differs. One surface that differs is chosen
  * at its room, in the table of its surfaces.
@@ -70,13 +70,16 @@ export function houseSays(project) {
 
 /** A storey has one floor, so one answer for it. */
 const AT_STOREY = SORTS.filter((s) => s.key !== 'betweenFloor').map((s) => (s.key === 'groundFloor' ? { ...s, label: 'Vloer' } : s));
-export function storeyBuildPanel(project, storey, redraw) {
+export function storeyBuildPanel(project, storey, redraw, onMade = () => redraw()) {
   const lowest = (project.storeys ?? [])[0] === storey;
   return fieldset('Constructies', [
     about('Alleen nodig waar deze verdieping afwijkt van het huis. Leeg volgt het huis.'),
     ...AT_STOREY.map((sort) => {
       const from = buildFor(project, null, sort.key === 'groundFloor' && !lowest ? 'betweenFloor' : sort.key);
-      return selectField(storey, sort.at, optionsFor(project, sort, storey[sort.at]), { label: sort.label, emptyLabel: from == null ? '\u2014 volgt het huis \u2014' : `\u2014 volgt het huis: ${nameOf(project, from)} \u2014`, note: valuesOf(project, storey[sort.at] ?? from), onChange: () => redraw() });
+      let made = null;
+      return selectField({ get v() { return storey[sort.at]; }, set v(x) { made = x === NEW ? make(project, sort) : null; storey[sort.at] = made ?? x; } }, 'v', [
+        ...optionsFor(project, sort, storey[sort.at]), { value: NEW, label: '+ Nieuwe constructie' },
+      ], { label: sort.label, emptyLabel: from == null ? '\u2014 volgt het huis \u2014' : `\u2014 volgt het huis: ${nameOf(project, from)} \u2014`, note: valuesOf(project, storey[sort.at] ?? from), onChange: () => (made ? onMade(made) : redraw()) });
     }),
   ]);
 }

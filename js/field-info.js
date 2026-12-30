@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.211.0
+/* Veonin — js/field-info.js — v0.211.1
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -237,7 +237,7 @@ export const FIELDS = Object.freeze({
   Buis: ['Maat van de buis in de vloer.', PIPE, 'Dunnere buis: meer drukverlies, dus kortere kringen.'],
   'Langste kring': ['Hoeveel meter een kring hoogstens mag zijn.', 'Een vuistregel per buismaat.', 'Is de ruimte groter, dan komt er een kring bij.'],
   Buissoort: ['Het materiaal van de leiding. PE-X en PE-RT zijn buizen van alleen kunststof: soepel, met een dikke wand en dus een kleinere binnenmaat. Meerlaags heeft een kern van aluminium: die houdt zijn vorm, zet weinig uit en heeft een dunnere wand.', PIPE, 'Bepaalt de binnenmaat en de ruwheid, en daarmee het drukverlies.'],
-  Verbindingen: ['Hoe de bochten en T-stukken aan de buis zitten. Persfitting: steekt in de buis en maakt hem daar nauwer. Persfitting, ruim van binnen: ook een persfitting, maar zo gemaakt dat hij minder vernauwt. Schuifhuls: het buiseinde wordt eerst opgerekt, de fitting gaat daarin en een huls schuift eroverheen; de doorgang blijft bijna even wijd.', null, `Leeg rekent met een gewone persfitting, want die remt het meest. Zit er iets anders, dan is het drukverlies lager. ${ZETA}`],
+  Verbindingen: ['Hoe de bochten en T-stukken aan de buis zitten. Bij kunststof en meerlaags: een persfitting steekt \u00edn de buis en maakt hem daar nauwer; een ruime persfitting doet dat minder; bij een schuifhuls wordt het buiseinde eerst opgerekt, zodat de doorgang bijna even wijd blijft. Bij koper en staal zit de persfitting juist om de buis heen: de doorgang wordt niet nauwer.', null, `Leeg rekent bij kunststof en meerlaags met een gewone persfitting, want die remt het meest, en bij koper en staal met draad, las of soldeer. ${ZETA}`],
   'Maat naar radiatoren': ['Buismaat van de leidingen naar radiatoren.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],
   'Maat naar verdelers': ['Buismaat van de leidingen naar verdelers.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],
   Notitie: ['Een aantekening voor jezelf.', NAME, 'Doet niet mee aan de berekening.'],

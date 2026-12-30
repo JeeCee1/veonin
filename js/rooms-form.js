@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.211.0
+/* Veonin — js/rooms-form.js — v0.211.1
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -1653,6 +1653,14 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     if (onChange) onChange(project);
   }
 
+  /** A build-up that was just made, on the screen where it is filled in. */
+  function openConstruction(id) {
+    OPENED.set(project, project.constructions.find((c) => c.id === id));
+    pickStorey(null);
+    view.home.open = 'Constructies';
+    redraw();
+  }
+
   /** Set while a used room is awaiting confirmation. */
   let pendingDelete = null;
 
@@ -1919,7 +1927,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           partOf(storeyRoofPanel(project, storey, redraw), { roof: ROOF_NL[normaliseShape(storey.roofShape)] ?? 'dak', ceiling: 'plafond' }[storeyTop(storey)] ?? (roofExposure(project, storey).state === 'covered' ? 'plafond' : 'niet ingevuld')),
           partOf(wallsPanel(project, storey, redraw), null),
           partOf(floorPanel(project, storey, redraw), floorSays(project, storey)),
-          partOf(storeyBuildPanel(project, storey, redraw), storeyBuildSays(storey)),
+          partOf(storeyBuildPanel(project, storey, redraw, openConstruction), storeyBuildSays(storey)),
           partOf(fieldset('Leidingen', pipingFields(storey, storeyLevels(project, null), { redraw })), pipingSays(storey, storeyLevels(project, null))),
           here.length ? partOf(planTable(project, storey), 'tabel') : null,
         ] : [el('p', { class: 'vf-hint', text: 'Deze ruimten horen nog bij geen verdieping. Kies er een bij de ruimte, onder Algemeen; dan volgen hoogte en dak vanzelf.' })]),
@@ -1941,7 +1949,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     });
     root.replaceChildren(sections(view.home, [
       undone,
-      partOf(housePanel(project, redraw, (id) => { OPENED.set(project, project.constructions.find((c) => c.id === id)); view.home.open = 'Constructies'; redraw(); }), houseSays(project)),
+      partOf(housePanel(project, redraw, openConstruction), houseSays(project)),
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
       subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       setsFor('storeys', storeys.map((x) => x.id)),

@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system-form.js — v0.209.0
+/* Veonin — js/pipe-system-form.js — v0.211.1
  * The pipe of a project, a storey or a room: three or four fields that show, in
  * the empty choice, what they follow.
  *
@@ -17,7 +17,7 @@ const JOINT_NL = {
   [JOINT.FLOW]: ['Persfitting, ruim van binnen', 'ruime persfitting'],
   [JOINT.SLEEVE]: ['Schuifhuls: buis eerst opgerekt', 'schuifhuls'],
   [JOINT.METAL]: ['Draad, las of soldeer', 'draad, las of soldeer'],
-  [JOINT.METAL_PRESS]: ['Persfitting voor metaal', 'persfitting'],
+  [JOINT.METAL_PRESS]: ['Persfitting om de buis heen: vernauwt niet', 'persfitting'],
   [JOINT.COMPRESSION]: ['Knelkoppeling', 'knelkoppeling'],
 };
 export const jointsFor = (system) => jointsOn({ system }).map((value) => ({ value, label: JOINT_NL[value][0] }));

@@ -111,5 +111,14 @@ console.log('\non the screen');
   check('a surface that is added only lacks its size, and here its build-up', door.name === 'Buitendeur' && door.follows && door.adjacency === 'outdoor' && door.kind === 'door');
 }
 
+  {
+    const q = read(); layerBuild(q); settle(q);
+    const f2 = mountRoomsForm(q, root); f2.show({ storey: 'b' });
+    [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Constructies')).click();
+    choose(field('Buitenmuren').querySelector('select'), '__new');
+    const own = q.constructions.at(-1).id;
+    check('a storey can have a new one made too, and it opens', q.storeys[1].outerWall === own && q.build.outerWall !== own && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Opbouw van ${own}`)));
+  }
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

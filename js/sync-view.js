@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.187.0
+/* Veonin — js/sync-view.js — v0.197.1
  * The Dropbox panel under the project bar, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -181,6 +181,8 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
       shown ? el('div', { class: 'vf-set' }, linked ? [
         el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
         textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
+        el('p', { class: 'vv-kv' }, ['App key: ', el('strong', { class: 'vf-key', text: linkOf().appKey })]),
+        el('p', { class: 'vf-hint', text: 'Die vul je ook in op je andere apparaten. Hij is niet geheim: zonder in te loggen bij Dropbox kan niemand er iets mee.' }),
         el('div', { class: 'vf-rowbar' }, [
           button('Nu gelijk maken', () => round()),
           button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; leaving = []; state = { text: null, warn: false }; draw(); }),

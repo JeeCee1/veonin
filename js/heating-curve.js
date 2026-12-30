@@ -1,4 +1,4 @@
-/* Veonin — js/heating-curve.js — v0.9.0
+/* Veonin — js/heating-curve.js — v0.207.0
  * The heating curve, derived from the design point rather than picked off a
  * controller's dial.
  *
@@ -138,6 +138,12 @@ export function curve(design, { from = -20, to = 20, step = 1 } = {}) {
 export function ltvCheck(design, range) {
   const c = curve(design, range);
   if (!c.points.length) return { withinLtv: null, findings: c.findings };
+  return ltvOf(c.points);
+}
+
+/** The same for points that are there already, those between `from` and `to`. */
+export function ltvOf(all, { from = -Infinity, to = Infinity } = {}) {
+  const c = { points: all.filter((p) => p.outdoorTemp >= from && p.outdoorTemp <= to) };
   const overSupply = c.points.filter((p) => p.supply > LTV_LIMIT.supply + 1e-9);
   const overReturn = c.points.filter((p) => p.ret > LTV_LIMIT.return + 1e-9);
   const findings = [];

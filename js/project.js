@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.206.1
+/* Veonin — js/project.js — v0.207.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -303,6 +303,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       topology: null,
       supplyDesign: null,        // °C
       returnDesign: null,        // °C
+      spread: null,              // K; null is what is usual for the generator
       loopSpacingM: null,        // floor heating pipe, centre to centre; null reads as 0,15
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
       /**
@@ -785,6 +786,8 @@ export function createGroup({ id, name, rooms = [], method } = {}) {
     roomShare: {},               // roomId -> fraction, when two groups share a room
     supplyDesign: null,          // null follows the project; a value means its own circuit
     returnDesign: null,
+    /** With a temperature of its own: 'curve' follows the weather, else it stays the same. */
+    supplyMode: null,
     emitter: null,               // nominal rating: { watts, exponent, basis, test… }
     floorHeating: null,          // { zone, kh | spacingM + coveringR } — see floor-heating.js
     valve: null,                 // { valveId, setting, xp }

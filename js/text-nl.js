@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.206.1
+// Veonin — js/text-nl.js — v0.207.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1313,8 +1313,6 @@ const T = {
     `dit ontwerp kent ${nf(p.count)} temperatuurniveaus (${p.levels}). E\u00e9n opwekker levert \u00e9\u00e9n temperatuur, dus hiervoor is menging nodig \u2014 een mengventiel per lager niveau, of een tweede opwekker`,
   'study.groupOnOwnCircuit': (p) =>
     `${p.group} draait op een eigen circuit van ${nf(p.supply, 1)}/${nf(p.ret, 1)} \u00b0C en bepaalt dus niet mee wat de opwekker moet leveren`,
-  'study.floorGroupNotSizedHere': (p) =>
-    `${p.group} is vloerverwarming; die wordt niet op radiatorvermogen beoordeeld maar op wat de vloer kan dragen`,
   'share.floorFirst': (p) =>
     `de vloerverwarming in ${p.room} dekt ${nf(p.percent)} % van de warmtevraag over de volle ${nf(p.area, 1)} m\u00b2; de rest gaat naar de radiatoren in dezelfde ruimte`,
   'share.floorCannotCoverRoom': (p) =>

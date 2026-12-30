@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.199.0
+/* Veonin — js/results-view.js — v0.207.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -422,11 +422,13 @@ function comparisonSection(report) {
   if (both == null) return null;
   const watt = (v) => (v == null ? '\u2014' : shown(num(v), 'power', 'W').replace(' ', '\u00a0'));
   const parts = [...(both.split ? [['transmission', 'Transmissie'], ['ventilation', 'Lucht']] : []), ['total', 'Totaal']];
-  const cells = (printed, here) => parts.flatMap(([key]) => [el('td', { text: watt(printed[key]) }), el('td', { text: watt(here[key]) })]);
+  const cracks = both.split && both.house.cracks != null;
+  const wider = (key) => cracks && key === 'ventilation';
+  const cells = (printed, here) => parts.flatMap(([key]) => [el('td', { text: watt(printed[key]) }), el('td', { text: watt(here[key]) }), wider(key) ? el('td', { text: watt(here.cracks) }) : null].filter(Boolean));
   const table = el('table', { class: 'vv-table vf-figures' }, [
     el('thead', {}, [
-      el('tr', {}, [el('th', { class: 'vv-rowhead', text: '' }), ...parts.map(([, text]) => el('th', { colspan: '2', text }))]),
-      el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Ruimte' }), ...parts.flatMap(() => [el('th', { text: both.source }), el('th', { text: 'Veonin' })])]),
+      el('tr', {}, [el('th', { class: 'vv-rowhead', text: '' }), ...parts.map(([key, text]) => el('th', { colspan: wider(key) ? '3' : '2', text }))]),
+      el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Ruimte' }), ...parts.flatMap(([key]) => [el('th', { text: both.source }), el('th', { text: 'Veonin' }), wider(key) ? el('th', { text: 'Kieren' }) : null].filter(Boolean))]),
     ]),
     el('tbody', {}, both.rows.map((r) => el('tr', {}, [el('th', { class: 'vv-rowhead', text: r.room }), ...cells(r.printed, r.here)]))),
     el('tfoot', {}, [el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Gebouw' }), ...cells(both.printed, both.house)])]),
@@ -438,6 +440,7 @@ function comparisonSection(report) {
     kids.push(...both.apart.map((r) => el('p', { class: 'vn-hint', text: `${r.room}: ${watt(r.printed)} \u2192 ${watt(r.here)}. ${r.changes.length ? `Sinds de import veranderd: ${r.changes.map((x) => CHANGE_NL[x.what](x)).join(', ')}.` : 'Sinds de import is hier niets veranderd; kijk deze ruimte na.'}` })));
   } else kids.push(el('p', { class: 'vn-hint', text: 'Geen enkele ruimte wijkt meer dan 15 % en 50 W af.' }));
   if (both.extra.length) kids.push(el('p', { class: 'vn-hint', text: `Niet uit ${both.source}, wel in het gebouw meegeteld: ${both.extra.join(', ')}.` }));
+  if (cracks) kids.push(el('p', { class: 'vn-hint', text: `Van de lucht is ${watt(both.house.cracks)} kieren. ${both.guessed ? 'Dat is geschat uit bouwjaar en woningtype. Is je huis gemeten, vul de luchtdichtheid dan in bij Project: dit deel gaat evenredig mee.' : 'Dat volgt uit de gemeten luchtdichtheid.'}` }));
   kids.push(el('p', { class: 'vn-hint', text: report.project?.country === 'NL'
     ? `${both.source} rekent op zijn eigen, Duitse manier. De Nederlandse norm rekent met meer verse lucht, dus bij Lucht hoort hier een hoger getal te staan.`
     : `${both.source} verdeelt de lucht anders over de ruimten. Vergelijk Lucht daarom op de regel Gebouw.` }));
@@ -512,6 +515,13 @@ function curveSection(report) {
       class: 'vv-kv',
       text: `Ontwerp ${num(c.design.supplyDesign)}/${num(c.design.returnDesign)} bij ${num(c.design.outdoorDesignTemp)} °C, exponent ${num(c.design.exponent, 2)}`,
     }));
+  }
+  const shownAt = c.points.filter((p) => p.supply != null && p.by !== undefined && (p.outdoorTemp === c.design?.outdoorDesignTemp || (p.outdoorTemp > c.design?.outdoorDesignTemp && p.outdoorTemp % 5 === 0 && p.outdoorTemp < 20)));
+  if (shownAt.length) {
+    kids.push(wide(el('table', { class: 'vv-table vf-figures' }, [
+      el('thead', {}, [el('tr', {}, ['Buiten °C', 'Aanvoer °C', 'Retour °C', 'Bepaald door'].map((text) => el('th', { text })))]),
+      el('tbody', {}, shownAt.map((p) => el('tr', {}, [num(p.outdoorTemp), num(p.supply, 1), num(p.ret, 1), p.by ?? '\u2014'].map((text) => el('td', { text }))))),
+    ])));
   }
   return section('Stooklijn', kids, 'vr-stooklijn', c.design ? `${num(c.design.supplyDesign)} / ${num(c.design.returnDesign)} °C` : null);
 }

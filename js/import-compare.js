@@ -1,4 +1,4 @@
-/* Veonin — js/import-compare.js — v0.197.0
+/* Veonin — js/import-compare.js — v0.207.0
  * What the other program printed for each room, beside what comes out here.
  *
  * It judges nothing by itself: two programs with two norms never agree to the
@@ -30,6 +30,13 @@ function changesOf(project, room) {
   return out;
 }
 
+/** Of the air of a room, what comes in through the cracks; null where the norm does not part them. */
+function cracksOf(mine) {
+  const d = mine?.ventilationDetail;
+  if (d?.country !== 'NL' || mine.ventilation == null) return null;
+  return d.summed ? d.infWatts : d.infWatts > d.ventWatts ? mine.ventilation : 0;
+}
+
 const total = (rows, of) => (rows.some((r) => of(r) == null) ? null : rows.reduce((s, r) => s + of(r), 0));
 
 /**
@@ -43,7 +50,7 @@ export function compareImport(project, heatLoad) {
   const rows = read.map(({ room, mine }) => ({
     room: room.name ?? room.id,
     printed: { total: room.imported.loadW, transmission: room.imported.transmissionW ?? null, ventilation: room.imported.ventilationW ?? null },
-    here: { total: mine?.watts ?? null, transmission: mine?.transmission ?? null, ventilation: mine?.ventilation ?? null },
+    here: { total: mine?.watts ?? null, transmission: mine?.transmission ?? null, ventilation: mine?.ventilation ?? null, cracks: cracksOf(mine) },
     changes: changesOf(project, room),
   }));
   const split = rows.some((r) => r.printed.transmission != null);
@@ -57,7 +64,9 @@ export function compareImport(project, heatLoad) {
     /** Rooms that were added here, or taken from a drawing. */
     extra: pairs.filter((p) => p.room.imported?.loadW == null).map((p) => p.room.name ?? p.room.id),
     printed: { total: total(rows, (r) => r.printed.total), transmission: total(rows, (r) => r.printed.transmission), ventilation: total(rows, (r) => r.printed.ventilation) },
-    house: { total: heatLoad.watts ?? null, transmission: heatLoad.parts?.transmission ?? null, ventilation: heatLoad.parts?.ventilation ?? null },
+    house: { total: heatLoad.watts ?? null, transmission: heatLoad.parts?.transmission ?? null, ventilation: heatLoad.parts?.ventilation ?? null, cracks: total(rows, (r) => r.here.cracks) },
+    /** Whether the cracks were guessed from the year of building. */
+    guessed: heatLoad.air?.tightnessSource === 'derived',
   };
 }
 

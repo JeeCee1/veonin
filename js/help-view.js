@@ -1,4 +1,4 @@
-/* Veonin — js/help-view.js — v0.189.0
+/* Veonin — js/help-view.js — v0.207.0
  * What goes for every screen, said once and not at each box.
  *
  * Not a manual: that is still to be written.
@@ -18,6 +18,15 @@ const PARTS = [
     ['Eén keer invullen', 'Wat je bij Project of een verdieping invult geldt voor alles daaronder. Vul je het ook bij een ruimte of groep in, dan geldt het daar anders.'],
     ['Per ruimte anders', 'Hoogte, ontwerptemperatuur, ventilatie, constructies, dak of plafond en leidingen.'],
     ['Per groep anders', 'Aanvoer en retour, vloerbedekking en inregelmethode.'],
+  ]],
+  ['Hoe het water je huis verwarmt', [
+    ['Aanvoer: hoe warm', 'Een ruimte verliest warmte, en de radiator of vloer moet precies zoveel geven. Hoeveel hij geeft hangt af van hoe warm hij gemiddeld is: ongeveer halverwege aanvoer en retour.'],
+    ['Spreiding: hoeveel het afkoelt', 'Het verschil tussen aanvoer en retour. Dezelfde warmte kan met veel water dat weinig afkoelt, of met weinig water dat veel afkoelt.'],
+    ['Debiet: hoeveel water', 'Volgt uit die twee: liter per uur = watt / (1,163 × spreiding). Bij 1.000 W en 5 graden is dat 172 liter per uur, bij 10 graden de helft.'],
+    ['Retour: een gevolg', 'De retour stel je niet in, hij komt eruit. Jij kiest de spreiding, Veonin rekent het debiet uit, en daar zet je de ventielen en de pomp op. Dan komt het water vanzelf terug op de retour uit het ontwerp.'],
+    ['En op de warmtepomp?', 'Sommige warmtepompen vragen een spreiding (ΔT). De pomp gaat dan harder of zachter tot die klopt. Andere vragen een vaste pompstand; dan bepaalt die het debiet.'],
+    ['Waarom een lage aanvoer', 'Een warmtepomp maakt warm water zuiniger naarmate het minder warm is. Een kleinere spreiding helpt daarbij: het gemiddelde blijft gelijk en de aanvoer kan omlaag.'],
+    ['Stooklijn', 'Is het buiten zachter, dan verliest het huis minder en mag het water koeler zijn. De ventielen blijven staan, dus er stroomt evenveel en de spreiding wordt vanzelf kleiner.'],
   ]],
   ['Tekens', [
     ['i', 'Uitleg bij het veld: wat het is, waar het voor gebruikt wordt en waar het getal vandaan komt.'],

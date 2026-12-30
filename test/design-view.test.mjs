@@ -10,7 +10,11 @@ const dom = new JSDOM('<!doctype html><div id="r"></div>');
 globalThis.window = dom.window; globalThis.document = dom.window.document;
 const { mountDesignView } = await import('../js/design-view.js');
 const { demoProject } = await import('../js/demo-project.js');
-const { followSize, RADIATOR, radiatorFigures, radiatorProblems, setKind, setType, useFromList } = await import('../js/radiator-kind.js');
+const { curveAt, settleWater, waterCurve } = await import('../js/water-curve.js');
+const { recalc } = await import('../js/recalc.js');
+const { supplyStudy } = await import('../js/design-study.js');
+const { outputAt } = await import('../js/emitter.js');
+const { newFloor, followSize, RADIATOR, radiatorFigures, radiatorProblems, setKind, setType, useFromList } = await import('../js/radiator-kind.js');
 const { nominalFromDimensions, perMetreAt } = await import('../js/radiator-table.js');
 
 let pass = 0; const fails = [];
@@ -24,21 +28,45 @@ const type = (id, v) => { box(id).value = v; box(id).dispatchEvent(new window.Ev
 const press = (start) => [...root.querySelectorAll('button')].find((b) => b.textContent.replaceAll('\u00a0', ' ').startsWith(start));
 const plain = () => root.textContent.replaceAll('\u00a0', ' ');
 
-console.log('\nwhat is typed counts at once');
+console.log('\nthe supply follows from the house until it is typed');
 {
   const p = demoProject(); p.rooms[0].topUp = true;
   let heard = 0;
   mountDesignView(p, root, { onChange: (_, which) => { if (which === p) heard += 1; } });
-  check('at the lowest there is no button, and it says why', !press('Neem') && plain().includes('Je staat al op de laagst haalbare aanvoer'));
+  check('one from before: its return says the spread', p.design.spread === 10 && box('vd-spread').value === '10' && /0,8 graden warmer dan nodig/.test(plain()));
   type('vd-supply', '50');
-  check('the supply is the project\'s, the return stays', p.design.supplyDesign === 50 && p.design.returnDesign === 35 && box('vd-return').value === '35' && heard === 1);
-  check('the spread follows', plain().includes('Spreiding: 15 graden') && plain().includes('bij 15 graden spreiding'));
-  type('vd-return', '40');
-  check('and follows the return too', p.design.returnDesign === 40 && plain().includes('Spreiding: 10 graden'));
-  press('Neem de laagst haalbare over: 45 / 35').click();
-  check('what the house needs becomes the setting, at the same spread', p.design.supplyDesign === 45 && p.design.returnDesign === 35 && box('vd-supply').value === '45' && box('vd-return').value === '35');
-  type('vd-return', '46');
-  check('a return above the supply is said, not calculated', plain().includes('De retour moet lager zijn') && !press('Neem'));
+  check('typed it is the project\'s, and it says what is needed', p.design.supplyDesign === 50 && p.design.returnDesign === 40 && heard === 1 && /5(,\d)? graden warmer dan nodig/.test(plain()));
+  type('vd-spread', '5');
+  check('the return follows the spread', p.design.returnDesign === 45 && plain().includes('Retour: 45 °C') && plain().includes('bij 5 graden spreiding'));
+  type('vd-supply', '');
+  const low = p.design.supplyDesign;
+  check('emptied it follows the house, in grey', low < 45 && p.design.assumed.supplyDesign === true && box('vd-supply').value === '' && box('vd-supply').placeholder.startsWith('4'), `${low}`);
+  type('vd-spread', '');
+  check('and so does the spread: ten for a boiler', p.design.returnDesign === Number((p.design.supplyDesign - 10).toFixed(2)) && box('vd-spread').placeholder === '10');
+  p.rooms[1].indoorTemp += 2; settleWater(p);
+  check('a warmer room asks warmer water', p.design.supplyDesign > low);
+}
+
+console.log('\nthe heating curve');
+{
+  const p = demoProject(); delete p.design.supplyDesign; p.design.supplyDesign = null; p.design.returnDesign = null; recalc(p);
+  const at = (o) => curveAt(p, o);
+  check('on the coldest day it is the supply', Math.abs(at(-10).supply - p.design.supplyDesign) < 0.01 && at(-10).by === 'Woonkamer');
+  check('milder is cooler, with less spread', at(0).supply < at(-10).supply && at(10).supply < at(0).supply && at(0).supply - at(0).ret < 10 && at(0).supply - at(0).ret > 5);
+  const enough = (o) => supplyStudy(p).groups.every((g) => { const phi = (g.roomTemp - o) / (g.roomTemp + 10); return outputAt(g.emitter, { supply: at(o).supply, ret: at(o).supply - 10 * phi, room: g.roomTemp }).watts >= g.load * phi - 1; });
+  check('and every room still gets what it loses', enough(-10) && enough(0) && enough(8));
+  p.groups[2].supplyDesign = 50; p.groups[2].returnDesign = 45;
+  check('one with a fixed temperature holds it up when it is mild', at(10).supply === 50 && at(10).by === 'Hal' && at(-10).supply > 50);
+  p.groups[2].supplyMode = 'curve';
+  check('one that follows the weather does not', at(10).supply < 45);
+  p.groups[2].supplyDesign = null; p.groups[2].returnDesign = null;
+  p.groups[0].emitter = null; p.groups[0].floorHeating = { ...newFloor(), spacingM: 0.1, coveringR: 0.1 }; p.rooms[0].area = 12; recalc(p);
+  const floor = supplyStudy(p).groups[0];
+  check('a floor circuit counts, and can be the one that decides', floor.floor != null && floor.requiredSupply > 30 && floor.outputAtDesign > 0);
+  p.rooms[0].area = 4; recalc(p);
+  check('one whose surface may not get warmer asks no boiling water', Math.abs(supplyStudy(p).groups[0].load - 400) < 1 && p.design.supplyDesign < 70);
+  p.groups[1].emitter.watts = null; recalc(p);
+  check('a radiator nobody knows the output of: no supply is made up', p.design.supplyDesign === null && waterCurve(p) === null);
 }
 
 console.log('\nnothing chosen yet, and more than the generator can');
@@ -46,12 +74,10 @@ console.log('\nnothing chosen yet, and more than the generator can');
   const p = demoProject(); p.rooms[0].topUp = true;
   p.design.supplyDesign = null; p.design.returnDesign = null;
   mountDesignView(p, root);
-  check('it asks both, and offers what the house needs', root.querySelectorAll('.is-needed').length === 2 && press('Neem de laagst haalbare over: 45 / 35') != null && !plain().includes('Haalbaar bij'));
-  press('Neem').click();
-  check('one press answers both', p.design.supplyDesign === 45 && p.design.returnDesign === 35 && root.querySelectorAll('.is-needed').length === 0);
+  check('nothing is asked: both follow', root.querySelectorAll('.is-needed').length === 0 && box('vd-supply').placeholder === '44,2' && plain().includes('Grijs is de laagste aanvoer'));
   p.rooms[0].topUp = null;
   mountDesignView(p, root);
-  check('not offered above the most the generator can', !press('Neem de laagst') && plain().includes('de opwekker kan hooguit 55 °C'));
+  check('more than the generator can is said', plain().includes('de opwekker kan hooguit 55 °C'));
   p.groups[1].emitter.watts = null;
   mountDesignView(p, root);
   check('nor while a radiator has no output', !press('Neem de laagst') && !plain().includes('kan hooguit'));

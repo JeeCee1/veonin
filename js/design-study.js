@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.198.1
+/* Veonin — js/design-study.js — v0.207.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -29,7 +29,9 @@
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { buildingHeatLoad } from './heatload.js';
 import { outputAt, requiredSupply } from './emitter.js';
-import { roomShares, shareOf, supplyFor, temperatureLevels } from './project.js';
+import { designOverTemperature, floorLimit, specificOutput } from './floor-heating.js';
+import { needSupply } from './water-curve.js';
+import { effectiveCoveringR, loopAreaIn, roomShares, shareOf, supplyFor, temperatureLevels } from './project.js';
 
 /** The design spread, from the project, or null when it cannot be known. */
 export function designSpread(project) {
@@ -37,6 +39,37 @@ export function designSpread(project) {
   const r = project?.design?.returnDesign;
   if (s == null || r == null) return null;
   return s - r;
+}
+
+/** A floor circuit in the study. Nominal output it has none, so a bigger one is no proposal either. */
+function floorRow(project, g, { who, rooms, roomTemp, load, designSupply, useSpread }) {
+  const fh = g.floorHeating;
+  const own = supplyFor(project, g);
+  const mySupply = own.inherited ? designSupply : own.supply ?? designSupply;
+  const mySpread = !own.inherited && own.supply != null && own.ret != null ? own.supply - own.ret : useSpread;
+  const beside = (r) => project.groups.filter((x) => x.floorHeating != null && x.rooms.includes(r.id)).length;
+  const area = rooms.reduce((sum, r) => { const a = loopAreaIn(g, r.id) ?? (r.area == null ? null : r.area / beside(r)); return sum == null || a == null ? null : sum + a; }, 0);
+  const { kh = null } = specificOutput({ supply: roomTemp + 20, ret: roomTemp + 15, indoorTemp: roomTemp, kh: fh.kh, spacingM: fh.spacingM, coveringR: effectiveCoveringR(project, g) });
+  const limit = floorLimit({ zone: fh.zone, indoorTemp: roomTemp, edge: fh.edge ?? null, surfaceMaxC: fh.surfaceMaxC ?? null }).wattsPerM2;
+  const row = {
+    id: g.id, group: who, rooms: rooms.map((r) => r.name ?? r.id), roomTemp, load, nominal: null, exponent: null, emitter: null,
+    unknown: !(area > 0) || kh == null || limit == null,
+    designSupply: mySupply, designReturn: mySupply - mySpread, ownCircuit: !own.inherited,
+    requiredSupply: null, outputAtDesign: null, requiredNominal: null, nominalFactor: null,
+  };
+  if (!row.unknown) {
+    row.floor = { kh, area, limitW: limit * area };
+    const got = designOverTemperature({ supply: mySupply, ret: mySupply - mySpread, indoorTemp: roomTemp }).dThetaH;
+    row.outputAtDesign = Math.min(row.floor.limitW, kh * Math.max(0, got ?? 0) * area);
+    row.requiredSupply = needSupply(row, { spread: mySpread });
+    /** Warmer water does not help it: its surface would become too warm. */
+    row.tooSmall = load > row.floor.limitW + 0.5;
+  }
+  row.helped = rooms.every((r) => r.topUp === true) && row.outputAtDesign != null;
+  row.adequateAtDesign = row.outputAtDesign == null ? null : row.helped || row.outputAtDesign >= load - 0.5;
+  row.extraWatts = row.helped ? Math.max(0, load - row.outputAtDesign) : 0;
+  row.shortfall = row.adequateAtDesign ? 0 : row.outputAtDesign == null ? null : load - row.outputAtDesign;
+  return row;
 }
 
 /**
@@ -93,11 +126,9 @@ export function supplyStudy(project, { spread = null } = {}) {
       (s, r) => s + (wattsByRoom.get(r.id) ?? 0) * shareOf(shares, r.id, g.id), 0,
     );
 
-    // A floor-heating group has no radiator rating and never will. Refusing
-    // it here blocked signing for any project with underfloor heating at all
-    // — the study simply did not know the kind existed.
+    // A floor asks water too: what its build-up passes on, up to what its surface may.
     if (g.emitter == null && g.floorHeating != null) {
-      findings.push({ code: 'study.floorGroupNotSizedHere', severity: SEVERITY.INFORMATIONAL, params: { group: who } });
+      groups.push(floorRow(project, g, { who, rooms, roomTemp, load: groupLoad, designSupply, useSpread }));
       continue;
     }
     if (g.emitter == null) {
@@ -120,7 +151,7 @@ export function supplyStudy(project, { spread = null } = {}) {
     const atDesign = outputAt(g.emitter, { supply: mySupply, ret: mySupply - mySpread, room: roomTemp });
     /** Every room of it has extra heating for what is short: then it holds nothing up. */
     const helped = rooms.every((r) => r.topUp === true) && atDesign.watts != null;
-    const adequate = atDesign.watts != null && (helped || atDesign.watts >= groupLoad);
+    const adequate = atDesign.watts != null && (helped || atDesign.watts >= groupLoad - 0.5);
 
     // What nominal WOULD carry this room at the design temperature. Output
     // scales linearly in the nominal rating at a fixed temperature, so this
@@ -132,6 +163,9 @@ export function supplyStudy(project, { spread = null } = {}) {
     groups.push({
       id: g.id,
       group: who,
+      emitter: g.emitter,
+      /** Its output is not known, so neither is the water it needs. */
+      unknown: need.supply == null && atDesign.watts == null,
       rooms: rooms.map((r) => r.name ?? r.id),
       roomTemp,
       load: groupLoad,

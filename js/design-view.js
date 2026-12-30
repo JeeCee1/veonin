@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.202.0
+/* Veonin — js/design-view.js — v0.207.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -20,8 +20,11 @@
 
 import { shown } from './display-units.js';
 import { t } from './text-nl.js';
-import { button, explain, extraTag, showNumber, withTip } from './form.js';
+import { explain, extraTag, showNumber, withTip } from './form.js';
 import { supplyStudy, withChanges } from './design-study.js';
+import { typedDesign } from './assumed-design.js';
+import { pumpAt } from './heatpump-table.js';
+import { curveAt, settleWater, spreadOf, tenthUp, usualSpread, WATER_MODE, waterCurve } from './water-curve.js';
 
 function num(v, decimals = 0) {
   if (v == null || !Number.isFinite(v)) return '—';
@@ -70,7 +73,7 @@ function headline(study, chosen = true) {
   return el('div', { class: 'vd-headline' }, [
     el('p', { class: 'vd-big' }, [
       el('span', { class: 'vd-bignum', text: `${num(low, 1)} °C` }),
-      el('span', { class: 'vd-biglabel', text: `laagst haalbare aanvoer met de huidige elementen, bij ${showNumber(Number(study.spread.toFixed(2)))} graden spreiding` }),
+      el('span', { class: 'vd-biglabel', text: `laagst haalbare aanvoer met de huidige radiatoren en vloeren, bij ${showNumber(Number(study.spread.toFixed(2)))} graden spreiding` }),
     ]),
     !chosen ? null : el('p', {
       class: `vv-verdict is-${meetsDesign ? 'ok' : 'blocked'}`,
@@ -122,13 +125,13 @@ function groupTable(study) {
           extraTag(g.helped),
         ]),
         el('td', { text: `${shown(num(g.load), 'power', 'W')}` }),
-        el('td', { text: `${shown(num(g.outputAtDesign), 'power', 'W')}${g.ownCircuit ? ` (bij ${pair(g.designSupply, g.designReturn)})` : ''}` }),
-        el('td', { text: `${shown(num(g.nominal), 'power', 'W')}` }),
-        el('td', { text: `${num(g.requiredSupply, 1)} °C` }),
+        el('td', { text: `${g.outputAtDesign == null ? '—' : shown(num(g.outputAtDesign), 'power', 'W')}${g.ownCircuit ? ` (bij ${pair(g.designSupply, g.designReturn)})` : ''}` }),
+        el('td', { text: g.nominal == null ? '—' : `${shown(num(g.nominal), 'power', 'W')}` }),
+        el('td', { text: g.requiredSupply == null ? '—' : `${num(g.requiredSupply, 1)} °C` }),
         el('td', {
           text: g.extraWatts >= 0.5 ? `${shown(num(g.extraWatts), 'power', 'W')} extra verwarming` : g.adequateAtDesign
             ? '—'
-            : `${shown(num(g.requiredNominal), 'power', 'W')} (×${num(g.nominalFactor, 2)})`,
+            : g.floor || g.unknown ? (g.shortfall == null ? '—' : `${shown(num(g.shortfall), 'power', 'W')} te weinig`) : `${shown(num(g.requiredNominal), 'power', 'W')} (×${num(g.nominalFactor, 2)})`,
         }),
       ]);
     })),
@@ -162,8 +165,33 @@ function tableLegend(study) {
   ]);
 }
 
-/** Whole degrees up, since nobody sets a tenth; a hair above a whole one is that one. */
-const wholeUp = (t) => Math.ceil(t - 0.05);
+/**
+ * The heating curve as a table to set the generator by: for each outdoor
+ * temperature the water, who asks it, and the COP where the pump's table is in.
+ */
+export function curveKids(got, project) {
+  if (got == null) return [];
+  const { outdoorDesignTemp: cold } = project.design;
+  const chart = project.generator?.kind === 'heat-pump' ? project.generator.chart : null;
+  const at = [cold, ...[-10, -5, 0, 5, 10, 15].filter((x) => x > cold + 1)];
+  const rows = at.map((out) => curveAt(project, out)).filter(Boolean);
+  const cops = rows.map((r) => (chart ? pumpAt(chart, r.outdoorTemp, r.supply).cop : null));
+  const some = cops.some((x) => x != null);
+  const deg = (v) => showNumber(Number(v.toFixed(1)));
+  return [
+    el('p', { class: 'vv-sub', text: 'Stooklijn' }),
+    sliding(el('table', { class: 'vv-table vd-groups' }, [
+      el('thead', {}, [el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Buiten °C' }), el('th', { text: 'Aanvoer °C' }), el('th', { text: 'Retour °C' }),
+        ...got.levels.map((l) => el('th', { text: `${l.name} \u00b0C` })), some ? el('th', { text: 'COP' }) : null, el('th', { text: 'Bepaald door' })])]),
+      el('tbody', {}, rows.map((r, i) => el('tr', {}, [
+        el('th', { class: 'vv-rowhead', text: showNumber(r.outdoorTemp) }), el('td', { text: deg(r.supply) }), el('td', { text: deg(r.ret) }),
+        ...r.levels.map((l) => el('td', { text: deg(l.supply) })), some ? el('td', { text: cops[i] == null ? '\u2014' : showNumber(Number(cops[i].toFixed(1))) }) : null, el('td', { text: r.by ?? '\u2014' }),
+      ]))),
+    ])),
+    el('p', { class: 'vn-hint', text: 'Neem hiervan over wat je warmtepomp of ketel vraagt, meestal twee punten. Een andere retour dan hier hoeft niet fout te zijn: hij volgt uit hoeveel water er stroomt.' }),
+    ...got.levels.filter((l) => l.mode === WATER_MODE.FIXED && rows.some((r) => r.by === l.name)).map((l) => el('p', { class: 'vn-hint', text: `${l.name} heeft een vaste temperatuur van ${showNumber(l.supply)} \u00b0C. Daardoor kan de opwekker bij zacht weer niet lager. Met een stooklijn voor ${l.name} wel.` })),
+  ];
+}
 
 /**
  * Mount the working view: the one place where the water of the house is set.
@@ -178,65 +206,65 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   if (!root) throw new Error('mountDesignView: geen doelelement');
 
   const { design } = project;
-  const chosen = () => design.supplyDesign != null && design.returnDesign != null;
-  const fits = () => chosen() && design.supplyDesign > design.returnDesign;
-  /** Before anything is chosen: what the house needs at the usual spread. */
-  const at = () => (chosen() ? { supply: design.supplyDesign, ret: design.returnDesign } : { supply: 45, ret: 35 });
+  settleWater(project);
+  const typed = () => design.supplyDesign != null && design.assumed?.supplyDesign !== true;
 
   const output = el('div', { class: 'vd-output' });
-  const taking = el('div', {});
-  const spreadNote = el('p', { class: 'vn-hint', role: 'status', 'aria-live': 'polite' });
-  const supplyField = field('vd-supply', 'Aanvoer', design.supplyDesign ?? '', { min: '20', max: '90', unit: '°C', what: 'Aanvoer ontwerp', asks: 'generator:supplyDesign' });
-  const returnField = field('vd-return', 'Retour', design.returnDesign ?? '', { min: '15', max: '85', unit: '°C', what: 'Retour ontwerp', asks: 'generator:returnDesign' });
+  const curve = el('div', { class: 'vd-curve' });
+  const taking = el('p', { class: 'vn-hint', role: 'status', 'aria-live': 'polite' });
+  const supplyField = field('vd-supply', 'Aanvoer', typed() ? design.supplyDesign : '', { min: '20', max: '90', step: 'any', unit: '°C', what: 'Aanvoer ontwerp', asks: 'generator:supplyDesign' });
+  const spreadField = field('vd-spread', 'Spreiding', design.spread ?? '', { min: '1', max: '30', step: 'any', unit: 'graden', what: 'Spreiding ontwerp' });
   const boxOf = (node, id) => (typeof node.querySelector === 'function' ? node.querySelector(`#${id}`) : null);
-  const [supplyInput, returnInput] = [boxOf(supplyField, 'vd-supply'), boxOf(returnField, 'vd-return')];
+  const [supplyInput, spreadInput] = [boxOf(supplyField, 'vd-supply'), boxOf(spreadField, 'vd-spread')];
 
   function set(key, value) {
-    if (design[key] === value) return;
+    const now = key === 'supplyDesign' && !typed() ? null : design[key] ?? null;
+    if (now === value) return;
     design[key] = value;
+    typedDesign(project, key);
+    // The return belongs to the two and is never a third choice.
+    design.assumed = { ...design.assumed, returnDesign: true };
+    settleWater(project);
     render();
     if (onChange) onChange(null, project);
   }
 
-  /** The lowest that will do, as a button while it is not what is set. */
-  function lowest(got) {
-    // With a radiator nobody knows the output of, the house may well need more.
-    if (got?.lowestFeasibleSupply == null || got.groups.some((g) => g.requiredSupply == null)) return [];
-    const { supply, ret } = at();
-    const low = wholeUp(got.lowestFeasibleSupply);
-    const want = pair(low, low - (supply - ret));
-    if (design.maxSupply != null && low > design.maxSupply) return [el('p', { class: 'vf-hint vf-warn', text: `Het huis vraagt ${want}, en de opwekker kan hooguit ${showNumber(design.maxSupply)} \u00b0C.` })];
-    if (chosen() && low === supply) return [el('p', { class: 'vn-hint', text: 'Je staat al op de laagst haalbare aanvoer, op hele graden naar boven afgerond.' })];
-    return [
-      button(`Neem de laagst haalbare over: ${want}`, () => {
-        Object.assign(design, { supplyDesign: low, returnDesign: low - (supply - ret) });
-        if (supplyInput) { supplyInput.value = String(design.supplyDesign); returnInput.value = String(design.returnDesign); }
-        render();
-        if (onChange) onChange(null, project);
-      }),
-      el('p', { class: 'vn-hint', text: `Zo warm moet het water minstens zijn om met deze radiatoren elke ruimte warm te krijgen, op hele graden naar boven afgerond. Lager is zuiniger, zeker met een warmtepomp. Hoger mag.${chosen() ? ' De spreiding blijft zoals je hem hebt.' : ''}` }),
-    ];
+  /** What stands in grey, and how it compares with what was typed. */
+  function told(got) {
+    const ret = design.returnDesign == null ? '' : ` Retour: ${showNumber(design.returnDesign)} \u00b0C.`;
+    if (!(spreadOf(project) > 0)) return 'De spreiding moet groter zijn dan nul, want het water koelt af in de radiator of vloer.';
+    const low = got?.lowestFeasibleSupply ?? null;
+    if (!typed()) {
+      return design.supplyDesign == null ? 'De aanvoer volgt uit het huis zodra van elke groep de afgifte bekend is. Je kunt hem ook zelf invullen.'
+        : `Grijs is de laagste aanvoer waarmee elke ruimte op de koudste dag warm wordt.${ret}`;
+    }
+    if (low == null) return ret.trim();
+    const more = design.supplyDesign - tenthUp(low);
+    return `${more > 0.05 ? `Dat is ${showNumber(Number(more.toFixed(1)))} graden warmer dan nodig.` : more < -0.05 ? `Dat is ${showNumber(Number((-more).toFixed(1)))} graden te koel: het huis heeft ${showNumber(tenthUp(low))} \u00b0C nodig.` : 'Precies wat het huis nodig heeft.'}${ret} Maak het vak leeg, dan volgt de aanvoer weer uit het huis.`;
   }
 
   function render() {
     supplyField.classList?.toggle('is-needed', design.supplyDesign == null);
-    returnField.classList?.toggle('is-needed', design.returnDesign == null);
-    const ok = fits() || !chosen();
-    spreadNote.textContent = !chosen() ? 'De spreiding is aanvoer min retour.'
-      : ok ? `Spreiding: ${showNumber(Number((design.supplyDesign - design.returnDesign).toFixed(2)))} graden, aanvoer min retour.`
-        : 'De retour moet lager zijn dan de aanvoer, want het water koelt af in de radiator.';
-    const { supply, ret } = at();
-    const got = ok ? supplyStudy(withChanges(project, { design: { supplyDesign: supply, returnDesign: ret } }), { spread: supply - ret }) : null;
-    output.replaceChildren(...(got == null ? [] : [headline(got, chosen()), sliding(groupTable(got)), tableLegend(got)].filter(Boolean)));
-    taking.replaceChildren(...lowest(got));
+    if (supplyInput) supplyInput.placeholder = typed() || design.supplyDesign == null ? '' : showNumber(design.supplyDesign);
+    if (spreadInput) spreadInput.placeholder = design.spread == null ? showNumber(usualSpread(project)) : '';
+    const spread = spreadOf(project);
+    const at = design.supplyDesign ?? 45;
+    const got = spread > 0 ? supplyStudy(withChanges(project, { design: { supplyDesign: at, returnDesign: at - spread } }), { spread }) : null;
+    const over = design.maxSupply != null && design.supplyDesign > design.maxSupply;
+    taking.textContent = told(got);
+    output.replaceChildren(...[
+      over ? el('p', { class: 'vf-hint vf-warn', text: `Het huis vraagt ${showNumber(design.supplyDesign)} \u00b0C, en de opwekker kan hooguit ${showNumber(design.maxSupply)} \u00b0C.` }) : null,
+      ...(got == null ? [] : [headline(got, typed()), sliding(groupTable(got)), tableLegend(got)]),
+    ].filter(Boolean));
+    curve.replaceChildren(...curveKids(waterCurve(project), project));
     return got;
   }
 
   root.replaceChildren(
     el('p', { class: 'vn-hint', text: 'Met deze temperaturen rekent het hele project: hoeveel water elke groep krijgt, hoe je de ventielen instelt en de stooklijn.' }),
-    el('div', { class: 'vd-controls' }, [supplyField, returnField, spreadNote]),
-    taking,
+    el('div', { class: 'vd-controls' }, [supplyField, spreadField, taking]),
     output,
+    curve,
   );
 
   // The stub DOM used by the tests has no event wiring; the view must render without it.
@@ -246,7 +274,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
     else if (Number.isFinite(v)) set(key, v);
   });
   listen(supplyInput, 'supplyDesign');
-  listen(returnInput, 'returnDesign');
+  listen(spreadInput, 'spread');
 
   return { render, study: render() };
 }

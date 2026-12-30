@@ -1,4 +1,4 @@
-/* Veonin — js/assumed-design.js — v0.179.0
+/* Veonin — js/assumed-design.js — v0.207.0
  * Fills the project fields that follow from something else, and keeps them
  * following until someone types a figure of his own.
  *
@@ -145,6 +145,8 @@ export function fillAssumed(project, data = undefined) {
     d[key] = value;
     next[key] = true;
   }
+  // Those two follow from the loss, and are settled after it: water-curve.js.
+  for (const key of ['supplyDesign', 'returnDesign']) if (was[key]) next[key] = true;
   if (project.country == null) Object.assign(next, was);
   d.assumed = next;
   return Object.keys(next);

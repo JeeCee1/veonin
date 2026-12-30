@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.206.1
+/* Veonin — js/field-info.js — v0.207.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -156,8 +156,8 @@ export const FIELDS = Object.freeze({
   'Verdeelt in': ['Hoe de lijn de ruimte splitst.', DRAWN, 'Beide delen krijgen hun eigen maten.'],
 
   // Generator
-  'Aanvoer ontwerp': ['Temperatuur van het water dat op de koudste dag naar de groepen gaat. Bepaalt hoeveel warmte radiatoren en vloer geven. Per groep aan te passen, met Eigen aanvoer.', 'EN 12828 voor het ontwerp.', FLOW],
-  'Retour ontwerp': ['Temperatuur van het water dat terugkomt. Bepaalt met de aanvoer hoeveel water er moet stromen. Per groep aan te passen, met Eigen retour.', 'EN 12828 voor het ontwerp.', FLOW],
+  'Aanvoer ontwerp': ['Temperatuur van het water dat op de koudste dag naar de groepen gaat. Leeg volgt hij uit het huis: de laagste waarmee elke ruimte warm wordt. Hoger mag, maar maakt een warmtepomp minder zuinig.', 'EN 12828 voor het ontwerp.', 'Per radiator en vloerkring de aanvoer die net genoeg warmte geeft. De hoogste daarvan geldt.'],
+  'Spreiding ontwerp': ['Hoeveel graden het water afkoelt tussen aanvoer en retour. Jij kiest hem; de retour volgt eruit. Kleine spreiding: veel water en een lagere aanvoer. Een warmtepomp wil meestal ongeveer 5 graden, een ketel 10 tot 20.', 'EN 12828 voor het ontwerp.', 'Debiet = warmte / (1,163 × spreiding), in liter per uur bij watt. De ventielen en de pomp zet je op dat debiet.'],
   'Maximale aanvoer': ['Het warmste water dat de opwekker mag of kan maken.', NONE, 'De stooklijn wordt hierop afgekapt.'],
   Vermogen: ['Hoeveel warmte de opwekker levert op de koudste dag.', 'EN 14511 en EN 14825 voor warmtepompen, EN 15502 voor ketels.', 'Vergeleken met het warmteverlies van het huis plus warm water.'],
   'Aantal personen': ['Hoeveel mensen in huis warm water gebruiken.', per('NTA 8800, 856 kWh per persoon per jaar.', 'DIN EN 15450, 1,45 kWh per persoon per dag.'), 'Dagverbruik = personen × verbruik per persoon + 2 kWh stilstand van het vat. Die 2 kWh is een schatting.'],
@@ -346,6 +346,10 @@ export const VALUES = Object.freeze({
 
   // Heat pump
   'Buiten °C': ['De buitentemperatuur van deze regel.', 'EN 14511.', 'De regels van de tabel, met de ontwerpdag erbij.'],
+  'Aanvoer °C': ['Hoe warm het water dan moet zijn.', 'EN 12828.', 'Per radiator en vloerkring de laagste aanvoer die het verlies bij die buitentemperatuur dekt. De hoogste geldt, en nooit lager dan een groep met een vaste temperatuur.'],
+  'Retour °C': ['Hoe warm het water terugkomt.', NONE, 'De ventielen blijven staan, dus er stroomt evenveel water. Is het zachter, dan koelt dat minder af.'],
+  'Bepaald door': ['De groep die het warmste water vraagt. Alleen die groep verbeteren maakt de aanvoer lager.', NONE, 'De hoogste van alle groepen.'],
+  'Kieren': ['Het deel van Lucht dat door naden en kieren naar binnen waait. De rest is verse lucht van de ventilatie.', NONE, 'Luchtdichtheid × vloeroppervlak × temperatuurverschil.'],
   'Water °C': ['Welke aanvoer het huis dan nodig heeft.', 'EN 12828.', 'Volgt de stooklijn; zonder stooklijn de aanvoer van de koudste dag.'],
   'Huis kW': ['Wat het huis bij deze temperatuur vraagt.', LOAD, 'Warmteverlies × (20 − buiten) / (20 − ontwerptemperatuur) + warm water, gemiddeld over de dag.'],
   'Pomp kW': ['Wat de warmtepomp hoogstens levert.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],

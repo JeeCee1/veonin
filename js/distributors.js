@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.157.0
+ * Veonin — js/distributors.js — v0.207.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -279,6 +279,7 @@ export function levelFor(project, group) {
         supply: node.mixing.supplyDesign,
         ret: mixingReturn(project, node).ret,
         from: distributorName(project, node),
+        nodeId: node.id,
         findings: [{
           code: 'dist.levelFromMixing',
           severity: SEVERITY.INFORMATIONAL,

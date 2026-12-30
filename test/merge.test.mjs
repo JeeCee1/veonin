@@ -81,7 +81,7 @@ check('the shape of a room is one thing, and its area is not asked', names(got) 
 check('with its size in words', describeConflict(got.conflicts[0], got).options[0].text === '4,2 m bij 3 m (dit apparaat)', describeConflict(got.conflicts[0], got));
 got = trial((p) => { p.groups[0].emitter.watts = 900; }, (p) => { p.groups[0].emitter.condition.supply = 55; });
 check('output with its temperatures', names(got) === 'field:group/g1/emitter');
-got = trial((p) => { p.design.supplyDesign = 40; }, (p) => { p.design.returnDesign = 30; });
+got = trial((p) => { p.design.supplyDesign = 40; }, (p) => { p.design.spread = 7; });
 check('supply and return', names(got) === 'field:project//water', names(got));
 got = trial((p) => { p.generator = { kind: 'heat-pump', ratedW: 6000 }; }, (p) => { p.generator = { kind: 'heat-pump', ratedW: 6000, persons: 4 }; });
 check('persons are not part of the machine', !got.conflicts.length && got.project.generator.persons === 4 && got.project.generator.ratedW === 6000);

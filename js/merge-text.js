@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.206.0
+/* Veonin — js/merge-text.js — v0.207.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -25,7 +25,7 @@ export const FIELD = Object.freeze({
   project: {
     name: ['naam'], where: ['land en postcode', (r) => [of.country[r.country], r.location].filter(Boolean).join(', ')], profile: ['soort gebruik'], deliverable: ['waarvoor het rapport is'],
     construction: ['bouwjaar', (r) => (r.construction?.year ? String(r.construction.year) : null)],
-    water: ['aanvoer en retour', (r) => `${temp(r['design/supplyDesign'])} en ${temp(r['design/returnDesign'])}`],
+    water: ['aanvoer en retour', (r) => `${r['design/supplyDesign'] == null ? 'aanvoer volgt uit het huis' : temp(r['design/supplyDesign'])}${r['design/spread'] == null ? '' : `, ${plain(r['design/spread'])} graden spreiding`}`],
     outdoor: ['buiten op de koudste dag', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
     ventilation: ['ventilatie', (r) => of.ventilation[r['design/ventilationConcept']] ?? null],
     separation: ['wat er tussen opwekker en groepen zit', (r) => of.separation[r['design/separationKind']] ?? null],
@@ -62,6 +62,7 @@ export const FIELD = Object.freeze({
   },
   group: {
     name: ['naam'], rooms: ['ruimten', (r, p) => (r.rooms ?? []).map((id) => nameOf(p, 'room', id)).join(', ')], distributorId: ['verdeler', (v, p) => nameOf(p, 'distributor', v)],
+    supplyMode: ['regeling van de eigen aanvoer', words({ curve: 'stooklijn', fixed: 'vast' })],
     water: ['eigen aanvoer en retour', (r) => `${temp(r.supplyDesign)} en ${temp(r.returnDesign)}`],
     emitter: ['radiator', (v) => (v.watts == null ? null : `${shown(showNumber(v.watts), 'power', 'W')}${v.condition?.supply == null ? '' : ` bij ${[v.condition.supply, v.condition.ret, v.condition.room].map((x) => (x == null ? '?' : showNumber(x))).join('/')} °C`}`)],
     floorHeating: ['vloerverwarming', (v) => (v.lengthM == null ? null : `${showNumber(v.lengthM)} m buis`)], valve: ['ventiel en inregelmethode', (r) => [r.valve?.valveLabel, r.valve?.setting == null ? null : `stand ${r.valve.setting}`, of.method[r.method]].filter(Boolean).join(', ')],

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.206.1
+/* Veonin — js/report.js — v0.207.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -26,7 +26,9 @@ import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
 import { COUNTRY, DELIVERABLE, effectiveCoveringR, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
 import { buildingHeatLoad } from './heatload.js';
 import { solveProject } from './balancing.js';
-import { curve, ltvCheck, controllerParameters } from './heating-curve.js';
+import { curve, ltvCheck, ltvOf, controllerParameters } from './heating-curve.js';
+import { MEAN_BASIS } from './emitter.js';
+import { waterCurve } from './water-curve.js';
 import { sizeVessel, checkExistingVessel } from './pressure-maintenance.js';
 import { classify, requiredTemperatures, circulationNeeded, routesClosedToHeating } from './dhw.js';
 import { canMeetCoolingLoad } from './cooling.js';
@@ -280,20 +282,23 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   // lowest exponent needs the highest water temperature for a given output.
   const exponents = project.groups.map((g) => g.emitter?.exponent).filter((e) => e != null);
   const curveSection = (() => {
-    if (!exponents.length) return { points: [], findings: [{ code: 'report.noExponentForCurve', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
+    if (!exponents.length && !project.groups.some((g) => g.floorHeating != null)) return { points: [], findings: [{ code: 'report.noExponentForCurve', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
     const design = {
       indoorTemp: Math.max(...project.rooms.map((r) => r.indoorTemp ?? -Infinity)),
       outdoorDesignTemp: project.design.outdoorDesignTemp,
       supplyDesign: project.design.supplyDesign,
       returnDesign: project.design.returnDesign,
-      exponent: Math.min(...exponents),
-      basis: project.groups.find((g) => g.emitter?.basis)?.emitter.basis ?? null,
+      // Heating a floor is next to linear.
+      exponent: exponents.length ? Math.min(...exponents) : 1.1,
+      basis: project.groups.find((g) => g.emitter?.basis)?.emitter.basis ?? MEAN_BASIS.LOGARITHMIC,
       maxSupply: project.design.maxSupply ?? null,
     };
     if (!Number.isFinite(design.indoorTemp) || design.basis == null) {
       return { points: [], findings: [{ code: 'report.curveDesignIncomplete', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
     }
-    const c = curve(design, curveRange);
+    // By every circuit on its own; one law for all of them only where that is not known.
+    const own = waterCurve(project, curveRange);
+    const c = own ?? curve(design, curveRange);
     // The LTV verdict is judged over the DESIGN envelope, from the design
     // outdoor temperature up to the room, not over whatever range is being
     // displayed. Drawing the curve colder than design is useful — a
@@ -311,7 +316,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     return {
       ...c,
       design,
-      ltv: ltvCheck(design, designRange),
+      levels: own?.levels ?? [],
+      ltv: own ? ltvOf(own.points, designRange) : ltvCheck(design, designRange),
       ltvJudgedOver: designRange,
       findings: [
         ...c.findings,

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.201.0
+/* Veonin — js/groups-form.js — v0.202.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -35,7 +35,9 @@ import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { hasValve, KVS, settingOrder, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
-import { genericTable, nominalFromDimensions } from './radiator-table.js';
+import { genericTable } from './radiator-table.js';
+import { followSize, kindOfRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
+import { keepRadiator, radiators } from './valve-library.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
 import { coveringOf, coveringRFromLayers, setCovering } from './floor-heating.js';
@@ -154,15 +156,41 @@ function emitterPanel(project, group, redraw) {
   return [radiatorPanel(project, group, redraw)];
 }
 
-/** The output that goes with type, height and length, as long as nobody typed one. */
-export function followSize(emitter) {
-  if (emitter.watts != null && emitter.wattsProvenance !== 'generic') return null;
-  const got = nominalFromDimensions({ type: emitter.radiatorType ?? null, heightMm: emitter.heightMm ?? null, lengthMm: emitter.lengthMm ?? null });
-  emitter.watts = got.watts == null ? null : Math.round(got.watts);
-  emitter.wattsProvenance = got.watts == null ? null : 'generic';
-  // The table holds at 75/65/20 on the arithmetic mean, and says so with the figure.
-  if (got.watts != null) Object.assign(emitter, { condition: { ...got.condition }, basis: MEAN_BASIS.ARITHMETIC });
-  return got;
+/** Where the output above comes from, when it was not typed. */
+function outputNote(emitter, sized) {
+  const say = (f, warn) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text: t(f.code, f.params ?? {}) });
+  if (emitter.wattsProvenance === 'list') return el('p', { class: 'vf-hint', text: `Uit je lijst: ${emitter.fromList.name}.` });
+  if (sized == null) return null;
+  const f = sized.findings[0];
+  if (emitter.wattsProvenance === 'generic') return say(f, f.code === 'rad.nominalFromFace');
+  if (kindOfRadiator(emitter) === RADIATOR.LOW) return say(f, true);
+  // While the size is still being filled in there is nothing to remark.
+  return f.code === 'rad.noGenericForDimensions' && emitter.radiatorType != null && emitter.heightMm > 0 && emitter.lengthMm > 0
+    ? say({ code: f.code, params: { type: emitter.radiatorType, height: emitter.heightMm } }, true) : null;
+}
+
+/** Name for the list, and what came of keeping it, per radiator. */
+const KEEPING = new WeakMap();
+function keepFields(emitter, redraw) {
+  // A guess is not worth keeping, and what came from the list is in it.
+  if (emitter.wattsProvenance === 'generic' || emitter.wattsProvenance === 'list' || !(emitter.watts > 0)) return [];
+  const state = KEEPING.get(emitter) ?? { name: null, notice: null };
+  KEEPING.set(emitter, state);
+  return [
+    el('p', { class: 'vv-sub', text: 'Bewaren in mijn lijst' }),
+    textField(state, 'name', { label: 'Naam in mijn lijst', placeholder: 'Merk, type en maat', hint: 'Dan kies je deze radiator ook bij andere groepen en in andere projecten.' }),
+    button('Bewaar in mijn lijst', async () => {
+      const radiator = radiatorFigures(emitter);
+      const [problem] = radiatorProblems({ name: state.name, radiator });
+      if (problem) { state.notice = `${t(problem, {})}.`; redraw(); return; }
+      const name = state.name.trim();
+      const id = await keepRadiator({ name, radiator });
+      useFromList(emitter, { id, name, radiator });
+      KEEPING.delete(emitter);
+      redraw();
+    }),
+    state.notice ? el('p', { class: 'vf-hint vf-warn', role: 'status', text: state.notice }) : null,
+  ];
 }
 
 /** The pipe that feeds this group. Where it hangs is chosen in the drawing on Schema. */
@@ -184,22 +212,11 @@ function pipePanel(project, group, redraw) {
 function radiatorPanel(project, group, redraw) {
   const emitter = group.emitter;
   const sized = followSize(emitter);
-  const measured = emitter.radiatorType != null && emitter.heightMm > 0 && emitter.lengthMm > 0;
   const condition = emitter.condition ?? (emitter.condition = { supply: null, ret: null, room: null });
 
-  // Choosing a type fills the exponent from its band and says so.
-  const typeProxy = {
-    get radiatorType() { return emitter.radiatorType ?? null; },
-    set radiatorType(value) {
-      emitter.radiatorType = value;
-      if (value == null) return;
-      const band = genericExponent(value);
-      if (band.exponent != null) {
-        emitter.exponent = Number(band.exponent.toFixed(3));
-        emitter.exponentProvenance = 'generic';
-      }
-    },
-  };
+  const kind = kindOfRadiator(emitter);
+  const panel = kind === RADIATOR.PANEL;
+  const pick = (get, set) => ({ get v() { return get(); }, set v(x) { set(x); } });
 
   const note = emitter.exponentProvenance === 'generic' && emitter.radiatorType
     ? el('p', { class: 'vf-hint vf-warn', text: t('rad.exponentIsGeneric', {
@@ -210,14 +227,25 @@ function radiatorPanel(project, group, redraw) {
     : null;
 
   return fieldset('Afgifte', [
-    selectField(typeProxy, 'radiatorType', TYPES, {
+    radiators.length || emitter.fromList ? selectField(pick(() => emitter.fromList?.id ?? null, (id) => {
+      const one = radiators.find((r) => r.id === id);
+      if (one) useFromList(emitter, one);
+      else if (id == null) { Object.assign(emitter, { fromList: null, wattsProvenance: 'manual', exponentProvenance: 'manual' }); }
+    }), 'v', [...radiators.map((r) => ({ value: r.id, label: r.name })), ...(emitter.fromList && !radiators.some((r) => r.id === emitter.fromList.id) ? [{ value: emitter.fromList.id, label: emitter.fromList.name }] : [])], {
+      label: 'Uit mijn lijst', emptyLabel: '\u2014 niet uit de lijst \u2014', onChange: () => redraw(),
+      hint: 'Radiatoren die je zelf hebt bewaard. Je lijst geldt voor al je projecten, en via Dropbox op al je apparaten.',
+    }) : null,
+    selectField(pick(() => kind, (v) => setKind(emitter, v ?? RADIATOR.PANEL)), 'v', RADIATOR_KINDS, {
+      label: 'Soort radiator', hint: 'Bepaalt welke algemene waarden Veonin kan gebruiken als je het blad niet hebt.', onChange: () => redraw(),
+    }),
+    panel ? selectField(pick(() => emitter.radiatorType ?? null, (v) => setType(emitter, v)), 'v', TYPES, {
       label: 'Radiatortype',
       hint: 'Uit de inbouwdiepte en het aantal panelen. Vult de exponent in als middenwaarde van de band voor dat type.',
-      onChange: () => { followSize(emitter); redraw(); },
-    }),
+      onChange: () => redraw(),
+    }) : null,
     numberField(emitter, 'heightMm', {
       label: 'Hoogte radiator', unit: 'mm',
-      hint: 'Samen met type en lengte bepaalt dit de algemene afgifte.',
+      hint: 'Samen met soort en lengte bepaalt dit de algemene afgifte.',
       onChange: () => { followSize(emitter); redraw({ keepFocus: true }); },
     }),
     numberField(emitter, 'lengthMm', {
@@ -227,12 +255,11 @@ function radiatorPanel(project, group, redraw) {
     }),
     numberField(emitter, 'watts', {
       label: 'Nominale afgifte', unit: 'W',
-      hint: 'Van het blad van jouw radiator. Leeg: Veonin schat hem uit type, hoogte en lengte.',
+      hint: 'Van het blad van jouw radiator. Leeg: Veonin schat hem uit soort en maat, waar dat kan.',
       derived: emitter.wattsProvenance === 'generic',
       onChange: () => { emitter.wattsProvenance = emitter.watts == null ? null : 'manual'; followSize(emitter); redraw({ keepFocus: true }); },
     }),
-    emitter.wattsProvenance === 'generic' ? el('p', { class: 'vf-hint', text: t('rad.nominalFromGeneric', sized.findings[0].params) })
-      : sized != null && measured ? el('p', { class: 'vf-hint vf-warn', text: t('rad.noGenericForDimensions', { type: emitter.radiatorType, height: emitter.heightMm }) }) : null,
+    outputNote(emitter, sized),
     numberField(emitter, 'exponent', {
       label: 'Exponent n', unit: '',
       hint: 'Uit het datablad. Bij lage ontwerptemperaturen doet deze waarde het meeste werk.',
@@ -256,6 +283,7 @@ function radiatorPanel(project, group, redraw) {
     sizingPanel(project, group),
     ...foilFields(project, group, redraw),
     boosterPanel(project, group, redraw),
+    ...keepFields(emitter, redraw),
     group.floorHeating == null
       ? button('Vervang door vloerverwarming', () => {
         group.emitter = null;
@@ -687,6 +715,21 @@ function perStorey(project) {
   return lists.length === 1 && !storeys.length ? [{ ...lists[0], title: null }] : lists;
 }
 
+/**
+ * Within a storey per room, in the order of the rooms. Where every room has one
+ * group that bears its name, headings would only say everything twice.
+ */
+function perRoom(project, groups) {
+  const roomsOf = (g) => (g.rooms ?? []).filter((id) => (project.rooms ?? []).some((r) => r.id === id));
+  const lists = (project.rooms ?? []).map((r) => ({ title: r.name ?? r.id, groups: groups.filter((g) => roomsOf(g).length === 1 && roomsOf(g)[0] === r.id) })).filter((x) => x.groups.length);
+  const more = groups.filter((g) => roomsOf(g).length > 1); const none = groups.filter((g) => !roomsOf(g).length);
+  if (more.length) lists.push({ title: 'Meer ruimten', groups: more });
+  if (none.length) lists.push({ title: 'Nog bij geen ruimte', groups: none });
+  if (groups.length === more.length || groups.length === none.length) return [{ title: null, groups }];
+  const plain = lists.every((x) => x.groups.length === 1 && (x.groups[0].name === x.title));
+  return plain ? [{ title: null, groups: lists.flatMap((x) => x.groups) }] : lists;
+}
+
 export function mountGroupsForm(project, root, { library = [], onChange = null } = {}) {
   if (!project) throw new Error('mountGroupsForm: geen project');
   if (!root) throw new Error('mountGroupsForm: geen doelelement');
@@ -724,14 +767,14 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
-          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } }),
+          ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
       );
       return;
     }
 
     const level = supplyFor(project, group);
-    const order = perStorey(project).flatMap((x) => x.groups);
+    const order = perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups));
     const on = order[order.indexOf(group) + 1] ?? null;
     const next = on ? { title: on.name ?? on.id, onNext: () => go(on.id) } : null;
     const parts = sections(view.part, [

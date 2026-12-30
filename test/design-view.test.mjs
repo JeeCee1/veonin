@@ -10,7 +10,7 @@ const dom = new JSDOM('<!doctype html><div id="r"></div>');
 globalThis.window = dom.window; globalThis.document = dom.window.document;
 const { mountDesignView } = await import('../js/design-view.js');
 const { demoProject } = await import('../js/demo-project.js');
-const { followSize } = await import('../js/groups-form.js');
+const { followSize, RADIATOR, radiatorFigures, radiatorProblems, setKind, setType, useFromList } = await import('../js/radiator-kind.js');
 const { nominalFromDimensions, perMetreAt } = await import('../js/radiator-table.js');
 
 let pass = 0; const fails = [];
@@ -24,21 +24,19 @@ const type = (id, v) => { box(id).value = v; box(id).dispatchEvent(new window.Ev
 const press = (start) => [...root.querySelectorAll('button')].find((b) => b.textContent.replaceAll('\u00a0', ' ').startsWith(start));
 const plain = () => root.textContent.replaceAll('\u00a0', ' ');
 
-console.log('\ntrying out, and taking over');
+console.log('\nwhat is typed counts at once');
 {
   const p = demoProject(); p.rooms[0].topUp = true;
   let heard = 0;
   mountDesignView(p, root, { onChange: (_, which) => { if (which === p) heard += 1; } });
-  check('at what the project has there is nothing to take over', !press('Neem') && plain().includes('Het project rekent met 45 / 35 °C.'));
+  check('at the lowest there is no button, and it says why', !press('Neem') && plain().includes('Je staat al op de laagst haalbare aanvoer'));
   type('vd-supply', '50');
-  check('the return moves along', box('vd-return').value === '40' && plain().includes('Spreiding: 10 graden'));
-  check('and the project does not', p.design.supplyDesign === 45 && heard === 0);
-  press('Neem 50 / 40').click();
-  check('until it is taken over', p.design.supplyDesign === 50 && p.design.returnDesign === 40 && heard === 1 && plain().includes('Overgenomen.'));
-  press('Neem de laagst haalbare over: 45 / 35').click();
-  check('what the house needs becomes the choice', p.design.supplyDesign === 45 && p.design.returnDesign === 35 && box('vd-supply').value === '45');
+  check('the supply is the project\'s, the return stays', p.design.supplyDesign === 50 && p.design.returnDesign === 35 && box('vd-return').value === '35' && heard === 1);
+  check('the spread follows', plain().includes('Spreiding: 15 graden') && plain().includes('bij 15 graden spreiding'));
   type('vd-return', '40');
-  check('the return can be moved alone', box('vd-supply').value === '45' && plain().includes('Spreiding: 5 graden') && plain().includes('bij 5 graden spreiding'));
+  check('and follows the return too', p.design.returnDesign === 40 && plain().includes('Spreiding: 10 graden'));
+  press('Neem de laagst haalbare over: 45 / 35').click();
+  check('what the house needs becomes the setting, at the same spread', p.design.supplyDesign === 45 && p.design.returnDesign === 35 && box('vd-supply').value === '45' && box('vd-return').value === '35');
   type('vd-return', '46');
   check('a return above the supply is said, not calculated', plain().includes('De retour moet lager zijn') && !press('Neem'));
 }
@@ -48,9 +46,9 @@ console.log('\nnothing chosen yet, and more than the generator can');
   const p = demoProject(); p.rooms[0].topUp = true;
   p.design.supplyDesign = null; p.design.returnDesign = null;
   mountDesignView(p, root);
-  check('it starts at what the house needs, and asks', box('vd-supply').value === '45' && box('vd-return').value === '35' && root.querySelectorAll('.is-needed').length === 2);
+  check('it asks both, and offers what the house needs', root.querySelectorAll('.is-needed').length === 2 && press('Neem de laagst haalbare over: 45 / 35') != null && !plain().includes('Haalbaar bij'));
   press('Neem').click();
-  check('one press answers both', p.design.supplyDesign === 45 && root.querySelectorAll('.is-needed').length === 0);
+  check('one press answers both', p.design.supplyDesign === 45 && p.design.returnDesign === 35 && root.querySelectorAll('.is-needed').length === 0);
   p.rooms[0].topUp = null;
   mountDesignView(p, root);
   check('not offered above the most the generator can', !press('Neem de laagst') && plain().includes('de opwekker kan hooguit 55 °C'));
@@ -75,6 +73,28 @@ console.log('\nan output from the size');
   e.heightMm = 1200; followSize(e);
   check('beyond the table it gives nothing', e.watts === null && nominalFromDimensions({ type: 22, heightMm: 1200, lengthMm: 1000 }).findings[0].code === 'rad.noGenericForDimensions');
   check('halfway two heights, halfway the output', perMetreAt(22, 550) === (1494 + 1732) / 2 && perMetreAt(22, 600) === 1732 && perMetreAt(10, 600) === null);
+}
+
+console.log('\nthe other sorts, and the own list');
+{
+  const e = { watts: null, radiatorType: '22', heightMm: 1200, lengthMm: 500, exponent: 1.31, exponentProvenance: 'generic', condition: { supply: 75, ret: 65, room: 20 }, basis: 'arithmetic' };
+  setKind(e, RADIATOR.TUBE);
+  check('tubes: 0,6 m² of face, 850 W each, and an exponent of its own', e.watts === 510 && e.exponent === 1.25 && e.radiatorType === null);
+  setKind(e, RADIATOR.LOW);
+  check('low temperature: no figure and no exponent', e.watts === null && e.exponent === null);
+  Object.assign(e, { watts: 900, wattsProvenance: 'manual' });
+  check('it cannot be kept without its exponent', radiatorProblems({ name: 'Proef', radiator: radiatorFigures(e) }).join() === 'sheet.exponentMissing');
+  setKind(e, RADIATOR.PANEL); setType(e, '22');
+  Object.assign(e, { heightMm: 600, lengthMm: 1000, watts: 1800, wattsProvenance: 'manual', exponent: 1.33 });
+  const radiator = radiatorFigures(e);
+  const other = { watts: null, condition: {} };
+  useFromList(other, { id: 'radiator-proef', name: 'Proef', radiator });
+  check('chosen elsewhere it brings all its figures', other.watts === 1800 && other.exponent === 1.33 && other.lengthMm === 1000 && other.condition.supply === 75);
+  other.lengthMm = 1500; followSize(other);
+  check('a longer panel gives more', other.watts === 2700 && other.wattsProvenance === 'list');
+  other.heightMm = 500; followSize(other);
+  check('another height is another radiator: the table again', other.fromList === null && other.watts === Math.round(1494 * 1.5) && other.wattsProvenance === 'generic');
+  check('the list itself is not touched', radiator.lengthMm === 1000 && radiator.watts === 1800);
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

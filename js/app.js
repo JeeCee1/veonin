@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.200.0
+/* Veonin — js/app.js — v0.202.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -430,7 +430,7 @@ function tabs() {
         const [plan, sheet, printout] = [1, 2, 3].map(() => document.createElement('div'));
         panel.replaceChildren(sections(pageOf('importeren'), [
           { node: plan, title: 'Plattegrond', value: 'PDF of foto' },
-          { node: sheet, title: 'Datablad', value: 'warmtepomp, ventiel, verdeler, fitting' },
+          { node: sheet, title: 'Datablad', value: 'warmtepomp, radiator, ventiel, verdeler, fitting' },
           { node: printout, title: 'DanBasic-project', value: 'PDF-afdruk' },
         ]).node);
         // Another valve may be what an opened project was missing.

@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.199.0
+/* Veonin — js/field-info.js — v0.202.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -180,6 +180,9 @@ export const FIELDS = Object.freeze({
   Spreiding: ['Hoeveel graden het water afkoelt tussen aanvoer en retour.', 'EN 442 meet radiatoren bij 10 graden verschil.', FLOW],
 
   // Groups
+  'Soort radiator': ['Plaat, buis of een toestel voor lage temperatuur.', RAD, 'Plaat: algemene waarde per meter. Buis: ruwe schatting per m\u00b2. Lage temperatuur: alleen van het blad.'],
+  'Uit mijn lijst': ['Een radiator die je eerder hebt bewaard.', null, 'Bij een plaatradiator groeit de afgifte mee met de lengte.'],
+  'Naam in mijn lijst': ['Zo vind je deze radiator terug.', null, 'Dezelfde naam vervangt wat er stond.'],
   Radiatortype: ['Aantal platen en ribben, zoals 11, 22 of 33.', RAD, 'Geeft een gemiddelde exponent.'],
   'Nominale afgifte': ['Wat de radiator geeft onder de condities van de fabrikant.', `${RAD} Gemeten bij 75/65 en 20 °C.`, 'Afgifte bij jou = nominaal × (jouw temperatuurverschil / 50) tot de macht n.'],
   'Hoogte radiator': ['Hoogte van de radiator.', RAD, 'Alleen om een passende maat voor te stellen.'],

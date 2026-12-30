@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.200.0
+/* Veonin — js/design-view.js — v0.202.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -58,7 +58,7 @@ function field(id, label, value, { step = '1', min = null, max = null, unit = ''
  * The house figure is the maximum across groups, so it is always ONE group's
  * number. Saying which one is the difference between a figure and an action.
  */
-function headline(study) {
+function headline(study, chosen = true) {
   if (study.groups == null) {
     return el('div', { class: 'vd-headline' }, [
       el('p', { class: 'vv-verdict is-blocked', text: 'Nog niet te bepalen' }),
@@ -72,7 +72,7 @@ function headline(study) {
       el('span', { class: 'vd-bignum', text: `${num(low, 1)} °C` }),
       el('span', { class: 'vd-biglabel', text: `laagst haalbare aanvoer met de huidige elementen, bij ${showNumber(Number(study.spread.toFixed(2)))} graden spreiding` }),
     ]),
-    el('p', {
+    !chosen ? null : el('p', {
       class: `vv-verdict is-${meetsDesign ? 'ok' : 'blocked'}`,
       text: meetsDesign
         ? `Haalbaar bij het ontwerp van ${num(study.designSupply)} °C`
@@ -166,97 +166,87 @@ function tableLegend(study) {
 const wholeUp = (t) => Math.ceil(t - 0.05);
 
 /**
- * Mount the working view.
+ * Mount the working view: the one place where the water of the house is set.
  *
- * What is typed here is a trial. `project` changes only by one of the two
- * buttons: take over what is typed, or take over what the house needs. This is
- * the one place where the water of the house is chosen; what the generator can
- * reach at most stands with the generator.
+ * What is typed counts at once, like every other box. It is a setting and not a
+ * property of the house: what the house needs at least stands under it, and one
+ * press makes that the setting. What the generator can reach at most stands
+ * with the generator.
  */
 export function mountDesignView(project, root, { onChange = null } = {}) {
   if (!project) throw new Error('mountDesignView: geen project');
   if (!root) throw new Error('mountDesignView: geen doelelement');
 
   const { design } = project;
-  const start = design.supplyDesign != null && design.returnDesign != null && design.supplyDesign > design.returnDesign;
-  const state = { supply: design.supplyDesign ?? 45, ret: design.returnDesign ?? (design.supplyDesign ?? 45) - 10 };
-  const study = () => (state.supply > state.ret
-    ? supplyStudy(withChanges(project, { design: { supplyDesign: state.supply, returnDesign: state.ret } }), { spread: state.supply - state.ret }) : null);
-  if (!start && design.supplyDesign == null && design.returnDesign == null) {
-    // Nothing chosen yet: begin at what the house needs.
-    const low = study()?.lowestFeasibleSupply;
-    if (low != null) Object.assign(state, { supply: wholeUp(low), ret: wholeUp(low) - 10 });
-  }
+  const chosen = () => design.supplyDesign != null && design.returnDesign != null;
+  const fits = () => chosen() && design.supplyDesign > design.returnDesign;
+  /** Before anything is chosen: what the house needs at the usual spread. */
+  const at = () => (chosen() ? { supply: design.supplyDesign, ret: design.returnDesign } : { supply: 45, ret: 35 });
 
   const output = el('div', { class: 'vd-output' });
   const taking = el('div', {});
-  const spreadNote = el('p', { class: 'vn-hint' });
-  const supplyField = field('vd-supply', 'Aanvoer', state.supply, { min: '20', max: '90', unit: '°C', what: 'Aanvoer ontwerp', asks: design.supplyDesign == null ? 'generator:supplyDesign' : null });
-  const returnField = field('vd-return', 'Retour', state.ret, { min: '15', max: '85', unit: '°C', what: 'Retour ontwerp', asks: design.returnDesign == null ? 'generator:returnDesign' : null });
+  const spreadNote = el('p', { class: 'vn-hint', role: 'status', 'aria-live': 'polite' });
+  const supplyField = field('vd-supply', 'Aanvoer', design.supplyDesign ?? '', { min: '20', max: '90', unit: '°C', what: 'Aanvoer ontwerp', asks: 'generator:supplyDesign' });
+  const returnField = field('vd-return', 'Retour', design.returnDesign ?? '', { min: '15', max: '85', unit: '°C', what: 'Retour ontwerp', asks: 'generator:returnDesign' });
   const boxOf = (node, id) => (typeof node.querySelector === 'function' ? node.querySelector(`#${id}`) : null);
   const [supplyInput, returnInput] = [boxOf(supplyField, 'vd-supply'), boxOf(returnField, 'vd-return')];
-  const now = () => (design.supplyDesign == null || design.returnDesign == null ? null : pair(design.supplyDesign, design.returnDesign));
 
-  let taken = null;
-  function take(supply, ret) {
-    Object.assign(state, { supply, ret });
-    design.supplyDesign = supply;
-    design.returnDesign = ret;
-    if (supplyInput) { supplyInput.value = String(supply); returnInput.value = String(ret); }
-    for (const f of [supplyField, returnField]) f.classList?.remove('is-needed');
-    taken = pair(supply, ret);
+  function set(key, value) {
+    if (design[key] === value) return;
+    design[key] = value;
     render();
     if (onChange) onChange(null, project);
   }
 
-  /** The buttons that would change something, and what they do. */
-  function choices(got) {
+  /** The lowest that will do, as a button while it is not what is set. */
+  function lowest(got) {
     // With a radiator nobody knows the output of, the house may well need more.
-    const low = got?.lowestFeasibleSupply == null || got.groups.some((g) => g.requiredSupply == null) ? null : wholeUp(got.lowestFeasibleSupply);
-    const spread = state.supply - state.ret;
-    const over = low != null && design.maxSupply != null && low > design.maxSupply;
-    const typed = got != null && now() !== pair(state.supply, state.ret);
-    const lowest = low != null && !over && now() !== pair(low, low - spread) && !(typed && low === state.supply);
+    if (got?.lowestFeasibleSupply == null || got.groups.some((g) => g.requiredSupply == null)) return [];
+    const { supply, ret } = at();
+    const low = wholeUp(got.lowestFeasibleSupply);
+    const want = pair(low, low - (supply - ret));
+    if (design.maxSupply != null && low > design.maxSupply) return [el('p', { class: 'vf-hint vf-warn', text: `Het huis vraagt ${want}, en de opwekker kan hooguit ${showNumber(design.maxSupply)} \u00b0C.` })];
+    if (chosen() && low === supply) return [el('p', { class: 'vn-hint', text: 'Je staat al op de laagst haalbare aanvoer, op hele graden naar boven afgerond.' })];
     return [
-      typed || lowest ? el('div', { class: 'vf-rowbar' }, [
-        lowest ? button(`Neem de laagst haalbare over: ${pair(low, low - spread)}`, () => take(low, low - spread)) : null,
-        typed ? button(`Neem ${pair(state.supply, state.ret)} over`, () => take(state.supply, state.ret)) : null,
-      ].filter(Boolean)) : null,
-      over ? el('p', { class: 'vf-hint vf-warn', text: `Het huis vraagt ${pair(low, low - spread)}, en de opwekker kan hooguit ${showNumber(design.maxSupply)} \u00b0C.` }) : null,
-      el('p', { class: 'vn-hint', role: 'status', 'aria-live': 'polite', text: `${taken != null && taken === now() ? 'Overgenomen. ' : ''}${now() == null ? 'Er is nog geen aanvoer en retour gekozen.' : `Het project rekent met ${now()}.`}`
-        + `${typed || lowest ? ' Wat je hier invult is om uit te proberen; pas na overnemen rekent de rest ermee: hoeveel water elke groep krijgt, hoe je de ventielen instelt en de stooklijn. De laagst haalbare is wat je huis met deze radiatoren nodig heeft.' : ''}` }),
-    ].filter(Boolean);
+      button(`Neem de laagst haalbare over: ${want}`, () => {
+        Object.assign(design, { supplyDesign: low, returnDesign: low - (supply - ret) });
+        if (supplyInput) { supplyInput.value = String(design.supplyDesign); returnInput.value = String(design.returnDesign); }
+        render();
+        if (onChange) onChange(null, project);
+      }),
+      el('p', { class: 'vn-hint', text: `Zo warm moet het water minstens zijn om met deze radiatoren elke ruimte warm te krijgen, op hele graden naar boven afgerond. Lager is zuiniger, zeker met een warmtepomp. Hoger mag.${chosen() ? ' De spreiding blijft zoals je hem hebt.' : ''}` }),
+    ];
   }
 
   function render() {
-    const got = study();
-    spreadNote.textContent = got == null ? 'De retour moet lager zijn dan de aanvoer, want het water koelt af in de radiator.' : `Spreiding: ${showNumber(Number((state.supply - state.ret).toFixed(2)))} graden. Verander je de aanvoer, dan schuift de retour mee.`;
-    output.replaceChildren(...(got == null ? [] : [headline(got), sliding(groupTable(got)), tableLegend(got)].filter(Boolean)));
-    taking.replaceChildren(...choices(got));
+    supplyField.classList?.toggle('is-needed', design.supplyDesign == null);
+    returnField.classList?.toggle('is-needed', design.returnDesign == null);
+    const ok = fits() || !chosen();
+    spreadNote.textContent = !chosen() ? 'De spreiding is aanvoer min retour.'
+      : ok ? `Spreiding: ${showNumber(Number((design.supplyDesign - design.returnDesign).toFixed(2)))} graden, aanvoer min retour.`
+        : 'De retour moet lager zijn dan de aanvoer, want het water koelt af in de radiator.';
+    const { supply, ret } = at();
+    const got = ok ? supplyStudy(withChanges(project, { design: { supplyDesign: supply, returnDesign: ret } }), { spread: supply - ret }) : null;
+    output.replaceChildren(...(got == null ? [] : [headline(got, chosen()), sliding(groupTable(got)), tableLegend(got)].filter(Boolean)));
+    taking.replaceChildren(...lowest(got));
     return got;
   }
 
   root.replaceChildren(
+    el('p', { class: 'vn-hint', text: 'Met deze temperaturen rekent het hele project: hoeveel water elke groep krijgt, hoe je de ventielen instelt en de stooklijn.' }),
     el('div', { class: 'vd-controls' }, [supplyField, returnField, spreadNote]),
     taking,
     output,
   );
 
   // The stub DOM used by the tests has no event wiring; the view must render without it.
-  supplyInput?.addEventListener?.('input', () => {
-    const v = Number(supplyInput.value);
-    if (supplyInput.value === '' || !Number.isFinite(v)) return;
-    const spread = state.supply - state.ret;
-    Object.assign(state, { supply: v, ret: Number((v - (spread > 0 ? spread : 10)).toFixed(2)) });
-    returnInput.value = String(state.ret);
-    render();
+  const listen = (input, key) => input?.addEventListener?.('input', () => {
+    const v = Number(input.value);
+    if (input.value === '') set(key, null);
+    else if (Number.isFinite(v)) set(key, v);
   });
-  returnInput?.addEventListener?.('input', () => {
-    const v = Number(returnInput.value);
-    if (returnInput.value === '' || !Number.isFinite(v)) return;
-    state.ret = v;
-    render();
-  });
+  listen(supplyInput, 'supplyDesign');
+  listen(returnInput, 'returnDesign');
 
-  return { render, state, study: render() };
+  return { render, study: render() };
 }

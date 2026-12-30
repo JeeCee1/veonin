@@ -35,7 +35,7 @@ mountGeneratorForm(p, root, { report });
 check('what the house is given is not asked here, what the generator can is', !field('Aanvoer ontwerp') && !field('Retour ontwerp') && field('Maximale aanvoer') != null && !root.querySelector('.is-needed'));
 Object.assign(p.design, { supplyDesign: 55, returnDesign: 45 });
 mountGeneratorForm(p, root, { report });
-check('it does say what the project works with', root.textContent.includes('55 / 45 \u00b0C') && p.generator === null);
+check('the most it can reach is with the generator itself', field('Maximale aanvoer').closest('fieldset') === field('Soort').closest('fieldset') && p.generator === null);
 const load = report().heatLoad.generatorWatts;
 check('a load to hold it against', load > 1200, load);
 check('a third of the difference, a third of the loss', Math.abs(mildDayLoad({ designLoadW: 3000, outdoorDesignTemp: -10 }) - 1000) < 1e-9);

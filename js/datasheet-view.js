@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.189.0
+/* Veonin — js/datasheet-view.js — v0.202.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -20,7 +20,9 @@ import { t } from './text-nl.js';
 import { validateValve } from './valves.js';
 import { FITTING_ROWS, fittingText, readFitting } from './pipe-parts.js';
 import { jointsFor } from './pipe-system-form.js';
-import { dropFromLibrary, fittings, heatPumps, keepFitting, keepHeatPump, keepManifold, keepValve, KIND, manifoldProblems, manifolds, ownValves } from './valve-library.js';
+import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
+import { RADIATOR, RADIATOR_KINDS, radiatorProblems } from './radiator-kind.js';
+import { dropFromLibrary, fittings, heatPumps, keepFitting, keepHeatPump, keepManifold, keepRadiator, keepValve, KIND, manifoldProblems, manifolds, ownValves, radiators } from './valve-library.js';
 
 /** These make a table unusable; the other checks are for the reader to weigh. */
 const FATAL = new Set(['row-widths', 'settings-unique', 'rows-rising']);
@@ -33,7 +35,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function mountDatasheetView(root, { onChange = null, onPump = null, read = extractText, diagrams = readDiagrams } = {}) {
   if (!root) throw new Error('mountDatasheetView: geen doelelement');
-  const blank = () => ({ kind: KIND.VALVE, brand: null, model: null, size: null, base: null, sizes: null, zetas: null, settings: null, rows: null, name: null, turns: null, meter: null, valve: null, scale: null, waters: null, power: null, cop: null });
+  const blank = () => ({ kind: KIND.VALVE, brand: null, model: null, size: null, base: null, sizes: null, zetas: null, settings: null, rows: null, name: null, turns: null, meter: null, valve: null, scale: null, waters: null, power: null, cop: null, radiator: { kind: RADIATOR.PANEL, radiatorType: null, heightMm: null, lengthMm: null, watts: null, exponent: null, basis: 'arithmetic', condition: { supply: 75, ret: 65, room: 20 } } });
   let form = blank();
   let found = { tables: [], notes: [], file: null };
   let notice = null;
@@ -176,6 +178,35 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     ];
   }
 
+  function radiatorFields(redraw) {
+    const r = form.radiator;
+    const problems = radiatorProblems({ name: form.name, radiator: r });
+    const typed = form.name || r.watts != null;
+    return [
+      hint('Typ over wat er op het blad staat; een radiatorblad leest Veonin nog niet zelf.'),
+      textField(form, 'name', { label: 'Naam', placeholder: 'Merk, type en maat', onChange: redraw }),
+      selectField(r, 'kind', RADIATOR_KINDS, { label: 'Soort radiator', onChange: () => { r.kind = r.kind ?? RADIATOR.PANEL; if (r.kind !== RADIATOR.PANEL) r.radiatorType = null; redraw(); } }),
+      r.kind === RADIATOR.PANEL ? selectField(r, 'radiatorType', Object.keys(RADIATOR_TYPES).map((v) => ({ value: v, label: `Type ${v}` })), { label: 'Radiatortype', onChange: redraw }) : null,
+      numberField(r, 'heightMm', { label: 'Hoogte radiator', unit: 'mm', min: 0, onChange: redraw }),
+      numberField(r, 'lengthMm', { label: 'Lengte radiator', unit: 'mm', min: 0, onChange: redraw, hint: 'Van een plaatradiator bewaar je \u00e9\u00e9n lengte; een andere lengte rekent Veonin om.' }),
+      numberField(r, 'watts', { label: 'Nominale afgifte', unit: 'W', min: 0, onChange: redraw }),
+      numberField(r, 'exponent', { label: 'Exponent n', min: 0, onChange: redraw, placeholder: r.radiatorType && genericExponent(r.radiatorType).exponent != null ? String(genericExponent(r.radiatorType).exponent.toFixed(2)).replace('.', ',') : null,
+        hint: 'Staat op het blad, vaak als n. Grijs is alleen een voorbeeld van wat gangbaar is.' }),
+      el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
+      numberField(r.condition, 'supply', { label: 'Aanvoer', unit: '\u00b0C', onChange: redraw }),
+      numberField(r.condition, 'ret', { label: 'Retour', unit: '\u00b0C', onChange: redraw }),
+      numberField(r.condition, 'room', { label: 'Ruimte', unit: '\u00b0C', onChange: redraw }),
+      ...(typed ? said(problems.map((code) => ({ code }))) : []),
+      button('Bewaar in mijn lijst', async () => {
+        if (radiatorProblems({ name: form.name, radiator: form.radiator }).length) { notice = NOT_YET; draw(); return; }
+        const name = form.name.trim();
+        await keepRadiator({ name, radiator: form.radiator });
+        notice = `${name} staat in je lijst. Kies hem op Groepen, bij Afgifte.`;
+        form = { ...blank(), kind: KIND.RADIATOR }; onChange?.(); draw();
+      }),
+    ];
+  }
+
   function pumpPart(redraw) {
     const chart = () => ({ name: form.name, waters: form.waters, power: form.power, cop: form.cop });
     const now = readChart(chart());
@@ -208,6 +239,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
   function kept() {
     const rows = [
       ...ownValves().map((v) => ({ id: v.id, name: [v.brand, v.model, v.size].filter(Boolean).join(' '), what: 'Ventiel', edit: () => { form = { ...blank(), brand: v.brand, model: v.model, size: v.size }; use(v); } })),
+      ...radiators.map((x) => ({ id: x.id, name: x.name, what: 'Radiator', edit: () => { form = { ...blank(), kind: KIND.RADIATOR, name: x.name, radiator: structuredClone(x.radiator) }; } })),
       ...fittings.map((f) => ({ id: f.id, name: f.name, what: 'Fittingen', edit: () => { form = { ...blank(), kind: KIND.FITTING, name: f.name, ...fittingText(f.fitting) }; } })),
       ...heatPumps.map((m) => ({ id: m.id, name: m.name, what: 'Warmtepomp', edit: () => { form = { ...blank(), ...m.chart, kind: KIND.HEAT_PUMP, name: m.name }; } })),
       ...manifolds.map((m) => ({ id: m.id, name: m.name, what: 'Verdeler', edit: () => { form = { ...blank(), ...m.manifoldKv, kind: KIND.MANIFOLD, name: m.name }; } })),
@@ -220,7 +252,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
         el('td', {}, [button('Aanpassen', () => { r.edit(); notice = null; draw(); })]),
         el('td', {}, [dropButton('×', async () => { await dropFromLibrary(r.id); onChange?.(); draw(); })]),
       ])))]),
-      about('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een verdeler of warmtepomp houdt zijn gegevens in het project.'),
+      about('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een radiator, verdeler of warmtepomp houdt zijn gegevens in het project.'),
     ];
   }
 
@@ -230,7 +262,7 @@ const take = (f) => { open(f).catch(() => { notice = null; found = { tables: [],
     file.addEventListener?.('change', () => { if (file.files?.[0]) take(file.files[0]); });
     // Boxes report every letter; what is being typed in stays put.
     const redraw = () => { notice = null; rebuildKeepingFocus(root, draw); };
-    root.replaceChildren(card('Datablad van een warmtepomp, ventiel, verdeler of fitting', [
+    root.replaceChildren(card('Datablad van een warmtepomp, radiator, ventiel, verdeler of fitting', [
       about('Kies de PDF van de fabrikant, een foto of scan van de kv-grafiek, of vul de tabel zelf in. Van een foto leest Veonin alleen de grafiek. Controleer wat er staat voor je het bewaart. Je lijst geldt voor al je projecten, en via Dropbox op al je apparaten als je die koppelt.'),
       el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad (PDF of foto)' }), null, 'Datablad (PDF of foto)'), file]),
       pasteField(take),
@@ -240,9 +272,9 @@ const take = (f) => { open(f).catch(() => { notice = null; found = { tables: [],
       found.drawn ? hint(`${found.drawn.picture ? 'Uit de grafiek' : `Uit de grafiek op pagina ${found.drawn.page}`}: ${found.drawn.count} lijnen. ${found.drawn.named ? 'De standen stonden bij de lijnen.' : 'Bij de lijnen stonden geen standen die Veonin kan lezen; vul die hieronder zelf in, van dicht naar open.'} Een grafiek zegt niet altijd bij welke regeldifferentie hij hoort. Staat er bijvoorbeeld 2 K bij, vervang dan \u201eopen\u201d door \u201e2 K\u201d. ${found.drawn.picture ? 'Dit is van een foto of scan gelezen; de kv kan een procent afwijken. ' : ''}Reken één lijn na met het blad.`) : null,
       selectField({ get k() { return form.kind; }, set k(v) { form.kind = v ?? KIND.VALVE; } }, 'k', [
         { value: KIND.HEAT_PUMP, label: 'Warmtepomp' },
-        { value: KIND.VALVE, label: 'Radiatorventiel of inregelventiel' }, { value: KIND.MANIFOLD, label: 'Verdeler met flowmeters' }, { value: KIND.FITTING, label: 'Fittingen van een leidingsysteem' },
+        { value: KIND.VALVE, label: 'Radiatorventiel of inregelventiel' }, { value: KIND.MANIFOLD, label: 'Verdeler met flowmeters' }, { value: KIND.FITTING, label: 'Fittingen van een leidingsysteem' }, { value: KIND.RADIATOR, label: 'Radiator' },
       ], { label: 'Waarvan', onChange: () => { if (form.kind === KIND.HEAT_PUMP && last && !isPicture(last) && !form.power) openPump(last); else redraw(); } }),
-      ...(form.kind === KIND.HEAT_PUMP ? pumpPart(redraw) : form.kind === KIND.FITTING ? fittingFields(redraw) : form.kind === KIND.MANIFOLD ? manifoldFields(redraw) : valveFields(redraw)),
+      ...(form.kind === KIND.HEAT_PUMP ? pumpPart(redraw) : form.kind === KIND.RADIATOR ? radiatorFields(redraw) : form.kind === KIND.FITTING ? fittingFields(redraw) : form.kind === KIND.MANIFOLD ? manifoldFields(redraw) : valveFields(redraw)),
       ...kept(),
     ].filter(Boolean)));
   }

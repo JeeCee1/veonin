@@ -60,5 +60,20 @@ console.log('\na group');
   check('while it is not, that loss can be typed', box(G, 'Circuitverlies') != null && !box(G, 'Eigen aanvoer'));
 }
 
+console.log('\nthe list of groups, per storey and room');
+{
+  const q = demoProject();
+  q.storeys = [{ id: 'a', name: 'Beneden' }, { id: 'b', name: 'Boven' }];
+  q.rooms.forEach((r, i) => { r.storeyId = i < 4 ? 'a' : 'b'; });
+  Object.assign(q.groups[1], { rooms: ['r0'], name: 'Radiator raam' });
+  Object.assign(q.groups[2], { rooms: ['r1', 'r2'], name: 'Gang en keuken' });
+  q.groups[0].name = 'Radiator deur';
+  mountGroupsForm(q, G).show(null);
+  const heads = [...G.querySelectorAll('.vv-sub, .vn-row-name')].map((x) => `${x.className.includes('vv-sub') ? '#' : ''}${x.textContent}`).join('|');
+  check('where a room has more groups every room has a heading', heads.includes('#Woonkamer|Radiator deur|Radiator raam|') && heads.includes('#Badkamer|Badkamer'), heads);
+  check('a group for more rooms stands apart', heads.includes('#Meer ruimten|Gang en keuken'));
+  check('a storey of rooms with one group of their own name is one list', heads.includes('|Slaapkamer 1|Slaapkamer 2|') && !heads.includes('#Slaapkamer 1'));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

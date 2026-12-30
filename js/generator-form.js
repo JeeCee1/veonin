@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.200.0
+/* Veonin — js/generator-form.js — v0.202.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -68,14 +68,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const remarks = groupFindings(Object.values(now?.findings ?? {}).flat().filter((f) => ['generator', 'separation', 'zoning'].includes(f.where)));
     const { zones } = zonesOf(project);
     const watts = project.generator?.ratedW ?? fromTable;
-    const level = design.maxSupply == null ? 'niet ingevuld' : `hoogstens ${showNumber(design.maxSupply)} \u00b0C`;
     root.replaceChildren(sections(state, [
-      { value: level, node: fieldset('Temperatuur van het water', [
-        about('Hier staat wat de opwekker kan. Met welke aanvoer en retour het huis rekent, kies je bij Ontwerp. Niets op dit tabblad is verplicht; elk getal zet een controle aan.'),
-        number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '°C', hint: 'Wat de opwekker op de koudste dag kan leveren. Een warmtepomp haalt vaak niet meer dan 55 °C, en minder als het buiten kouder is. Je hebt de hoogste aanvoer op de koudste dag nodig, dus die telt.' }),
-        el('p', { class: 'vv-kv', text: design.supplyDesign == null || design.returnDesign == null ? 'Aanvoer en retour van het huis zijn nog niet gekozen.' : `Het project rekent met ${showNumber(design.supplyDesign)} / ${showNumber(design.returnDesign)} \u00b0C.` }),
-        onGo ? button('Kies dat bij Ontwerp', () => onGo({ scope: 'generator', field: 'supplyDesign' })) : null,
-      ]) },
       { value: [KINDS.find((k) => k.value === project.generator?.kind)?.label ?? null, watts == null ? null : `${shown(showNumber(Number((watts / 1000).toFixed(1))), 'power', 'kW')}`].filter(Boolean).join(', ') || 'niet ingevuld', node: fieldset('Opwekker', [
         selectField(part(project, 'kind'), 'v', KINDS, { label: 'Soort', onChange: redraw }),
         number(part(project, 'ratedW', 1000), 'v', {
@@ -84,6 +77,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
           note: asked == null ? null : `Het gebouw vraagt ${shown(showNumber(Math.round(asked) / 1000), 'power', 'kW')}.`,
         }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit.' }),
+        number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C', hint: 'Wat de opwekker op de koudste dag kan leveren. Een warmtepomp haalt vaak niet meer dan 55 \u00b0C, en minder als het buiten kouder is. Met welke aanvoer het huis rekent kies je bij Ontwerp.' }),
         explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${shown(showNumber(Number((mild / 1000).toFixed(2))), 'power', 'kW')}, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
         number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
       ]) },

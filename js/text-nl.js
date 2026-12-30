@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.200.0
+// Veonin — js/text-nl.js — v0.202.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -884,6 +884,12 @@ const T = {
     `ook m\u00e9t ventilatoren blijft deze ruimte ${shown(nf(p.short), 'power', 'W')} tekort komen op een vraag van ${shown(nf(p.loadW), 'power', 'W')}`,
 
   'rad.noGenericForDimensions': (p) => `voor type ${p.type} op ${nf(p.height)} mm hoogte heeft Veonin geen algemene waarde. Die zijn er voor type 11, 21, 22 en 33, van 300 tot 900 mm hoog. Neem het vermogen van het blad van jouw radiator`,
+  'rad.nominalFromFace': (p) => `${shown(nf(p.watts), 'power', 'W')} is een ruwe schatting: ${nf(p.perM2)} W per m\u00b2 (hoogte keer breedte) bij 75/65/20. Buisradiatoren verschillen veel; het kan ${nf(p.percent)} % meer of minder zijn. Zoek zo mogelijk het blad op`,
+  'rad.needFace': () => 'de hoogte en de breedte van de radiator',
+  'rad.noGenericForLow': () => 'hiervoor bestaat geen algemene waarde, want de afgifte hangt van de ventilatoren en hun stand af. Vul de afgifte en de exponent van het blad in, met de temperaturen waarbij ze gelden',
+  'sheet.wattsMissing': () => 'de afgifte ontbreekt',
+  'sheet.exponentMissing': () => 'de exponent ontbreekt',
+  'sheet.conditionWrong': () => 'de temperaturen van de opgave kloppen niet: aanvoer hoger dan retour, retour hoger dan de ruimte',
   'rad.needLength': () => 'de lengte van de radiator',
   'rad.nominalFromGeneric': (p) =>
     `${shown(nf(p.watts), 'power', 'W')} is een algemene waarde: ${nf(p.perMetre)} W per meter voor type ${p.type}, ${nf(p.height)} mm hoog, bij 75/65/20. Plaatradiatoren van verschillende merken liggen daar een paar procent omheen. Heb je het blad van jouw radiator, neem dan dat getal`,

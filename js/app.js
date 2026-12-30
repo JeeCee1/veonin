@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.211.0
+/* Veonin — js/app.js — v0.212.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -43,6 +43,7 @@ import { mountBalanceView } from './balance-view.js';
 import { setInfoCountry } from './field-info.js';
 import { syncLoops } from './floor-loops.js';
 import { mountUsageView } from './usage-view.js';
+import { mountNightView } from './night-view.js';
 import { mountResultsView, openPart } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
@@ -405,15 +406,17 @@ function tabs() {
     } },
     { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed, onGo: toField }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
-      const [design, usage] = [document.createElement('div'), document.createElement('div')];
+      const [design, night, usage] = [1, 2, 3].map(() => document.createElement('div'));
       const page = sections(pageOf('ontwerp'), [
         { node: design, title: 'Aanvoer en retour', value: () => (project.design?.supplyDesign == null || project.design?.returnDesign == null ? null : `${showNumber(project.design.supplyDesign)} / ${showNumber(project.design.returnDesign)} °C`) },
+        { node: night, title: 'Nachtverlaging', value: 'baten en kosten' },
         { node: usage, title: 'Klopt het met je verbruik?', value: project.usage?.amount == null ? 'niet ingevuld' : 'ingevuld' },
       ]);
       panel.replaceChildren(page.node);
       // Typing changes a trial; only adopting it changes the project.
       mountDesignView(project, design, { onChange: (_, which) => { if (which === project) { changed(); page.look(); } } });
       page.look();
+      mountNightView(project, night, { onChange: changed });
       mountUsageView(project, usage, { onChange: changed });
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },

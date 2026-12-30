@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.211.0
+/* Veonin — js/merge-text.js — v0.212.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -43,7 +43,7 @@ export const FIELD = Object.freeze({
     'design/manifoldKv': ['gegevens van de verdeler'], 'design/sourcePlace': ['plaats van de opwekker'], 'design/soilLambda': ['grondsoort', plain], 'design/loopCheck': ['controle van de kringen'],
     ...Object.fromEntries(SORTS.map((x) => [`build/${x.key}`, [`opbouw: ${x.label.toLowerCase()}`, (v) => (v === 'none' ? 'komt niet voor' : plain(v))]])), build: ['waar het huis van gemaakt is'],
     internalMass: ['binnenwanden en vloeren'], pressureMaintenance: ['expansievat'], dhw: ['warm water'], cooling: ['koeling'], inlineComponents: ['onderdelen in de leiding'], coldWaterRoutes: ['koudwaterleidingen'],
-    valveSnapshot: ['bewaarde ventielgegevens'], usage: ['verbruik'], importNotes: ['meldingen van het importeren'],
+    valveSnapshot: ['bewaarde ventielgegevens'], usage: ['verbruik'], night: ['nachtverlaging: tijden, prijs en weer'], importNotes: ['meldingen van het importeren'],
   },
   storey: {
     name: ['naam'], height: ['hoogte', M], roof: ['dak', (r) => [of.roof[r.roofShape], r.roofPitchDeg == null ? null : `${showNumber(r.roofPitchDeg)}°`].filter(Boolean).join(', ')],

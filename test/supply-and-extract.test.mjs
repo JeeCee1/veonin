@@ -31,6 +31,8 @@ const of = (p, id) => p.rooms.find((r) => r.id === id);
 check('kitchen, bath, toilet and utility room extract', ['kitchen', 'bath', 'wc', 'utility'].every((t) => usualRole(t) === 'extract') && usualRole('living') === 'supply' && usualRole('storage') === 'none');
 check('a kitchen with heat recovery takes its air from the rooms around it', defaultAirSource(nl, of(nl, 'keuken')) === AIR_SOURCE.NEIGHBOURS);
 check('a bathroom from the hall as before', defaultAirSource(nl, of(nl, 'bad')) === AIR_SOURCE.HALL);
+check('in Germany alike', defaultAirSource(de, of(de, 'keuken')) === AIR_SOURCE.NEIGHBOURS && defaultAirSource(de, of(de, 'bad')) === AIR_SOURCE.HALL);
+{ const bare = house('DE'); bare.rooms = bare.rooms.filter((r) => r.id !== 'hal'); check('no hall, no air from a hall', ['bad', 'wc'].every((id) => defaultAirSource(bare, of(bare, id)) === AIR_SOURCE.NEIGHBOURS)); }
 nl.design.ventilationConcept = 'exhaust';
 check('without a unit that supplies: from outside, as before', defaultAirSource(nl, of(nl, 'keuken')) === AIR_SOURCE.OUTSIDE);
 nl.design.ventilationConcept = 'balanced';

@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.211.1
+/* Veonin — js/field-info.js — v0.212.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -274,7 +274,14 @@ export const FIELDS = Object.freeze({
   // Usage and sync
   'Temperatuur daar': ['Hoe warm het in deze niet verwarmde ruimte was.', null, 'Leeg volgt uit de balans met de ruimten ernaast.'],
   'Wat heb je gemeten': ['Welke meterstand je hebt.', null, 'Bepaalt hoe het verbruik in warmte wordt omgerekend.'],
-  Postcode: ['De postcode van de woning.', null, 'Hiermee haalt Veonin de buitentemperatuur van elke dag in de periode op, bij Open-Meteo.com.'],
+  'Mag koeler zijn vanaf': ['Het uur waarop het binnen koeler mag worden. De verwarming kan al eerder uit, want het huis houdt warmte vast.', null, 'Tot dit uur blijft het binnen hoogstens een halve graad onder de gewone temperatuur.'],
+  'Moet weer warm zijn om': ['Het uur waarop het binnen weer op temperatuur moet zijn, op een halve graad na.', null, 'Veonin zoekt hoe laat de verwarming daarvoor aan moet.'],
+  'Hoe zwaar is het huis': ['Hoeveel warmte muren en vloeren vasthouden.', 'EN ISO 13790, tabel 12.', 'Licht 31, middel 46, zwaar 72 Wh per m² vloer en per graad. Of uit de lagen van je constructies. Een verwarmde dekvloer telt apart.'],
+  Stroomprijs: ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
+  'Prijs van de warmte': ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
+  Gasprijs: ['Wat je per m³ gas betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs. 1 m³ gas is 9,77 kWh op bovenwaarde.'],
+  'Laat zien voor': ['Hoeveel graden lager de tabel hieronder laat zien.', null, 'Vooraf ingevuld: wat het voordeligst is, of 3 graden als verlagen niets oplevert.'],
+  Postcode: ['De postcode van de woning.', null, 'Hiermee haalt Veonin het weer bij jou op, bij Open-Meteo.com: voor Nachtverlaging en voor de controle met je verbruik.'],
   Van: ['Eerste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Tot en met': ['Laatste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Verbruik in die periode': ['Eindstand min beginstand van de meter.', null, 'Warmte = (verbruik − warm water) × rendement.'],
@@ -341,6 +348,12 @@ export const VALUES = Object.freeze({
   // Rooms and constructions
   Gebruikt: ['Hoeveel vlakken deze constructie hebben.', null, 'Geteld over alle ruimten.'],
   'Grenst aan': ['Wat er aan de andere kant van dit vlak zit.', LOAD, 'Bepaalt het temperatuurverschil.'],
+  '\u2019s Nachts lager': ['Hoeveel graden het binnen \u2019s nachts mag zakken.', null, 'Een huis dat langzaam afkoelt haalt dat soms niet.'],
+  Verschil: ['Meer of minder dan zonder verlagen.', null, 'Min is minder verbruik.'],
+  Kosten: ['Verbruik maal prijs.', null, 'Alleen verwarming, zonder warm water.'],
+  'Uit om': ['Hoe laat de verwarming uit kan.', null, 'Zo vroeg als kan zonder dat het vóór de nacht te koud wordt.'],
+  'Weer aan om': ['Hoe laat de verwarming weer aan moet.', null, 'Zo laat als kan om op tijd warm te zijn.'],
+  'Laagste binnen': ['De laagste temperatuur binnen in die nacht.', null, 'Gemiddeld over het hele huis.'],
   'Temp °C': ['Temperatuur aan de andere kant.', LOAD, 'Leeg volgt uit Project of uit de ruimte ernaast.'],
   'Laag, van binnen naar buiten': ['De lagen, te beginnen aan de warme kant.', 'EN ISO 6946.', 'De weerstanden worden opgeteld.'],
   'Dikte in mm': ['Hoe dik elke laag is.', 'EN ISO 6946.', SUM_R],

@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.211.0
+/* Veonin — js/project-form.js — v0.212.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -570,14 +570,17 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
     ]),
 
     part('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
-      // The Dutch norm has one figure for the country, so there it is asked where
-      // it is used: with the consumption, on Ontwerp.
+      // The Dutch norm has one figure for the country, so there the postcode only
+      // serves what looks at real weather: the consumption and the cooler night.
       ...(project.country === COUNTRY.DE ? [textField(project, 'location', {
         label: 'Locatie',
         // The tables of the norm are sold. The rule they apply is published and so
         // are the measurements, so Veonin applies it to open station data.
         hint: 'Postcode. Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station.',
         onChange: redraw,
+      })] : project.country === COUNTRY.NL ? [textField(project, 'location', {
+        label: 'Postcode', onChange: redraw,
+        hint: 'Voor het weer bij jou: nodig voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp. Het warmteverlies gebruikt hem niet; daarvoor geldt \u00e9\u00e9n getal voor heel Nederland.',
       })] : []),
       ...climateWindowField(project, redraw),
       ...postcodeSuggestion(project, redraw),

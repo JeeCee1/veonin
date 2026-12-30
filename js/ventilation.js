@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.211.0
+/* Veonin — js/ventilation.js — v0.212.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -360,17 +360,19 @@ export function defaultAirSource(project, room) {
   const concept = conceptOf(project);
   const type = canonicalRoomType(room.type);
   const said = saidRole(project, room);
+  // Without a hall there is nothing to come through: then from the rooms around it.
+  const HALL = (project.rooms ?? []).some((r) => r !== room && canonicalRoomType(r.type) === 'hall') ? AIR_SOURCE.HALL : AIR_SOURCE.NEIGHBOURS;
   if (said === AIR_ROLE.SUPPLY) return AIR_SOURCE.OUTSIDE;
-  if (said === AIR_ROLE.NONE && type !== 'hall') return AIR_SOURCE.HALL;
+  if (said === AIR_ROLE.NONE && type !== 'hall') return HALL;
   // Extracted air is replaced by what flows over from the rooms with a supply.
   if (country === COUNTRY.NL && concept === VENTILATION_CONCEPT.BALANCED && (said ?? usualRole(type)) === AIR_ROLE.EXTRACT && !['bath', 'wc'].includes(type)) return AIR_SOURCE.NEIGHBOURS;
-  if (country === COUNTRY.DE && said === AIR_ROLE.EXTRACT) return AIR_SOURCE.HALL;
+  if (country === COUNTRY.DE && said === AIR_ROLE.EXTRACT && !['bath', 'wc'].includes(type)) return AIR_SOURCE.NEIGHBOURS;
   if (type === 'hall' || type === 'stairwellShared') {
     return type === 'hall' && country === COUNTRY.DE ? AIR_SOURCE.NEIGHBOURS : AIR_SOURCE.OUTSIDE;
   }
-  if (type === 'bath' || type === 'wc') return AIR_SOURCE.HALL;
-  if (country === COUNTRY.DE && (type === 'kitchen' || type === 'utility')) return AIR_SOURCE.HALL;
-  if (roomIsInternal(room).internal === true && !mechanicalSupply(country, concept, room)) return AIR_SOURCE.HALL;
+  if (type === 'bath' || type === 'wc') return HALL;
+  if (country === COUNTRY.DE && (type === 'kitchen' || type === 'utility')) return AIR_SOURCE.NEIGHBOURS;
+  if (roomIsInternal(room).internal === true && !mechanicalSupply(country, concept, room)) return HALL;
   return AIR_SOURCE.OUTSIDE;
 }
 

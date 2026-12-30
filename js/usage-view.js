@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.195.0
+/* Veonin — js/usage-view.js — v0.212.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -8,7 +8,7 @@
  */
 
 import { bare, shown } from './display-units.js';
-import { el, numberField, selectField, showNumber, explain, textField, withTip, about, card } from './form.js';
+import { el, numberField, selectField, showNumber, explain, withTip, about, card } from './form.js';
 import { buildingHeatLoad } from './heatload.js';
 import { designTempForPostcode, loadClimateData } from './design-temp.js';
 import { CARRIERS, coldRooms, fetchDegreeDays, usageCheck, WINTER_DAY_C } from './usage-check.js';
@@ -42,8 +42,6 @@ function whyMore(house, calculated, kW) {
 
 export function mountUsageView(project, root, { onChange = null, fetcher = undefined } = {}) {
   const usage = project.usage ?? { carrier: null, amount: null, hotWater: null, efficiency: null, from: null, to: null, weather: null };
-  /** In Germany the heat loss needs the postcode too, so it is asked there. */
-  const atProject = project.country === 'DE';
   const answer = el('div', {});
   let busy = false;
   let failed = null;
@@ -72,7 +70,7 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
   }
 
   function show() {
-    const missing = !project.location ? (atProject ? 'Vul op het tabblad Project een postcode in, dan haalt Veonin de buitentemperaturen op.' : 'Vul de postcode in, dan haalt Veonin de buitentemperaturen op.')
+    const missing = !project.location ? 'Vul op het tabblad Project een postcode in, dan haalt Veonin de buitentemperaturen op.'
       : !(usage.from && usage.to) ? 'Vul de periode van het verbruik in.'
         : usage.from >= usage.to ? 'De begindatum moet voor de einddatum liggen.' : null;
     if (missing) { answer.replaceChildren(el('p', { class: 'vf-hint', text: missing })); return; }
@@ -133,7 +131,6 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
       about('De buitentemperaturen komen van Open-Meteo.com, voor het midden van je postcodegebied. Daarheen gaan alleen de plaats en de periode, niet je verbruik.'),
       selectField(usage, 'carrier', NAMES, { label: 'Wat heb je gemeten', onChange: () => { usage.efficiency = null; keep(); draw(); } }),
       ...(carrier ? [
-        atProject ? null : textField(project, 'location', { label: 'Postcode', onChange: dated, hint: 'Voor de buitentemperatuur in die periode. Het warmteverlies gebruikt hem niet.' }),
         dateField(usage, 'from', 'Van', dated),
         dateField(usage, 'to', 'Tot en met', dated),
         numberField(usage, 'amount', { label: 'Verbruik in die periode', unit: carrier.unit, onChange: typed }),

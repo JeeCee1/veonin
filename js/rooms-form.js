@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.211.1
+/* Veonin — js/rooms-form.js — v0.212.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -465,7 +465,7 @@ function airFields(project, room, needs, redraw) {
       tip: {
         title: 'Waarom dit uitmaakt',
         body: 'Lucht van buiten moet helemaal worden opgewarmd. Lucht die onder de deur door uit de gang komt is oorspronkelijk ook buitenlucht, maar al opgewarmd in de kamers waar zij binnenkwam. Daar telt dat verlies al mee. Een badkamer die uit de gang trekt vraagt daardoor een fractie van het vermogen.',
-        range: 'Vooraf ingevuld: badkamer en toilet uit de gang, een inpandige kamer uit de ruimte ernaast, de rest van buiten of uit de installatie. Met een WTW trekt ook een keuken zijn lucht uit de kamers eromheen.',
+        range: 'Vooraf ingevuld: badkamer en toilet uit de gang, een keuken met afzuiging uit de kamers eromheen, de rest van buiten of uit de installatie. Is er geen gang, dan uit de kamers eromheen.',
       },
     }));
     if (v.airSource === AIR_SOURCE.SEVERAL) {

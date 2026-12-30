@@ -1,4 +1,4 @@
-/* Veonin — js/usage-check.js — v0.195.0
+/* Veonin — js/usage-check.js — v0.212.0
  * What the house really used, beside what is calculated.
  *
  * The heat a house takes over a period, divided by how cold that period was,
@@ -119,6 +119,15 @@ export async function fetchDegreeDays(where, fetcher = fetch) {
   const means = (await answer.json())?.daily?.temperature_2m_mean;
   if (!Array.isArray(means) || !means.length) throw new Error('weather empty');
   return degreeDays(means.map((t) => (t == null ? NaN : t)));
+}
+
+/** Every day of a place and a period: { mean, max, min }, °C. Throws when they cannot be had. */
+export async function fetchYear(where, fetcher = fetch) {
+  const answer = await fetcher(weatherUrl(where).replace('daily=temperature_2m_mean', 'daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min'));
+  if (!answer.ok) throw new Error(`weather ${answer.status}`);
+  const daily = (await answer.json())?.daily;
+  if (!Array.isArray(daily?.temperature_2m_mean) || !daily.temperature_2m_mean.length) throw new Error('weather empty');
+  return { mean: daily.temperature_2m_mean, max: daily.temperature_2m_max, min: daily.temperature_2m_min };
 }
 
 /** Indoor temperature of the whole house, by floor area. */

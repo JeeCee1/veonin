@@ -109,7 +109,7 @@ console.log('\ngroups');
   p.groups.push(Object.assign(createGroup({ id: 'v1', name: 'Kring 1', rooms: ['r0'] }), { floorHeating: { zone: 'occupied', spacingM: 0.15, coveringR: null, kh: null } }));
   mountGroupsForm(p, G, { library: EXAMPLE_VALVES });
   press(G, 'Meer tegelijk'); press(G, 'Alle radiatoren'); press(G, 'Wijzigen');
-  check('only the fields they have', box(G, 'pipeSize') != null && box(G, 'spacing') == null);
+  check('only the fields they have', box(G, 'pipeSystem') != null && box(G, 'spacing') == null);
   press(G, 'Groepen'); tick(G, 'Kring 1'); press(G, 'Wijzigen');
   check('with a floor loop those too', box(G, 'spacing') != null);
   fill(G, 'spacing', '10'); fill(G, 'pipeSystem', 'multilayer'); fill(G, 'pipeSize', '20.0x2.0'); fill(G, 'heightMm', '600');
@@ -120,6 +120,53 @@ console.log('\ngroups');
   check('a figure of the sheet stays', rads[0].emitter.watts === 2400);
   press(G, 'Ongedaan maken');
   check('all back', loop.floorHeating.spacingM === 0.15 && rads.every((g) => !g.pipeRun?.size && g.emitter.heightMm == null));
+}
+
+console.log('\nfields that hang on another');
+{
+  const p = house(); p.country = 'NL';
+  const form = mountRoomsForm(p, R); form.show({ storey: 'b' });
+  press(R, 'Meer tegelijk'); press(R, 'Alles'); press(R, 'Wijzigen');
+  fill(R, 'storeyId', 'a'); press(R, '1 veld');
+  check('rooms move to another storey', p.rooms.every((r) => r.storeyId === 'a'));
+  press(R, 'Ongedaan maken');
+  check('and back', p.rooms.filter((r) => r.storeyId === 'b').length === 4);
+  press(R, 'Meer tegelijk'); tick(R, 'Zolder'); tick(R, 'Werkkamer'); press(R, 'Wijzigen');
+  const order = p.rooms.map((r) => r.id).join(); const served = JSON.stringify(p.groups.map((g) => g.rooms));
+  check('a heated room has no temperature to work out', box(R, 'temp') == null && box(R, 'type') != null);
+  fill(R, 'heated', 'no');
+  check('unheated: its own fields at once', box(R, 'airChangePerHour') != null && box(R, 'type') == null);
+  fill(R, 'airChangePerHour', '0.5'); press(R, '2 velden');
+  check('both are unheated', p.unheatedSpaces.length === 2 && p.unheatedSpaces.every((r) => r.airChangePerHour === 0.5) && p.rooms.length === 6);
+  check('and can still be ticked', (press(R, 'Meer tegelijk'), R.querySelectorAll('.vb-row').length === 4)); press(R, 'Annuleren');
+  press(R, 'Ongedaan maken');
+  check('undone: same order, same groups', p.unheatedSpaces.length === 0 && p.rooms.map((r) => r.id).join() === order && JSON.stringify(p.groups.map((g) => g.rooms)) === served);
+}
+{
+  const p = demoProject();
+  mountRoomsForm(p, R).show({ storey: null }); press(R, 'Meer tegelijk'); press(R, 'Alles'); press(R, 'Wijzigen');
+  check('no storeys yet: the field says so', R.querySelector('[data-bulk="storeyId"]').textContent.includes('nog geen verdieping'));
+  p.rooms[0].envelope.push({ name: 'Vloer', kind: 'floor', construction: p.constructions.find((c) => c.kind === 'floor')?.id ?? null, area: 5, adjacency: 'ground' });
+  press(R, 'Ruimten'); press(R, 'Wijzigen'); fill(R, 'floorOver', 'unheated'); press(R, '1 veld');
+  check('a floor that was entered goes along', p.rooms.every((r) => r.envelope.filter((e) => e.kind === 'floor').every((e) => e.adjacency === 'unheated')));
+}
+{
+  const p = house();
+  mountRoomsForm(p, R).show({ storey: null }); press(R, 'Meer tegelijk'); tick(R, 'Boven'); press(R, 'Wijzigen');
+  check('no slope without a roof', box(R, 'roofPitchDeg') == null);
+  fill(R, 'roofShape', 'gable'); fill(R, 'roofPitchDeg', '40'); fill(R, 'roofAxis', 'x'); press(R, '3 velden');
+  check('a roof with its slope', p.storeys[1].topKind === 'roof' && p.storeys[1].roofPitchDeg === 40 && p.storeys[1].roofAxis === 'x');
+}
+{
+  const p = house();
+  p.groups[0].emitter = null; p.groups[1].pipeRun = { system: 'copper', size: null };
+  mountGroupsForm(p, G, { library: EXAMPLE_VALVES }); press(G, 'Meer tegelijk'); press(G, 'Alles'); press(G, 'Wijzigen');
+  fill(G, 'pipeSystem', 'multilayer'); fill(G, 'pipeSize', '16.0x2.0'); fill(G, 'pipeSystem', 'copper');
+  check('a size of another kind of pipe goes', !box(G, 'pipeSize').value && ![...box(G, 'pipeSize').options].some((o) => o.value === '16.0x2.0'));
+  fill(G, 'gives', 'radiator'); fill(G, 'heightMm', '500'); fill(G, 'booster', 'yes'); fill(G, 'fans', '3'); fill(G, 'foil', 'yes'); fill(G, 'deviceLoss', '2'); press(G, '7 velden');
+  check('one without a radiator gets one, with what was filled in', p.groups.every((g) => g.emitter.heightMm === 500 && g.emitter.booster.fans === 3 && g.emitter.foil === true && g.deviceLoss === 2000));
+  press(G, 'Ongedaan maken');
+  check('and it is gone again', p.groups[0].emitter === null && p.groups[1].emitter.booster == null);
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

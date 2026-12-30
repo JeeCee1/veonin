@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.204.1
+/* Veonin — js/sections.js — v0.205.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -25,14 +25,14 @@ const waiting = (node) => node.querySelectorAll?.('.is-needed, .is-needed-cell')
  * Rows to tap: [{ title, value, needed, onOpen, key, fixed, both }]. What is
  * needed takes the place of the value, or with `both` follows it. `tag` is a
  * node behind the name. With `pick`, { ids, toggle }, a tap ticks a row instead
- * of opening it; one that is `fixed` or has `noPick` stays as it was. With `onOrder`,
+ * of opening it; one that is `fixed` stays as it was. With `onOrder`,
  * which hears the keys in their new order, each gets a grip to drag it by.
  */
 export function rowList(rows, { onOrder = null, pick = null } = {}) {
   const drag = pick == null && onOrder && rows.filter((r) => !r.fixed).length > 1;
   const lines = [];
-  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false, tag = null, noPick = false }) => {
-    const ticks = pick != null && !fixed && !noPick;
+  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false, tag = null }) => {
+    const ticks = pick != null && !fixed;
     const on = ticks && pick.ids.has(key);
     const row = el('button', { type: 'button', class: `vn-row${ticks ? ' vb-row' : ''}`, 'data-row': key ?? title, role: ticks ? 'checkbox' : null, 'aria-checked': ticks ? String(on) : null }, [
       ticks ? el('span', { class: 'vb-tick', 'aria-hidden': 'true', text: on ? '\u2713' : '' }) : null,

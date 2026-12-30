@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.204.2
+/* Veonin — js/form.js — v0.205.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -145,6 +145,9 @@ export const remark = (severity, text) => (severity === 'not-permitted' || sever
 let seq = 0;
 const nextId = (name) => `vf-${name}-${++seq}`;
 
+/** What a unit measures, where a reader can choose another for it. */
+export const quantityOf = (unit, air = false) => (air ? 'air' : { W: 'power', kW: 'power', kPa: 'pressure', 'l/h': 'water' }[unit] ?? null);
+
 /**
  * A labelled number field bound to one path on an object.
  *
@@ -156,7 +159,7 @@ const nextId = (name) => `vf-${name}-${++seq}`;
 export function numberField(target, key, { label, unit = '', step = 'any', min = null, max = null, hint = null, note = null, tip = null, derived = false, placeholder = null, onChange = null, needed = false, air = false } = {}) {
   const id = nextId(key);
   // Typed and shown in the unit someone chose, kept in the one of the field.
-  const quantity = air ? 'air' : { W: 'power', kW: 'power', kPa: 'pressure', 'l/h': 'water' }[unit] ?? null;
+  const quantity = quantityOf(unit, air);
   const { unit: mine, factor } = quantity ? toShown(quantity, unit) : { unit, factor: 1 };
   const inMine = (x) => (x == null || factor === 1 ? x : Number((x * factor).toPrecision(6)));
   const known = originText(originOf(target, key));

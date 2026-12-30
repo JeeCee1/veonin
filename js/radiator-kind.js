@@ -1,4 +1,4 @@
-/* Veonin — js/radiator-kind.js — v0.202.0
+/* Veonin — js/radiator-kind.js — v0.205.0
  * What sort of radiator it is, and what that says about its output.
  *
  *   panel   steel panels; the makers hardly differ, see radiator-table.js
@@ -31,6 +31,14 @@ export const TUBE_SPREAD = 0.25;
 
 /** Before v0.202.0 there were panels only. */
 export const kindOfRadiator = (emitter) => emitter?.kind ?? RADIATOR.PANEL;
+
+/** A radiator of which nothing is known yet but how such figures are measured. */
+export const newRadiator = () => ({
+  watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
+  condition: { supply: 75, ret: 65, room: 20 },
+  radiatorType: null, exponentProvenance: null,
+});
+export const newFloor = () => ({ zone: 'occupied', spacingM: null, coveringR: null, kh: null });
 
 /** What size and kind come to: { watts, condition, findings }, watts null when that cannot be said. */
 export function guessedOutput(emitter) {

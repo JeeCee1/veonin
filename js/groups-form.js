@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.204.1
+/* Veonin — js/groups-form.js — v0.205.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -36,7 +36,7 @@ import { toKPa, fromKPa } from './hydraulics.js';
 import { hasValve, KVS, settingOrder, SEVERITY } from './valves.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
-import { followSize, kindOfRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
+import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList } from './radiator-kind.js';
 import { keepRadiator, radiators } from './valve-library.js';
 import { beginBulk, bulkFields, picker, pickSets, pickStrip, sealUndo, undoLine } from './bulk-edit.js';
 import { groupFields } from './bulk-fields.js';
@@ -56,7 +56,7 @@ const COVERING_OPTIONS = [
   { value: 'carpet', label: 'Tapijt' },
   { value: 'thickCarpet', label: 'Dik tapijt' },
 ];
-import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType, FAN_LIBRARY } from './booster.js';
+import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType, chooseFan, FAN_LIBRARY, newBooster } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
 import { supplyStudy } from './design-study.js';
 
@@ -125,11 +125,7 @@ function emitterPanel(project, group, redraw) {
         ? fieldset('Radiator erbij', [
           about('Komt de vloer tekort, dan vult een radiator het restant aan. De oppervlaktetemperatuur begrenst de vloer, dus een hogere aanvoer helpt daar niet.'),
           addButton('radiator', 'Radiator toevoegen', () => {
-            group.emitter = {
-              watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
-              condition: { supply: 75, ret: 65, room: 20 },
-              radiatorType: null, exponentProvenance: null,
-            };
+            group.emitter = newRadiator();
             redraw();
           }, { text: true }),
         ])
@@ -141,15 +137,11 @@ function emitterPanel(project, group, redraw) {
     return [fieldset('Afgifte', [
       neededBox(`group:${group.id}:emitter`, 'Radiator of vloerverwarming', [el('p', { class: 'vf-hint', text: 'Deze groep heeft nog geen afgifte-element.' })]),
       addButton('radiator', 'Radiator toevoegen', () => {
-        group.emitter = {
-          watts: null, exponent: null, basis: MEAN_BASIS.ARITHMETIC,
-          condition: { supply: 75, ret: 65, room: 20 },
-          radiatorType: null, exponentProvenance: null,
-        };
+        group.emitter = newRadiator();
         redraw();
       }, { text: true }),
       addButton('floor', 'Vloerverwarming toevoegen', () => {
-        group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
+        group.floorHeating = newFloor();
         redraw();
       }, { text: true }),
     ])];
@@ -289,7 +281,7 @@ function radiatorPanel(project, group, redraw) {
     group.floorHeating == null
       ? button('Vervang door vloerverwarming', () => {
         group.emitter = null;
-        group.floorHeating = { zone: 'occupied', spacingM: null, coveringR: null, kh: null };
+        group.floorHeating = newFloor();
         redraw();
       })
       : dropButton('Radiator verwijderen', () => { group.emitter = null; redraw(); }),
@@ -410,14 +402,7 @@ function boosterPanel(project, group, redraw) {
     return fieldset('Ventilatoren', [
       el('p', { class: 'vv-empty', text: 'Geen ventilatoren onder deze radiator.' }),
       addButton('fan', 'Ventilatoren toevoegen', () => {
-        emitter.booster = {
-          fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER,
-          uplift: null,
-          // 6 W is a real figure from a real product, so it is a starting
-          // value rather than an invention — and it is marked derived, so it
-          // shows grey until someone types over it.
-          wattsPerFan: 6, airflowM3PerH: null,
-        };
+        emitter.booster = newBooster();
         redraw();
       }, { text: true }),
     ]);
@@ -467,18 +452,7 @@ function boosterPanel(project, group, redraw) {
   return fieldset('Ventilatoren', [
     selectField({
       get fanId() { return b.fanId ?? null; },
-      set fanId(v) {
-        b.fanId = v;
-        const f = FAN_LIBRARY.find((x) => x.id === v);
-        if (f == null) return;
-        // Everything the datasheet gives, filled in at once. Each stays
-        // editable and each shows grey until it is typed over.
-        b.fanLengthMm = f.widthMm;
-        b.freeAirflowM3PerH = f.freeAirflowM3PerH;
-        b.maxStaticPressureMmH2O = f.maxStaticPressureMmH2O;
-        b.wattsPerFan = f.watts;
-        b.fromLibrary = true;
-      },
+      set fanId(v) { chooseFan(b, v); },
     }, 'fanId', FAN_LIBRARY.map((f) => ({ value: f.id, label: `${f.brand} ${f.model}` })), {
       label: 'Ventilator',
       hint: 'Vult debiet, druk, breedte en opgenomen vermogen in uit het blad. Een ander model vul je met de hand in.',
@@ -754,7 +728,8 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const state = view.bulk;
     root.replaceChildren(bulkFields({
       state, noun: GROUPS, to: 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
-      fields: groupFields(project, { library, methods: METHODS, covering: COVERING_OPTIONS.filter((o) => o.value !== 'ownLayers'), types: TYPES, radiators }),
+      fields: groupFields(project, { library, methods: METHODS, covering: COVERING_OPTIONS.filter((o) => o.value !== 'ownLayers'), types: TYPES, radiators, zones: FLOOR_ZONES, bases: BASES }),
+      apart: 'Naam, notitie, eigen vloeropbouw en de losse onderdelen in een leiding horen bij één groep. Die wijzig je daar.',
       onBack: () => { state.step = 'pick'; draw(); },
       onApply: (_, undo) => { view.bulk = null; view.undo = undo; redraw(); sealUndo(view.undo); draw(); },
       redraw: draw,

@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.167.0
+/* Veonin — js/ventilation.js — v0.205.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -786,3 +786,19 @@ export function deRoomFlows(project) {
 }
 
 const blocked = (findings) => ({ watts: null, findings, basis: [], notes: [] });
+
+/** Which air figures a room has of its own, by country and system; null while those or its type are open. */
+export function airAsks(project, room) {
+  const concept = conceptOf(project);
+  const type = canonicalRoomType(room.type);
+  if (project.country == null || concept == null || type == null) return null;
+  const v = room.ventilation ?? {};
+  if (project.country === COUNTRY.NL) {
+    return { designFlow: true, roomSystem: asksRoomSystem(project, room), airSource: (v.designFlow ?? nlRequiredFlow(room, project.construction?.year ?? null).flow ?? 0) > 0 };
+  }
+  const balanced = concept === VENTILATION_CONCEPT.BALANCED;
+  const natural = concept === VENTILATION_CONCEPT.NATURAL;
+  const supplyFlow = balanced && (DE_AIR.supplyShare[type] != null || v.supplyFlow != null);
+  const extractFlow = !supplyFlow && !natural && (v.extractFlow != null || DE_AIR.extract[type] != null);
+  return { supplyFlow, extractFlow, airChangeOverride: !supplyFlow && !extractFlow, grilleFlow: !balanced && project.design?.facadeVents === true, airSource: !natural && !supplyFlow };
+}

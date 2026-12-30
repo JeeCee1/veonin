@@ -1,5 +1,5 @@
 /**
- * Veonin — js/booster.js — v0.132.0
+ * Veonin — js/booster.js — v0.205.0
  *
  * Fans under or between radiator panels: "heat boosters".
  *
@@ -1050,4 +1050,15 @@ export function boostedRadiator({
       { what: 'conductance ratio', provenance: PROVENANCE.EXAMPLE },
     ],
   };
+}
+
+/** Fans of which nothing is known yet. 6 W is what a common unit draws at most. */
+export const newBooster = () => ({ fans: null, fanLengthMm: null, placement: PLACEMENT.UNDER, uplift: null, wattsPerFan: 6, airflowM3PerH: null });
+
+/** One from the list fills in all its sheet gives; each figure stays open to change. */
+export function chooseFan(booster, id) {
+  booster.fanId = id;
+  const f = FAN_LIBRARY.find((x) => x.id === id);
+  if (f == null) return;
+  Object.assign(booster, { fanLengthMm: f.widthMm, freeAirflowM3PerH: f.freeAirflowM3PerH, maxStaticPressureMmH2O: f.maxStaticPressureMmH2O, wattsPerFan: f.watts, fromLibrary: true });
 }

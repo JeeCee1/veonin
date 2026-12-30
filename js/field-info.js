@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.202.0
+/* Veonin — js/field-info.js — v0.206.1
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -209,6 +209,7 @@ export const FIELDS = Object.freeze({
   'Luchtdebiet per unit': ['Hoeveel lucht één ventilator verplaatst.', NONE, 'Zet een grens aan de warmte: 0,34 × m³ per uur × temperatuurverschil.'],
   'Randzone langs de buitenmuur': ['Hoe breed de strook langs de buitenmuur is waar de buizen dichter bij elkaar liggen.', 'EN 1264: hoogstens 1 meter breed, en de vloer mag er 35 °C worden in plaats van 29 °C.', 'Het is dezelfde kring. Meer buis in de strook geeft daar meer warmte.'],
   'Legafstand in de randzone': ['De afstand tussen twee buizen in de strook langs de buitenmuur.', FLOOR, 'Vloeroppervlak van de strook / legafstand = lengte van de buis in de strook.'],
+  'Hoogste vloertemperatuur': ['Hoe warm het oppervlak van deze vloer mag worden. Bepaalt hoeveel de vloer hooguit kan geven.', `${FLOOR} 29 °C waar je loopt, 33 in de badkamer, 35 in de randzone.`, 'Afgifte = 8,92 × (vloer − ruimte) tot de macht 1,1. Bij 20 °C binnen: 100 W/m² bij 29 °C, 76 W/m² bij 27 °C.'],
   Zone: ['Of je op dit stuk vloer loopt of dat het langs de buitenmuur ligt.', `${FLOOR} Hoogstens 9 graden warmer dan de ruimte in de woonzone, 15 in de randzone en 9 in de badkamer.`, 'Afgifte = 8,92 × (vloer − ruimte) tot de macht 1,1.'],
   Vloerbedekking: ['Wat er op de vloer ligt.', FLOOR, 'R = dikte / λ. Een hogere R vraagt warmer water.'],
   'Warmtedoorgang kh': ['Hoeveel warmte de vloer geeft per graad tussen water en ruimte.', FLOOR, 'Watt per m² = kh × temperatuurverschil. Leeg volgt uit legafstand en vloerbedekking.'],

@@ -1,4 +1,4 @@
-/* Veonin — js/floor-heating.js — v0.194.0
+/* Veonin — js/floor-heating.js — v0.206.1
  * Floor heating per EN 1264, which the radiator exponent does not cover.
  *
  * A panel radiator is sized from its exponent and its over-temperature. A
@@ -119,7 +119,9 @@ export function maximumOutput({ zone = 'occupied', indoorTemp, surfaceMaxC = nul
   if (indoorTemp == null) {
     return { wattsPerM2: null, findings: [{ code: 'floor.indoorTempMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
+  // A floor of wood may ask for less than the standard allows; more is somebody's own choice, and said.
   const limit = surfaceMaxC ?? SURFACE_MAX_C[zone];
+  const above = surfaceMaxC != null && surfaceMaxC > SURFACE_MAX_C[zone] ? [{ code: 'floor.limitAboveStandard', severity: SEVERITY.NOT_RECOMMENDED, params: { zone, limit: surfaceMaxC, standard: SURFACE_MAX_C[zone] } }] : [];
   if (limit == null) {
     return { wattsPerM2: null, findings: [{ code: 'floor.unknownZone', severity: SEVERITY.NOT_PERMITTED, params: { zone } }] };
   }
@@ -145,7 +147,7 @@ export function maximumOutput({ zone = 'occupied', indoorTemp, surfaceMaxC = nul
       code: 'floor.limitFromSurfaceTemperature',
       severity: SEVERITY.INFORMATIONAL,
       params: { zone, limit, indoorTemp, wattsPerM2: Number((SURFACE_LIMIT_COEFFICIENT * Math.pow(dTheta, SURFACE_LIMIT_EXPONENT)).toFixed(1)) },
-    }],
+    }, ...above],
   };
 }
 
@@ -156,12 +158,13 @@ const CLOSEST_M = 0.1;
 
 /**
  * What a floor may give per m², over all of it. `edge` is the strip along the
- * outside walls, { share, spacingM }: that part may get warmer.
+ * outside walls, { share, spacingM }: that part may get warmer, but not where
+ * the floor itself may not.
  */
-export function floorLimit({ zone = 'occupied', indoorTemp, edge = null }) {
-  const own = maximumOutput({ zone, indoorTemp });
+export function floorLimit({ zone = 'occupied', indoorTemp, edge = null, surfaceMaxC = null }) {
+  const own = maximumOutput({ zone, indoorTemp, surfaceMaxC });
   if (!(edge?.share > 0) || zone === 'peripheral' || own.wattsPerM2 == null) return own;
-  const strip = maximumOutput({ zone: 'peripheral', indoorTemp });
+  const strip = maximumOutput({ zone: 'peripheral', indoorTemp, surfaceMaxC: surfaceMaxC != null && surfaceMaxC < SURFACE_MAX_C[zone] ? surfaceMaxC : null });
   return { ...own, inner: own.wattsPerM2, strip: strip.wattsPerM2, wattsPerM2: edge.share * strip.wattsPerM2 + (1 - edge.share) * own.wattsPerM2 };
 }
 
@@ -250,14 +253,14 @@ export function specificOutput({ supply, ret, indoorTemp, kh = null, spacingM = 
  * temperature can be raised, and a covering that is too thick can be changed.
  * The function says which.
  */
-export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, supply, ret, kh = null, spacingM = null, coveringR = null, edge = null }) {
+export function canCarryRoom({ loadW, areaM2, zone = 'occupied', indoorTemp, supply, ret, kh = null, spacingM = null, coveringR = null, edge = null, surfaceMaxC = null }) {
   const findings = [];
   if (loadW == null || areaM2 == null) {
     return { adequate: null, findings: [{ code: 'floor.loadOrAreaMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
   const required = loadW / areaM2;
 
-  const ceiling = floorLimit({ zone, indoorTemp, edge });
+  const ceiling = floorLimit({ zone, indoorTemp, edge, surfaceMaxC });
   findings.push(...ceiling.findings);
   if (ceiling.wattsPerM2 == null) return { adequate: null, findings };
 

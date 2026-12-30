@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.206.0
+// Veonin — js/text-nl.js — v0.206.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -254,6 +254,7 @@ const T = {
     `de ruimte staat op ${p.indoorTemp} \u00b0C en de vloer mag in de ${zoneNl(p.zone)} niet boven ${p.limit} \u00b0C komen; er valt dan niets af te geven`,
   'floor.limitFromSurfaceTemperature': (p) =>
     `in de ${zoneNl(p.zone)} mag het vloeroppervlak niet boven ${p.limit} \u00b0C komen, wat bij ${p.indoorTemp} \u00b0C binnen neerkomt op hoogstens ${String(p.wattsPerM2).replace('.', ',')} W/m\u00b2. Dat is een plafond: leidingafstand, aanvoertemperatuur en inregelen veranderen er niets aan.`,
+  'floor.limitAboveStandard': (p) => `de vloer mag hier ${nf(p.limit)} °C worden; EN 1264 houdt in de ${zoneNl(p.zone)} ${nf(p.standard)} °C aan`,
   'floor.temperaturesIncomplete': () => 'aanvoer, retour of ruimtetemperatuur ontbreekt',
   'floor.needKhOrBuildUp': () =>
     'geef de K_H-waarde van de fabrikant, of leidingafstand \u00e9n warmteweerstand van de vloerafwerking zodat die geschat kan worden',

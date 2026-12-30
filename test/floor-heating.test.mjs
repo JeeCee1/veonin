@@ -9,7 +9,7 @@
 
 import {
   SURFACE_MAX_C, COVERING_R, COVERING_R_MAX, SURFACE_LIMIT_COEFFICIENT,
-  maximumOutput, designOverTemperature, specificOutput, canCarryRoom, coveringChange,
+  maximumOutput, designOverTemperature, specificOutput, canCarryRoom, coveringChange, floorLimit,
 } from '../js/floor-heating.js';
 import { logarithmicOverTemperature, arithmeticOverTemperature } from '../js/emitter.js';
 import { SEVERITY, PROVENANCE } from '../js/valves.js';
@@ -149,6 +149,17 @@ console.log('\nthe carpet the occupant lays afterwards');
     near(c.beforePerM2, 120.4, 0.1) && near(c.afterPerM2, 57.8, 0.1));
   check('taking carpet up again raises it back',
     coveringChange({ supply: 35, ret: 28, indoorTemp: 20, spacingM: 0.1, fromR: 0.10, toR: 0 }).ratio > 2);
+}
+
+console.log('\na floor that may get less warm');
+{
+  const at = (surfaceMaxC, edge = null) => floorLimit({ indoorTemp: 20, surfaceMaxC, edge }).wattsPerM2;
+  check('27 °C over a room of 20 is 76 W/m²', near(at(27), 75.9, 0.1) && near(at(null), 100, 0.1));
+  const edge = { share: 0.2, spacingM: 0.1 };
+  check('its strip along the wall may not either', near(at(27, edge), at(27), 0.01) && at(null, edge) > at(null));
+  const ask = { loadW: 900, areaM2: 10, indoorTemp: 20, supply: 40, ret: 35, spacingM: 0.1, coveringR: 0 };
+  check('so a room of 90 W/m² that was fine is not', canCarryRoom(ask).adequate === true && canCarryRoom({ ...ask, surfaceMaxC: 27 }).boundBy === 'surface-temperature');
+  check('more than the standard is said', maximumOutput({ indoorTemp: 20, surfaceMaxC: 31 }).findings.some((x) => x.code === 'floor.limitAboveStandard') && !maximumOutput({ indoorTemp: 20, surfaceMaxC: 27 }).findings.some((x) => x.code === 'floor.limitAboveStandard'));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

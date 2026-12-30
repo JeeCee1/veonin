@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.199.0
+/* Veonin — js/report.js — v0.206.1
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -23,7 +23,7 @@
 import { separates, SEPARATION, separationCheck } from './separation.js';
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
-import { COUNTRY, DELIVERABLE, hasExtra, loopAreaIn, missingInputs } from './project.js';
+import { COUNTRY, DELIVERABLE, effectiveCoveringR, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
 import { buildingHeatLoad } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, controllerParameters } from './heating-curve.js';
@@ -490,9 +490,10 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
           loadW: beside && parts.length && parts.every((w) => w != null) ? parts.reduce((a, w) => a + w, 0) : whole,
           areaM2: under.length && under.every((a) => a > 0) ? under.reduce((a, x) => a + x, 0) : room?.area ?? null,
           indoorTemp: room?.indoorTemp ?? null,
-          supply: project.design.supplyDesign,
-          ret: project.design.returnDesign,
+          supply: supplyFor(project, g).supply,
+          ret: supplyFor(project, g).ret,
           ...g.floorHeating,
+          coveringR: effectiveCoveringR(project, g),
         });
         return { group: g.name ?? g.id, ...got, findings: got.findings.filter((f) => room?.topUp !== true || !['floor.loadExceedsSurfaceLimit', 'floor.buildUpBelowRequired'].includes(f.code)).map((f) => ({ ...f, params: { ...f.params, room: room?.name ?? room?.id } })) };
       }),

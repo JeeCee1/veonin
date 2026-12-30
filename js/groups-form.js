@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.205.1
+/* Veonin — js/groups-form.js — v0.206.1
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -23,7 +23,7 @@ import { freshId } from './ids.js';
 import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import { reorder } from './drag-order.js';
-import { createGroup, BALANCING_METHOD, effectiveMethod, hasExtra, TOPOLOGY, supplyFor } from './project.js';
+import { createGroup, BALANCING_METHOD, effectiveCoveringR, effectiveMethod, hasExtra, loopAreaIn, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
 import { MEAN_BASIS } from './emitter.js';
 import { groupPipeComplete } from './pipe-network.js';
@@ -42,7 +42,7 @@ import { beginBulk, bulkFields, picker, pickSets, pickStrip, sealUndo, undoLine 
 import { groupFields } from './bulk-fields.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
-import { coveringOf, coveringRFromLayers, setCovering } from './floor-heating.js';
+import { coveringOf, coveringRFromLayers, setCovering, SURFACE_MAX_C } from './floor-heating.js';
 import { layerResistance } from './construction-layers.js';
 
 const COVERING_OPTIONS = [
@@ -560,26 +560,26 @@ function coveringLayerRows(fh, redraw) {
 function floorHeatingPanel(project, group, redraw) {
   const needs = openFields(project);
   const fh = group.floorHeating;
-  const study = supplyStudy(project);
-  const mine = study.groups?.find((g) => g.id === group.id);
-  const roomArea = (group.rooms ?? [])
-    .map((id) => project.rooms?.find((r) => r.id === id)?.area ?? null)
-    .reduce((s, a) => (s == null || a == null ? null : s + a), 0);
+  // What this circuit is asked, over the floor it lies under; undrawn, circuits share the room.
+  const rooms = (group.rooms ?? []).map((id) => project.rooms?.find((r) => r.id === id)).filter(Boolean);
+  const load = solveProject(project).groups.find((g) => g.id === group.id)?.load ?? null;
+  const beside = (r) => project.groups.filter((g) => g.floorHeating != null && g.rooms.includes(r.id)).length;
+  const area = rooms.reduce((sum, r) => { const a = loopAreaIn(group, r.id) ?? (r.area == null ? null : r.area / beside(r)); return sum == null || a == null ? null : sum + a; }, 0);
 
   const lines = [];
-  if (mine?.load != null && roomArea != null) {
+  if (load != null && area > 0) {
     const carry = canCarryRoom({
-      loadW: mine.load, areaM2: roomArea, zone: fh.zone,
-      indoorTemp: mine.roomTemp ?? null,
-      supply: project.design?.supplyDesign ?? null,
-      ret: project.design?.returnDesign ?? null,
-      kh: fh.kh, spacingM: fh.spacingM, coveringR: fh.coveringR, edge: fh.edge ?? null,
+      loadW: load, areaM2: area, zone: fh.zone,
+      indoorTemp: rooms.some((r) => r.indoorTemp == null) ? null : Math.max(...rooms.map((r) => r.indoorTemp)),
+      supply: supplyFor(project, group).supply ?? null,
+      ret: supplyFor(project, group).ret ?? null,
+      kh: fh.kh, spacingM: fh.spacingM, coveringR: effectiveCoveringR(project, group), edge: fh.edge ?? null, surfaceMaxC: fh.surfaceMaxC ?? null,
     });
     for (const f of carry.findings ?? []) {
       lines.push(remark(f.severity, t(f.code, f.params)));
     }
   } else {
-    lines.push(el('p', { class: 'vf-hint', text: 'Vul de ruimten en hun oppervlak in; dan volgt wat de vloer kan dragen.' }));
+    lines.push(el('p', { class: 'vf-hint', text: 'Wat de vloer kan dragen volgt zodra de warmtevraag van de ruimte bekend is.' }));
   }
 
   return fieldset('Afgifte — vloerverwarming', [
@@ -587,6 +587,11 @@ function floorHeatingPanel(project, group, redraw) {
       label: 'Zone',
       hint: 'De maximale vloertemperatuur verschilt per zone; daar zit de bovengrens van wat een vloer kan afgeven.',
       onChange: () => redraw(),
+    }),
+    numberField(fh, 'surfaceMaxC', {
+      label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(SURFACE_MAX_C[fh.zone] ?? SURFACE_MAX_C.occupied),
+      hint: 'Grijs volgt uit de zone. Vul een lagere waarde in als jouw vloer minder mag hebben; bij hout staat dat op het gegevensblad.',
+      onChange: () => redraw({ keepFocus: true }),
     }),
     // The model keeps metres because every formula downstream is in SI; the
     // field shows centimetres because that is how a legafstand is spoken of.
@@ -677,6 +682,8 @@ function valvePanel(project, group, library, redraw) {
 const VIEWS = new WeakMap();
 /** What a group is, in one line of a list. */
 const kindOfGroup = (g) => [g.floorHeating != null ? 'vloerverwarming' : null, g.emitter != null ? (g.emitter.watts == null ? 'radiator' : `radiator ${shown(showNumber(g.emitter.watts), 'power', 'W')}`) : null].filter(Boolean).join(' en ') || 'geen afgifte';
+/** Where a floor circuit came from. A printed one that was drawn since follows the drawing. */
+const circuitFrom = (g) => (g.floorHeating == null ? null : g.fromLoops || g.floorHeating.areaByRoom != null ? 'uit tekening' : g.imported != null || g.fromImport != null ? 'uit import' : 'zelf toegevoegd');
 
 /** The groups under the storey their rooms are on. One heading for all of them says nothing, so then there is none. */
 function perStorey(project) {
@@ -769,7 +776,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
         view.bulk ? sets(lists) : null,
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
-          ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { pick: view.bulk ? picker(view.bulk, draw) : null, onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
+          ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: [waiting(g) && circuitFrom(g) ? null : kindOfGroup(g), circuitFrom(g)].filter(Boolean).join(', '), needed: waiting(g), both: circuitFrom(g) != null, onOpen: () => go(g.id) })), { pick: view.bulk ? picker(view.bulk, draw) : null, onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
         (project.groups ?? []).length < 2 ? null : !view.bulk ? el('div', { class: 'vf-rowbar' }, [button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); draw(); })])
           : pickStrip({ state: view.bulk, noun: GROUPS, onCancel: () => { view.bulk = null; draw(); }, onNext: () => { view.bulk.step = 'edit'; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } } }),
@@ -784,6 +791,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const parts = sections(view.part, [
       { value: level.supply == null ? null : `${showNumber(level.supply)} / ${showNumber(level.ret)} \u00b0C`, node: fieldset('Groep', [
         textField(group, 'name', { label: 'Naam', onChange: () => redraw() }),
+        circuitFrom(group) == null ? null : el('p', { class: 'vf-hint', text: { 'uit tekening': 'Deze kring komt uit de tekening bij Vloerkringen op de plattegrond.', 'uit import': 'Deze kring komt uit de import. Teken je de kringen van deze ruimte, dan gaat de tekening voor.', 'zelf toegevoegd': 'Deze kring heb je zelf toegevoegd.' }[circuitFrom(group)] }),
         group.floorHeating != null ? el('p', { class: 'vf-hint', text: 'Inregelen: op de flowmeter van de verdeler. Hoeveel staat op het tabblad Schema, bij Vloerkringen inregelen.' }) : selectField(group, 'method', METHODS, {
           emptyLabel: (() => { const m = METHODS.find((x) => x.value === project.design?.balancingMethod); return m ? `Volgt Project: ${m.label.toLowerCase()}` : '\u2014 nog niet gekozen, ook niet op Project \u2014'; })(),
           needed: needs.has(`group:${group.id}:method`) && `group:${group.id}:method`,

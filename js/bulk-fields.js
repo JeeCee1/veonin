@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.206.0
+/* Veonin — js/bulk-fields.js — v0.206.1
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -240,6 +240,7 @@ export function groupFields(project, { library, methods, covering, types, radiat
     number(FANS, 'wattsPerFan', 'Opgenomen vermogen', 'W per unit', fan('wattsPerFan')),
     number(FANS, 'airflowM3PerH', 'Luchtdebiet per unit', 'm\u00b3/h', { ...fan('airflowM3PerH'), air: true }),
     select(FLOOR, 'zone', 'Zone', zones, { ...floors('zone'), keep: true }),
+    number(FLOOR, 'surfaceMaxC', 'Hoogste vloertemperatuur', '\u00b0C', { ...floors('surfaceMaxC'), reset: 'de zone' }),
     number(FLOOR, 'spacing', 'Legafstand', 'cm', { applies: (g, v) => floor(g, v) && loose(g), get: (g) => (g.floorHeating?.spacingM == null ? null : Number((g.floorHeating.spacingM * 100).toFixed(2))), set: (g, v) => { g.floorHeating.spacingM = v == null ? null : v / 100; } }),
     select(FLOOR, 'pipeMm', 'Buismaat', Object.keys(MAX_LENGTH_BY_SIZE_M).map((mm) => ({ value: mm, label: `${mm} \u00d7 2 mm` })), { applies: (g, v) => floor(g, v) && loose(g), get: (g) => g.floorHeating?.pipeMm ?? null, set: (g, v) => { g.floorHeating.pipeMm = v == null ? null : Number(v); } }),
     select(FLOOR, 'covering', 'Vloerbedekking', covering, { reset: 'de verdieping', applies: floor, get: (g) => (g.floorHeating?.coveringLayers?.length ? MIXED : g.floorHeating ? coveringOf(g.floorHeating) ?? null : null), set: (g, v) => { g.floorHeating.coveringLayers = null; setCovering(g.floorHeating, v); } }),

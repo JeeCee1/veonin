@@ -1,4 +1,4 @@
-/* Veonin — js/zoning.js — v0.169.0
+/* Veonin — js/zoning.js — v0.206.1
  * Zones at different supply temperatures, and what that requires.
  *
  * A house with radiators and a heated floor has two temperature regimes, and
@@ -137,7 +137,7 @@ export function mixedEmitterCheck({ supply, ret, indoorTemp, emitter, floor, loa
     return { verdict: null, findings: [{ code: 'zone.temperaturesMissing', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
 
-  const ceiling = floor != null ? maximumOutput({ zone: floor.zone ?? 'occupied', indoorTemp }) : null;
+  const ceiling = floor != null ? maximumOutput({ zone: floor.zone ?? 'occupied', indoorTemp, surfaceMaxC: floor.surfaceMaxC ?? null }) : null;
   const radiator = emitter != null ? outputAt(emitter, { supply, ret, room: indoorTemp }) : null;
 
   // Does the floor's surface limit get used as a control?

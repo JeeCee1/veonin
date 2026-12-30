@@ -116,6 +116,7 @@ console.log('\ngroups');
   check('only the fields they have', box(G, 'pipeSystem') != null && box(G, 'spacing') == null);
   press(G, 'Groepen'); tick(G, 'Kring 1'); press(G, 'Wijzigen');
   check('with a floor loop those too', box(G, 'spacing') != null);
+  check('its row said where it came from', p.groups.at(-1).imported == null && box(G, 'surfaceMaxC') != null);
   fill(G, 'spacing', '10'); fill(G, 'pipeSystem', 'multilayer'); fill(G, 'pipeSize', '20.0x2.0'); fill(G, 'heightMm', '600');
   check('and it says for how many', G.querySelector('[data-bulk="spacing"] .vb-says').textContent.includes('1 van de 9'));
   press(G, '4 velden');

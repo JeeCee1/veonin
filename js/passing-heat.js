@@ -1,4 +1,4 @@
-/* Veonin — js/passing-heat.js — v0.150.0
+/* Veonin — js/passing-heat.js — v0.206.1
  * What the pipes in a floor give each room, also those on their way elsewhere.
  *
  * A PIPE WARMS WHAT IT PASSES. A hall with the feeders of ten circuits in it is
@@ -87,7 +87,7 @@ export function floorHeat(project, storey, rooms, circuits) {
     if (!out.has(room.id)) {
       const own = circuits.find((c) => c.rooms.some((r) => r.id === room.id));
       const coveringR = own?.group ? effectiveCoveringR(project, own.group) : storey.coveringR ?? null;
-      const limit = maximumOutput({ zone: own?.group?.floorHeating?.zone ?? 'occupied', indoorTemp: room.room.indoorTemp }).wattsPerM2 ?? null;
+      const limit = maximumOutput({ zone: own?.group?.floorHeating?.zone ?? 'occupied', indoorTemp: room.room.indoorTemp, surfaceMaxC: own?.group?.floorHeating?.surfaceMaxC ?? null }).wattsPerM2 ?? null;
       out.set(room.id, { coil: 0, passing: 0, metres: 0, densest: 0, hot: 0, byCircuit: new Map(), limit, coveringR, missing: null });
     }
     const it = out.get(room.id);

@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.206.0
+/* Veonin — js/project-store.js — v0.208.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -445,6 +445,8 @@ export function fillDefaults(project) {
   const spaces = new Set((project.unheatedSpaces ?? []).map((x) => x.id));
   for (const room of project.rooms ?? []) {
     if (room.imported == null) continue;
+    // Lines of 0 m² on a printout: the import leaves them out, older projects still have them.
+    room.envelope = (room.envelope ?? []).filter((e) => e.derived != null || e.area !== 0);
     for (const e of room.envelope ?? []) {
       if (e.derived != null || e.adjacency != null || e.construction == null) continue;
       const said = [e.name, e.construction].map((x) => adjacencyForBauteil(x)).find((x) => x.adjacency != null);

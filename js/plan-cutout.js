@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.196.0
+/* Veonin — js/plan-cutout.js — v0.208.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -13,7 +13,7 @@ import { planRectsOf, roomsOn } from './derived-geometry.js';
 import { sharedShape } from './floor-plan.js';
 import { getPicture } from './plan-library.js';
 import { clip, polygonOf } from './plan-shape.js';
-import { edgeHandles } from './plan-edges.js';
+import { cornerHandles, edgeHandles } from './plan-edges.js';
 import { everyProject } from './project-store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -117,7 +117,7 @@ async function drawingOf(project, storey, parts) {
  * `onEdit(index, rect)` the sides of the room can be dragged; it hears which
  * part changed into what.
  */
-export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, label = 'Plattegrond' } = {}) {
+export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, roof = null, label = 'Plattegrond' } = {}) {
   const parts = partsOn(project, storey);
   const named = (q) => (near ? clash.includes(q.id) : q.room === room);
   if (!parts.length || ((near || room != null) && !parts.some(named))) return null;
@@ -168,6 +168,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
       if (size < unit * 1.4) continue;
       word(node, seen.q.title, (seen.box.x0 + seen.box.x1) / 2, (seen.box.y0 + seen.box.y1) / 2, size, 'vc-name', turned);
     }
+    if (roof) roofLines(node, unit, roof, b);
     if (!near) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
     has = url != null && !below;
     const inner = el('div', { class: 'vc-inner' }, [node]);
@@ -178,10 +179,10 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
       const mine = parts.filter(named);
       const lines = { x: [], y: [] };
       for (const q of [...(url ? drawing.rooms : []), ...parts]) { lines.x.push(q.x, q.x + q.width); lines.y.push(q.y, q.y + q.height); }
-      inner.append(...edgeHandles(mine.map(({ x: qx, y: qy, width, height }) => ({ x: qx, y: qy, width, height })), { x, y: -y, width: w, height: h }, lines, {
-        preview: (index, r) => shapes.get(mine[index].id).setAttribute('points', points(polygonOf({ ...mine[index], ...r }))),
-        done: onEdit,
-      }));
+      const hear = { preview: (index, r) => shapes.get(mine[index].id).setAttribute('points', points(polygonOf({ ...mine[index], ...r }))), done: onEdit };
+      const seen = { x, y: -y, width: w, height: h };
+      inner.append(...edgeHandles(mine.map(({ x: qx, y: qy, width, height }) => ({ x: qx, y: qy, width, height })), seen, lines, hear),
+        ...cornerHandles(mine.map(({ x: qx, y: qy, width, height, corners }) => ({ x: qx, y: qy, width, height, corners })), seen, lines, hear));
     }
     holder.replaceChildren(inner);
     zoom(holder, near ? null : `${storey.id}|${room ?? ''}`);
@@ -227,6 +228,17 @@ function anchor(node, unit, part) {
   line(0, -unit * 3, 0, unit * 3, 'vc-anchor');
   node.append(s('circle', { cx: 0, cy: 0, r: unit * 1.5, class: 'vc-anchor', 'stroke-width': unit * 0.5 }));
   word(node, '0', -unit * 2.6, -unit * 2.8, unit * 3.4, 'vc-size');
+}
+
+/** The gutters and the ridge over the rooms, where they were said to be or follow from the rooms. */
+function roofLines(node, unit, roof, b) {
+  const across = roof.axis === 'y';
+  const size = unit * 3.2;
+  for (const [at, name, cls] of [[roof.a, 'goot', 'vc-gutter'], [roof.b, roof.mono ? 'hoge kant' : 'goot', 'vc-gutter'], ...(roof.mono ? [] : [[roof.ridge, 'nok', 'vc-ridge']])]) {
+    const ends = across ? { x1: b.x0, x2: b.x1, y1: -at, y2: -at } : { x1: at, x2: at, y1: -b.y0, y2: -b.y1 };
+    node.append(s('line', { ...ends, class: cls, 'stroke-width': unit * (cls === 'vc-ridge' ? 1.1 : 0.7) }));
+    word(node, name, across ? b.x1 - size * 1.6 : at + size * 0.8, across ? at + size * 0.8 : b.y1 - size * 2, size, 'vc-size', !across);
+  }
 }
 
 /** A tap brings what was tapped closer, another one shows all of it again. */

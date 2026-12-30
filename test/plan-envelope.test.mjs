@@ -104,7 +104,7 @@ console.log('\na typed wall is not doubled');
   check('the typed wall stays the only one', !woon.envelope.some((e) => e.derived === 'plan' && e.kind === 'wall'));
   check('the floor was not typed, so that comes', by(woon, 'floor') != null);
   mountRoomsForm(p, root).show({ room: 'woon', group: 'envelope' });
-  check('and the two are compared: 25 against 40', /25 m² gevel ingevoerd.*volgt 40 m²/.test(section('Schil').textContent));
+  check('and the two are compared: 25 against 40', /samen 25 m²; volgens de plattegrond is dat 40 m²/.test(section('Schil').textContent));
 }
 
 console.log('\nbetween storeys');

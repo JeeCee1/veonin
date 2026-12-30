@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.207.0
+// Veonin — js/text-nl.js — v0.208.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1259,7 +1259,7 @@ const T = {
   'layer.typedUAgrees': (p) =>
     `de ingevoerde U (${nf(p.typed)}) en de U uit de lagen (${nf(p.derived)}) komen overeen tot op ${nf(p.off)} %`,
   'layer.typedUDisagrees': (p) =>
-    `de ingevoerde U is ${nf(p.typed)} maar de lagen komen op ${nf(p.derived)} \u2014 ${nf(p.off)} % verschil, boven de ${nf(p.tolerance)} % die afronding verklaart. Veonin rekent met de lagen en laat de ingevoerde waarde staan: welke van de twee fout is, is juist wat je wilt weten`,
+    `voordat je lagen koos stond hier een U van ${nf(p.typed)}. De lagen komen op ${nf(p.derived)}, en daarmee rekent Veonin. Klopt juist de oude U, bijvoorbeeld van een datablad, dan is een laag of dikte niet goed`,
 
   // pipe sizing
   'pipe.needLoadAndSpread': () => 'het vermogen en de spreiding van de groep',

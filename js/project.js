@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.207.0
+/* Veonin — js/project.js — v0.208.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -513,7 +513,7 @@ export function constructionU(construction) {
   if (got.u != null && construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
     findings.push(...compareTypedU({ typedU: construction.u, layers, kind: construction.kind }).findings);
   }
-  return { u: got.u, derived: true, r: got.r, rLayers: got.rLayers, provenance: got.provenance, findings };
+  return { u: got.u, derived: true, r: got.r, rLayers: got.rLayers, rsi: got.rsi, rse: got.rse, provenance: got.provenance, findings };
 }
 
 /**

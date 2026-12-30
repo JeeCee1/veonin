@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.189.0
+/* Veonin — js/layers-form.js — v0.208.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -42,7 +42,7 @@ const titleOf = (layer) => {
 const clashes = (layer) => layerResistance(layer).findings.some((f) => f.code === 'layer.bothRAndLambda');
 
 /** What the layers come to, or what still stands in the way. */
-function outcomeOf(construction, solved) {
+function outcomeOf(construction, solved, change = null) {
   const { layers } = construction;
   const u = constructionU(construction);
   const kids = [];
@@ -51,10 +51,13 @@ function outcomeOf(construction, solved) {
   for (const f of solved.flatMap((l) => layerResistance(l).findings).filter((f) => f.code === 'layer.bothRAndLambda')) kids.push(el('p', { class: 'vf-hint vf-warn', role: 'alert', text: `L${t(f.code, f.params).slice(1)}.` }));
   if (u.derived && u.u != null) {
     kids.push(el('p', { class: 'vv-kv', text: `U = ${n(u.u, 2)} W/m²K, Rc = ${n(u.rLayers, 2)} m²K/W` }));
+    if (u.rsi != null) kids.push(el('p', { class: 'vf-hint', text: `De lagen samen zijn Rc ${n(u.rLayers, 2)}. Daar komt de lucht langs de binnenkant (${n(u.rsi, 2)}) en langs de buitenkant (${n(u.rse, 2)}) bij: samen ${n(u.r, 2)}. U = 1 / ${n(u.r, 2)} = ${n(u.u, 2)}.` }));
     if (construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
       const said = compareTypedU({ typedU: construction.u, layers: solved, kind: construction.kind });
       kids.push(...said.findings.map((f) => el('p', { class: `vf-hint${said.agrees ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })));
+      if (!said.agrees && change) kids.push(button(`U van ${showNumber(construction.u)} vergeten`, () => { construction.u = null; change(); }));
     }
+    if (layers.filter((l) => l.material === 'nlBrick').length > 1) kids.push(about('Beide spouwbladen zijn baksteen, maar met een andere λ: het buitenblad wordt nat van de regen, en natte steen laat meer warmte door dan droge.'));
     if (construction.preset === 'roofRafters' || construction.preset === 'roofBare') kids.push(about('De pannen en de lucht eronder tellen niet mee: daar waait het door.'));
   } else if (solved.some((l) => layerResistance(l).r == null) || construction.kind == null) {
     const open = solved.filter((l) => layerResistance(l).r == null && !clashes(l)).length;
@@ -163,7 +166,7 @@ export function layersPanel(project, construction, { change, close }) {
     const outcome = el('div', {});
     const table = layerTable(construction, solved, change, toggle, () => {
       const now = resolveLayers(construction);
-      outcome.replaceChildren(...outcomeOf(construction, now));
+      outcome.replaceChildren(...outcomeOf(construction, now, change));
       [...table.querySelectorAll('tbody tr')].forEach((row, i) => { const off = clashes(now[i]); for (const cell of row.querySelectorAll('.vf-figure')) cell.classList.toggle('is-clash', off); });
     });
     kids.push(table);
@@ -175,7 +178,7 @@ export function layersPanel(project, construction, { change, close }) {
     kids.push(selectField(add, 'which', [...singles.map((l, k) => ({ value: String(k), label: `${titleOf(l)}${l.type ? ` (${MATERIAL_TYPE_NL[l.type].toLowerCase()})` : ''}, ${showNumber(l.thicknessMm)} mm` })), { value: 'own', label: 'Iets anders: zelf kiezen' }], {
       label: 'Laag toevoegen', emptyLabel: 'Kies een laag', onChange: change, hint: 'Hij komt aan de buitenkant erbij; sleep hem naar zijn plaats.',
     }));
-    outcome.append(...outcomeOf(construction, solved));
+    outcome.append(...outcomeOf(construction, solved, change));
     kids.push(outcome);
     const sources = [...new Set(layers.filter((l) => l.lambda == null).map((l) => whatIs(l)?.material.source).filter(Boolean))];
     if (sources.length) kids.push(about(`Bron van de grijze waarden: ${sources.map((s) => SOURCE[s]).join('; ')}. Spouwankers en kieren in de isolatie zijn niet meegerekend.`));

@@ -1,4 +1,4 @@
-/* Veonin — js/roof-geometry.js — v0.191.0
+/* Veonin — js/roof-geometry.js — v0.208.0
  * Rooms under a pitched roof: knee wall, slope, collar ceiling, and dormers.
  *
  * WHY THIS EXISTS SEPARATELY FROM THE FLOOR PLAN
@@ -422,7 +422,7 @@ export function slopeFromRun({
   };
   let broken = false;
   if (source !== 'spantlengte') broken = disagree('spantlengte', rafterLength, impliedRafter) || broken;
-  if (source !== 'hoogtematen' && rise != null) broken = disagree('nokhoogte boven de kniewand', rise, impliedRise) || broken;
+  if (source !== 'hoogtematen' && rise != null) broken = disagree('nokhoogte', ridgeHeight, kneeWallHeight + impliedRise) || broken;
   if (broken) return { findings, slope: null };
 
   // A single height plus the angle gives the other height.

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-edges.js — v0.188.0
+/* Veonin — js/plan-edges.js — v0.208.0
  * The sides of one room on the plan, to be dragged.
  *
  * A side that comes near a wall on the drawing, or near a side of another
@@ -8,6 +8,7 @@
  */
 
 import { el, showNumber } from './form.js';
+import { CORNER_NAME, cutsOf } from './plan-shape.js';
 
 /** Which way a side moves, and how it is called. */
 export const EDGES = Object.freeze({
@@ -40,6 +41,7 @@ export function snapped(at, lines, reach) {
 export function putPart(room, index, q) {
   if (index === 0) Object.assign(room, { planX: q.x, planY: q.y, planWidth: q.width, planLength: q.height });
   else Object.assign(partsOf(room)[index - 1], { x: q.x, y: q.y, width: q.width, length: q.height });
+  if (q.corners) { if (index === 0) room.planCorners = q.corners; else partsOf(room)[index - 1].corners = q.corners; }
 }
 /** The parts that are drawn, in the order planRectsOf gives them. */
 const partsOf = (room) => (room.planParts ?? []).filter((p) => p.x != null && p.y != null && p.width > 0 && p.length > 0);
@@ -101,4 +103,67 @@ export function edgeHandles(rects, view, lines, { preview, done }) {
     });
     return node;
   }));
+}
+
+/** The same shape with one end of a slant elsewhere: `along` is the side it lies on, `size` what is cut off there. */
+export function withCut(q, corner, along, size) {
+  const other = q.corners?.[`${along === 'x' ? (corner[1] === '0' ? 'x1' : 'x0') : corner.slice(0, 2)}${along === 'x' ? corner.slice(2) : (corner[3] === '0' ? 'y1' : 'y0')}`]?.[along] ?? 0;
+  const whole = along === 'x' ? q.width : q.height;
+  const now = cm(Math.min(Math.max(0.05, size), Math.max(0.05, whole - other)));
+  return { ...q, corners: { ...q.corners, [corner]: { ...q.corners[corner], [along]: now } } };
+}
+
+/** A dot on both ends of every wall at an angle, to be dragged along the side it lies on. */
+export function cornerHandles(rects, view, lines, { preview, done }) {
+  const pct = (v) => `${(100 * v).toFixed(3)}%`;
+  return rects.flatMap((q, index) => Object.keys(cutsOf(q)).flatMap((corner) => ['x', 'y'].map((along) => {
+    const across = along === 'x';
+    const low = corner[across ? 1 : 3] === '0';
+    const [start, size] = across ? [q.x, q.width] : [q.y, q.height];
+    const placeOf = (r) => (low ? start + r.corners[corner][along] : start + size - r.corners[corner][along]);
+    const cutAt = (at) => (low ? at - start : start + size - at);
+    const tag = el('span', { class: 'vc-edge-tag', hidden: '' });
+    const node = el('button', { type: 'button', class: 'vc-edge vc-corner', 'aria-label': `Schuine hoek ${CORNER_NAME[corner]}${index ? ` van deel ${index + 1}` : ''} verslepen, ${across ? 'langs de breedte' : 'langs de diepte'}`, 'data-focus-key': `corner|${index}|${corner}|${along}` }, [el('span', { class: 'vc-edge-dot' }), tag]);
+    const put = (r) => {
+      const at = placeOf(r);
+      const [px, py] = across ? [at, corner[3] === '0' ? q.y : q.y + q.height] : [corner[1] === '0' ? q.x : q.x + q.width, at];
+      Object.assign(node.style, { left: pct((px - view.x) / view.width), top: pct((view.y - py) / view.height) });
+      tag.textContent = `${showNumber(r.corners[corner][along])} m`;
+    };
+    put(q);
+    const free = lines[along].filter((v) => Math.abs(v - placeOf(q)) > 0.004);
+    node.addEventListener?.('click', (e) => e.stopPropagation());
+    node.addEventListener?.('touchstart', (e) => e.preventDefault(), { passive: false });
+    node.addEventListener?.('keydown', (e) => {
+      const by = (across ? { ArrowLeft: -0.01, ArrowRight: 0.01 } : { ArrowUp: 0.01, ArrowDown: -0.01 })[e.key];
+      if (!by) return;
+      e.preventDefault();
+      done(index, withCut(q, corner, along, cutAt(placeOf(q) + by)));
+    });
+    node.addEventListener?.('pointerdown', (e) => {
+      if (e.button > 0) return;
+      e.preventDefault(); e.stopPropagation();
+      node.setPointerCapture?.(e.pointerId);
+      const box = node.parentElement.getBoundingClientRect();
+      const perPx = across ? view.width / box.width : view.height / box.height;
+      const from = across ? e.clientX : e.clientY;
+      let now = null;
+      node.classList.add('is-held'); tag.removeAttribute('hidden');
+      const move = (m) => {
+        const px = (across ? m.clientX : m.clientY) - from;
+        if (now == null && Math.abs(px) < 4) return;
+        now = withCut(q, corner, along, cutAt(snapped(placeOf(q) + (across ? px : -px) * perPx, free, Math.min(0.12, 9 * perPx))));
+        put(now); preview(index, now);
+      };
+      const end = (keep) => {
+        for (const [name, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', stop]]) node.removeEventListener(name, f);
+        node.classList.remove('is-held'); tag.setAttribute('hidden', '');
+        if (keep && now && placeOf(now) !== placeOf(q)) done(index, now); else { put(q); preview(index, q); }
+      };
+      const up = () => end(true);
+      const stop = () => end(false);
+      for (const [name, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', stop]]) node.addEventListener(name, f);
+    });
+    return node;
+  })));
 }

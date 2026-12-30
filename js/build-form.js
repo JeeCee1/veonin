@@ -1,4 +1,4 @@
-/* Veonin — js/build-form.js — v0.206.0
+/* Veonin — js/build-form.js — v0.208.0
  * What the house is made of, on screen: the nine questions of the house, and
  * the same per storey where that differs. One surface that differs is chosen
  * at its room, in the table of its surfaces.
@@ -8,12 +8,10 @@
 
 import { openFields } from './blocking-fields.js';
 import { buildFor, houseBuild, NONE, openSorts, SORTS, usageOf } from './build-up.js';
-import { about, fieldset, numberField, selectField } from './form.js';
-import { createConstruction } from './project.js';
+import { about, fieldset, selectField } from './form.js';
+import { constructionU, createConstruction } from './project.js';
 
 const NEW = '__new';
-/** Whose U is being filled in here; the box stays while it is typed. */
-const ASKED = new WeakSet();
 export const nameOf = (project, id) => { const c = (project.constructions ?? []).find((x) => x.id === id); return c == null ? id : c.name ? `${c.id} \u2014 ${c.name}` : c.id; };
 const optionsFor = (project, sort, now) => (project.constructions ?? []).filter((c) => c.kind == null || sort.kinds.includes(c.kind) || c.id === now).map((c) => ({ value: c.id, label: nameOf(project, c.id) }));
 
@@ -25,17 +23,22 @@ function make(project, sort) {
   project.constructions.push(made);
   return made.id;
 }
-/** Its U, as long as nothing says it. */
-function askU(project, id, redraw) {
+/** What the air on both sides adds, m²K/W: by the way the heat goes, and still air counts as inside. */
+const FILM = { wall: 0.17, floor: 0.21, ceiling: 0.14, roof: 0.14 };
+const two = (x) => Number(x.toFixed(2)).toLocaleString('nl-NL');
+/** 'U 0,28, Rc 3,4', or that it is still to come. A window or door has no Rc. */
+export function valuesOf(project, id) {
   const c = (project.constructions ?? []).find((x) => x.id === id);
-  if (c == null || c.layers?.length || (c.u != null && !ASKED.has(c))) return null;
-  ASKED.add(c);
-  return numberField(c, 'u', { label: `U-waarde van ${c.name ?? c.id}`, unit: 'W/m\u00b2K', needed: c.u == null, hint: 'Weet je die niet, stel hem dan samen uit lagen bij Constructies, of kies daar een bouwperiode.', onChange: () => redraw() });
+  if (c == null) return null;
+  const { u, rLayers = null } = constructionU(c);
+  if (u == null) return 'U nog niet bekend: vul hem in bij Constructies';
+  const rc = rLayers ?? (FILM[c.kind] == null ? null : 1 / u - FILM[c.kind]);
+  return `U ${two(u)} W/m²K${rc > 0 ? `, Rc ${two(rc)} m²K/W` : ''}`;
 }
 const names = (list) => `${list.slice(0, 4).join(', ')}${list.length > 4 ? ` en nog ${list.length - 4}` : ''}`;
 
 /** The nine questions. All are asked; what this house does not have is said so. */
-export function housePanel(project, redraw) {
+export function housePanel(project, redraw, onMade = () => redraw()) {
   const needs = openFields(project);
   const build = project.build;
   return fieldset('Het huis', [
@@ -46,16 +49,16 @@ export function housePanel(project, redraw) {
       const follows = now == null ? houseBuild(project, key) : null;
       const use = usageOf(project, key);
       const other = [...use.storeys.map((s) => `${s.name ?? s.id} (${nameOf(project, s[sort.at])})`), ...use.rooms.map((r) => r.name ?? r.id)];
+      let made = null;
       return [
-        selectField({ get v() { return build[key]; }, set v(x) { build[key] = x === NEW ? make(project, sort) : x; } }, 'v', [
+        selectField({ get v() { return build[key]; }, set v(x) { made = x === NEW ? make(project, sort) : null; build[key] = made ?? x; } }, 'v', [
           ...optionsFor(project, sort, now), { value: NEW, label: '+ Nieuwe constructie' }, { value: NONE, label: 'Komt niet voor' },
         ], {
-          label: sort.label, needed: needs.has(`build:${key}`) && `build:${key}`, onChange: () => redraw(),
+          label: sort.label, needed: needs.has(`build:${key}`) && `build:${key}`, onChange: () => (made ? onMade(made) : redraw()),
           emptyLabel: follows != null ? `\u2014 vooraf ingevuld: ${nameOf(project, follows)} \u2014` : '\u2014 kies \u2014',
-          note: use.all === 0 ? null : now === NONE ? `Komt wel voor: ${use.all} ${use.all === 1 ? 'vlak' : 'vlakken'}.`
-            : `${use.follow} van ${use.all} ${use.all === 1 ? 'vlak heeft' : 'vlakken hebben'} dit.${other.length ? ` Wijkt af en verandert niet mee: ${names(other)}.` : ''}`,
+          note: now === NONE ? (use.all ? `Komt wel voor: ${use.all} ${use.all === 1 ? 'vlak' : 'vlakken'}.` : null)
+            : [now ?? follows ? `${valuesOf(project, now ?? follows)}.` : null, use.all === 0 ? null : `${use.follow} van ${use.all} ${use.all === 1 ? 'vlak heeft' : 'vlakken hebben'} dit.${other.length ? ` Wijkt af en verandert niet mee: ${names(other)}.` : ''}`].filter(Boolean).join(' ') || null,
         }),
-        now == null || now === NONE ? null : askU(project, now, redraw),
       ];
     }).filter(Boolean),
   ]);
@@ -73,7 +76,7 @@ export function storeyBuildPanel(project, storey, redraw) {
     about('Alleen nodig waar deze verdieping afwijkt van het huis. Leeg volgt het huis.'),
     ...AT_STOREY.map((sort) => {
       const from = buildFor(project, null, sort.key === 'groundFloor' && !lowest ? 'betweenFloor' : sort.key);
-      return selectField(storey, sort.at, optionsFor(project, sort, storey[sort.at]), { label: sort.label, emptyLabel: from == null ? '\u2014 volgt het huis \u2014' : `\u2014 volgt het huis: ${nameOf(project, from)} \u2014`, onChange: () => redraw() });
+      return selectField(storey, sort.at, optionsFor(project, sort, storey[sort.at]), { label: sort.label, emptyLabel: from == null ? '\u2014 volgt het huis \u2014' : `\u2014 volgt het huis: ${nameOf(project, from)} \u2014`, note: valuesOf(project, storey[sort.at] ?? from), onChange: () => redraw() });
     }),
   ]);
 }

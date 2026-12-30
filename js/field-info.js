@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.207.0
+/* Veonin — js/field-info.js — v0.208.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -41,7 +41,7 @@ export const FIELDS = Object.freeze({
   Land: ['Het land waar de woning staat.', LOAD, 'Bepaalt welke rekenmethode en welke vaste waarden gelden.'],
   Waarvoor: ['Waar je het rapport voor gebruikt.', 'De formulieren vragen elk hun eigen gegevens.', 'Verandert alleen welke onderdelen in het rapport moeten staan.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
-  'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Zet de startwaarden uit het bouwjaar uit.'],
+  'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Hier kies je geen ander jaar, omdat een gerenoveerd huis zelden in zijn geheel aan de eisen van één jaar voldoet: het dak is geïsoleerd, de gevel niet. Veonin vult dan geen startwaarden in; je kiest per constructie wat er echt zit.'],
   Locatie: ['De postcode van de woning.', 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
   'Grond, gemiddeld over het jaar': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
@@ -56,7 +56,7 @@ export const FIELDS = Object.freeze({
   Opwarmtoeslag: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Toeslag × vloeroppervlak, per ruimte.'],
   'Onverwarmde ruimte': ['De temperatuur van een ruimte zonder verwarming, zoals een garage.', 'EN 12831-1.', 'Verlies = oppervlak × U × (binnen − deze temperatuur).'],
   'Koudebruggentoeslag ΔU': ['Extra verlies op plekken waar de isolatie onderbroken is.', per('ISSO 51.', 'EN 12831-1 met DIN 4108 Beiblatt 2.'), 'Wordt opgeteld bij de U-waarde van elk vlak naar buiten.'],
-  Systeem: ['Hoe het water langs de radiatoren en vloerkringen loopt.', null, 'Tweepijps: elke groep krijgt water van dezelfde temperatuur. Eenpijps: elke volgende krijgt kouder water.'],
+  Systeem: ['Hoe het water langs de radiatoren en vloerkringen loopt.', null, 'Tweepijps: elke groep krijgt water van dezelfde temperatuur. Eenpijps: elke volgende krijgt kouder water. Verdeler: vanaf één punt heeft elke groep een eigen aanvoer en retour, zoals bij vloerverwarming. Ook dan krijgt elke groep hetzelfde water, en regel je alles op die ene plek in.'],
   Inregelmethode: ['Hoe je instelt dat elke groep zijn deel van het water krijgt.', per(null, 'VDMA 24199 beschrijft het inregelen.'), 'Bepaalt of Veonin een stand, een debiet of een temperatuur opgeeft.'],
   Legafstand: ['De afstand tussen twee buizen in de vloer, hart op hart.', FLOOR, `${LAID} Dichter bij elkaar geeft meer warmte.`],
 
@@ -71,7 +71,7 @@ export const FIELDS = Object.freeze({
   'Minimum luchtwisseling badkamer': ['Hoe vaak per uur de lucht minstens ververst wordt.', 'DIN/TS 12831-1; bronnen noemen 0,5 en 1,0.', `Luchtwisseling × inhoud = m³ per uur. ${AIR_DE}`],
   Ventilatieroosters: ['Openingen in kozijn of muur die lucht doorlaten.', 'EN 12831-1:2017 en DIN 1946-6.', 'Wordt opgeteld bij wat door de kieren komt.'],
   'Warmteterugwinning (WTW)': ['Een toestel dat de verse lucht opwarmt met de afgevoerde lucht.', LOAD, 'De verse lucht komt warmer binnen, dus het temperatuurverschil is kleiner.'],
-  Vorstbeveiliging: ['Hoe het toestel voorkomt dat het bij vorst dichtvriest.', 'ISSO 51:2023, erratum.', 'Bepaalt de temperatuur van de toevoerlucht op de koudste dag.'],
+  Vorstbeveiliging: ['Hoe het toestel voorkomt dat het bij vorst dichtvriest.', 'ISSO 51:2023, erratum.', 'De wisselaar zelf blijft even goed. Bij onbalans blaast het toestel op koude dagen minder koude lucht in, dus er komt minder warmte terug: dan telt 75 % van het rendement. Met een elektrische voorverwarmer blijft de lucht warmer, maar die gebruikt stroom. Hier gaat het om de warmte die het huis nog vraagt, niet om de stroom.'],
   'Rendement van de WTW': ['Welk deel van de warmte uit de afgevoerde lucht terugkomt.', per('ISSO 51:2023. Het getal staat op het datablad.', 'EN 12831-1. Het getal staat op het datablad.'), per('Toevoer = buiten + rendement × (20 − buiten). Bij onbalans telt 75 % daarvan.', 'Toevoer = buiten + rendement × (20 − buiten).')],
   Luchtdebiet: ['Hoeveel verse lucht deze ruimte krijgt.', per('Bouwbesluit.', 'DIN 1946-6.'), AIR],
   'Systeem in deze ruimte': ['Of deze ruimte lucht krijgt van een rooster of van een toestel.', 'ISSO 51:2023, systeem E.', 'Bepaalt de temperatuur van de binnenkomende lucht.'],
@@ -89,7 +89,7 @@ export const FIELDS = Object.freeze({
   Temperatuur: ['Hoe warm het hier is.', LOAD, 'Leeg volgt uit de balans: wat er van de buren binnenkomt is gelijk aan wat naar buiten gaat.'],
   Luchtwisseling: ['Hoe vaak per uur de lucht in deze ruimte ververst wordt.', 'EN ISO 13789 geeft waarden voor onverwarmde ruimten.', `Luchtwisseling × inhoud = m³ per uur. ${AIR_DE}`],
   Volume: ['De inhoud van de ruimte.', DRAWN, 'Vloeroppervlak × hoogte, min wat het schuine dak afsnijdt.'],
-  Soort: ['Wat voor iets het is.', LOAD, 'Bepaalt de vaste waarden: bij een ruimte de temperatuur en de lucht, bij een onderdeel hoe er gerekend wordt.'],
+  Soort: ['Wat voor iets het is.', LOAD, 'Bij een ruimte: de temperatuur en de lucht. Bij een constructie: in welke keuzelijsten hij staat (een dak kun je niet bij een muur kiezen), bij welke vlakken hij hoort, en hoe makkelijk de lucht de warmte overneemt: 0,10 omhoog, 0,13 opzij, 0,17 omlaag.'],
   Vloeroppervlak: ['Het oppervlak van de vloer, binnen de muren gemeten.', per('NEN 2580 voor het meten.', null), 'Leeg volgt uit breedte × lengte op de plattegrond.'],
   Hoogte: ['Hoogte van de ruimte of het raam.', DRAWN, 'Leeg volgt de verdieping.'],
   Breedte: ['Maat van links naar rechts.', DRAWN, 'Breedte × lengte = oppervlak.'],
@@ -232,8 +232,8 @@ export const FIELDS = Object.freeze({
   'De opwekker staat op': ['Op welke verdieping het toestel staat.', DRAWN, 'Bepaalt hoe lang de leidingen omhoog en omlaag zijn.'],
   Buis: ['Maat van de buis in de vloer.', PIPE, 'Dunnere buis: meer drukverlies, dus kortere kringen.'],
   'Langste kring': ['Hoeveel meter een kring hoogstens mag zijn.', 'Een vuistregel per buismaat.', 'Is de ruimte groter, dan komt er een kring bij.'],
-  Buissoort: ['Het materiaal van de leiding.', PIPE, 'Bepaalt de binnenmaat en de ruwheid.'],
-  Verbindingen: ['Hoe de bochten en T-stukken aan de buis zitten.', null, `Een fitting die de buis vernauwt remt veel sterker. ${ZETA}`],
+  Buissoort: ['Het materiaal van de leiding. PE-X en PE-RT zijn buizen van alleen kunststof: soepel, met een dikke wand en dus een kleinere binnenmaat. Meerlaags heeft een kern van aluminium: die houdt zijn vorm, zet weinig uit en heeft een dunnere wand.', PIPE, 'Bepaalt de binnenmaat en de ruwheid, en daarmee het drukverlies.'],
+  Verbindingen: ['Hoe de bochten en T-stukken aan de buis zitten. Persfitting: steekt in de buis en maakt hem daar nauwer. Persfitting, ruim van binnen: ook een persfitting, maar zo gemaakt dat hij minder vernauwt. Schuifhuls: het buiseinde wordt eerst opgerekt, de fitting gaat daarin en een huls schuift eroverheen; de doorgang blijft bijna even wijd.', null, `Leeg rekent met een gewone persfitting, want die remt het meest. Zit er iets anders, dan is het drukverlies lager. ${ZETA}`],
   'Maat naar radiatoren': ['Buismaat van de leidingen naar radiatoren.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],
   'Maat naar verdelers': ['Buismaat van de leidingen naar verdelers.', PIPE, 'Snelheid = debiet / doorsnede. Wrijving loopt op met het kwadraat.'],
   Notitie: ['Een aantekening voor jezelf.', NAME, 'Doet niet mee aan de berekening.'],
@@ -302,7 +302,8 @@ export const VALUES = Object.freeze({
   Totaal: ['Alles wat deze ruimte aan warmte verliest, ook via een verwarmde vloer.', LOAD, per('Wat niet tegelijk optreedt wordt als wortel van de kwadraten opgeteld.', 'Alles opgeteld.')],
   Oppervlak: ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
   'Oppervlak m²': ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
-  U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / (alle R samen + de overgang binnen en buiten).'],
+  U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / (Rc + overgang binnen + overgang buiten). De overgang is het dunne laagje stilstaande lucht tegen het vlak: binnen 0,13 en buiten 0,04 bij een muur. Je voegt hem niet als laag toe, dat doet Veonin.'],
+  Rc: ['Hoe goed alle lagen samen de warmte tegenhouden, zonder de lucht aan beide kanten. Hoger is beter.', 'EN ISO 6946.', 'De R van alle lagen opgeteld. Eisen en isolatie worden meestal in Rc genoemd; gerekend wordt met U.'],
   'U+ΔU': ['De U-waarde met de toeslag voor koudebruggen.', per('ISSO 51.', 'EN 12831-1.'), 'U + koudebruggentoeslag.'],
   f: ['Welk deel van het volle temperatuurverschil hier geldt. 1 is buiten, 0 is even warm.', LOAD, '(binnen − andere kant) / (binnen − buiten).'],
   Verlies: ['Warmte die door dit vlak verdwijnt.', LOAD, 'Oppervlak × (U + ΔU) × f × (binnen − buiten). Bij vloerverwarming is het wat er uit de buizen naar beneden lekt.'],

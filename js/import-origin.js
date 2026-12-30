@@ -1,4 +1,4 @@
-/* Veonin — js/import-origin.js — v0.196.0
+/* Veonin — js/import-origin.js — v0.208.0
  * Which figures came from an import, for as long as they are what was read.
  *
  * Beside each part stands what the import put there. A figure is an imported
@@ -80,8 +80,9 @@ export function knowOrigins(project) {
   learn('design', project.design ?? {}, project);
   for (const [kind, list] of [['room', project.rooms], ['room', project.unheatedSpaces], ['construction', project.constructions], ['distributor', project.distributors], ['group', project.groups]]) for (const x of list ?? []) learn(kind, x);
   for (const r of [...(project.rooms ?? []), ...(project.unheatedSpaces ?? [])]) {
-    const was = new Set(r.fromImport?.values.envelope ?? []);
-    for (const e of r.envelope ?? []) if (e.derived == null && was.has(surface(e))) KNOWN.set(e, { area: { value: e.area, maybe: r.fromImport.maybe === true, source: r.fromImport.source } });
+    // By its area alone: another construction may have been chosen for it since.
+    const was = new Set((r.fromImport?.values.envelope ?? []).map((x) => x.slice(x.lastIndexOf('|') + 1)));
+    for (const e of r.envelope ?? []) if (e.derived == null && e.area != null && was.has(String(e.area))) KNOWN.set(e, { area: { value: e.area, maybe: r.fromImport.maybe === true, source: r.fromImport.source } });
   }
 }
 

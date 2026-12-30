@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.206.0
+/* Veonin — js/derived-geometry.js — v0.208.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -200,13 +200,29 @@ export function roofReach(s, plan) {
   return [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))];
 }
 
+/**
+ * Where the roof lies on the plan: `a` and `b` the gutters, `ridge` between them,
+ * `along` its length. What was not typed follows the outline of the rooms, with
+ * the ridge in the middle. Null without a plan and without both gutters.
+ */
+export function roofLies(project, s) {
+  const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
+  const range = (at, size) => (plan.length ? [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))] : null);
+  const across = (s.roofAxis ?? 'y') === 'y';
+  const [cross, along] = across ? [range('y', 'height'), range('x', 'width')] : [range('x', 'width'), range('y', 'height')];
+  const [a, b] = [s.roofEavesA ?? cross?.[0] ?? null, s.roofEavesB ?? cross?.[1] ?? null];
+  if (a == null || b == null) return null;
+  return { axis: s.roofAxis ?? 'y', a, b, ridge: s.roofRidgeAt ?? (a + b) / 2, along: along == null ? null : along[1] - along[0], mono: normaliseShape(s.roofShape) === ROOF_SHAPE.MONOPITCH };
+}
+
 /** A storey's roof resolved, and divided over the rooms that are drawn. */
 export function storeyRoofOf(project, s) {
   const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
   const reach = roofReach(s, plan);
+  const lies = roofLies(project, s);
   const resolved = resolveStoreyRoof({
     shape: s.roofShape, axis: s.roofAxis ?? 'y',
-    eavesA: s.roofEavesA, eavesB: s.roofEavesB, ridgeAt: s.roofRidgeAt,
+    eavesA: lies?.a ?? null, eavesB: lies?.b ?? null, ridgeAt: normaliseShape(s.roofShape) === ROOF_SHAPE.MONOPITCH ? s.roofRidgeAt : lies?.ridge ?? null,
     alongFrom: s.roofAlongFrom ?? reach?.[0] ?? null, alongTo: s.roofAlongTo ?? reach?.[1] ?? null, ridgeFrom: s.roofRidgeFrom ?? null, ridgeTo: s.roofRidgeTo ?? null,
     kneeWallHeight: s.roofKneeWallHeight, kneeWallHeightB: s.roofKneeWallHeightB,
     ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,

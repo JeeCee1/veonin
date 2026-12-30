@@ -1,4 +1,4 @@
-/* Veonin — js/project-bar.js — v0.216.0
+/* Veonin — js/project-bar.js — v0.218.0
  * The project bar: which project, whether it is saved, and what it was before.
  *
  * One line with the name. All that can be done with projects is behind it, since
@@ -242,6 +242,7 @@ export function mountProjectBar(root, {
     const sign = el('button', { type: 'button', class: `vp-cloud${cloud.warn || cloud.ask ? ' is-warn' : ''}${equal ? ' is-equal' : ''}`, 'aria-label': said, title: said }, [icon(cloud.linked ? 'cloud' : 'uncloud')]);
     sign?.addEventListener?.('click', () => { if (onCloud) { show(false); onCloud(); } else show(!shown); });
     barAt.replaceChildren(...[
+      el('span', { class: 'vp-brand', 'aria-hidden': 'true', text: 'Veonin' }),
       name,
       el('span', { class: `vp-marker${failed ? ' is-failed' : ' vn-unseen'}`, role: 'status', 'aria-live': 'polite', text: t(marker.code, marker.params) }),
       sign,

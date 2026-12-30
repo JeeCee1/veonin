@@ -1,4 +1,4 @@
-/* Veonin — js/xp-tip.js — v0.214.0
+/* Veonin — js/xp-tip.js — v0.218.0
  * What the control difference of a thermostatic valve is, for the box on Project
  * and the one with the valve.
  *
@@ -7,10 +7,10 @@
 
 export const XP_TIP = Object.freeze({
   title: 'xp 1 K of 2 K?',
-  body: 'Jij kiest dit als ontwerper. Er zit geen schakelaar voor op de knop. Een thermostaatknop gaat niet in \u00e9\u00e9n keer dicht, maar geleidelijk. xp zegt hoeveel graden hij bij het ontwerpdebiet nog van dicht af is. '
-    + 'Bij 20 \u00b0C in de kamer is hij met xp 2 K dicht bij 22 \u00b0C, met xp 1 K al bij 21 \u00b0C.',
+  body: 'In een thermostaatventiel zitten twee kranen achter elkaar. De ring (voorinstelling) zet je \u00e9\u00e9n keer vast. De knop beweegt: hoe warmer de kamer, hoe verder dicht. '
+    + 'xp is hoeveel graden de knop nog van dicht af staat als er precies genoeg water door gaat. Je stelt dat nergens in. Het volgt uit de ring: laat de ring veel door, dan hoeft de knop maar een klein stukje open (1 K). Laat de ring weinig door, dan moet de knop verder open voor hetzelfde water (2 K).',
   source: 'EN 215 meet ventielen bij 2 K; de meeste bladen geven een rij voor 1 K en voor 2 K.',
-  range: 'xp 2 K: de knop staat verder open en de voorinstelling verder dicht. Rustige regeling, maar de kamer kan 2 graden te warm worden door zon of mensen. '
-    + 'xp 1 K: de knop staat bijna dicht en de voorinstelling verder open. Scherper op temperatuur, maar bij weinig water sneller pendelen of ruis.',
-  consequence: 'Je keuze komt in de installatie via de voorinstelling, de ring onder de knop. Voor hetzelfde debiet geeft 1 K een hogere stand dan 2 K, en soms is de hoogste stand niet genoeg.',
+  range: 'De kamer is 20 \u00b0C en krijgt precies genoeg. Met 2 K is de knop pas dicht bij 22 \u00b0C: rustig, maar met zon wordt het tot 2 graden te warm. '
+    + 'Met 1 K is hij al dicht bij 21 \u00b0C: preciezer, maar hij kan gaan pendelen als er weinig water door gaat.',
+  consequence: 'Wat je in huis doet: alleen de ring op de stand zetten die Veonin geeft. Voor hetzelfde water is dat bij 1 K een hogere stand dan bij 2 K. Meer hierover staat bij Hulp.',
 });

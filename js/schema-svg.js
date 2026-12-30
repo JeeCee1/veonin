@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.215.0
+/* Veonin — js/schema-svg.js — v0.218.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -86,8 +86,11 @@ function symbol(row, x, y) {
   return g;
 }
 
-/** The drawing. `onPick(row)` makes the rows clickable; `index` names the governing circuits. */
-export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map(), notes = new Map(), order = null } = {}) {
+/**
+ * The drawing. `onPick(row)` makes the rows clickable; `index` names the governing
+ * circuits. With `ticks`, a set of group ids, the groups have a box to tick.
+ */
+export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map(), notes = new Map(), order = null, ticks = null } = {}) {
   // Down the column; every storey in a box of its own.
   let y = 2;
   const boxes = [];
@@ -145,19 +148,26 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
     const zone = zones.get(`${row.kind}:${row.id}`);
     const room = Math.floor((WIDTH - textX - (zone == null ? 4 : 56)) / 5.2);
     g.appendChild(symbol(row, x, y));
-    if (zone != null && !order) {
+    if (zone != null && !order && !ticks) {
       // Colour and number: the colour alone says nothing to who cannot tell them apart.
       g.appendChild(s('rect', { class: `vs-zone is-z${zone % 6}`, x: WIDTH - 52, y: y + 2, width: 48, height: 15, rx: 7 }));
       g.appendChild(s('text', { class: 'vs-zone-text', x: WIDTH - 28, y: y + 13, 'text-anchor': 'middle' }, `zone ${zone + 1}`));
     }
-    const governs = !order && row.kind === 'group' && index.includes(row.id);
-    const note = row.kind === 'group' && !order ? notes.get(row.id) ?? null : null;
+    const governs = !order && !ticks && row.kind === 'group' && index.includes(row.id);
+    const note = row.kind === 'group' && !order && !ticks ? notes.get(row.id) ?? null : null;
     const said = [governs ? 'maatgevend' : null, note?.text].filter(Boolean).join(', ');
     g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? SOURCE_NL[row.source] ?? 'Opwekker' : row.kind === 'separation' ? BETWEEN_NL[row.sort] : row.name, chars - (said ? Math.ceil(said.length * 0.8) + 2 : 0))));
     if (said) g.appendChild(s('text', { class: `vs-note${note ? ` is-${note.kind}` : ''}`, x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, said));
     g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), room)));
-    if (onPick && row.id != null) {
-      g.setAttribute('role', 'button');
+    if (ticks && row.kind === 'group') {
+      const on = ticks.has(row.id);
+      g.classList.add('vs-ticked');
+      g.appendChild(s('rect', { class: `vs-box${on ? ' is-on' : ''}`, x: WIDTH - 32, y: y - 10, width: 20, height: 20, rx: 4 }));
+      if (on) { g.classList.add('is-on'); g.appendChild(s('path', { class: 'vs-check', d: `M${WIDTH - 27.5} ${y}l4 4.5l7 -9` })); }
+    }
+    if (onPick && row.id != null && !(ticks && !['group', 'distributor'].includes(row.kind))) {
+      if (ticks && row.kind === 'group') g.setAttribute('aria-checked', String(ticks.has(row.id)));
+      g.setAttribute('role', ticks && row.kind === 'group' ? 'checkbox' : 'button');
       g.setAttribute('tabindex', '0');
       g.setAttribute('aria-label', row.name);
       g.addEventListener('click', () => onPick(row));

@@ -1,4 +1,4 @@
-/* Veonin — js/display-units.js — v0.193.0
+/* Veonin — js/display-units.js — v0.218.0
  * The units a reader wants to see and type, per device.
  *
  * Everything is calculated and stored as units.js says; here is the edge. A
@@ -21,10 +21,10 @@ const PER = Object.freeze({
 /** Digits after the comma, for a figure that is not a small one. */
 const DIGITS = { W: 0, kW: 2, kPa: 1, Pa: 0, mbar: 0, bar: 3, mWk: 2, 'l/h': 0, 'l/min': 1, 'm\u00b3/h': 0, 'dm\u00b3/s': 1 };
 export const CHOICES = Object.freeze([
-  { quantity: 'power', label: 'Eenheid voor vermogen', units: ['W', 'kW'] },
-  { quantity: 'pressure', label: 'Eenheid voor druk', units: ['kPa', 'mbar', 'mWk', 'bar', 'Pa'] },
-  { quantity: 'water', label: 'Eenheid voor waterdebiet', units: ['l/h', 'l/min', 'm\u00b3/h'] },
-  { quantity: 'air', label: 'Eenheid voor luchtdebiet', units: ['m\u00b3/h', 'dm\u00b3/s', 'l/min'] },
+  { quantity: 'power', label: 'Vermogen in', units: ['W', 'kW'] },
+  { quantity: 'pressure', label: 'Druk in', units: ['kPa', 'mbar', 'mWk', 'bar', 'Pa'] },
+  { quantity: 'water', label: 'Waterdebiet in', units: ['l/h', 'l/min', 'm\u00b3/h'] },
+  { quantity: 'air', label: 'Luchtdebiet in', units: ['m\u00b3/h', 'dm\u00b3/s', 'l/min'] },
 ]);
 
 let chosen = null;

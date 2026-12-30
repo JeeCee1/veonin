@@ -1,5 +1,8 @@
-/* Veonin — js/glossary.js — v0.214.0
+/* Veonin — js/glossary.js — v0.218.0
  * The words this app uses, one sentence each.
+ *
+ * Only the words that come back all over the app; what goes with one box stands
+ * behind its i. Shown on Hulp.
  *
  * What a word means HERE, not what a dictionary says: which way a figure runs
  * and what it does to the outcome. No figures from a standard live here; those
@@ -15,25 +18,14 @@ export const GLOSSARY = Object.freeze([
     ['Ontwerpbuitentemperatuur', 'De buitentemperatuur waarop de installatie wordt berekend. Kouder wordt het zelden.'],
     ['Ontwerptemperatuur', 'De binnentemperatuur die een ruimte bij die buitentemperatuur moet halen.'],
     ['Opwarmtoeslag', 'Extra vermogen om na een nachtverlaging op tijd weer warm te zijn. Nul bij doorstoken.'],
-    ['Inpandig', 'Een ruimte die nergens aan buiten grenst.'],
     ['Onverwarmde ruimte', 'Een ruimte zonder eigen verwarming. Haar temperatuur ligt tussen binnen en buiten en volgt uit wat zij aan beide kanten uitwisselt.'],
   ]],
   ['Schil', [
     ['Schil', 'Alle vlakken om de verwarmde ruimten heen: muren, ramen, deuren, vloer en dak.'],
     ['Constructie', 'Een opbouw die je één keer invoert, bijvoorbeeld een buitenmuur, en daarna per vlak bij naam noemt.'],
-    ['U-waarde', 'Hoeveel watt er per m² door een vlak gaat bij één graad verschil. Lager is beter geïsoleerd. In W/m²K.'],
-    ['R-waarde', 'De warmteweerstand van één laag: dikte in meter gedeeld door lambda. Hoger is beter geïsoleerd. In m²K/W. Dit geldt voor elk materiaal, dus ook voor steen en gips.'],
-    ['Rd', 'De R die de fabrikant opgeeft (de d komt van declared). Staat op een pak isolatie. In de praktijk zegt men het ook wel van andere lagen.'],
-    ['Rc (Duits: R)', 'De R van alle lagen samen, zonder de luchtlaagjes aan het oppervlak. In Nederland heet dat Rc, in Duitsland R, Wärmedurchlasswiderstand.'],
-    ['RT', 'De hele weerstand van binnenlucht naar buitenlucht: alle lagen plus de luchtlaagjes aan beide kanten. U is 1 gedeeld door RT.'],
-    ['Lambda (λ)', 'Hoe goed een materiaal warmte geleidt. Lager isoleert beter. R is de dikte in meter gedeeld door lambda. In W/mK.'],
     ['Temperatuurcorrectiefactor', 'Welk deel van het verschil tussen binnen en buiten een vlak ziet: 1 bij buitenlucht, 0 bij een even warme ruimte.'],
     ['Koudebrug', 'Een plek waar de isolatie onderbroken is, zoals een doorlopende betonvloer of een kozijnaansluiting.'],
     ['Koudebruggentoeslag (ΔU)', 'Een opslag op elke U-waarde die alle koudebruggen samen vervangt.'],
-    ['Maaiveld', 'De hoogte van de grond buiten.'],
-    ['Vloerpeil', 'De hoogte van een vloer boven de vloer van de onderste verdieping.'],
-    ['Kniewand', 'Het lage rechte stuk muur onder een schuin dak.'],
-    ['Spantlengte', 'De lengte van het dakvlak van goot tot nok, langs de schuinte gemeten.'],
   ]],
   ['Ventilatie', [
     ['Ventilatie', 'Lucht die bedoeld wordt ververst, door roosters, ramen of een toestel.'],
@@ -42,9 +34,6 @@ export const GLOSSARY = Object.freeze([
     ['Luchtwisseling', 'Hoe vaak per uur alle lucht in een ruimte wordt vervangen.'],
     ['Systeem A tot en met E (NL)', 'A: natuurlijk. B: mechanische toevoer. C: mechanische afvoer met roosters. D: toevoer en afvoer mechanisch, meestal met warmteterugwinning. E: een combinatie van C en D.'],
     ['Warmteterugwinning (WTW, Duits: KWL)', 'Een toestel dat de verse lucht opwarmt met de afgevoerde lucht.'],
-    ['Rendement', 'Welk deel van het temperatuurverschil de warmteterugwinning teruggeeft aan de verse lucht.'],
-    ['Vorstbeveiliging', 'Voorkomt dat het toestel bevriest, bijvoorbeeld door de buitenlucht voor te verwarmen.'],
-    ['Afscherming', 'Hoeveel gebouwen of bomen de wind tegenhouden. Minder afscherming geeft meer infiltratie.'],
   ]],
   ['Installatie en inregelen', [
     ['Aanvoer en retour', 'Het water dat naar een radiator of vloerkring gaat, en het afgekoelde water dat terugkomt.'],
@@ -56,14 +45,13 @@ export const GLOSSARY = Object.freeze([
     ['Waterzijdig inregelen', 'Elke groep de waterstroom geven die bij zijn vermogen past, zodat het water niet de makkelijkste weg neemt.'],
     ['Voorinstelling', 'De stand van een klep die de doorstroming begrenst.'],
     ['Kv', 'De waterstroom in m³/h door een klep bij 1 bar drukverschil. Kvs is die van de klep helemaal open.'],
+    ['COP en SCOP', 'COP: hoeveel warmte een warmtepomp geeft per kWh stroom, op één moment en bij één temperatuur. SCOP: hetzelfde, gemiddeld over een heel seizoen.'],
     ['Drukverlies', 'De druk die het water kwijtraakt in leidingen, kleppen en kringen. De pomp moet die leveren.'],
     ['Restopvoerhoogte', 'De druk die de pomp van het toestel overhoudt voor de rest van de installatie.'],
     ['Hydraulische scheiding', 'Een open verdeler of parallel buffervat, zodat twee pompen elkaar niet tegenwerken en elk hun eigen debiet hebben.'],
     ['Open verdeler', 'Een wijd stuk buis dat de kring van de opwekker en die van de groepen verbindt, bijna zonder weerstand.'],
     ['Overstortventiel', 'Een klep die opengaat als de groepen dichtlopen, zodat de opwekker genoeg water houdt. Scheidt niets.'],
     ['Strang', 'Een leiding met aanvoer en retour waar meerdere groepen aan hangen.'],
-    ['Aftakking', 'Een punt waar een strang splitst.'],
     ['Maatgevend circuit', 'De groep met het hoogste drukverlies. Die bepaalt wat de pomp moet leveren; haar klep staat helemaal open.'],
-    ['Zeta (ζ)', 'De weerstand van een bocht, T-stuk of koppeling, als getal zonder eenheid.'],
   ]],
 ]);

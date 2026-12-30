@@ -280,7 +280,7 @@ console.log('\nseveral groups at once, from the scheme');
   p.groups[0].emitter.watts = 100; view.redraw();
   check('what a group gives too little stands in the scheme', [...root.querySelectorAll('.vs-note.is-short')].some((n) => /W te weinig/.test(n.textContent)));
   press('Meer tegelijk wijzigen');
-  check('the list to tick stands in the place of the drawing', !root.querySelector('.vs-schema') && root.querySelectorAll('.vb-tick').length === p.groups.length);
+  check('the boxes to tick stand in the drawing itself', root.querySelector('.vs-schema') != null && root.querySelectorAll('.vs-box').length === p.groups.length);
   press('Alles'); press('Wijzigen');
   const box = root.querySelector('[data-bulk=xp] select');
   box.value = '1'; box.dispatchEvent(new window.Event('change', { bubbles: true }));

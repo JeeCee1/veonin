@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.215.0
+// Veonin — js/text-nl.js — v0.218.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -914,7 +914,7 @@ const T = {
 
   // hydraulic separation
   'sep.twoPumps': () => 'met een hydraulische scheiding heeft elke kant een eigen pomp. De berekende opvoerhoogte is die van de pomp ná de scheiding; de pomp van de opwekker heeft alleen zijn eigen kring',
-  'sep.sourceFlowUnknown': () => 'het debiet van de primaire pomp is niet ingevuld, dus of er retourwater bij de aanvoer komt is niet na te gaan. Vul het in bij Schema, Tussen opwekker en groepen',
+  'sep.sourceFlowUnknown': () => 'het debiet van de primaire pomp is niet ingevuld, dus of er retourwater bij de aanvoer komt is niet na te gaan. Vul het in bij Opwekker',
   'sep.supplyDiluted': (p) => `de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')} en de opwekker levert ${shown(nf(p.source), 'water', 'l/h')}. Het verschil komt uit de retour: na de scheiding is de aanvoer geen ${nf(p.supply)} maar ${nf(p.mixed)} °C, en daar zijn de radiatoren niet op gekozen`,
   'sep.returnRaised': (p) => `de opwekker levert ${shown(nf(p.source), 'water', 'l/h')} en de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')}. Het overschot gaat ongebruikt terug: de retour naar de opwekker is ${nf(p.back)} °C in plaats van ${nf(p.ret)} °C`,
 

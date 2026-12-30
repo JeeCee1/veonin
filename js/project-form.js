@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.215.0
+/* Veonin — js/project-form.js — v0.218.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -117,13 +117,16 @@ const DELIVERABLES = [
 function leakNote(project, derived) {
   const load = buildingHeatLoad(project);
   const leak = load.watts == null ? null : load.rooms.reduce((sum, r) => sum + (r.load.ventilation?.detail?.infWatts ?? 0), 0);
-  if (!(leak > 0)) return null;
+  if (!(leak > 0)) return [];
   const w = (x) => shown(showNumber(Math.round(x / 10) * 10), 'power', 'W');
   const guessed = project.design.airtightness?.qv10 == null;
   const fans = load.rooms.some((r) => r.load.ventilation?.detail?.summed);
-  return el('p', { class: 'vf-hint', text: `Door kieren verliest dit huis op de koudste dag ${w(leak)}${guessed && derived.value != null ? '. Dat is een schatting uit bouwjaar en woningtype' : ''}. ${fans
-    ? 'Bij een ventilator telt de norm kieren en ventilatie bij elkaar op, en warmteterugwinning haalt alleen warmte uit de ventilatielucht. In een lek huis kan systeem D daardoor hoger uitkomen dan A. Is je huis dichter dan de schatting, dan verandert dat snel: laat het meten.'
-    : 'Zonder ventilator telt de norm per ruimte alleen het grootste van de twee: kieren of roosters.'}` });
+  return [
+    el('p', { class: 'vf-hint', text: `Door kieren verliest dit huis op de koudste dag ${w(leak)}${guessed && derived.value != null ? '. Dat is een schatting uit bouwjaar en woningtype; meten is nauwkeuriger' : ''}.` }),
+    about(fans
+      ? 'Een ventilator haalt zijn eigen lucht binnen, en daarnaast blaast de wind nog steeds door de kieren. Daarom telt de norm beide op. Warmteterugwinning haalt alleen warmte uit de lucht van de ventilator. In een lek huis kan systeem D daardoor hoger uitkomen dan A; in een dicht huis juist lager. Een voorbeeld staat bij Hulp.'
+      : 'Zonder ventilator komt alle lucht op eigen kracht binnen, door kieren of door roosters. Komt er al veel door kieren, dan is dat meteen verse lucht en hoeft het rooster minder te doen. Daarom telt de norm per ruimte alleen het grootste van de twee. Een voorbeeld staat bij Hulp.'),
+  ];
 }
 
 /**
@@ -231,7 +234,7 @@ function ventilationFields(project, { air, needs, redraw }) {
         },
         onChange: () => redraw({ keepFocus: true }),
       }),
-      leakNote(project, derived),
+      ...leakNote(project, derived),
     );
   } else {
     const facades = severalFacades(project);

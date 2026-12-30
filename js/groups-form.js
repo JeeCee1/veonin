@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.214.0
+/* Veonin — js/groups-form.js — v0.218.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -686,7 +686,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
   function drawFields() {
     const state = view.bulk;
     root.replaceChildren(bulkFields({
-      state, noun: GROUPS, to: bulk ? 'Kies groepen' : 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
+      state, noun: GROUPS, to: bulk ? 'Leidingschema' : 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
       fields: groupFields(project, { library, methods: METHODS, types: TYPES, radiators, zones: FLOOR_ZONES, bases: BASES }),
       apart: 'Naam, notitie, eigen vloeropbouw en de losse onderdelen in een leiding horen bij één groep. Die wijzig je daar.',
       onBack: () => { state.step = 'pick'; draw(); },
@@ -704,7 +704,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
   }
 
   function draw() {
-    if (bulk && !view.bulk) { bulk.onDone(); return; }
+    if (bulk && view.bulk?.step !== 'edit') { bulk.onDone(); return; }
     if (view.bulk && view.group != null) view.bulk = null;
     if (view.bulk) for (const id of [...view.bulk.ids]) if (!(project.groups ?? []).some((g) => g.id === id)) view.bulk.ids.delete(id);
     if (view.bulk?.step === 'edit' && view.bulk.ids.size) { drawFields(); return; }

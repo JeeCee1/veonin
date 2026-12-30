@@ -13,6 +13,7 @@ global.window = dom.window;
 const { mountRoomsForm } = await import('../js/rooms-form.js');
 const { mountDataView } = await import('../js/data-view.js');
 const { GLOSSARY } = await import('../js/glossary.js');
+const { mountHelpView } = await import('../js/help-view.js');
 const { deriveGeometry, floorsOnGround, groundedEnvelope, setHeated } = await import('../js/derived-geometry.js');
 const { applyConstructions, createConstruction, createGroup, createProject, createRoom, createStorey, missingInputs, storeyDepth } = await import('../js/project.js');
 const { buildingHeatLoad } = await import('../js/heatload.js');
@@ -264,9 +265,10 @@ console.log('\nthe load reads all of it');
 
 console.log('\nthe glossary');
 {
-  mountDataView(root);
+  mountHelpView(root);
   const words = GLOSSARY.flatMap(([, list]) => list.map(([w]) => w));
-  check('every word is on the data tab', root.querySelectorAll('dt').length === words.length && words.length > 30);
+  const dts = [...root.querySelectorAll('dt')].map((x) => x.textContent);
+  check('every word is on Hulp', words.every((w) => dts.includes(w)) && words.length > 25, words.length);
   check('no word twice', new Set(words).size === words.length);
 }
 

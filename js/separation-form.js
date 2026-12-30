@@ -1,4 +1,4 @@
-/* Veonin — js/separation-form.js — v0.215.0
+/* Veonin — js/separation-form.js — v0.218.0
  * What sits between the generator and the groups: nothing, an open header, a
  * buffer. It is a part of the pipe scheme, so it stands on that tab.
  *
@@ -8,7 +8,6 @@
 import { solveProject } from './balancing.js';
 import { shown } from './display-units.js';
 import { about, card, el, numberField, rebuildKeepingFocus, remark, selectField, showNumber } from './form.js';
-import { ratedGenerator } from './heatpump-table.js';
 import { t } from './text-nl.js';
 import { generatorPart } from './generator-form.js';
 import { separates, SEPARATION, separationCheck } from './separation.js';
@@ -24,23 +23,18 @@ export const separationSays = (project) => BETWEEN.find((x) => x.value === proje
 
 export function mountSeparationForm(project, root, { onChange = null } = {}) {
   const redraw = () => { if (onChange) onChange(project); rebuildKeepingFocus(root, draw); };
-  /** Both circuits, with what each pump moves: one is typed, the other follows from the groups. */
+  /** Both circuits, with what each pump moves: one is typed on Opwekker, the other follows from the groups. */
   function pumps() {
     const { design } = project;
     const net = solveProject(project);
     const flow = net.network?.flow ?? null;
     const lph = (x) => shown(showNumber(Math.round(x)), 'water', 'l/h');
-    const rated = ratedGenerator(project)?.ratedW ?? null;
     const got = separationCheck({ kind: design.separationKind, sourceFlow: design.sourceFlowLph ?? null, circuitFlow: flow == null ? null : flow * 1000, supply: design.supplyDesign, ret: design.returnDesign });
     return [
-      el('p', { class: 'vv-sub', text: 'Primaire pomp' }),
-      el('p', { class: 'vf-hint', text: 'Pompt het water rond tussen de opwekker en dit onderdeel. Bij een warmtepomp zit hij meestal in het toestel.' }),
-      numberField(design, 'sourceFlowLph', {
-        label: 'Debiet van de primaire pomp', unit: 'l/h', onChange: redraw,
-        hint: `Hoeveel water die pomp in gewoon bedrijf rondpompt: het nominale debiet op het blad, niet het laagste. Dat laagste staat bij Opwekker en is alleen een ondergrens.${rated == null ? '' : ` Staat het er niet op: bij ${shown(showNumber(Number((rated / 1000).toFixed(1))), 'power', 'kW')} en 5 graden verschil tussen aanvoer en retour is het ongeveer ${lph(Math.round(rated / 1.163 / 5 / 10) * 10)}.`}`,
-      }),
-      el('p', { class: 'vv-sub', text: 'Secundaire pomp' }),
-      el('p', { class: 'vf-hint', text: `Pompt het water van dit onderdeel naar de groepen en terug. Die is hier altijd nodig. ${flow == null ? 'Zijn debiet volgt uit de groepen, zodra die compleet zijn.' : `Hij moet ${lph(flow * 1000)} geven. Dat volgt uit de groepen; je hoeft het niet in te vullen.`}` }),
+      el('div', { class: 'vn-list' }, [
+        ['Primaire pomp', 'Tussen de opwekker en dit onderdeel. Bij een warmtepomp zit hij meestal in het toestel.', design.sourceFlowLph == null ? 'vul in bij Opwekker' : lph(design.sourceFlowLph)],
+        ['Secundaire pomp', 'Van dit onderdeel naar de groepen en terug. Die is hier altijd nodig.', flow == null ? 'volgt uit de groepen' : lph(flow * 1000)],
+      ].map(([name, text, value]) => el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, [name, el('span', { class: 'vb-under', text })]), el('span', { class: 'vb-litres', text: value })]))),
       ...got.findings.filter((f) => ['sep.supplyDiluted', 'sep.returnRaised'].includes(f.code)).map((f) => remark(f.severity, `${t(f.code, f.params)}.`)),
     ];
   }

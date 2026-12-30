@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.217.0
+ * Veonin — js/data-view.js — v0.218.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -38,7 +38,6 @@ import { fabricLabel } from './era-from-year.js';
 import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
-import { GLOSSARY } from './glossary.js';
 import { HIGH_TEMP_C, LAYERS, POOR_U } from './air-layers.js';
 import { LAYER_NL, NORM_STEPS, signed, STATE_NL } from './norm-basis.js';
 
@@ -449,17 +448,6 @@ export function dataSections() {
   return out;
 }
 
-/** The words, folded per subject: a reader comes here with one of them. */
-export function glossarySection() {
-  return el('section', { class: 'vd-section' }, [
-    el('h3', { class: 'vd-title', text: 'Begrippen' }),
-    ...GLOSSARY.map(([subject, words]) => el('details', { class: 'vd-legend' }, [
-      el('summary', { text: subject }),
-      el('dl', {}, words.flatMap(([word, meaning]) => [el('dt', { text: word }), el('dd', { text: meaning })])),
-    ])),
-  ]);
-}
-
 /** Which part is open, as long as the app is. */
 const OPEN = {};
 
@@ -468,7 +456,7 @@ export function mountDataView(root) {
   if (!root) throw new Error('mountDataView: geen doelelement');
   root.replaceChildren(
     subheading('Waarmee Veonin rekent', 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt.'),
-    sections(OPEN, [glossarySection(), ...dataSections()].map((node) => ({
+    sections(OPEN, dataSections().map((node) => ({
       node, title: node.querySelector('.vd-title').textContent, value: node.querySelector('.vd-standing')?.textContent.split(' \u2014 ')[0].toLowerCase() ?? null,
     }))).node,
   );

@@ -1,5 +1,6 @@
-/* Veonin — js/help-view.js — v0.211.0
- * What goes for every screen, said once and not at each box.
+/* Veonin — js/help-view.js — v0.218.0
+ * What goes for every screen, said once and not at each box: how to read the
+ * app, how the heating works, and the words that come back all over.
  *
  * Not a manual: that is still to be written.
  *
@@ -7,6 +8,8 @@
  */
 
 import { card, el } from './form.js';
+import { GLOSSARY } from './glossary.js';
+import { sections } from './sections.js';
 
 const PARTS = [
   ['Wat de kleuren zeggen', [
@@ -16,8 +19,8 @@ const PARTS = [
   ]],
   ['Van groot naar klein', [
     ['Eén keer invullen', 'Wat je bij Project of een verdieping invult geldt voor alles daaronder. Vul je het ook bij een ruimte of groep in, dan geldt het daar anders.'],
-    ['Per ruimte anders', 'Hoogte, ontwerptemperatuur, ventilatie, constructies, dak of plafond en leidingen.'],
-    ['Per ruimte anders', 'Vloerbedekking, temperatuur en hoogte.'], ['Per groep anders', 'Aanvoer en retour, legafstand en inregelmethode.'],
+    ['Per ruimte anders', 'Hoogte, ontwerptemperatuur, ventilatie, constructies, vloerbedekking, dak of plafond en leidingen.'],
+    ['Per groep anders', 'Aanvoer en retour, legafstand en inregelmethode.'],
   ]],
   ['Hoe het water je huis verwarmt', [
     ['Aanvoer: hoe warm', 'Een ruimte verliest warmte, en de radiator of vloer moet precies zoveel geven. Hoeveel hij geeft hangt af van hoe warm hij gemiddeld is: ongeveer halverwege aanvoer en retour.'],
@@ -28,6 +31,28 @@ const PARTS = [
     ['Waarom een lage aanvoer', 'Een warmtepomp maakt warm water zuiniger naarmate het minder warm is. Een kleinere spreiding helpt daarbij: het gemiddelde blijft gelijk en de aanvoer kan omlaag.'],
     ['Stooklijn', 'Is het buiten zachter, dan verliest het huis minder en mag het water koeler zijn. De ventielen blijven staan, dus er stroomt evenveel en de spreiding wordt vanzelf kleiner.'],
   ]],
+  ['Isolatie: λ, Rd, Rc en U', [
+    ['λ (lambda)', 'Hoe goed een materiaal warmte geleidt. Lager isoleert beter. Isolatie zit rond 0,035, baksteen rond 1.'],
+    ['Rd: één laag', 'Hoe goed één laag de warmte tegenhoudt: dikte in meter gedeeld door λ. Tien centimeter isolatie met λ 0,035 geeft 0,10 / 0,035 = 2,86. Dit geldt voor elke laag, ook steen en gips. De d komt van declared: op een pak isolatie is het de waarde die de fabrikant opgeeft.'],
+    ['Rc: alle lagen samen', 'De Rd van alle lagen opgeteld: Rc = Σ Rd. De c komt van constructie. In Duitsland heet dit R.'],
+    ['Overgangslucht', 'Vlak langs een muur staat de lucht bijna stil. Dat laagje houdt ook warmte tegen: bij een muur 0,13 binnen en 0,04 buiten. Het hoort niet bij Rc, maar wel bij U.'],
+    ['U: hoeveel er doorheen gaat', '1 gedeeld door alles samen. Voorbeeld: Rc = 1,62. Met overgangslucht 1,62 + 0,13 + 0,04 = 1,79. U = 1 / 1,79 = 0,56 W/m²K. Door elke vierkante meter gaat dus 0,56 watt per graad verschil.'],
+    ['Hoog of laag', 'Rd en Rc: hoger is beter. λ en U: lager is beter.'],
+  ]],
+  ['Kieren en ventilatie: A of D', [
+    ['Zonder ventilator (A)', 'Alle lucht komt op eigen kracht binnen. Wat door kieren komt is ook verse lucht. De Nederlandse norm telt per ruimte daarom alleen het grootste: kieren of roosters. Voorbeeld: kieren 100 en rooster 150, dan telt 150.'],
+    ['Met ventilatoren (D)', 'Het toestel haalt zijn eigen lucht binnen, en de wind blaast daarnaast gewoon door de kieren. Dan tellen ze op. Warmteterugwinning warmt alleen de lucht van het toestel op. Voorbeeld: kieren 100 en toestel 150 met 80 % terugwinning, dan telt 100 + 30 = 130.'],
+    ['Een lek huis', 'Zijn de kieren 200, dan telt bij A 200 en bij D 200 + 30 = 230. Dan verliest D meer dan A. Niet omdat het toestel slecht is, maar omdat de kieren blijven.'],
+    ['Een dicht huis', 'Zijn de kieren 30, dan telt bij A 150 en bij D 30 + 30 = 60. Daar is D veel zuiniger. Kieren dichten hoort dus bij warmteterugwinning.'],
+    ['Schatten of meten', 'Zonder meting schat Veonin de kieren uit bouwjaar en woningtype. Een blowerdoortest geeft het echte getal en scheelt vaak veel. In Duitsland gaat dit deel van de berekening anders.'],
+  ]],
+  ['Thermostaatventiel: 1 K of 2 K', [
+    ['Twee kranen achter elkaar', 'De ring, of voorinstelling, zet je één keer vast. De knop beweegt vanzelf: hoe warmer de kamer, hoe verder dicht.'],
+    ['De knop is geen schakelaar', 'Hij gaat langzaam dicht. Hoeveel graden hij nog van dicht af staat als er precies genoeg water door gaat, heet xp.'],
+    ['Waar dat van afhangt', 'Van de ring. Laat die veel door, dan is een klein stukje open van de knop genoeg: 1 K. Laat hij weinig door, dan moet de knop verder open voor hetzelfde water: 2 K.'],
+    ['Wat je kiest', 'Bij Project kies je 1 K of 2 K. Veonin zoekt daar de stand van de ring bij. Die stand zet je op het ventiel, en verder hoef je niets te doen.'],
+    ['Wat je ervan merkt', 'Is de kamer 20 °C, dan is de knop met 2 K dicht bij 22 °C en met 1 K bij 21 °C. 1 K is preciezer, 2 K rustiger. De meeste bladen en de norm gaan uit van 2 K.'],
+  ]],
   ['Tekens', [
     ['i', 'Uitleg bij het veld: wat het is, waar het voor gebruikt wordt en waar het getal vandaan komt.'],
     ['Drie streepjes', 'Sleep hieraan om de volgorde te veranderen.'],
@@ -36,8 +61,16 @@ const PARTS = [
   ]],
 ];
 
+const list = (rows) => el('dl', { class: 'vn-list vn-help' }, rows.map(([name, text]) => el('div', { class: 'vn-help-line' }, [el('dt', { text: name }), el('dd', { text })])));
+
+/** Which part is open, as long as the app is. */
+const OPEN = {};
+
 export function mountHelpView(root) {
-  root.replaceChildren(...PARTS.map(([title, rows]) => card(title, [
-    el('dl', { class: 'vn-help' }, rows.flatMap(([name, text]) => [el('dt', { text: name }), el('dd', { text })])),
-  ])));
+  root.replaceChildren(sections(OPEN, [
+    ...PARTS.map(([title, rows]) => ({ node: card(title, [list(rows)]) })),
+    ...GLOSSARY.map(([subject, words]) => ({ node: card(`Begrippen: ${subject.charAt(0).toLowerCase()}${subject.slice(1)}`, [list(words)]) })),
+  ]).node);
 }
+/** For the search: [{ title, name, text }]. */
+export const helpEntries = () => [...PARTS, ...GLOSSARY.map(([s, w]) => [`Begrippen: ${s.charAt(0).toLowerCase()}${s.slice(1)}`, w])].flatMap(([title, rows]) => rows.map(([name, text]) => ({ title, name, text })));

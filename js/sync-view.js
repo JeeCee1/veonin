@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.216.0
+/* Veonin — js/sync-view.js — v0.218.0
  * The Dropbox panel on Instellingen, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -42,8 +42,8 @@ const clock = (d) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2
 const names = (all) => all.map((n) => `„${n}”`).join(', ');
 
 export function mountSync(root, { flush = null, openId = () => null, onChanged = null, onDone = null, onState = null } = {}) {
-  /** On a page of its own it stands open. */
-  let shown = true;
+  /** Which way of linking is folded out. */
+  let way = null;
   let busy = false;
   /** Changes counted, and up to which one the other side has them. */
   let changes = 1;
@@ -157,7 +157,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     ]);
     return el('div', { class: 'vf-set' }, [
       el('p', { class: 'vv-sub', text: 'Nog een apparaat koppelen' }),
-      el('p', { class: 'vf-hint', text: 'Op dat apparaat hoef je dan niet bij Dropbox in te loggen. Vraag hier een code, plak hem hieronder en stuur de koppeltekst naar jezelf. Op het andere apparaat plak je hem in Veonin, in het projectmenu onder Dropbox.' }),
+      el('p', { class: 'vf-hint', text: 'Op dat apparaat hoef je dan niet bij Dropbox in te loggen. Vraag hier een code, plak hem hieronder en stuur de koppeltekst naar jezelf. Op het andere apparaat plak je hem in Veonin, bij Instellingen.' }),
       el('p', {}, [ask]),
       textField(made, 'code', { label: 'Code van Dropbox', hint: 'Deze code is voor het andere apparaat.', onChange: (code) => {
         const now = inviteText(code);
@@ -170,6 +170,15 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     ]);
   }
 
+  /** A line to tap, like everywhere else. */
+  function line(name, value, onPress = null, open = null) {
+    const kids = [el('span', { class: 'vn-row-name', text: name }), el('span', { class: 'vn-row-value', text: value ?? '' })];
+    if (!onPress) return el('div', { class: 'vb-line' }, kids);
+    const node = el('button', { type: 'button', class: `vn-row${open ? ' is-unfolded' : ''}`, 'aria-expanded': open == null ? null : String(open) }, kids);
+    node.addEventListener?.('click', onPress);
+    return node;
+  }
+
   function linking() {
     // Not redrawn while typing: the link follows the box.
     const ask = el('a', { class: 'vf-button', target: '_blank', rel: 'noopener', text: 'Vraag een code bij Dropbox' });
@@ -180,10 +189,12 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
       if (form.key === key) ask.setAttribute('href', url);
     };
     aim();
+    const part = (key, name, kids) => [line(name, null, () => { way = way === key ? null : key; draw(); }, way === key), way === key ? el('div', { class: 'vf-unfold' }, kids()) : null];
     return [
       el('p', { class: 'vf-hint', text: 'Je projecten, plattegronden en eigen ventielen blijven gelijk op al je apparaten, via een map in je eigen Dropbox. Veonin ziet alleen die map.' }),
-      el('p', { class: 'vv-sub', text: 'Heb je al een gekoppeld apparaat?' }),
-      el('p', { class: 'vf-hint', text: 'Kies daar bij Instellingen, onder Dropbox, \u201eNog een apparaat koppelen\u201d en stuur jezelf de koppeltekst. Plak hem hier, dan gaat het vanzelf verder.' }),
+      el('div', { class: 'vn-list' }, [
+        ...part('text', 'Ik heb al een gekoppeld apparaat', () => [
+      el('p', { class: 'vf-hint', text: 'Kies daar bij Instellingen \u201eNog een apparaat koppelen\u201d en stuur jezelf de koppeltekst. Plak hem hier, dan gaat het vanzelf verder.' }),
       textField(form, 'text', { label: 'Koppeltekst', onChange: async (text) => {
         // Pasted it is there at once; a few letters are somebody typing.
         if (taking || (text ?? '').length < 20) return;
@@ -191,7 +202,9 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         say('bezig\u2026');
         try { await linkFrom(text); forgetState(); form = { key: linkOf().appKey, code: null, text: null }; await round(); } catch (err) { form.text = null; wrong(err); } finally { taking = false; }
       } }),
-      el('p', { class: 'vv-sub', text: 'Eerste apparaat, één keer: maak een app bij Dropbox' }),
+        ]),
+        ...part('app', 'Dit is mijn eerste apparaat', () => [
+          el('p', { class: 'vv-sub', text: 'E\u00e9n keer: maak een app bij Dropbox' }),
       el('ol', { class: 'vf-missing-list' }, [
         el('li', {}, ['Ga naar ', el('a', { href: 'https://www.dropbox.com/developers/apps/create', target: '_blank', rel: 'noopener', text: 'dropbox.com/developers' }), ' en log in. Dit is de site voor ontwikkelaars; in de gewone Dropbox of in de Dropbox-app staat dit niet.']),
         el('li', { text: 'Kies „Scoped access”. Pas daarna verschijnt „App folder”; kies die. Dit is later niet te wijzigen.' }),
@@ -208,6 +221,8 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         say('bezig…');
         try { await link(form.code); forgetState(); form = { key: linkOf().appKey, code: null }; await round(); } catch (err) { form.code = null; wrong(err); }
       }),
+        ]),
+      ].filter(Boolean)),
     ];
   }
 
@@ -217,32 +232,25 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
     const linked = isLinked();
     tell();
     root.replaceChildren(...[
-      el('div', { class: 'vn-list' }, [(() => {
-        const row = el('button', { type: 'button', class: 'vn-row', 'aria-expanded': String(shown) }, [
-          el('span', { class: 'vn-row-name', text: 'Dropbox' }),
-          el('span', { class: `vn-row-value${state.warn ? ' is-needed-text' : ''}`, role: 'status', 'aria-live': 'polite', text: linked ? state.text ?? '' : state.warn ? state.text : 'niet gekoppeld' }),
-        ]);
-        row.addEventListener?.('click', () => { shown = !shown; draw(); });
-        return row;
-      })()]),
+      linked || state.text == null ? null : el('p', { class: `vf-hint${state.warn ? ' vf-warn' : ''}`, role: 'status', 'aria-live': 'polite', text: `${state.text.charAt(0).toUpperCase()}${state.text.slice(1)}` }),
       ...(linked ? leaving.map(farewell) : []),
       ...(linked ? asks.map(question) : []),
-      shown ? el('div', { class: 'vf-set' }, linked ? [
-        el('p', { class: 'vf-hint', text: 'Gekoppeld. Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
-        textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
-        el('p', { class: 'vv-kv' }, ['App key: ', el('strong', { class: 'vf-key', text: linkOf().appKey })]),
-        el('p', { class: 'vf-hint', text: 'Die vul je ook in op je andere apparaten. Hij is niet geheim: zonder in te loggen bij Dropbox kan niemand er iets mee.' }),
-        el('div', { class: 'vf-rowbar' }, [
-          button('Nu gelijk maken', () => round()),
-          inviting ? null : button('Nog een apparaat koppelen', () => { inviting = invitation(); draw(); }),
-          button('Ontkoppelen', () => { unlink(); forgetState(); asks = []; leaving = []; inviting = null; state = { text: null, warn: false }; draw(); }),
+      ...(linked ? [
+        el('div', { class: 'vn-list vf-rows' }, [
+          el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name', text: 'Dropbox' }), el('span', { class: `vn-row-value${state.warn ? ' is-needed-text' : ''}`, role: 'status', 'aria-live': 'polite', text: state.text ?? 'gekoppeld' })]),
+          line('Nu gelijk maken', null, () => round()),
+          textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
+          el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, ['App key', el('span', { class: 'vb-under', text: 'Niet geheim: zonder in te loggen bij Dropbox kan niemand er iets mee.' })]), el('span', { class: 'vn-row-value vf-key', text: linkOf().appKey })]),
+          line('Nog een apparaat koppelen', null, () => { if (inviting) { endInvite(); inviting = null; } else inviting = invitation(); draw(); }, inviting != null),
+          inviting ? el('div', { class: 'vf-unfold' }, [inviting]) : null,
+          line('Ontkoppelen', null, () => { unlink(); forgetState(); asks = []; leaving = []; inviting = null; state = { text: null, warn: false }; draw(); }),
         ].filter(Boolean)),
-        inviting,
-      ].filter(Boolean) : linking()) : null,
+        el('p', { class: 'vf-hint', text: 'Veonin houdt je projecten vanzelf gelijk: bij het openen, als je terugkomt, en kort na een wijziging. Heb je op twee apparaten iets gewijzigd, dan voegt hij dat samen. Alleen als hetzelfde veld op beide anders is, vraagt hij wat geldt. Wat er stond, staat bij Versies.' }),
+      ] : linking()),
     ].filter(Boolean));
   }
 
-  if (isLinked() && invitePending()) { inviting = invitation(); shown = true; }
+  if (isLinked() && invitePending()) { inviting = invitation(); }
   draw();
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' || timer != null) round(); });
   globalThis.addEventListener?.('online', () => round());

@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.215.0
+/* Veonin — js/generator-form.js — v0.218.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -18,6 +18,7 @@ import { hotWater, TANK_TEMP, USE_KWH, heatOf, litresOf, STANDING_KWH, TAP_C } f
 import { heatPumpPart } from './heatpump-view.js';
 import { leastOf } from './part-load.js';
 import { ratedGenerator } from './heatpump-table.js';
+import { separates, SEPARATION } from './separation.js';
 import { SEVERITY } from './valves.js';
 
 const KINDS = Object.values(GENERATOR).map((value) => ({ value, label: SOURCE_NL[value] }));
@@ -70,7 +71,9 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', placeholder: least == null ? null : showNumber(least / 1000), hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit. Grijs volgt uit de deellast, bij Vermogen en COP bij temperaturen.' }),
         number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C', hint: 'Wat de opwekker op de koudste dag kan leveren. Een warmtepomp haalt vaak niet meer dan 55 \u00b0C, en minder als het buiten kouder is. Met welke aanvoer het huis rekent kies je bij Ontwerp.' }),
         explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${shown(showNumber(Number((mild / 1000).toFixed(2))), 'power', 'kW')}, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
-        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'Van het gegevensblad. Een warmtepomp slaat af als er te weinig water stroomt.' }),
+        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'De ondergrens, van het gegevensblad. Een warmtepomp slaat af als er minder water stroomt. Veonin rekent er niet mee, maar waarschuwt als je er onder komt.' }),
+        separates(design.separationKind) ? number(design, 'sourceFlowLph', { label: 'Debiet van de primaire pomp', unit: 'l/h',
+          hint: `Wat er in gewoon bedrijf stroomt tussen de opwekker en de ${design.separationKind === SEPARATION.BUFFER ? 'buffer' : 'open verdeler'}: het nominale debiet op het blad, altijd meer dan het minimum. Hiermee rekent Veonin of er retourwater bij de aanvoer komt.${watts == null ? '' : ` Staat het er niet op: bij ${shown(showNumber(Number((watts / 1000).toFixed(1))), 'power', 'kW')} en 5 graden verschil tussen aanvoer en retour is het ongeveer ${shown(showNumber(Math.round(watts / 1.163 / 5 / 10) * 10), 'water', 'l/h')}.`}` }) : null,
       ]) },
       pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
       pump ? { node: hotWaterPart(project, { number, asked }), value: project.generator?.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,

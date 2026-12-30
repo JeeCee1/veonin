@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.215.0
+/* Veonin — js/schema-form.js — v0.218.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -13,7 +13,7 @@ import { SOURCE_NL } from './text-nl.js';
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
 import { needText } from './sections.js';
-import { beginBulk, undoLine } from './bulk-edit.js';
+import { beginBulk, pickSets, pickStrip, undoLine } from './bulk-edit.js';
 import { openFields } from './blocking-fields.js';
 import { supplyStudy } from './design-study.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
@@ -184,15 +184,30 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     });
   }
 
-  /** Several groups at once: their list with boxes to tick, in the place of the drawing. */
+  /** The fields for the ticked groups, in the place of the drawing. */
   function drawBulk() {
     const host = el('div', { class: 'vs-group' });
     root.replaceChildren(host);
     mountGroupsForm(project, host, {
       library: library ?? [],
-      bulk: { state: view, onDone: () => { view.bulk = null; draw(); } },
+      bulk: { state: view, onDone: () => draw() },
       onChange: () => { syncLoops(project); if (onChange) onChange(project); },
     });
+  }
+  /** Everything that hangs on this manifold, however deep. */
+  const under = (id) => [...(project.groups ?? []).filter((g) => g.distributorId === id).map((g) => g.id), ...project.distributors.filter((d) => d.parentId === id).flatMap((d) => under(d.id))];
+  /** A tap ticks a group; on a manifold all that hangs on it. */
+  function tick(row) {
+    const ids = row.kind === 'group' ? [row.id] : under(row.id);
+    const all = ids.every((id) => view.bulk.ids.has(id));
+    for (const id of ids) if (all) view.bulk.ids.delete(id); else view.bulk.ids.add(id);
+    draw();
+  }
+  /** Whole sets in one press. */
+  function sets() {
+    const groups = project.groups ?? []; const ids = (list) => list.map((g) => g.id);
+    const floors = groups.filter((g) => g.floorHeating != null); const rads = groups.filter((g) => g.floorHeating == null);
+    return pickSets(view.bulk, [{ label: 'Alles', ids: ids(groups) }, ...(floors.length && rads.length ? [{ label: 'Alle radiatoren', ids: ids(rads) }, { label: 'Alle vloerkringen', ids: ids(floors) }] : [])], draw);
   }
 
   /** What to say with a group on the drawing: what it gives too little, else what is still to fill in. */
@@ -210,7 +225,10 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   }
 
   function draw() {
-    if (view.bulk) { drawBulk(); return; }
+    if (view.bulk) for (const id of [...view.bulk.ids]) if (!(project.groups ?? []).some((g) => g.id === id)) view.bulk.ids.delete(id);
+    if (view.bulk?.step === 'edit' && view.bulk.ids.size) { drawBulk(); return; }
+    const ticking = view.bulk != null;
+    if (ticking) view.picked = null;
     const solved = solveProject(project);
     const net = solved.network;
     const all = parts();
@@ -235,16 +253,20 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const open = part != null;
     root.replaceChildren(card('Leidingschema', [
       about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een groep of verdeler om hem in te vullen; de tekening klapt dan in. Verdiepingen staan zoals in het huis, met de onderste onderaan. Staat er bij een groep dat hij te weinig geeft, dan wordt die ruimte met jouw water op de koudste dag niet warm genoeg.'),
-      open || view.order || zonesOf(project).zones.length < 2 ? null : about('Een zone is alles wat water van dezelfde temperatuur krijgt. Je maakt hem niet aan: hij volgt uit de aanvoer van elke groep, of uit een verdeler die terugmengt.'),
+      open || view.order || ticking || zonesOf(project).zones.length < 2 ? null : about('Een zone is alles wat water van dezelfde temperatuur krijgt. Je maakt hem niet aan: hij volgt uit de aanvoer van elke groep, of uit een verdeler die terugmengt.'),
       open ? el('div', { class: 'vf-rowbar' }, [button('\u25b8 Schema tonen', () => { view.picked = null; draw(); }), el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
-      open || view.order ? null : zoneLegend(zonesOf(project).zones),
+      open || view.order || ticking ? null : zoneLegend(zonesOf(project).zones),
       view.order && !open ? el('p', { class: 'vf-hint', text: 'Sleep aan de drie streepjes. Wat eraan hangt gaat mee. Onderdelen wisselen van plaats binnen dezelfde verdeler of verdieping.' }) : null,
+      ticking ? el('p', { class: 'vf-hint', text: 'Tik de groepen aan die je wilt wijzigen. Tik op een verdeler en alles wat eraan hangt gaat mee.' }) : null,
+      ticking ? sets() : null,
       undoLine(view, ['groep', 'groepen'], () => redraw(), () => draw()),
       open ? null : all.length ? schemaSvg(withSeparation(project, net.rows), { notes: groupNotes(), zones: zoneMarks(project),
         order: view.order ? { lists: peers(), onOrder: (list, keys) => { orderInScheme(list, keys); redraw(); } } : null,
-        onPick: view.order ? null : (r) => (r.kind === 'separation' ? onBetween?.() : pick(`${r.kind}:${r.id}`)), selected: view.picked, index: pumps.map((d) => d.indexId) })
+        ticks: ticking ? view.bulk.ids : null,
+        onPick: view.order ? null : ticking ? tick : (r) => (r.kind === 'separation' ? onBetween?.() : pick(`${r.kind}:${r.id}`)), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Een groep is \u00e9\u00e9n radiator, of \u00e9\u00e9n kring in de vloer. Voeg er hieronder een toe.' }),
-      !open && all.length > 1 ? el('div', { class: 'vf-rowbar' }, [
+      ticking ? pickStrip({ state: view.bulk, noun: ['groep', 'groepen'], onCancel: () => { view.bulk = null; draw(); }, onNext: () => { view.bulk.step = 'edit'; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } } }) : null,
+      !open && !ticking && all.length > 1 ? el('div', { class: 'vf-rowbar' }, [
         many ? button(view.order ? 'Klaar met slepen' : 'Volgorde wijzigen', () => { view.order = !view.order; draw(); }) : null,
         view.order && peers().flat().some((x) => x.node.order != null) ? button('Volgorde terugzetten', () => { for (const x of peers().flat()) delete x.node.order; redraw(); }) : null,
         !view.order && (project.groups ?? []).length > 1 ? button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); view.undo = null; draw(); }) : null,
@@ -259,7 +281,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         `${d.id === GENERATOR ? mainName : `Pomp ${d.name}`}: ${shown(showNumber(Number(toKPa(d.head).toFixed(1))), 'pressure', 'kPa')}`
         + `${d.flow == null ? '' : ` bij ${shown(showNumber(Math.round(d.flow * 1000)), 'water', 'l/h')}`}, maatgevend ${d.indexCircuit}` })),
       ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
-      el('div', { class: 'vf-rowbar' }, [
+      ticking || view.order ? null : el('div', { class: 'vf-rowbar' }, [
         addButton('radiator', 'Groep toevoegen', addGroup),
         addButton('manifold', 'Verdeler toevoegen', () => add('manifold')),
         addButton('tee', 'Aftakking toevoegen', () => add('tee')),

@@ -1,4 +1,4 @@
-/* Veonin — js/time-constant.js — v0.179.0
+/* Veonin — js/time-constant.js — v0.206.0
  * How slowly a house cools, and what ISSO 51 takes off the cold for it.
  *
  *   time constant [h] = stored heat [Wh/K] / loss through the outside [W/K]
@@ -24,7 +24,8 @@
  */
 
 import { arealHeatCapacity } from './construction-layers.js';
-import { drawnStorey, planConstruction } from './plan-envelope.js';
+import { buildFor } from './build-up.js';
+import { drawnStorey } from './plan-envelope.js';
 import { groundedEnvelope, isUnheated, kindOf, planRectsOf, roomOfPart, roomsOn, storeysBetween, WALL_GAP } from './derived-geometry.js';
 import { wallSegments } from './floor-plan.js';
 import { ADJACENCY, adjacencyFactor } from './heatload.js';
@@ -56,13 +57,13 @@ function between(project) {
       for (const s of Object.values(g.sides).flatMap((x) => x.shared)) if (roomOfPart(s.with) !== room.id && heated(roomOfPart(s.with))) area += s.length * (effectiveHeight(project, room) ?? 0) / 2;
       for (const s of (g.slants ?? []).flatMap((w) => w.shared)) if (roomOfPart(s.with) !== room.id && heated(roomOfPart(s.with))) area += s.length * (effectiveHeight(project, room) ?? 0) / 2;
     }
-    add('innerWall', storey, planConstruction(project, storey, 'innerWall'), area);
+    add('innerWall', storey, buildFor(project, storey, 'innerWall'), area);
     const above = storeys[i + 1];
     if (!above) return;
     const [low, high] = [storey, above].map((s) => roomsOn(project, s).map(planRectsOf));
     if (!high.length || [...low, ...high].some((r) => r == null)) return;
     const floor = storeysBetween(low.flat(), high.flat()).ceilings.filter((c) => heated(c.room)).flatMap((c) => c.over).filter((o) => heated(o.room)).reduce((s, o) => s + o.area, 0);
-    add('floorBetween', above, planConstruction(project, above, 'floorConstruction'), floor);
+    add('floorBetween', above, buildFor(project, above, 'betweenFloor'), floor);
   });
   return out;
 }

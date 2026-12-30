@@ -45,7 +45,10 @@ console.log('\nwithout a plan');
 {
   const p = house(); p.storeys = []; for (const r of p.rooms) r.storeyId = null;
   mountRoomsForm(p, root).show({ room: 'x', group: 'envelope' });
-  check('a room on no storey is asked it too', [...root.querySelectorAll('label')].some((l) => l.textContent === 'Onder de vloer'));
+  const last = () => [...root.querySelectorAll('.ve-table tbody tr')].at(-1);
+  check('a room on no storey is asked it too', last().children[0].textContent === 'Onder' && last().children[3].className === 'is-needed-cell');
+  const under = last().children[3].querySelector('select'); under.value = 'unheated'; under.dispatchEvent(new window.Event('change'));
+  check('and an answer is one of the room', p.rooms[0].floorOver === 'unheated' && last().children[0].textContent.startsWith('Onder: vloer'));
   Object.assign(p.rooms[0], { floorOver: 'ground' });
   check('and it counts there', floor(p, 'x') === 'ground 20 VL' && floor(p, 'y') === '');
 }
@@ -74,10 +77,11 @@ console.log('\nand it is asked');
   box().value = 'ground'; box().dispatchEvent(new window.Event('change'));
   check('and answers it', p.storeys[0].floorOver === 'ground' && !root.textContent.includes('Verlies naar beneden telt nu niet mee'));
   form.show({ storey: 'a', room: 'x', group: 'envelope' });
-  check('on the room, following the storey', box()?.options[0].textContent.includes('volgt de verdieping: grond'));
+  const row = () => [...root.querySelectorAll('.ve-table tbody tr')].at(-1);
+  check('on the room, following the storey', !box() && row().children[3].querySelector('select').options[0].textContent.includes('volgt Beneden: grond'));
   p.rooms[0].envelope = [{ name: 'Vloer', kind: 'floor', construction: 'VL', area: 19, adjacency: 'ground', u: 0.4 }];
   form.show({ storey: 'a', room: 'x', group: 'envelope' });
-  check('where the floor was entered itself it leads to the table', !box() && root.textContent.includes('Wat eronder zit kies je in de tabel'));
+  check('a floor that was entered is that row, and the only one', [...root.querySelectorAll('.ve-table tbody tr')].filter((x) => /vloer|Onder/i.test(x.querySelector('.ve-line').textContent)).length === 1);
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

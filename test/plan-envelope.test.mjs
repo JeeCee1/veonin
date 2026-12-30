@@ -50,13 +50,14 @@ console.log('\nwalls and floors come with the drawing');
   check('deriving again adds nothing', woon.envelope.length === 5, woon.envelope.map((e) => e.key).join());
 
   const codes = () => missingInputs(p).map((f) => `${f.code}:${[].concat(f.target)[0]?.field}`);
-  check('two wall build-ups: asked at the storey', codes().includes('need.planConstruction:outerWall') && codes().includes('need.planConstruction:innerWall'));
+  check('two wall build-ups: asked once, for the house', codes().filter((c) => c === 'need.build:outerWall').length === 1 && codes().includes('need.build:innerWall'));
   check('and what the floor rests on', codes().includes('need.floorOn:floorOn'));
+  mountRoomsForm(p, root);
+  choose(field('Het huis', 'Buitenmuren').querySelector('select'), 'MU');
+  choose(field('Het huis', 'Binnenmuren').querySelector('select'), 'MI');
   mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
-  choose(field('Muren', 'Buitenmuur').querySelector('select'), 'MU');
-  choose(field('Muren', 'Binnenmuur naar een andere temperatuur').querySelector('select'), 'MI');
   choose(field('Vloer', 'Onder de vloer').querySelector('select'), 'ground');
-  check('three answers settle both rooms', p.rooms.every((r) => r.envelope.every((e) => e.u != null && e.adjacency != null)) && !codes().some((c) => /planConstruction|floorOn/.test(c)));
+  check('three answers settle both rooms', p.rooms.every((r) => r.envelope.every((e) => e.u != null && e.adjacency != null)) && !codes().some((c) => /need.build|floorOn/.test(c)));
   bad.indoorTemp = 20;
   settle(p);
   check('equal temperatures: the wall between them goes', !by(woon, 'in:east:bad') && !by(bad, 'in:west:woon'));
@@ -73,7 +74,7 @@ console.log('\nopenings come off their wall');
   // 4 m² over 12,5 + 12,5 + 15 = 40 m²: a tenth of each wall.
   check('spread by size: 11,25 and 13,5', near(by(woon, 'out:north').area, 11.25) && near(by(woon, 'out:west').area, 13.5));
   mountRoomsForm(p, root).show({ room: 'woon', group: 'envelope' });
-  choose([...section('Schil').querySelectorAll('tbody tr')].at(-1).children[3].firstChild, 'in-wall:south');
+  choose([...section('Schil').querySelectorAll('tbody tr')].at(-2).children[3].firstChild, 'in-wall:south');
   check('or from the wall it is in: back 8,5, front 12,5', near(by(woon, 'out:south').area, 8.5) && near(by(woon, 'out:north').area, 12.5));
 }
 

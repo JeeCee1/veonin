@@ -1,4 +1,4 @@
-/* Veonin — js/project-refs.js — v0.192.0
+/* Veonin — js/project-refs.js — v0.206.0
  * Everything in a project that points at another part of it, in one place.
  *
  * Merging two versions needs it twice: to give a part another id with all that
@@ -47,7 +47,8 @@ export function* references(p) {
     yield* say('distributor', d, [field(d, 'parentId')]);
     if (d.place) yield* say('storey', d, [{ id: d.place.storeyId, set: (v) => { if (v == null) d.place = null; else d.place.storeyId = v; } }]);
   }
-  for (const s of p.storeys ?? []) for (const key of ['roofConstruction', 'outerWall', 'innerWall', 'floorConstruction', 'ceilingConstruction']) yield* say('construction', s, [field(s, key)]);
+  for (const s of p.storeys ?? []) for (const key of ['roofConstruction', 'outerWall', 'innerWall', 'window', 'outerDoor', 'innerDoor', 'floorConstruction', 'ceilingConstruction']) yield* say('construction', s, [field(s, key)]);
+  for (const [key, id] of Object.entries(p.build ?? {})) if (id !== 'none') yield* say('construction', p, [field(p.build, key)]);
   const source = p.design?.sourcePlace;
   if (source) yield* say('storey', p, [{ id: source.storeyId, set: (v) => { if (v == null) p.design.sourcePlace = null; else source.storeyId = v; } }]);
   for (const plan of p.plans ?? []) {

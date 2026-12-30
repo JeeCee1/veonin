@@ -139,6 +139,7 @@ console.log('\nan empty field the calculation waits for is marked where you fill
   // And nothing is marked once the fields are filled, or the mark means
   // nothing at all.
   const done = project();
+  for (const k of Object.keys(done.build)) done.build[k] = 'none';
   const root = document.createElement('div');
   document.body.appendChild(root);
   mountRoomsForm(done, root, {});

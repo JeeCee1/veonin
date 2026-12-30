@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.191.0
+/* Veonin — js/merge.js — v0.206.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -62,7 +62,7 @@ export const TOGETHER = Object.freeze({
 
 /** What is compared a level deeper: an object by its keys, a list by the id of its parts. */
 const SPLIT = {
-  project: { design: 'keys', generator: 'keys' },
+  project: { design: 'keys', generator: 'keys', build: 'keys' },
   storey: { loops: 'keys', 'loops/blocks': 'ids', passages: 'ids' },
   room: { ventilation: 'keys', planChoices: 'keys' },
 };
@@ -107,7 +107,7 @@ function cleaned(kind, path, value, item) {
     if (path === 'envelope') {
       return value.filter((e) => e.derived !== 'plan').flatMap((e) => {
         if (e.derived === 'roof') return e.constructionOwn || e.typedArea != null ? [{ roof: true, construction: e.constructionOwn ? e.construction : null, area: e.typedArea }] : [];
-        return [e.construction != null ? without(e, ['u', 'provenance']) : e];
+        return [e.follows === true ? without(e, ['u', 'provenance', 'construction']) : e.construction != null ? without(e, ['u', 'provenance']) : e];
       });
     }
   }

@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.205.0
+/* Veonin — js/bulk-fields.js — v0.206.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -9,6 +9,7 @@
  */
 
 import { FAN_LIBRARY, chooseFan, newBooster, PLACEMENT } from './booster.js';
+import { chooseBuild, ownsBuild, sortOfElement, SORTS } from './build-up.js';
 import { distributorName } from './distributors.js';
 import { allRooms, isUnheated, kindOf, planRoomOf, setHeated } from './derived-geometry.js';
 import { coveringOf, setCovering } from './floor-heating.js';
@@ -80,27 +81,20 @@ function pipes(project, reset, above, sizes) {
   ];
 }
 
-/** The build-up of all elements of one sort in a room, drawn or entered. */
-function build(project, key, label, is, kinds) {
-  const options = (project.constructions ?? []).filter((c) => kinds.includes(c.kind) || c.kind == null).map(named);
-  const mine = (room) => (room.envelope ?? []).filter((e) => is(kindOf(project, e), e));
-  return select('Constructies', key, label, options, {
-    reset: 'de verdieping',
+/** The build-up of all surfaces of one sort in a room, drawn or entered. */
+function build(project, sort) {
+  const options = (project.constructions ?? []).filter((c) => sort.kinds.includes(c.kind) || c.kind == null).map(named);
+  const mine = (room) => (room.envelope ?? []).filter((e) => sortOfElement(project, e) === sort.key);
+  return select('Constructies', sort.key, sort.label, options, {
+    reset: 'de verdieping of het huis',
     applies: (room) => options.length > 0 && mine(room).length > 0,
-    get: (room) => { const all = new Set(mine(room).map((e) => e.construction ?? null)); return all.size === 1 ? [...all][0] : MIXED; },
-    set: (room, v) => {
-      for (const e of mine(room)) {
-        if (e.derived === 'plan') { room.planChoices = room.planChoices ?? {}; (room.planChoices[e.key] = room.planChoices[e.key] ?? {}).construction = v; } else if (e.derived === 'roof') Object.assign(e, { construction: v, constructionOwn: v != null });
-        // One that was entered follows nothing, so there is nothing to go back to.
-        else if (v != null) e.construction = v;
-      }
-    },
+    get: (room) => { const all = new Set(mine(room).map((e) => (ownsBuild(e) ? e.construction ?? null : null))); return all.size === 1 ? [...all][0] : MIXED; },
+    set: (room, v) => { for (const e of mine(room)) chooseBuild(project, room, e, v); },
   });
 }
 
 /** `given` is what the form itself already has: its choices, and what it does after one. */
 export function roomFields(project, { types, floorOver, ceilingOn, onType }) {
-  const outside = (e) => ['outdoor', 'ground'].includes(e.adjacency);
   const typedFloors = (r) => (r.envelope ?? []).filter((e) => e.derived == null && kindOf(project, e) === 'floor');
   const cold = (r, v) => (v.heated == null ? isUnheated(project, r) : v.heated === 'no');
   const warm = (r, v) => !cold(r, v);
@@ -133,14 +127,7 @@ export function roomFields(project, { types, floorOver, ceilingOn, onType }) {
       set: (r, v) => { const own = typedFloors(r); if (!own.length) r.floorOver = v; else if (v != null) for (const e of own) Object.assign(e, { adjacency: under[v] ?? v, unheatedSpace: null }); } }),
     select('Dak, plafond en vloer', 'roofShape', 'Dakvorm', [{ value: ROOF_SHAPE.FLAT, label: 'Plat dak' }, { value: ROOF_SHAPE.GABLE, label: 'Zadeldak' }, { value: ROOF_SHAPE.MONOPITCH, label: 'Lessenaarsdak' }], { applies: oneRoof, get: (r) => normaliseShape(r.roofShape), set: (r, v) => { r.roofShape = v; } }),
     number('Dak, plafond en vloer', 'roofPitchDeg', 'Hellingshoek', '\u00b0', { applies: (r, v) => oneRoof(r) && ![null, ROOF_SHAPE.FLAT].includes(chosen(v, 'roofShape', normaliseShape(r.roofShape))), ...plain('roofPitchDeg') }),
-    build(project, 'outerWall', 'Buitenmuren', (kind, e) => kind === 'wall' && outside(e), ['wall']),
-    build(project, 'innerWall', 'Binnenmuren', (kind, e) => kind === 'wall' && !outside(e), ['wall']),
-    build(project, 'windows', 'Ramen', (kind) => kind === 'window', ['window']),
-    build(project, 'doors', 'Buitendeuren', (kind, e) => kind === 'door' && outside(e), ['door']),
-    build(project, 'innerDoors', 'Binnendeuren', (kind, e) => kind === 'door' && !outside(e), ['door']),
-    build(project, 'floors', 'Vloer', (kind) => kind === 'floor', ['floor', 'ceiling']),
-    build(project, 'ceilings', 'Plafond', (kind) => kind === 'ceiling', ['ceiling', 'floor']),
-    build(project, 'roofs', 'Dak', (kind, e) => kind === 'roof' || e.derived === 'roof', ['roof']),
+    ...SORTS.map((sort) => build(project, sort)),
     air('designFlow', 'Luchtdebiet', 'dm\u00b3/s', { reset: 'de norm' }),
     air('supplyFlow', 'Luchtdebiet: toevoer', 'm\u00b3/h', { air: true, reset: 'de installatie' }),
     air('extractFlow', 'Luchtdebiet: afvoer', 'm\u00b3/h', { air: true, reset: 'de norm' }),
@@ -159,10 +146,11 @@ export function roomFields(project, { types, floorOver, ceilingOn, onType }) {
 
 export function storeyFields(project, { floorOver, ceilingOn, covering, shapes }) {
   const PARTS = 'Dak, plafond en vloer';
-  const own = (key, label, kinds) => {
-    const options = (project.constructions ?? []).filter((c) => kinds.includes(c.kind)).map(named);
-    return select('Constructies', key, label, options, { applies: () => options.length > 0, ...plain(key) });
-  };
+  // One floor per storey, so one answer for both sorts of it.
+  const builds = SORTS.filter((x) => x.key !== 'betweenFloor').map((sort) => {
+    const options = (project.constructions ?? []).filter((c) => sort.kinds.includes(c.kind)).map(named);
+    return select('Constructies', sort.at, sort.key === 'groundFloor' ? 'Vloer' : sort.label, options, { reset: 'het huis', applies: () => options.length > 0, ...plain(sort.at) });
+  });
   const roofed = (s, v) => chosen(v, 'topKind', s.topKind ?? (s.roofShape ? 'roof' : null)) === 'roof' || (v.roofShape != null && v.roofShape !== RESET);
   const shapeOf = (s, v) => (roofed(s, v) ? chosen(v, 'roofShape', normaliseShape(s.roofShape)) : null);
   const sloped = (s, v) => { const x = shapeOf(s, v); return x != null && x !== ROOF_SHAPE.FLAT && DERIVABLE_SHAPES.includes(x); };
@@ -178,8 +166,7 @@ export function storeyFields(project, { floorOver, ceilingOn, covering, shapes }
     number(PARTS, 'roofMeasuredArea', 'Gemeten dakoppervlak', 'm\u00b2', { applies: (s, v) => { const x = shapeOf(s, v); return x != null && !DERIVABLE_SHAPES.includes(x); }, ...plain('roofMeasuredArea') }),
     select(PARTS, 'floorOver', 'Onder de vloer', floorOver, { reset: 'de plattegrond', ...plain('floorOver') }),
     select(PARTS, 'covering', 'Vloerbedekking', covering, { get: (s) => coveringOf(s) ?? null, set: (s, v) => setCovering(s, v) }),
-    own('outerWall', 'Buitenmuren', ['wall']), own('innerWall', 'Binnenmuren', ['wall']), own('floorConstruction', 'Vloer', ['floor', 'ceiling']),
-    own('ceilingConstruction', 'Plafond', ['ceiling', 'floor']), own('roofConstruction', 'Dak', ['roof']),
+    ...builds,
     ...pipes(project, 'het project', () => storeyLevels(project, null), [['size', 'Maat naar radiatoren'], ['manifoldSize', 'Maat naar verdelers']]),
   ];
 }

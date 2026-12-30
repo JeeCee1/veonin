@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.191.0
+/* Veonin — js/derived-geometry.js — v0.206.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -23,6 +23,7 @@ import { PROVENANCE } from './valves.js';
 import { contains, cutsOf, shapeArea, slantsOf, slices } from './plan-shape.js';
 import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from './project.js';
 import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
+import { buildFor, followBuild } from './build-up.js';
 import { derivePlanEnvelope } from './plan-envelope.js';
 import { DERIVABLE_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
 import { footprintOfSpace } from './unheated.js';
@@ -292,13 +293,8 @@ export const kindOf = (project, e) => {
   return made?.kind ?? kindFromName(e.name) ?? kindFromName(made?.name) ?? null;
 };
 
-/** The roof build-up a room gets unless its own says otherwise. */
-export function roofConstructionFor(project, room) {
-  const own = storeyOf(project, room)?.roofConstruction ?? null;
-  if (own != null) return own;
-  const roofs = (project.constructions ?? []).filter((c) => c.kind === 'roof');
-  return roofs.length === 1 ? roofs[0].id : null;
-}
+/** What a roof is made of where the room says nothing. */
+export const roofConstructionFor = (project, room) => buildFor(project, storeyOf(project, room), 'roof');
 
 /** The roof elements someone typed, which a derived one may not sit beside. */
 export const typedRoofs = (project, room) => (room.envelope ?? []).filter((e) => e.derived == null
@@ -325,7 +321,7 @@ function syncRoof(project, room, areas) {
     if (typed.length === 1) {
       [roof] = typed;
       roof.typedArea = roof.area ?? null;
-      roof.constructionOwn = roof.construction != null;
+      roof.constructionOwn = roof.follows !== true && roof.construction != null;
     } else {
       roof = { name: 'Dak', kind: 'roof', construction: null, area: null, adjacency: 'outdoor', u: null };
       envelope.push(roof);
@@ -360,6 +356,7 @@ export function deriveGeometry(project, { replaced = null } = {}) {
   const areas = roofAreas(project);
   for (const room of allRooms(project)) syncRoof(project, room, areas);
   derivePlanEnvelope(project);
+  followBuild(project);
 }
 
 /**

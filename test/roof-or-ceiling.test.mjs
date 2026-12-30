@@ -77,7 +77,7 @@ console.log('\non the screen');
   choose(select('Dak of plafond'), 'ceiling');
   check('a ceiling asks what is above it, not a shape, and never the open air', !!select('Boven het plafond') && !panel().querySelector('.vh-choice') && ![...select('Boven het plafond').options].some((o) => o.value === 'outdoor'));
   choose(select('Boven het plafond'), 'unheated');
-  check('and then its build-up', !!select('Constructie van het plafond'));
+  check('and its build-up is that of the house', p.rooms.every((r) => top(r).construction === 'PL'));
   choose(select('Dak of plafond'), 'roof');
   const shapes = () => [...panel().querySelectorAll('.vh-choice')];
   check('a roof asks its shape, by six pictures', shapes().length === 6 && shapes().every((b) => b.querySelector('polygon')) && !select('Boven het plafond'));

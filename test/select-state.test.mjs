@@ -73,7 +73,7 @@ console.log('\na rendered dropdown shows what the project holds');
     shown.includes('Außenwand-0.7') && shown.includes('Dach-0.4'), shown.join(' | '));
   check('and none of them falls back to blank', !shown.includes(''), shown.join(' | '));
 
-  const adjSelects = selects.filter((s) => s.closest('table') && [...s.options].some((o) => o.value === 'outdoor'));
+  const adjSelects = selects.filter((s) => s.closest('table') && s.closest('tr').children[0].querySelector('input') && [...s.options].some((o) => o.value === 'outdoor'));
   check('the adjacency column shows its value too',
     adjSelects.length >= 2 && adjSelects.every((s) => s.value === 'outdoor'),
     adjSelects.map((s) => s.value).join(' | '));

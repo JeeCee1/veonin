@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.205.1
+/* Veonin — js/plan-envelope.js — v0.206.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -23,6 +23,7 @@
 import { CORNER_NAME, CORNERS } from './plan-shape.js';
 import { effectiveHeight, planAreaOf, storeyBase } from './project.js';
 import { SIDE, TOLERANCE, wallSegments } from './floor-plan.js';
+import { buildFor, houseBuild, sortOf } from './build-up.js';
 import { allRooms, ceilingOnOf, isUnheated, kindOf, planRectsOf, roofExposure, roomOfPart, roomsOn, storeyRoofOf, storeysBetween, topOf, topOverrides, typedRoofs, WALL_GAP } from './derived-geometry.js';
 
 /** The plan is measured from the front left, so y runs to the back. */
@@ -128,17 +129,14 @@ export function slantArea({ from, to, length, height, roof = null }) {
   return area == null ? null : area * (whole / (b - a)) * (length / whole);
 }
 
-const sole = (project, kind) => {
-  const list = (project.constructions ?? []).filter((c) => c.kind === kind);
-  return list.length === 1 ? list[0].id : null;
-};
-/** What a storey uses where a room says nothing: chosen, or the only one. */
-export function planConstruction(project, storey, field) {
-  if (storey?.[field] != null) return storey[field];
-  if (field === 'outerWall') return sole(project, 'wall');
-  if (field === 'floorConstruction') return sole(project, 'floor');
-  if (field === 'ceilingConstruction') return sole(project, 'ceiling');
-  return null;                               // an inside wall is not guessed from an outside one
+/**
+ * What a surface of the plan is made of where its room says nothing. The
+ * ceiling under a drawn attic is the floor of that attic, if that was said.
+ */
+export function planConstruction(project, w, storey) {
+  const key = sortOf(w.kind, w.adjacency);
+  if (key === 'ceiling' && w.storey) return w.storey.floorConstruction ?? buildFor(project, storey, key) ?? houseBuild(project, 'betweenFloor');
+  return buildFor(project, w.storey ?? storey, key);
 }
 
 /** What a floor without a room under it rests on: said, or open air when raised. */
@@ -276,7 +274,7 @@ function syncRoom(project, room, storey, wanted) {
       adjacency: own.adjacency ?? w.adjacency ?? null,
       unheatedSpace: own.adjacency != null ? own.unheatedSpace ?? null : w.unheatedSpace ?? null,
       neighbourTemp: own.adjacency != null ? own.neighbourTemp ?? null : w.neighbourTemp ?? null,
-      construction: own.construction ?? planConstruction(project, w.storey ?? storey, w.field),
+      construction: own.construction ?? planConstruction(project, { ...w, adjacency: own.adjacency ?? w.adjacency ?? null }, storey),
       constructionOwn: own.construction != null, askStorey: (w.storey ?? storey)?.id ?? null,
     });
     if (w.side != null && e.adjacency === 'outdoor' && e.area != null) outer.push(e);
@@ -376,7 +374,7 @@ export function takePlanWalls(project, room, storey) {
   for (const w of wanted) {
     const made = w.field === 'outerWall' ? outer : inner;
     const own = room.planChoices[w.key] ?? (room.planChoices[w.key] = {});
-    if (made != null && own.construction == null) own.construction = made;
+    if (made != null && own.construction == null && made !== planConstruction(project, w, storey)) own.construction = made;
   }
 }
 

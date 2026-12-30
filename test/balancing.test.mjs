@@ -9,7 +9,7 @@ import { createProject, createRoom, createGroup, COUNTRY, VENTILATION_CONCEPT, T
 import { ADJACENCY } from '../js/heatload.js';
 import { MEAN_BASIS } from '../js/emitter.js';
 import { fromKPa, toKPa, dpAt } from '../js/hydraulics.js';
-import { PROVENANCE, KVS, CONSTRAINT, SEVERITY } from '../js/valves.js';
+import { PROVENANCE, KVS, CONSTRAINT, SEVERITY, XP_OPEN, xpOf, xpChoices, xpFrom } from '../js/valves.js';
 import { presetTrv, detentedBalancing, diagramPublished } from '../js/examples.js';
 
 let pass = 0; const fails = [];
@@ -167,7 +167,7 @@ function threeCircuitProject() {
     const g = createGroup({ id: `g${n}`, name: `Groep ${n}`, rooms: [`r${n}`], method: BALANCING_METHOD.PRESET });
     g.emitter = emitter;
     g.circuitLoss = fromKPa(loss[1]);     // 8, 3 and 1 kPa
-    g.valve = { definition: presetTrv, openSetting: 'N', xp: KVS };
+    g.valve = { definition: presetTrv, openSetting: 'N', xp: XP_OPEN };
     p.groups.push(g);
   }
   return p;
@@ -280,6 +280,20 @@ console.log('\na project that cannot be solved says so per group');
   check('with no valve anywhere the whole solve is refused',
     codes(sn.findings).includes('bal.nothingSolvable'));
   check('...and no snapshot is produced', sn.snapshot === null);
+}
+
+console.log('\nthe control difference, chosen for the house');
+{
+  const g = (xp, definition = presetTrv) => ({ valve: { definition, xp } });
+  const only = { ...presetTrv, rows: presetTrv.rows.filter((r) => r.xp === KVS) };
+  check('nobody chose: 2 K', xpOf({ design: {} }, g(null)) === 2);
+  check('the house chose 1 K', xpOf({ design: { valveXp: 1 } }, g(null)) === 1);
+  check('a group has its own', xpOf({ design: { valveXp: 1 } }, g(2)) === 2);
+  check('fully open, for one or for the house', xpOf({ design: {} }, g(XP_OPEN)) === KVS && xpOf({ design: { valveXp: XP_OPEN } }, g(null)) === KVS);
+  check('a sheet with only the open row gives that', xpOf({ design: {} }, g(null, only)) === KVS);
+  check('what is followed takes the nearest row', xpOf({ design: { valveXp: 1.4 } }, g(null)) === 1);
+  check('what was chosen for this valve stays, also without a row', xpOf({ design: {} }, g(1.5)) === 1.5);
+  check('the box speaks text and keeps a number', xpFrom('1') === 1 && xpFrom(XP_OPEN) === XP_OPEN && xpFrom(null) === null && xpChoices(presetTrv, 1.5).map((o) => o.value).join() === '1,1.5,2,open');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

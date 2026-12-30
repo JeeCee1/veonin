@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.213.0
+/* Veonin — js/groups-form.js — v0.214.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -35,7 +35,8 @@ import { foilGain, INSIDE, wallBehind, wallsFor } from './radiator-foil.js';
 import { kindOf } from './derived-geometry.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
-import { hasValve, KVS, settingOrder, SEVERITY } from './valves.js';
+import { hasValve, settingOrder, SEVERITY, USUAL_XP, xpChoices, xpFrom, xpOf, xpText } from './valves.js';
+import { XP_TIP } from './xp-tip.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
 import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList, SOLD_AT } from './radiator-kind.js';
@@ -605,10 +606,10 @@ function valvePanel(project, group, library, redraw) {
     get valveId() { return group.valve?.definition?.id ?? null; },
     set valveId(value) {
       const found = library.find((v) => v.id === value);
-      group.valve = found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: KVS };
+      group.valve = found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: null };
     },
-    get xp() { return group.valve?.xp === KVS ? null : group.valve?.xp ?? null; },
-    set xp(value) { if (group.valve) group.valve.xp = value == null ? KVS : value; },
+    get xp() { return group.valve?.xp == null ? null : String(group.valve.xp); },
+    set xp(value) { if (group.valve) group.valve.xp = xpFrom(value); },
   };
   return fieldset('Ventiel', [
     selectField(proxy, 'valveId', options, {
@@ -619,19 +620,11 @@ function valvePanel(project, group, library, redraw) {
     !hasValve(group) && (group.valve?.productName ?? group.valve?.valveLabel) ? el('p', { class: 'vf-hint vf-warn', text: `In de import of op een ander apparaat: ${group.valve.productName ?? group.valve.valveLabel}${group.valve.setting == null ? '' : `, stand ${showNumber(group.valve.setting)}`}. De gegevens daarvan staan niet op dit apparaat. Lees het datablad in bij Importeren en kies het ventiel hierboven.` }) : null,
     free ? about('Bij deze inregelmethode is een ventiel niet verplicht. Kies je er een, dan telt zijn weerstand mee in de pompdruk.') : null,
     hasValve(group)
-      ? numberField(proxy, 'xp', {
-        label: 'Regeldifferentie xp', unit: 'K',
-        hint: 'Hoeveel graden warmer het moet worden voordat de knop het ventiel van zijn ingeregelde stand helemaal dicht heeft. Leeg rekent met een helemaal open ventiel, dus zonder thermostaatknop.',
-        tip: {
-          title: 'xp 1 K of 2 K?',
-          body: 'Een thermostaatknop gaat niet in \u00e9\u00e9n keer dicht, maar geleidelijk. Bij het ontwerpdebiet staat hij een stukje open; xp zegt hoeveel graden hij daarvandaan nog heeft tot dicht. '
-            + 'Bij xp 2 K en 20 \u00b0C in de kamer is hij dicht bij 22 \u00b0C, bij xp 1 K al bij 21 \u00b0C.',
-          source: 'EN 215 meet ventielen bij 2 K; de meeste bladen geven een rij voor 1 K en voor 2 K.',
-          range: 'xp 2 K: het ventiel staat verder open, dus een grotere kv, minder drukverlies en een rustige regeling, maar de kamer kan 2 graden te warm worden door zon of mensen. '
-            + 'xp 1 K: scherper op temperatuur en minder verspilling, maar het ventiel staat bijna dicht. Dat geeft een kleinere kv, meer drukverlies, en bij weinig water sneller pendelen of ruis.',
-          consequence: 'De kv bepaalt de voorinstelling. Met xp 1 K kom je voor hetzelfde debiet op een hogere stand uit, en soms is de hoogste stand niet genoeg.',
-        },
-        onChange: () => redraw({ keepFocus: true }),
+      ? selectField(proxy, 'xp', xpChoices(group.valve.definition, group.valve.xp), {
+        label: 'Regeldifferentie xp', emptyLabel: `Volgt Project: ${xpText(project.design?.valveXp ?? USUAL_XP)}`,
+        note: group.valve.xp == null && xpText(xpOf(project, group)) !== xpText(project.design?.valveXp ?? USUAL_XP) ? `Het blad van dit ventiel heeft daar geen rij voor. Gerekend met ${xpText(xpOf(project, group))}.` : null,
+        tip: XP_TIP,
+        onChange: () => redraw(),
       })
       : null,
   ]);
@@ -672,13 +665,13 @@ function perRoom(project, groups) {
 }
 
 /** `single`, { id, onBack }: only the screen of that group, with the way back to the scheme. */
-export function mountGroupsForm(project, root, { library = [], onChange = null, single = null } = {}) {
+export function mountGroupsForm(project, root, { library = [], onChange = null, single = null, bulk = null } = {}) {
   if (!project) throw new Error('mountGroupsForm: geen project');
   if (!root) throw new Error('mountGroupsForm: geen doelelement');
 
   /** Which group is open, and which part of it, as long as the app is. */
-  const view = single ? { group: single.id, part: single.part ?? {} } : VIEWS.get(project) ?? { group: null, part: {} };
-  if (!single) VIEWS.set(project, view);
+  const view = bulk ? Object.assign(bulk.state, { group: null }) : single ? { group: single.id, part: single.part ?? {} } : VIEWS.get(project) ?? { group: null, part: {} };
+  if (!single && !bulk) VIEWS.set(project, view);
   const open = (id) => { if (id !== view.group) { view.part.open = null; if (id != null) view.top = globalThis.scrollY ?? 0; } view.group = id; };
   const go = (id) => { open(id); if (id != null) single?.onOpen?.(id); draw(); try { globalThis.scrollTo?.({ top: id == null ? view.top ?? 0 : 0 }); } catch { /* no window */ } };
 
@@ -693,11 +686,11 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
   function drawFields() {
     const state = view.bulk;
     root.replaceChildren(bulkFields({
-      state, noun: GROUPS, to: 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
+      state, noun: GROUPS, to: bulk ? 'Kies groepen' : 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
       fields: groupFields(project, { library, methods: METHODS, types: TYPES, radiators, zones: FLOOR_ZONES, bases: BASES }),
       apart: 'Naam, notitie, eigen vloeropbouw en de losse onderdelen in een leiding horen bij één groep. Die wijzig je daar.',
       onBack: () => { state.step = 'pick'; draw(); },
-      onApply: (_, undo) => { view.bulk = null; view.undo = undo; redraw(); sealUndo(view.undo); draw(); },
+      onApply: (_, undo) => { view.bulk = null; view.undo = undo; if (onChange) onChange(project); sealUndo(view.undo); draw(); },
       redraw: draw,
     }));
   }
@@ -711,6 +704,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
   }
 
   function draw() {
+    if (bulk && !view.bulk) { bulk.onDone(); return; }
     if (view.bulk && view.group != null) view.bulk = null;
     if (view.bulk) for (const id of [...view.bulk.ids]) if (!(project.groups ?? []).some((g) => g.id === id)) view.bulk.ids.delete(id);
     if (view.bulk?.step === 'edit' && view.bulk.ids.size) { drawFields(); return; }
@@ -731,7 +725,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
       root.replaceChildren(...[
         subheading('Groepen', 'Een groep is \u00e9\u00e9n circuit: \u00e9\u00e9n ventiel, \u00e9\u00e9n afgifte-element, en de ruimte of ruimten die daarop zitten. '
           + 'Inregelen gebeurt per ventiel, dus per groep. Twee radiatoren in \u00e9\u00e9n ruimte zijn twee groepen; '
-          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
+          + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', bulk ? [] : [add]),
         undoLine(view, GROUPS, () => redraw(), () => draw()),
         view.bulk ? sets(lists) : null,
         ...(lists.length ? lists.map(({ title, groups }) => el('section', { class: title == null ? null : 'vg-storey' }, [

@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.211.0
+/* Veonin — js/schema-form.js — v0.214.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -12,7 +12,10 @@ import { shown } from './display-units.js';
 import { SOURCE_NL } from './text-nl.js';
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
-import { rowList } from './sections.js';
+import { needText, rowList } from './sections.js';
+import { beginBulk, undoLine } from './bulk-edit.js';
+import { openFields } from './blocking-fields.js';
+import { supplyStudy } from './design-study.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor, distributorName, mixingReturn, orderInScheme, siblingsOf } from './distributors.js';
@@ -193,7 +196,33 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     });
   }
 
+  /** Several groups at once: their list with boxes to tick, in the place of the drawing. */
+  function drawBulk() {
+    const host = el('div', { class: 'vs-group' });
+    root.replaceChildren(host);
+    mountGroupsForm(project, host, {
+      library: library ?? [],
+      bulk: { state: view, onDone: () => { view.bulk = null; draw(); } },
+      onChange: () => { syncLoops(project); if (onChange) onChange(project); },
+    });
+  }
+
+  /** What to say with a group on the drawing: what it gives too little, else what is still to fill in. */
+  function groupNotes() {
+    const notes = new Map();
+    const needs = [...openFields(project)];
+    const study = new Map((supplyStudy(project).groups ?? []).map((g) => [g.id, g]));
+    for (const g of project.groups ?? []) {
+      const short = study.get(g.id)?.shortfall ?? 0;
+      const open = needs.filter((k) => k.startsWith(`group:${g.id}:`)).length;
+      if (short > 0.5) notes.set(g.id, { kind: 'short', text: `${shown(showNumber(Math.round(short)), 'power', 'W')} te weinig` });
+      else if (open) notes.set(g.id, { kind: 'needed', text: needText(open) });
+    }
+    return notes;
+  }
+
   function draw() {
+    if (view.bulk) { drawBulk(); return; }
     const solved = solveProject(project);
     const net = solved.network;
     const all = parts();
@@ -217,13 +246,18 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     // One part open: the drawing makes way for its fields, and comes back with nothing chosen.
     const open = part != null;
     root.replaceChildren(card('Leidingschema', [
-      about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een groep of verdeler om hem in te vullen; de tekening klapt dan in. Verdiepingen staan zoals in het huis, met de onderste onderaan.'),
+      about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een groep of verdeler om hem in te vullen; de tekening klapt dan in. Verdiepingen staan zoals in het huis, met de onderste onderaan. Staat er bij een groep dat hij te weinig geeft, dan wordt die ruimte met jouw water op de koudste dag niet warm genoeg.'),
+      open || view.order || zonesOf(project).zones.length < 2 ? null : about('Een zone is alles wat water van dezelfde temperatuur krijgt. Je maakt hem niet aan: hij volgt uit de aanvoer van elke groep, of uit een verdeler die terugmengt.'),
       open ? el('div', { class: 'vf-rowbar' }, [button('\u25b8 Schema tonen', () => { view.picked = null; draw(); }), el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
       open || view.order ? null : zoneLegend(zonesOf(project).zones),
       view.order && !open ? el('div', {}, [about('Sleep aan de drie streepjes. Wat aan een andere verdeler hangt staat in een eigen lijst; waar iets aan hangt kies je bij dat onderdeel.'), ...orderLists()]) : null,
-      open || view.order ? null : all.length ? schemaSvg(net.rows, { zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
+      undoLine(view, ['groep', 'groepen'], () => redraw(), () => draw()),
+      open || view.order ? null : all.length ? schemaSvg(net.rows, { notes: groupNotes(), zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Een groep is \u00e9\u00e9n radiator, of \u00e9\u00e9n kring in de vloer. Voeg er hieronder een toe.' }),
-      many && !open ? button(view.order ? 'Klaar met slepen' : 'Volgorde wijzigen', () => { view.order = !view.order; draw(); }) : null,
+      !open && all.length > 1 ? el('div', { class: 'vf-rowbar' }, [
+        many ? button(view.order ? 'Klaar met slepen' : 'Volgorde wijzigen', () => { view.order = !view.order; draw(); }) : null,
+        !view.order && (project.groups ?? []).length > 1 ? button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); view.undo = null; draw(); }) : null,
+      ].filter(Boolean)) : null,
       part ? fieldset(titleOf(part), [
         ...notes.map(warn),
         row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,

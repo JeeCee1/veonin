@@ -1,4 +1,4 @@
-/* Veonin — js/schema-svg.js — v0.193.0
+/* Veonin — js/schema-svg.js — v0.214.0
  * Draws the strangschema from the rows of pipe-network.js. Calculates nothing.
  *
  * TOPOLOGY, NOT A FLOOR PLAN: who hangs on what, in one column from the source
@@ -84,7 +84,7 @@ function symbol(row, x, y) {
 }
 
 /** The drawing. `onPick(row)` makes the rows clickable; `index` names the governing circuits. */
-export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map() } = {}) {
+export function schemaSvg(rows, { onPick = null, selected = null, index = [], zones = new Map(), notes = new Map() } = {}) {
   // Down the column; every storey in a box of its own.
   let y = 2;
   const boxes = [];
@@ -134,8 +134,10 @@ export function schemaSvg(rows, { onPick = null, selected = null, index = [], zo
       g.appendChild(s('text', { class: 'vs-zone-text', x: WIDTH - 28, y: y + 13, 'text-anchor': 'middle' }, `zone ${zone + 1}`));
     }
     const governs = row.kind === 'group' && index.includes(row.id);
-    g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? SOURCE_NL[row.source] ?? 'Opwekker' : row.name, governs ? chars - 13 : chars)));
-    if (governs) g.appendChild(s('text', { class: 'vs-note', x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, 'maatgevend'));
+    const note = row.kind === 'group' ? notes.get(row.id) ?? null : null;
+    const said = [governs ? 'maatgevend' : null, note?.text].filter(Boolean).join(', ');
+    g.appendChild(s('text', { class: 'vs-name', x: textX, y: y - 3 }, cutTo(row.kind === 'generator' ? SOURCE_NL[row.source] ?? 'Opwekker' : row.name, chars - (said ? Math.ceil(said.length * 0.8) + 2 : 0))));
+    if (said) g.appendChild(s('text', { class: `vs-note${note ? ` is-${note.kind}` : ''}`, x: WIDTH - 4, y: y - 3, 'text-anchor': 'end' }, said));
     g.appendChild(s('text', { class: 'vs-detail', x: textX, y: y + 13 }, cutTo(detail(row), room)));
     if (onPick && row.id != null) {
       g.setAttribute('role', 'button');

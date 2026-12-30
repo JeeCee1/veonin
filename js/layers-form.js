@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.210.0
+/* Veonin — js/layers-form.js — v0.214.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -11,7 +11,7 @@
 import { button, el, fieldset, numberField, parseNumber, selectField, showNumber, textField, about, dropButton } from './form.js';
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
-import { compareTypedU, layerResistance, surfaceResistance } from './construction-layers.js';
+import { compareTypedU, layerResistance, resistanceName, surfaceResistance } from './construction-layers.js';
 import { guessedInsulation, layersOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, singlesFor, STUDS_PCT, usualLambda, whatIs } from './materials.js';
 import { FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
@@ -42,7 +42,8 @@ const titleOf = (layer) => {
 const clashes = (layer) => layerResistance(layer).findings.some((f) => f.code === 'layer.bothRAndLambda');
 
 /** What the layers come to, or what still stands in the way. */
-function outcomeOf(construction, solved, change = null) {
+function outcomeOf(construction, solved, change = null, country = null) {
+  const R = resistanceName(country);
   const { layers } = construction;
   const u = constructionU(construction);
   const kids = [];
@@ -50,9 +51,9 @@ function outcomeOf(construction, solved, change = null) {
   if (guess.length) kids.push(el('p', { class: 'vf-hint vf-warn', text: `De dikte van de isolatie is aangenomen: ${guess.map((l) => `${showNumber(l.usualMm)} mm`).join(' en ')}. Die bepaalt bijna de hele U, dus meet hem of zoek hem op.${construction.u != null && construction.provenance !== PROVENANCE.GENERIC ? ` Tot dan geldt de ingevulde U van ${showNumber(construction.u)}.` : ''}` }));
   for (const f of solved.flatMap((l) => layerResistance(l).findings).filter((f) => f.code === 'layer.bothRAndLambda')) kids.push(el('p', { class: 'vf-hint vf-warn', role: 'alert', text: `L${t(f.code, f.params).slice(1)}.` }));
   if (u.derived && u.u != null) {
-    kids.push(el('p', { class: 'vv-kv', text: `U = ${n(u.u, 2)} W/m²K, Rc = ${n(u.rLayers, 2)} m²K/W` }));
+    kids.push(el('p', { class: 'vv-kv', text: `U = ${n(u.u, 2)} W/m²K, ${R} = ${n(u.rLayers, 2)} m²K/W` }));
     if (u.rsi != null) {
-      kids.push(el('p', { class: 'vf-hint', text: `Lagen samen: Rc ${n(u.rLayers, 2)}. Met de lucht binnen (${n(u.rsi, 2)}) en buiten (${n(u.rse, 2)}) is dat ${n(u.r, 2)}. U = 1 / ${n(u.r, 2)} = ${n(u.u, 2)}.` }));
+      kids.push(el('p', { class: 'vf-hint', text: `Lagen samen: ${R} ${n(u.rLayers, 2)}. Met de lucht binnen (${n(u.rsi, 2)}) en buiten (${n(u.rse, 2)}) is dat ${n(u.r, 2)}. U = 1 / ${n(u.r, 2)} = ${n(u.u, 2)}.` }));
       kids.push(el('p', { class: 'vf-hint', text: 'Waardoor die overgang? Vlak langs een muur staat de lucht bijna stil. Dat dunne laagje houdt warmte tegen, alsof het een laag van de muur is. Buiten blaast de wind het grotendeels weg, dus daar telt het minder. Naar boven gaat warmte makkelijker (0,10) dan opzij (0,13) of naar beneden (0,17), omdat warme lucht stijgt.' }));
       if (['wall', 'floor', 'ceiling', 'door'].includes(construction.kind)) kids.push(el('p', { class: 'vf-hint', text: `Zit deze constructie tussen twee ruimten in huis, dan waait het aan geen van beide kanten. Dan telt twee keer ${n(u.rsi, 2)}, en is de U daar ${n(1 / (u.r - u.rse + u.rsi), 2)}. Dat doet Veonin per vlak vanzelf.` }));
     }
@@ -61,6 +62,7 @@ function outcomeOf(construction, solved, change = null) {
       kids.push(...said.findings.map((f) => el('p', { class: `vf-hint${said.agrees ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })));
       if (!said.agrees && change) kids.push(button(`U van ${showNumber(construction.u)} vergeten`, () => { construction.u = null; change(); }));
     }
+    if (country !== 'DE') kids.push(el('p', { class: 'vf-hint', text: 'De Rc in een offerte of voor een vergunning kan iets lager zijn: de norm trekt nog af voor ankers en kieren in de isolatie, en dat doet Veonin niet.' }));
     if (construction.preset === 'roofRafters' || construction.preset === 'roofBare') kids.push(about('De pannen en de lucht eronder tellen niet mee: daar waait het door.'));
   } else if (solved.some((l) => layerResistance(l).r == null) || construction.kind == null) {
     const open = solved.filter((l) => layerResistance(l).r == null && !clashes(l)).length;
@@ -178,7 +180,7 @@ export function layersPanel(project, construction, { change, close }) {
     const outcome = el('div', {});
     const table = layerTable(construction, solved, change, toggle, () => {
       const now = resolveLayers(construction);
-      outcome.replaceChildren(...outcomeOf(construction, now, change));
+      outcome.replaceChildren(...outcomeOf(construction, now, change, country));
       [...table.querySelectorAll('tbody tr:not(.vl-film)')].forEach((row, i) => { const off = clashes(now[i]); for (const cell of row.querySelectorAll('.vf-figure')) cell.classList.toggle('is-clash', off); });
     });
     kids.push(table);
@@ -190,14 +192,14 @@ export function layersPanel(project, construction, { change, close }) {
     kids.push(selectField(add, 'which', [...singles.map((l, k) => ({ value: String(k), label: `${titleOf(l)}${l.type ? ` (${MATERIAL_TYPE_NL[l.type].toLowerCase()})` : ''}, ${showNumber(l.thicknessMm)} mm` })), { value: 'own', label: 'Iets anders: zelf kiezen' }], {
       label: 'Laag toevoegen', emptyLabel: 'Kies een laag', onChange: change, hint: 'Hij komt aan de buitenkant erbij; sleep hem naar zijn plaats.',
     }));
-    outcome.append(...outcomeOf(construction, solved, change));
+    outcome.append(...outcomeOf(construction, solved, change, country));
     kids.push(outcome);
     const sources = [...new Set(layers.filter((l) => l.lambda == null).map((l) => whatIs(l)?.material.source).filter(Boolean))];
     if (sources.length) kids.push(about(`Bron van de grijze waarden: ${sources.map((s) => SOURCE[s]).join('; ')}. Spouwankers en kieren in de isolatie zijn niet meegerekend.`));
   } else kids.push(button('Zelf lagen opbouwen', () => { construction.layers = [newLayer()]; OPEN.set(construction, construction.layers[0]); change(); }));
   kids.push(el('div', { class: 'vf-rowbar' }, [
-    button('Klaar', close),
+    close ? button('Klaar', close) : null,
     layers.length ? dropButton('Lagen weghalen, zelf een U invullen', () => { construction.layers = null; delete construction.preset; change(); }) : null,
   ].filter(Boolean)));
-  return fieldset(`Opbouw van ${title}`, kids);
+  return fieldset(close ? `Opbouw van ${title}` : 'Lagen', kids);
 }

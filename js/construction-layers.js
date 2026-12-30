@@ -1,5 +1,5 @@
 /**
- * Veonin — js/construction-layers.js — v0.189.0
+ * Veonin — js/construction-layers.js — v0.214.0
  *
  * A construction as LAYERS, so U follows from the build-up instead of being
  * typed in.
@@ -319,3 +319,6 @@ export function compareTypedU({ typedU, layers = [], kind = null, flow = null, t
     }],
   };
 }
+
+/** What the resistance of all layers together is called: a Dutch Rc is the German R. */
+export const resistanceName = (country) => (country === 'DE' ? 'R' : 'Rc');

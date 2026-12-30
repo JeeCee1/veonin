@@ -150,7 +150,7 @@ console.log('\nwhich room hangs where');
   check('and their own load in the design', supplyStudy(p).groups.find((g) => g.id === p.groups[5].id).load === supplyStudy(demoProject()).groups.find((g) => g.id === p.groups[5].id).load);
   const root = document.getElementById('root');
   mountSchemaForm(p, root);
-  check('one circuit governs, not everything with its name', root.querySelectorAll('.vs-note').length === 1);
+  check('one circuit governs, not everything with its name', [...root.querySelectorAll('.vs-note')].filter((n) => n.textContent.includes('maatgevend')).length === 1);
 }
 {
   const p = demoProject();
@@ -269,6 +269,25 @@ console.log('\nwhat one part costs, and another diameter');
   check('nor without the water', lossOfPart({ kind: 'elbow', count: 1 }, cu, { velocity: null, flow: null }) === null);
   check('another diameter costs something, and little', zetaGuide('reducer', cu) > 0 && zetaGuide('reducer', cu) < 0.6);
   check('and counts in the pipe', zetaOf({ ...cu, parts: [{ kind: 'reducer', count: 2 }] }) > 0);
+}
+
+console.log('\nseveral groups at once, from the scheme');
+{
+  const p = demoProject();
+  const root = document.getElementById('root');
+  const view = mountSchemaForm(p, root);
+  const press = (text) => [...root.querySelectorAll('button')].filter((n) => !n.closest('[hidden]')).find((n) => n.textContent.startsWith(text)).click();
+  p.groups[0].emitter.watts = 100; view.redraw();
+  check('what a group gives too little stands in the scheme', [...root.querySelectorAll('.vs-note.is-short')].some((n) => /W te weinig/.test(n.textContent)));
+  press('Meer tegelijk wijzigen');
+  check('the list to tick stands in the place of the drawing', !root.querySelector('.vs-schema') && root.querySelectorAll('.vb-tick').length === p.groups.length);
+  press('Alles'); press('Wijzigen');
+  const box = root.querySelector('[data-bulk=xp] select');
+  box.value = '1'; box.dispatchEvent(new window.Event('change', { bubbles: true }));
+  press('1 veld');
+  check('it is applied, and the drawing is back', p.groups.every((g) => g.valve.xp === 1) && !!root.querySelector('.vs-schema'));
+  press('Ongedaan maken');
+  check('and can be undone there', p.groups.every((g) => g.valve.xp == null));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

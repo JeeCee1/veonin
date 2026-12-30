@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.213.0
+/* Veonin — js/bulk-fields.js — v0.214.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -26,7 +26,7 @@ import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_K
 import { DERIVABLE_SHAPES, normaliseShape, ROOF_SHAPE } from './roof-geometry.js';
 import { footprintOfSpace } from './unheated.js';
 import { fittings } from './valve-library.js';
-import { hasValve, KVS, settingOrder } from './valves.js';
+import { hasValve, settingOrder, xpChoices, xpFrom } from './valves.js';
 import { AIR_SOURCE, airAsks, conceptOf, roomSource } from './ventilation.js';
 
 /** Emptied: back to what it follows, or to nothing. */
@@ -181,7 +181,7 @@ function setLoop(project, floor, m) {
   if (!floor.lengthKnown) syncLoops(project);
 }
 /** One from the list, fully open. */
-const openValve = (found) => (found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: KVS });
+const openValve = (found) => (found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: null });
 
 export function groupFields(project, { library, methods, types, radiators, zones, bases }) {
   // What hangs where on a floor plan is chosen there.
@@ -248,7 +248,7 @@ export function groupFields(project, { library, methods, types, radiators, zones
     number(FLOOR, 'kh', 'Warmtedoorgang kh', 'W/m\u00b2K', { ...floors('kh'), reset: 'legafstand en vloerbedekking' }),
     number(FLOOR, 'loopLength', 'Lengte van de kring', 'm', { applies: floor, reset: 'de tekening', get: (g) => { const f = g.floorHeating; return f == null || (f.areaByRoom != null && !f.lengthKnown) ? null : f.lengthM ?? null; }, set: (g, v) => setLoop(project, g.floorHeating, v) }),
     select('Ventiel', 'valve', 'Afsluiter', library.map((v) => ({ value: v.id, label: `${v.brand} ${v.model} ${v.size}` })), { applies: (g, v) => library.length > 0 && (byRadiator(g, v) || hasValve(g)), get: (g) => g.valve?.definition?.id ?? null, set: (g, v) => { g.valve = openValve(library.find((x) => x.id === v)); } }),
-    number('Ventiel', 'xp', 'Regeldifferentie xp', 'K', { applies: (g, v) => (v.valve == null ? hasValve(g) : v.valve !== RESET && byRadiator(g, v)), get: (g) => (g.valve == null || g.valve.xp === KVS ? null : g.valve.xp ?? null), set: (g, v) => { g.valve.xp = v ?? KVS; } }),
+    select('Ventiel', 'xp', 'Regeldifferentie xp', xpChoices(), { reset: 'het project', applies: (g, v) => (v.valve == null ? hasValve(g) : v.valve !== RESET && byRadiator(g, v)), get: (g) => (g.valve?.xp == null ? null : String(g.valve.xp)), set: (g, v) => { g.valve.xp = xpFrom(v); } }),
     select('Leidingen', 'pipeSystem', 'Buissoort', systems, { reset: 'de ruimte', applies: byRadiator, ...run('system') }),
     ...ofSystem(systemOf, [
       ['joint', 'Verbindingen', jointsOf, { reset: 'de ruimte', get: (g) => jointId(g.pipeRun?.joint), set: (g, v) => run('joint').set(g, jointFrom(v)) }],

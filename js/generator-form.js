@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.213.0
+/* Veonin — js/generator-form.js — v0.214.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -17,7 +17,6 @@ import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
 import { hotWater, TANK_TEMP, USE_KWH, heatOf, litresOf, STANDING_KWH, TAP_C } from './hot-water.js';
 import { heatPumpPart } from './heatpump-view.js';
 import { ratedGenerator } from './heatpump-table.js';
-import { zonesOf } from './zoning.js';
 import { SEVERITY } from './valves.js';
 
 const KINDS = Object.values(GENERATOR).map((value) => ({ value, label: SOURCE_NL[value] }));
@@ -37,7 +36,7 @@ const part = generatorPart;
 const OPEN = new WeakMap();
 
 /** `report` gives the current report; it is asked again after every change. */
-export function mountGeneratorForm(project, root, { report = null, onChange = null, onGo = null } = {}) {
+export function mountGeneratorForm(project, root, { report = null, onChange = null } = {}) {
   if (!project) throw new Error('mountGeneratorForm: geen project');
   if (!root) throw new Error('mountGeneratorForm: geen doelelement');
   /** The sheet read and the graph open, as long as the tab stands. */
@@ -57,7 +56,6 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const number = (target, key, options) => numberField(target, key, { ...options, onChange: () => redraw() });
 
     const remarks = groupFindings(Object.values(now?.findings ?? {}).flat().filter((f) => ['generator', 'separation', 'zoning'].includes(f.where)));
-    const { zones } = zonesOf(project);
     const watts = project.generator?.ratedW ?? fromTable;
     root.replaceChildren(sections(state, [
       { value: [KINDS.find((k) => k.value === project.generator?.kind)?.label ?? null, watts == null ? null : `${shown(showNumber(Number((watts / 1000).toFixed(1))), 'power', 'kW')}`].filter(Boolean).join(', ') || 'niet ingevuld', node: fieldset('Opwekker', [
@@ -74,7 +72,6 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
       ]) },
       pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
       pump ? { node: hotWaterPart(project, { number, asked }), value: project.generator?.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,
-      zones.length < 2 ? null : { node: zonesPart(zones, onGo), value: String(zones.length) },
       remarks.length ? fieldset('Wat daaruit volgt', remarks.map((g) => el('p', { class: `vf-hint${g.severity === SEVERITY.NOT_PERMITTED ? ' vf-warn' : ''}`, text: `${g.text.charAt(0).toUpperCase()}${g.text.slice(1).replace(/\.$/, '')}.` }))) : null,
     ]).node);
   }
@@ -115,21 +112,3 @@ function hotWaterPart(project, { number, asked }) {
     w != null && w.water == null && w.powerW != null ? about('Gerekend met het vermogen voor verwarming. Bij heet water levert een warmtepomp minder; met een tabel bij Vermogen en COP klopt de tijd beter.') : null,
   ].filter(Boolean));
 }
-
-const BY_NL = { own: 'eigen aanvoer, ingevuld bij de groep op Schema', project: 'de aanvoer van het huis, bij Ontwerp' };
-/** Which groups run at which temperature, and where that was said. */
-function zonesPart(zones, go) {
-  return fieldset('Temperatuurzones', [
-    about('Groepen met dezelfde aanvoer vormen samen een zone. Je maakt ze niet aan: ze volgen uit de aanvoer van elke groep. In het schema heeft elke zone een eigen kleur.'),
-    ...zones.flatMap((z) => {
-      const reasons = [...new Map(z.members.map((m) => [`${m.by}${m.from ?? ''}`, m])).values()];
-      return [
-        el('p', { class: 'vv-sub', text: `Zone ${z.index + 1}, ${showNumber(z.supplyDesign)} °C: ${z.members.length} ${z.members.length === 1 ? 'groep' : 'groepen'}` }),
-        el('p', { class: 'vf-hint', text: z.members.map((m) => m.name).join(', ') }),
-        el('p', { class: 'vf-hint', text: `Volgt uit: ${reasons.map((m) => BY_NL[m.by] ?? `${m.from}, die het water zo koel mengt op Schema`).join('; ')}.` }),
-        go && z.members.some((m) => m.by === 'own') ? button(`Naar ${z.members.find((m) => m.by === 'own').name}`, () => go({ scope: 'group', id: z.members.find((m) => m.by === 'own').id, field: 'supplyDesign' })) : null,
-      ].filter(Boolean);
-    }),
-  ]);
-}
-

@@ -1,4 +1,4 @@
-// Veonin — js/valves.js — v0.191.2
+// Veonin — js/valves.js — v0.214.0
 // Valve library: storage model, validation, and kv lookup.
 //
 // This module stores what a datasheet PRINTS and nothing derived from it.
@@ -623,3 +623,27 @@ function requireShape(valve) {
     }
   }
 }
+
+/** What a design reckons with where nobody chose: the difference EN 215 measures at. */
+export const USUAL_XP = 2;
+/** Without a thermostatic head: the row of the valve fully open. */
+export const XP_OPEN = 'open';
+/**
+ * The xp of a group: its own, else that of the project, else the usual one.
+ * It is a choice of who designs, and no setting on the head. What is
+ * followed takes the nearest row the sheet has; what was chosen here stays.
+ */
+export function xpOf(project, group) {
+  const own = group?.valve?.xp ?? null;
+  const wanted = own ?? project?.design?.valveXp ?? USUAL_XP;
+  if (wanted === XP_OPEN) return KVS;
+  const printed = (group?.valve?.definition?.rows ?? []).map((r) => r.xp).filter((x) => x !== KVS);
+  if (own != null || printed.includes(wanted)) return wanted;
+  return printed.length ? printed.reduce((a, b) => (Math.abs(b - wanted) < Math.abs(a - wanted) ? b : a)) : KVS;
+}
+export const xpText = (xp) => (xp === XP_OPEN || xp === KVS ? 'helemaal open' : `${String(xp).replace('.', ',')} K`);
+/** The choices: what the sheets print, and fully open. `also` is one that stands there already. */
+export const xpChoices = (valve = null, also = null) => [...new Set([...(valve?.rows ?? [{ xp: 1 }, { xp: 2 }]).map((r) => r.xp).filter((x) => x !== KVS), ...(also == null || also === XP_OPEN ? [] : [also])])]
+  .sort((a, b) => a - b).map((x) => ({ value: String(x), label: xpText(x) })).concat({ value: XP_OPEN, label: 'Helemaal open, zonder thermostaatknop' });
+/** Between a box, that holds text, and what is kept. */
+export const xpFrom = (v) => (v == null || v === XP_OPEN ? v : Number(v));

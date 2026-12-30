@@ -1,4 +1,4 @@
-/* Veonin — js/glossary.js — v0.126.0
+/* Veonin — js/glossary.js — v0.214.0
  * The words this app uses, one sentence each.
  *
  * What a word means HERE, not what a dictionary says: which way a figure runs
@@ -22,7 +22,10 @@ export const GLOSSARY = Object.freeze([
     ['Schil', 'Alle vlakken om de verwarmde ruimten heen: muren, ramen, deuren, vloer en dak.'],
     ['Constructie', 'Een opbouw die je één keer invoert, bijvoorbeeld een buitenmuur, en daarna per vlak bij naam noemt.'],
     ['U-waarde', 'Hoeveel watt er per m² door een vlak gaat bij één graad verschil. Lager is beter geïsoleerd. In W/m²K.'],
-    ['R-waarde', 'De warmteweerstand van een laag of opbouw. Hoger is beter geïsoleerd. In m²K/W. Rc is de R van een hele opbouw, zonder de luchtlaagjes aan het oppervlak.'],
+    ['R-waarde', 'De warmteweerstand van één laag: dikte in meter gedeeld door lambda. Hoger is beter geïsoleerd. In m²K/W. Dit geldt voor elk materiaal, dus ook voor steen en gips.'],
+    ['Rd', 'De R die de fabrikant opgeeft (de d komt van declared). Staat op een pak isolatie. In de praktijk zegt men het ook wel van andere lagen.'],
+    ['Rc (Duits: R)', 'De R van alle lagen samen, zonder de luchtlaagjes aan het oppervlak. In Nederland heet dat Rc, in Duitsland R, Wärmedurchlasswiderstand.'],
+    ['RT', 'De hele weerstand van binnenlucht naar buitenlucht: alle lagen plus de luchtlaagjes aan beide kanten. U is 1 gedeeld door RT.'],
     ['Lambda (λ)', 'Hoe goed een materiaal warmte geleidt. Lager isoleert beter. R is de dikte in meter gedeeld door lambda. In W/mK.'],
     ['Temperatuurcorrectiefactor', 'Welk deel van het verschil tussen binnen en buiten een vlak ziet: 1 bij buitenlucht, 0 bij een even warme ruimte.'],
     ['Koudebrug', 'Een plek waar de isolatie onderbroken is, zoals een doorlopende betonvloer of een kozijnaansluiting.'],

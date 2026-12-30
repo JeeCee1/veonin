@@ -70,9 +70,13 @@ const root = document.getElementById('r');
 const form = mountRoomsForm(p, root);
 const row = () => [...root.querySelectorAll('.vn-row')].filter((n) => !n.closest('[hidden]')).find((x) => x.textContent.startsWith('Constructies'));
 form.show({ storey: null }); row().click();
-const press = [...root.querySelectorAll('button')].filter((n) => !n.closest('[hidden]') && n.textContent === 'Kopie');
-check('every construction can be copied and moved', press.length === 3 && root.querySelectorAll('td.has-grip .vn-grip').length >= 3);
-press[0].click();
+const inView = (sel) => [...root.querySelectorAll(sel)].filter((n) => !n.closest('[hidden]'));
+const line = (id) => inView('.vn-row').find((n) => n.getAttribute('data-row') === id);
+check('a row says name, U and use, and can be dragged', /U 0,5, 1\u00d7|U 0,5, ongebruikt/.test(line('W1').textContent) && inView('.vn-grip').length >= 3);
+check('no boxes in the list itself', !root.querySelector('.vf-builds'));
+line('W1').click();
+check('one row opens the whole of it', ['Naam', 'Code', 'Soort'].every((x) => root.textContent.includes(x)) && inView('.vn-back').length === 1);
+inView('button').find((n) => n.textContent === 'Kopie maken').click();
 check('a copy stands right under it, with its own code', p.constructions[1].id === 'W1-2' && p.constructions[1].u === 0.5 && p.constructions[1].fromImport === undefined);
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

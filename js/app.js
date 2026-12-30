@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.213.0
+/* Veonin — js/app.js — v0.214.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -35,7 +35,6 @@ import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
 import { mountRoomsForm } from './rooms-form.js';
-import { mountGroupsForm } from './groups-form.js';
 import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountLoopsView } from './loops-view.js';
@@ -386,28 +385,25 @@ function tabs() {
     { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
     { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
     { id: 'schema', label: 'Schema', render: (panel) => {
-      const [scheme, between, list, loops, balance] = [1, 2, 3, 4, 5].map(() => document.createElement('div'));
+      const [scheme, between, loops, balance] = [1, 2, 3, 4].map(() => document.createElement('div'));
       const page = sections(pageOf('schema'), [
         { node: scheme, title: 'Leidingschema', value: () => count((project.groups ?? []).length, 'groep', 'groepen') },
         { node: between, title: 'Tussen opwekker en groepen', value: () => separationSays(project) },
-        { node: list, title: 'Groepen als lijst', value: 'meer tegelijk wijzigen' },
         { node: loops, title: 'Vloerkringen op de plattegrond', value: () => { const n = (project.groups ?? []).filter((g) => g.floorHeating != null).length; return n ? count(n, 'kring', 'kringen') : null; } },
         { node: balance, title: 'Vloerkringen inregelen', shown: () => balance.childNodes.length > 0 },
       ]);
       panel.replaceChildren(page.node);
       let setting = null;
-      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { library: valves, onChange: () => { changed(); forms.lijst?.show(); circuits?.draw(); setting?.draw(); page.look(); } }); };
+      const drawScheme = () => { forms.schema = mountSchemaForm(project, scheme, { library: valves, onChange: () => { changed(); circuits?.draw(); setting?.draw(); page.look(); } }); };
       let circuits = null;
-      forms.lijst = null;
       drawScheme();
-      forms.lijst = mountGroupsForm(project, list, { library: valves, onChange: () => { syncLoops(project); changed(); drawScheme(); circuits?.draw(); setting?.draw(); page.look(); } });
       mountSeparationForm(project, between, { onChange: () => { changed(); drawScheme(); page.look(); } });
-      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); forms.lijst?.show(); setting?.draw(); page.look(); } });
-      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); forms.lijst?.show(); page.look(); } });
+      circuits = mountLoopsView(project, loops, { onChange: () => { changed(); drawScheme(); setting?.draw(); page.look(); } });
+      setting = mountBalanceView(project, balance, { onChange: () => { changed(); drawScheme(); page.look(); } });
       page.look();
       learnDoors(project).then((found) => { if (found && loops.isConnected) { syncLoops(project); circuits.draw(); drawScheme(); setting.draw(); page.look(); changed(); } });
     } },
-    { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed, onGo: toField }) },
+    { id: 'opwekker', label: 'Opwekker', render: (panel) => mountGeneratorForm(project, panel, { report: currentReport, onChange: changed }) },
     { id: 'ontwerp', label: 'Ontwerp', render: (panel) => {
       const [design, night, usage] = [1, 2, 3].map(() => document.createElement('div'));
       const page = sections(pageOf('ontwerp'), [

@@ -88,7 +88,7 @@ console.log('\non the screen');
   check('and what is not there is said', p.build.roof === 'none' && field('Dak').querySelector('select').value === 'none');
   choose(field('Binnenmuren').querySelector('select'), '__new');
   const made = p.constructions.at(-1);
-  check('a new one is made on the spot, and its part of the screen opens', made.kind === 'wall' && p.build.innerWall === made.id && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Opbouw van ${made.id}`)));
+  check('a new one is made on the spot, and its part of the screen opens', made.kind === 'wall' && p.build.innerWall === made.id && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Lagen`)));
   form.show({ storey: 'b' });
   [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Constructies')).click();
   check('a storey shows what it has, and else what it follows', field('Buitenmuren').querySelector('select').value === 'W2' && field('Ramen').querySelector('select').options[0].textContent.includes('volgt het huis: G1'));
@@ -117,7 +117,7 @@ console.log('\non the screen');
     [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Constructies')).click();
     choose(field('Buitenmuren').querySelector('select'), '__new');
     const own = q.constructions.at(-1).id;
-    check('a storey can have a new one made too, and it opens', q.storeys[1].outerWall === own && q.build.outerWall !== own && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Opbouw van ${own}`)));
+    check('a storey can have a new one made too, and it opens', q.storeys[1].outerWall === own && q.build.outerWall !== own && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Lagen`)));
   }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

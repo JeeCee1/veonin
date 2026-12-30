@@ -226,7 +226,7 @@ console.log('\na complete project produces a complete report');
     r.balancing.groups.every((g) => g.setting != null));
   // A regression figure: it follows the load above through the circuit flows.
   check('the pump head is reported in kPa for a human',
-    near(r.balancing.headKPa, 8.655, 0.01), String(r.balancing.headKPa));
+    near(r.balancing.headKPa, 9.081, 0.01), String(r.balancing.headKPa));
   check('the valve snapshot rides along', r.balancing.snapshot.rows.length === 2);
 
   check('the heating curve was produced', r.heatingCurve.points.length > 0);

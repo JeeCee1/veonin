@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.213.0
+/* Veonin — js/rooms-form.js — v0.214.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -159,6 +159,8 @@ function button(label, onClick, { kind = '' } = {}) {
  * calculation reads the U with the soil in it. The one thing that cannot be
  * derived is whether somebody already typed that figure, so that is asked.
  */
+/** Storeys whose floors are asked one by one. */
+const APART = new WeakSet();
 function groundFields(project, storey, redraw) {
   const floors = floorsOnGround(project, storey);
   if (!floors.length) return [];
@@ -187,99 +189,76 @@ function groundFields(project, storey, redraw) {
         kids.push(about([...how, assumed.length ? `Aangenomen: ${assumed.join(' en ')}.` : null].filter(Boolean).join(' ')));
       }
     }
-    if (con && !con.layers?.length) {
-      kids.push(selectField({
-        get value() { return String(soilIncluded(con)); },
-        set value(v) { con.soilIncluded = v == null ? null : v === 'true'; },
-      }, 'value', [
-        { value: 'false', label: 'Nee — alleen de vloer zelf' },
-        { value: 'true', label: 'Ja — de grond zit er al in' },
-      ], {
-        label: `Telt de grond al mee in de U van ${name}?`, onChange: () => redraw(),
-      }));
-    }
   }
+  const asked = [...new Set(floors.map((f) => f.construction).filter((con) => con && !con.layers?.length))];
+  const YES = [{ value: 'false', label: 'Nee \u2014 alleen de vloer zelf' }, { value: 'true', label: 'Ja \u2014 de grond zit er al in' }];
+  const box = (label, cons, more = []) => selectField({
+    get value() { return more.length && APART.has(storey) ? 'apart' : String(soilIncluded(cons[0])); },
+    set value(v) {
+      if (v === 'apart') { APART.add(storey); return; }
+      if (more.length) APART.delete(storey);
+      for (const con of cons) con.soilIncluded = v == null ? null : v === 'true';
+    },
+  }, 'value', [...YES, ...more], { label, onChange: () => redraw() });
+  if (asked.length < 2) return [...kids, ...asked.map((con) => box(`Telt de grond al mee in de U van ${con.name ?? con.id}?`, [con]))];
+  // One answer for all of them, unless they really differ.
+  if (new Set(asked.map((con) => soilIncluded(con))).size > 1) APART.add(storey);
+  kids.push(box(`Telt de grond al mee in de U van deze ${asked.length} vloeren?`, asked, [{ value: 'apart', label: 'Verschilt per vloer' }]));
+  if (APART.has(storey)) for (const con of asked) kids.push(box(con.name ?? con.id, [con]));
   return kids;
 }
 
 /** Whose build-up is open, per project. */
 const OPENED = new WeakMap();
 
-function constructionRows(project, redraw) {
-  const lines = [];
-  const many = (project.constructions ?? []).length > 1;
-  const rows = (project.constructions ?? []).map((c) => {
-    const from = c.layers?.length ? constructionU(c) : null;
-    const layered = from?.derived === true && from.u != null;
-    const idInput = el('input', { type: 'text', class: 'vf-input vf-narrow', value: c.id ?? '' });
-    const nameInput = el('input', { type: 'text', class: 'vf-input', value: c.name ?? '' });
-    // Same rule for a U that came from a build period rather than a datasheet.
-    const uInput = el('input', {
-      type: 'text', inputmode: 'decimal',
-      class: `vf-input vf-narrow${layered || c.provenance === PROVENANCE.GENERIC ? ' is-derived' : ''}`,
-      value: showNumber(layered ? Number(from.u.toFixed(2)) : c.u),
-      // From its layers; those are where it changes.
-      readonly: layered ? '' : null,
-    });
-    const kindSelect = el('select', { class: 'vf-input vf-narrow' });
-    for (const k of [{ value: '', label: '—' }, ...KINDS]) {
-      kindSelect.appendChild(el('option', { value: k.value, text: k.label }));
-    }
-    kindSelect.value = c.kind ?? '';
+const usesOf = (project, c) => allRooms(project).reduce((n, room) => n + (room.envelope ?? []).filter((e) => e.construction === c.id).length, 0);
+/** What a row of the list says of one: its U and how often it is used. */
+function constructionSays(project, c) {
+  const { u } = constructionU(c);
+  const used = usesOf(project, c);
+  return [u == null ? 'U ontbreekt' : `U ${showNumber(Number(u.toFixed(2)))}`, used ? `${used}\u00d7` : 'ongebruikt'].join(', ');
+}
 
-    if (idInput.addEventListener) {
-      // Renaming a construction must carry the elements that name it, or they
-      // all point at something that no longer exists.
-      idInput.addEventListener('change', () => {
-        const was = c.id;
-        const now = idInput.value.trim() || null;
-        if (now === was) return;
-        if (now != null && project.constructions.some((x) => x !== c && x.id === now)) { idInput.value = was ?? ''; return; }
-        renamePart(project, 'construction', was, now);
+/** One construction on a screen of its own: all there is to it. */
+function constructionScreen(project, c, redraw) {
+  const list = project.constructions;
+  const go = (to) => { if (to == null) OPENED.delete(project); else OPENED.set(project, to); redraw(); };
+  const layered = c.layers?.length > 0 && constructionU(c).derived === true && constructionU(c).u != null;
+  const used = usesOf(project, c);
+  const on = list[list.indexOf(c) + 1] ?? null;
+  return screen([
+    el('div', { class: 'vn-home-head' }, [el('h2', { text: c.name ?? c.id ?? 'Constructie' })]),
+    textField(c, 'name', { label: 'Naam', onChange: () => redraw() }),
+    textField({
+      get v() { return c.id; },
+      // Renaming one must carry the elements that name it, or they all point
+      // at something that no longer exists.
+      set v(now) {
+        if (now == null || now === c.id || list.some((x) => x !== c && x.id === now)) return;
+        renamePart(project, 'construction', c.id, now);
         c.id = now;
-        redraw();
-      });
-      nameInput.addEventListener('input', () => { c.name = nameInput.value.trim() || null; });
-      if (!layered) uInput.addEventListener('input', () => {
-        c.u = parseNumber(uInput.value);
-        c.provenance = PROVENANCE.MANUAL;
-        uInput.classList.remove('is-derived');
-        redraw({ keepFocus: true });
-      });
-      kindSelect.addEventListener('change', () => { c.kind = kindSelect.value || null; redraw(); });
-    }
-
-    const used = allRooms(project).reduce((n, room) =>
-      n + (room.envelope ?? []).filter((e) => e.construction === c.id).length, 0);
-
-    const handle = many ? grip(c.name ?? c.id ?? 'constructie', `construction${c.id}`) : null;
-    const row = el('tr', {}, [
-      el('td', { class: many ? 'has-grip' : null }, [handle, idInput].filter(Boolean)),
-      el('td', {}, [nameInput]),
-      el('td', { class: 'vf-u' }, [uInput, !layered && originOf(c, 'u') ? el('div', { class: 'vf-used', text: 'import' }) : null].filter(Boolean)),
-      el('td', {}, [kindSelect]),
-      el('td', { class: 'vf-used' }, [
-        c.kind === 'window' ? null : button('Lagen', () => { OPENED.set(project, OPENED.get(project) === c ? null : c); redraw(); }),
-        el('span', { text: used === 0 ? 'ongebruikt' : `${used}×` }),
-        button('Kopie', () => {
+      },
+    }, 'v', { label: 'Code', hint: 'Kort, en voor elke constructie anders. Staat bij de vlakken in de tabel en in het rapport.', onChange: () => redraw() }),
+    selectField(c, 'kind', KINDS, { label: 'Soort', onChange: () => redraw() }),
+    // From its layers it changes there.
+    layered ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
+      label: 'U', unit: 'W/m\u00b2K', derived: c.provenance === PROVENANCE.GENERIC, onChange: () => redraw({ keepFocus: true }),
+      hint: c.kind === 'window' ? 'Van het hele raam, met kozijn.' : 'Weet je hem niet, vul dan hieronder de lagen in.',
+    }),
+    c.kind === 'window' ? null : layersPanel(project, c, { change: () => redraw(), close: null }),
+    el('p', { class: 'vf-hint', text: used ? `Gebruikt bij ${used} ${used === 1 ? 'vlak' : 'vlakken'}. Een wijziging hier geldt voor allemaal.` : 'Nog nergens gebruikt.' }),
+    el('div', { class: 'vf-rowbar' }, [
+      button('Kopie maken', () => {
         let k = 2; const base = String(c.id ?? 'C').replace(/-\d+$/, '');
-        while (project.constructions.some((x) => x.id === `${base}-${k}`)) k += 1;
+        while (list.some((x) => x.id === `${base}-${k}`)) k += 1;
         const made = { ...structuredClone(c), id: `${base}-${k}`, name: c.name ? `${c.name} (kopie)` : null };
         delete made.fromImport;
-        project.constructions.splice(project.constructions.indexOf(c) + 1, 0, made);
-        OPENED.set(project, made);
-        redraw();
-      }), used > 0 ? null : dropButton('×', () => {
-        project.constructions.splice(project.constructions.indexOf(c), 1);
-        redraw();
+        list.splice(list.indexOf(c) + 1, 0, made);
+        go(made);
       }),
-      ].filter(Boolean)),
-    ]);
-    if (many) lines.push({ node: row, handle, key: c.id });
-    return row;
-  });
-  if (many) dragOrder(lines, (order) => { reorder(project.constructions, order); redraw(); });
-  return rows;
+      used ? null : dropButton('Verwijderen', () => { list.splice(list.indexOf(c), 1); go(null); }),
+    ].filter(Boolean)),
+  ].filter(Boolean), { to: 'Constructies', onBack: () => go(null), next: on ? { title: on.name ?? on.id, onNext: () => go(on) } : null });
 }
 
 /**
@@ -1184,25 +1163,16 @@ function spaceAirFields(project, space, needs, redraw) {
 }
 
 function constructionsPanel(project, redraw) {
-  const table = el('table', { class: 'vv-table vf-table vf-builds' }, [
-    el('thead', {}, [el('tr', {}, [
-      el('th', { class: 'vv-rowhead', text: 'Code' }),
-      el('th', { text: 'Naam' }),
-      el('th', { text: 'U' }),
-      el('th', { text: 'Soort' }),
-      el('th', { text: 'Gebruikt' }),
-    ])]),
-    el('tbody', {}, constructionRows(project, redraw)),
-  ]);
-
-  const opened = (project.constructions ?? []).includes(OPENED.get(project)) ? OPENED.get(project) : null;
+  const list = project.constructions ?? [];
   return fieldset('Constructies', [
-    about('Eén keer invoeren, daarna per element bij naam noemen. Een U hier wijzigen verandert elk element dat deze code gebruikt. Weet je de U niet, tik dan op Lagen: kies wat het is, vul de diktes in, en de U volgt. Een constructie die nog gebruikt wordt kan niet weg.'),
-    el('div', { class: 'vf-slide' }, [table]),
-    opened ? layersPanel(project, opened, { change: () => redraw(), close: () => { OPENED.delete(project); redraw(); } }) : null,
+    about('E\u00e9n keer invoeren, daarna per vlak bij naam kiezen. Tik op een constructie om haar te wijzigen: naam, U, lagen, een kopie maken of weghalen. Weet je de U niet, vul dan de lagen in en de U volgt. Een constructie die nog gebruikt wordt kan niet weg.'),
+    list.length ? rowList(list.map((c) => ({ key: c.id, title: c.name ?? c.id, value: constructionSays(project, c), onOpen: () => { OPENED.set(project, c); redraw(); } })), { onOrder: (order) => { reorder(list, order); redraw(); } })
+      : el('p', { class: 'vv-empty', text: 'Nog geen constructies.' }),
     el('div', { class: 'vf-rowbar' }, [
       addButton('wall', 'Constructie toevoegen', () => {
-        project.constructions.push(createConstruction({ id: nextId(project.constructions, 'C') }));
+        const made = createConstruction({ id: nextId(project.constructions, 'C') });
+        project.constructions.push(made);
+        OPENED.set(project, made);
         redraw();
       }),
       periodStarter(project, redraw),
@@ -1949,6 +1919,10 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       pickStorey(made.id);
       redraw();
     });
+    // One construction takes the whole page, as a storey or a room does.
+    const opened = (project.constructions ?? []).find((c) => c === OPENED.get(project)) ?? null;
+    if (opened && view.home.open === 'Constructies') { root.replaceChildren(constructionScreen(project, opened, redraw)); return; }
+    OPENED.delete(project);
     root.replaceChildren(sections(view.home, [
       undone,
       partOf(housePanel(project, redraw, openConstruction), houseSays(project)),
@@ -1969,6 +1943,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
 
   /** Bring one storey, room or group of settings on screen. */
   function show({ storey, room, group } = {}) {
+    OPENED.delete(project);
     if (storey !== undefined) pickStorey(storey);
     if (room !== undefined) view.room = room;
     // Settings of a room, with none named: the first of the storey in view.

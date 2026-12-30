@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.213.0
+/* Veonin — js/field-info.js — v0.214.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -218,6 +218,8 @@ export const FIELDS = Object.freeze({
   Vloerbedekking: ['Wat er op de vloer ligt.', FLOOR, 'R = dikte / λ. Een hogere R vraagt warmer water.'],
   'Warmtedoorgang kh': ['Hoeveel warmte de vloer geeft per graad tussen water en ruimte.', FLOOR, 'Watt per m² = kh × temperatuurverschil. Leeg volgt uit legafstand en vloerbedekking.'],
   Afsluiter: ['Het ventiel waarmee deze groep geregeld wordt.', 'EN 215 voor radiatorventielen.', KV],
+  Code: ['Korte naam waarmee een vlak naar deze constructie wijst.', NONE, 'Wijzig je hem, dan gaan alle vlakken mee.'],
+  U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / RT: 1 gedeeld door de weerstand van alle lagen samen, met het laagje lucht aan beide kanten erbij. Vul je lagen in, dan volgt hij daaruit.'],
   'Regeldifferentie xp': ['Hoeveel graden de kamer warmer moet worden voordat de thermostaatknop het ventiel vanuit zijn ingeregelde stand helemaal dicht heeft.', 'EN 215 meet bij 2 K.', `Bij 2 K staat het ventiel verder open: grotere kv, minder drukverlies, maar de kamer kan 2 graden te warm worden. Bij 1 K regelt hij scherper, met een kleinere kv en dus een hogere voorinstelling. ${KV}`],
   'Eigen aanvoer': ['Temperatuur van het water voor deze groep.', null, FLOW],
   'Eigen retour': ['Temperatuur waarmee het water uit deze groep terugkomt.', null, FLOW],
@@ -314,8 +316,8 @@ export const VALUES = Object.freeze({
   Totaal: ['Alles wat deze ruimte aan warmte verliest, ook via een verwarmde vloer.', LOAD, per('Wat niet tegelijk optreedt wordt als wortel van de kwadraten opgeteld.', 'Alles opgeteld.')],
   Oppervlak: ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
   'Oppervlak m²': ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],
-  U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / (Rc + overgang binnen + overgang buiten). De overgang is het dunne laagje stilstaande lucht tegen het vlak: binnen 0,13 en buiten 0,04 bij een muur. Je voegt hem niet als laag toe, dat doet Veonin.'],
-  Rc: ['Hoe goed alle lagen samen de warmte tegenhouden, zonder de lucht aan beide kanten. Hoger is beter.', 'EN ISO 6946.', 'De R van alle lagen opgeteld. Eisen en isolatie worden meestal in Rc genoemd; gerekend wordt met U.'],
+  U: ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'U = 1 / RT, en RT is de weerstand van alle lagen samen plus de overgang binnen en buiten. De overgang is het dunne laagje stilstaande lucht tegen het vlak: binnen 0,13 en buiten 0,04 bij een muur. Je voegt hem niet als laag toe, dat doet Veonin.'],
+  Rc: ['Hoe goed alle lagen samen de warmte tegenhouden, zonder de lucht aan beide kanten. Hoger is beter.', 'EN ISO 6946.', per('De R van alle lagen opgeteld. De norm trekt daar nog iets af voor ankers en kieren in de isolatie; Veonin doet dat niet. De Rd op een pak isolatie is alleen van dat pak.', 'De R van alle lagen opgeteld. In Duitsland heet dit R, Wärmedurchlasswiderstand.')],
   'U+ΔU': ['De U-waarde met de toeslag voor koudebruggen.', per('ISSO 51.', 'EN 12831-1.'), 'U + koudebruggentoeslag.'],
   f: ['Welk deel van het volle temperatuurverschil hier geldt. 1 is buiten, 0 is even warm.', LOAD, '(binnen − andere kant) / (binnen − buiten).'],
   Verlies: ['Warmte die door dit vlak verdwijnt.', LOAD, 'Oppervlak × (U + ΔU) × f × (binnen − buiten). Bij vloerverwarming is het wat er uit de buizen naar beneden lekt.'],

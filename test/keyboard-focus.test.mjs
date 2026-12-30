@@ -64,6 +64,32 @@ console.log('\nleaving the box runs the rebuild that was waiting');
   check('...and the panel really was rebuilt', document.getElementById('box') !== box);
 }
 
+console.log('\na choice is answered at once, though the dropdown keeps the focus');
+{
+  const { selectField } = await import('../js/form.js');
+  const target = { roof: 'roof' };
+  const panel = () => {
+    builds += 1;
+    root.replaceChildren(selectField(target, 'roof', [{ value: 'roof', label: 'Dak' }, { value: 'ceiling', label: 'Plafond' }], { label: 'Dak of plafond', onChange: () => rebuildKeepingFocus(root, panel) }),
+      ...(target.roof === 'ceiling' ? [Object.assign(document.createElement('p'), { id: 'more' })] : []));
+  };
+  const pick = (v) => { const sel = root.querySelector('select'); sel.focus(); sel.value = v; sel.dispatchEvent(new dom.window.Event('change', { bubbles: true })); return sel; };
+  panel();
+  const before = builds;
+  document.dispatchEvent(new dom.window.Event('pointerdown'));
+  const old = pick('ceiling');
+  check('what follows from it is there, without a tap elsewhere', builds === before + 1 && document.getElementById('more') !== null, `${builds - before}`);
+  check('after a tap no ring stays around it', document.activeElement !== root.querySelector('select') && !old.isConnected);
+  document.dispatchEvent(new dom.window.Event('keydown'));
+  pick('roof');
+  check('with keys the focus stays on that dropdown', document.activeElement === root.querySelector('select') && document.getElementById('more') === null);
+  root.querySelector('select').focus();
+  const idle = builds;
+  rebuildKeepingFocus(root, panel);
+  check('one that is only open is left alone', builds === idle);
+  root.querySelector('select').blur();
+}
+
 console.log('\nEnter is a deliberate "done with this field"');
 {
   build();

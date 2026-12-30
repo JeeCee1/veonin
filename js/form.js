@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.199.0
+/* Veonin — js/form.js — v0.204.2
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -258,6 +258,23 @@ function isTypedInto(node) {
   return tag === 'INPUT' || tag === 'TEXTAREA';
 }
 
+/**
+ * A choice that was just made is made: a dropdown, a box to tick, a file. There
+ * is no keyboard to lose, and waiting for `change` here would be waiting for the
+ * next one, because this one is already on its way. Until v0.204.2 it did, so
+ * what follows from a choice only came after a tap somewhere else.
+ */
+function justChosen(node) {
+  const event = node?.ownerDocument?.defaultView?.event ?? null;
+  if (event?.type !== 'change' || event.target !== node) return false;
+  return node.tagName === 'SELECT' || (node.tagName === 'INPUT' && ['checkbox', 'radio', 'file', 'range', 'color'].includes(node.type));
+}
+
+/** Whether the last thing done was with keys: then the focus has to stay where it was. */
+let byKeys = false;
+globalThis.document?.addEventListener?.('keydown', () => { byKeys = true; }, true);
+globalThis.document?.addEventListener?.('pointerdown', () => { byKeys = false; }, true);
+
 export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
   const active = root?.ownerDocument?.activeElement ?? null;
 
@@ -272,7 +289,7 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
    * redraw. Rather than trust the ordering, the element that triggered the
    * run is excluded by name.
    */
-  if (root && isEditable(active) && active !== ignore && root.contains?.(active) && active !== root) {
+  if (root && isEditable(active) && active !== ignore && !justChosen(active) && root.contains?.(active) && active !== root) {
     const already = PENDING.get(active);
     if (already) {
       // Keep the LATEST build, so a deferred redraw is never stale.
@@ -322,7 +339,8 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
 
   build();
 
-  if (key == null) return;
+  // After a tap the ring around it would only say that it was tapped.
+  if (key == null || (active.tagName === 'SELECT' && !byKeys)) return;
   const quoted = key.replace(/[\\"]/g, (c) => `\\${c}`);
   const again = root.querySelector?.(`[data-focus-key="${quoted}"]`);
   if (again?.focus == null) return;
@@ -345,7 +363,7 @@ export function rebuildKeepingFocus(root, build, { ignore = null } = {}) {
  */
 export function booleanField(target, key, { label, hint = null, note = null, tip = null, yes = 'Ja', no = 'Nee', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
-  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
+  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}`, 'data-focus-key': `${key}|${label ?? ''}` });
   const current = target?.[key];
   for (const [value, text] of [['', '— nog niet besloten —'], ['true', yes], ['false', no]]) {
     const option = el('option', { value, text });
@@ -445,7 +463,7 @@ export function textField(target, key, { label, hint = null, note = null, placeh
  */
 export function selectField(target, key, options, { label, hint = null, note = null, tip = null, emptyLabel = '— nog niet gekozen —', derived = false, onChange = null, needed = false } = {}) {
   const id = nextId(key);
-  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}` });
+  const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}`, 'data-focus-key': `${key}|${label ?? ''}` });
   const all = [{ value: '', label: emptyLabel }, ...options];
   for (const option of all) {
     select.appendChild(el('option', { value: option.value, text: option.label }));

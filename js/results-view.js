@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.196.0
+/* Veonin — js/results-view.js — v0.197.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -407,6 +407,42 @@ function heatLoadSection(report) {
   return section('Warmteverlies', kids, 'vr-warmteverlies', `${shown(num(hl.watts), 'power', 'W')}`);
 }
 
+const CHANGE_NL = {
+  temp: (x) => `temperatuur ${num(x.from, 1)} \u2192 ${num(x.to, 1)} \u00b0C`,
+  area: (x) => `vloeroppervlak ${num(x.from, 1)} \u2192 ${num(x.to, 1)} m\u00b2`,
+  drawing: () => 'vlakken uit de plattegrond',
+  surfaces: () => 'vlakken aangepast',
+  insulation: () => 'isolatie aangepast',
+};
+
+/** What the imported printout said for each room, beside what comes out here. */
+function comparisonSection(report) {
+  const both = report.comparison;
+  if (both == null) return null;
+  const watt = (v) => (v == null ? '\u2014' : shown(num(v), 'power', 'W').replace(' ', '\u00a0'));
+  const parts = [...(both.split ? [['transmission', 'Transmissie'], ['ventilation', 'Lucht']] : []), ['total', 'Totaal']];
+  const cells = (printed, here) => parts.flatMap(([key]) => [el('td', { text: watt(printed[key]) }), el('td', { text: watt(here[key]) })]);
+  const table = el('table', { class: 'vv-table vf-figures' }, [
+    el('thead', {}, [
+      el('tr', {}, [el('th', { class: 'vv-rowhead', text: '' }), ...parts.map(([, text]) => el('th', { colspan: '2', text }))]),
+      el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Ruimte' }), ...parts.flatMap(() => [el('th', { text: both.source }), el('th', { text: 'Veonin' })])]),
+    ]),
+    el('tbody', {}, both.rows.map((r) => el('tr', {}, [el('th', { class: 'vv-rowhead', text: r.room }), ...cells(r.printed, r.here)]))),
+    el('tfoot', {}, [el('tr', {}, [el('th', { class: 'vv-rowhead', text: 'Gebouw' }), ...cells(both.printed, both.house)])]),
+  ]);
+  const kids = [wide(table)];
+  if (!both.split) kids.push(el('p', { class: 'vn-hint', text: 'Transmissie en lucht apart zijn er nog niet: die bewaart Veonin pas sinds v0.196.0. Kies dezelfde PDF nog eens bij Importeren, dan worden ze aangevuld. Je eigen werk blijft zoals het is.' }));
+  kids.push(el('h3', { class: 'vv-sub', text: both.split ? 'Grootste verschillen in transmissie' : 'Grootste verschillen' }));
+  if (both.apart.length) {
+    kids.push(...both.apart.map((r) => el('p', { class: 'vn-hint', text: `${r.room}: ${watt(r.printed)} \u2192 ${watt(r.here)}. ${r.changes.length ? `Sinds de import veranderd: ${r.changes.map((x) => CHANGE_NL[x.what](x)).join(', ')}.` : 'Sinds de import is hier niets veranderd; kijk deze ruimte na.'}` })));
+  } else kids.push(el('p', { class: 'vn-hint', text: 'Geen enkele ruimte wijkt meer dan 15 % en 50 W af.' }));
+  if (both.extra.length) kids.push(el('p', { class: 'vn-hint', text: `Niet uit ${both.source}, wel in het gebouw meegeteld: ${both.extra.join(', ')}.` }));
+  kids.push(el('p', { class: 'vn-hint', text: report.project?.country === 'NL'
+    ? `${both.source} rekent op zijn eigen, Duitse manier. De Nederlandse norm rekent met meer verse lucht, dus bij Lucht hoort hier een hoger getal te staan.`
+    : `${both.source} verdeelt de lucht anders over de ruimten. Vergelijk Lucht daarom op de regel Gebouw.` }));
+  return section(`Vergelijking met ${both.source}`, kids, 'vr-vergelijking', `${watt(both.printed.total)} / ${watt(both.house.total)}`);
+}
+
 /** What to do at this group: a preset, a flow meter, or another way. */
 function settingText(g) {
   if (g.setting != null) return String(g.setting);
@@ -556,6 +592,7 @@ export function mountResultsView(report, root, { lead = null } = {}) {
     ['verdict', verdictSection(report)],
     ['blocking', blockingSection(report, lead)],
     ['heatLoad', heatLoadSection(report)],
+    ['comparison', comparisonSection(report)],
     ['balancing', balancingSection(report)],
     ['network', networkSection(report)],
     ['curve', curveSection(report)],

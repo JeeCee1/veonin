@@ -1,5 +1,5 @@
 /**
- * Veonin — js/import-view.js — v0.189.0
+ * Veonin — js/import-view.js — v0.197.0
  *
  * The panel that reads a DanBasic printout and offers to become the project.
  *
@@ -52,7 +52,7 @@ const ORDER = [SEVERITY.NOT_PERMITTED, SEVERITY.NOT_RECOMMENDED, SEVERITY.INFORM
  * @param {() => Promise<object[]>} opts.projects  what is stored, to see whether
  *   this file is there already; opts.onOpen(id) opens one of them.
  */
-export function mountImportView(root, { onAdopt = null, country = null, projects = async () => [], onOpen = null, read = extractText } = {}) {
+export function mountImportView(root, { onAdopt = null, country = null, projects = async () => [], onOpen = null, onReadAgain = null, read = extractText } = {}) {
   if (!root) throw new Error('mountImportView: geen doelelement');
 
   const result = el('div', {});
@@ -85,7 +85,8 @@ export function mountImportView(root, { onAdopt = null, country = null, projects
       const all = await projects().catch(() => []);
       const same = all.filter((p) => mark != null && p.importedFrom === mark);
       const known = same.length ? same : all.filter((p) => p.importedFrom == null && p.name?.replace(/ \(\d+\)$/, '') === name);
-      result.replaceChildren(...[known.length ? already(known, same.length > 0, onOpen) : null, preview(imported, converted, { onAdopt, id: known.length || !mark ? null : `import-${mark.slice(5, 29)}`, again: known.length > 0 })].filter(Boolean));
+      const added = known.length ? onReadAgain?.(known.map((p) => p.id), converted.project) ?? 0 : 0;
+      result.replaceChildren(...[known.length ? already(known, same.length > 0, (id) => onOpen?.(id, converted.project), added) : null, preview(imported, converted, { onAdopt, id: known.length || !mark ? null : `import-${mark.slice(5, 29)}`, again: known.length > 0 })].filter(Boolean));
     } catch (e) {
       // A broken file is a normal thing to be handed, not a crash.
       result.replaceChildren(findingNode({
@@ -113,9 +114,10 @@ export function mountImportView(root, { onAdopt = null, country = null, projects
 }
 
 /** This file was read before: what there is, to open it. */
-function already(known, sure, onOpen) {
+function already(known, sure, onOpen, added = 0) {
   return el('div', { class: 'vf-confirm', role: 'alert' }, [
     el('p', { class: 'vf-confirm-text', text: `${sure ? 'Dit bestand is al ingelezen' : 'Er is al een project met deze naam'}. Open wat er staat om daarin verder te werken.` }),
+    added ? el('p', { class: 'vf-hint', text: 'In het open project zijn transmissie en ventilatie van DanBasic per ruimte aangevuld. Ze staan bij Rapport, onder Vergelijking met DanBasic. Verder is er niets veranderd.' }) : null,
     ...known.map((p) => el('div', { class: 'vf-rowbar' }, [
       button(`Openen: ${p.name}`, () => onOpen?.(p.id)),
       el('span', { class: 'vf-hint', text: [`${p.rooms} ${p.rooms === 1 ? 'ruimte' : 'ruimten'}`, editedText(p.edited) ? `laatst gewijzigd ${editedText(p.edited)}` : null].filter(Boolean).join(', ') }),

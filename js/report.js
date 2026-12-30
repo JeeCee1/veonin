@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.196.0
+/* Veonin — js/report.js — v0.197.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -42,6 +42,7 @@ import { capacityCheck, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTempe
 import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { hotWater } from './hot-water.js';
+import { compareImport } from './import-compare.js';
 import { zoneConfigurationCheck, zoneMarks, zonesOf, generatorSupplyForZones } from './zoning.js';
 
 /**
@@ -619,7 +620,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     ...optionalFindings,
   ];
 
-  return {
+  const report = {
     generatedAt: now.toISOString(),
     project: { name: project.name, country: project.country, profile: project.profile, deliverable: project.deliverable },
     /**
@@ -748,4 +749,6 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       return required.every((item) => present[item] === true);
     })(),
   };
+  report.comparison = compareImport(project, report.heatLoad);
+  return report;
 }

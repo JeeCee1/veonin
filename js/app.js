@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.195.1
+/* Veonin — js/app.js — v0.197.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -46,6 +46,7 @@ import { mountUsageView } from './usage-view.js';
 import { mountResultsView, openPart } from './results-view.js';
 import { mountDataView } from './data-view.js';
 import { mountImportView } from './import-view.js';
+import { addPrinted } from './import-compare.js';
 import { learnDoors, mountPlanImport } from './plan-import-view.js';
 import { mountBarLoss, mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
@@ -443,7 +444,12 @@ function tabs() {
           country: project.country,
           projects: listProjects,
           onAdopt: async (next, id) => { await begin(next, id); shell?.select('ruimten'); },
-          onOpen: async (id) => { await openStored(id); shell?.select('ruimten'); },
+          onOpen: async (id, read) => { await openStored(id); if (addPrinted(project, read)) changed(); shell?.select('ruimten'); },
+          onReadAgain: (ids, read) => {
+            const added = ids.includes(projectId) ? addPrinted(project, read) : 0;
+            if (added) changed();
+            return added;
+          },
         });
       },
     },

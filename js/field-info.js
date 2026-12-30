@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.195.0
+/* Veonin — js/field-info.js — v0.197.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -277,6 +277,8 @@ export const VALUES = Object.freeze({
   'λ': ['Hoe goed het materiaal warmte geleidt, in W/mK. Lager is beter.', LAMBDA, 'R = dikte in m / \u03bb.'],
   // Status strip
   Ruimten: ['Hoeveel ruimten alles hebben wat nodig is.', null, 'Een ruimte telt mee zodra haar warmteverlies te berekenen is.'],
+  Veonin: ['Wat deze app uitrekent met de gegevens die er nu staan.', null, 'Zelfde getallen als onder Warmteverlies.'],
+  'Vergelijking met DanBasic': ['Wat DanBasic per ruimte afdrukte, naast wat er hier uitkomt.', null, 'Een paar procent verschil is gewoon. Een groot verschil zonder dat jij iets veranderde is een reden om die ruimte na te kijken.'],
   Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht, met wat er via een verwarmde vloer weglekt. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
   Opvoerhoogte: ['Hoeveel druk de pomp moet leveren.', null, 'Drukverlies van de zwaarste kring: leidingen + bochten + ventiel. 10 kPa is ongeveer 1 meter.'],
   Blokkerend: ['Wat nog ontbreekt of niet kan.', 'Per melding staat de bron erbij.', 'Zolang dit niet nul is, is de uitkomst niet volledig.'],

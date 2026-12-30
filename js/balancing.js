@@ -1,4 +1,4 @@
-/* Veonin — js/balancing.js — v0.214.0
+/* Veonin — js/balancing.js — v0.220.0
  * The balancing solver: load, emitter, flow, circuit loss, preset.
  *
  * The algorithm, which is not complicated once stated plainly:
@@ -394,7 +394,9 @@ export function solveProject(project, { allowInterpolation = false } = {}) {
       else if (x.dp > (head ?? 0)) { head = x.dp; indexCircuit = x.name; indexId = x.id; }
     }
     const flow = id === GENERATOR ? network.flow ?? null : network.pumped.find((x) => x.id === id)?.flow ?? null;
-    domains.push({ id, name: id === GENERATOR ? null : network.pumped.find((x) => x.id === id)?.name ?? id, index, head, indexCircuit, indexId, flow });
+    domains.push({ id, name: id === GENERATOR ? null : network.pumped.find((x) => x.id === id)?.name ?? id, index, head, indexCircuit, indexId, flow,
+      // What hangs on this pump and whose loss is not known, so that it may yet ask more.
+      left: prepared.filter((p) => p.domain === id && p.floor == null).length });
   }
   const main = domains.find((d) => d.id === GENERATOR && d.head != null) ?? domains.find((d) => d.head != null);
 

@@ -1,4 +1,4 @@
-/* Veonin — js/graph-reading.js — v0.189.0
+/* Veonin — js/graph-reading.js — v0.220.0
  * Reading a graph by tapping it.
  *
  * A picture has no numbers in it, so the reader gives two: two points whose
@@ -22,17 +22,35 @@ export function mapper(known) {
 }
 export const valueOf = (m, { x, y }) => ({ out: m.a.out + (x - m.a.x) * m.kx, value: m.a.value + (y - m.a.y) * m.ky });
 
-/** `onPoint(box, { out, water, value })` receives every reading. */
-export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing } = {}) {
-  const state = { file: null, page: 1, picture: null, pages: 1, known: [], box: 'kW', water: null, zoom: 1, taken: [], note: null };
+/** A heat pump: outdoor temperature across, kW or COP up, a line for each water temperature. */
+const heatSpec = (state) => ({
+  unit: () => (state.box === 'cop' ? 'COP' : 'kW'), acrossUnit: () => '°C', across: 'buitentemperatuur', up: 'waarde',
+  ready: () => (state.water == null ? 'Vul eerst de watertemperatuur van deze lijn in.' : null),
+  point: (v) => ({ out: Math.round(v.out), water: state.water, value: Math.round(v.value * 100) / 100 }),
+  fits: (p) => p.value > 0 && p.out >= -35 && p.out <= 45,
+  say: (p) => `${showNumber(p.value)} ${state.box === 'cop' ? 'COP' : 'kW'} bij ${showNumber(p.out)} °C buiten`,
+  next: 'Voor een andere lijn pas je eerst de watertemperatuur aan.',
+  fields: (_, draw) => [
+    selectField({ get b() { return state.box; }, set b(v) { state.box = v ?? 'kW'; state.known.forEach((p) => { p.value = null; }); } }, 'b', [{ value: 'kW', label: 'Vermogen in kW' }, { value: 'cop', label: 'COP' }], { label: 'Wat toont de grafiek', onChange: draw }),
+    numberField(state, 'water', { label: 'Watertemperatuur van deze lijn', unit: '°C' }),
+  ],
+});
+
+/**
+ * `onPoint(box, point)` receives every reading, as `spec` makes it: for a heat
+ * pump { out, water, value }. With `file` it opens that one at once.
+ */
+export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing, spec = null, file: given = null, onPicture = null } = {}) {
+  const state = { file: given, page: 1, picture: null, pages: 1, known: [], box: 'kW', water: null, zoom: 1, taken: [], note: null };
   const hint = (text, warn = false) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text });
-  const unit = () => (state.box === 'cop' ? 'COP' : 'kW');
+  const what = spec ?? heatSpec(state);
+  const unit = () => what.unit();
 
   async function show() {
     state.note = 'Bezig met openen…'; draw();
     try {
       const drawing = await open(state.file, { page: state.page });
-      state.picture = await drawing.draw(); state.pages = drawing.pages ?? 1; state.note = null;
+      state.picture = await drawing.draw(); state.pages = drawing.pages ?? 1; state.note = null; onPicture?.(state.picture);
     } catch { state.picture = null; state.note = 'Dit bestand is niet te openen.'; }
     state.known = []; state.taken = []; draw();
   }
@@ -42,11 +60,11 @@ export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing 
     const map = mapper(state.known);
     if (state.known.length < 2) state.known.push({ ...at, out: null, value: null });
     else if (!map) state.note = 'Vul eerst bij beide bekende punten de getallen in.';
-    else if (state.water == null) state.note = 'Vul eerst de watertemperatuur van deze lijn in.';
+    else if (what.ready()) state.note = what.ready();
     else {
       const v = valueOf(map, at);
-      const point = { out: Math.round(v.out), water: state.water, value: Math.round(v.value * 100) / 100 };
-      if (!(point.value > 0) || point.out < -35 || point.out > 45) state.note = 'Dat punt valt buiten de assen.';
+      const point = what.point(v);
+      if (!what.fits(point)) state.note = 'Dat punt valt buiten de assen.';
       else { state.note = null; state.taken.push({ ...at, ...point, box: state.box }); onPoint?.(state.box, point); }
     }
     draw();
@@ -68,7 +86,7 @@ export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing 
     const file = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', 'aria-label': 'Grafiek (plaatje of PDF)' });
     const take = (f) => { state.file = f; state.page = 1; show(); };
     file.addEventListener?.('change', () => { if (file.files?.[0]) take(file.files[0]); });
-    const kids = [el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Grafiek (plaatje of PDF)' }), null, 'Grafiek (plaatje of PDF)'), file]), pasteField(take)];
+    const kids = given ? [] : [el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Grafiek (plaatje of PDF)' }), null, 'Grafiek (plaatje of PDF)'), file]), pasteField(take)];
     if (state.note) kids.push(el('p', { class: 'vf-hint', role: 'status', text: state.note }));
     if (state.picture) {
       const map = mapper(state.known);
@@ -82,7 +100,7 @@ export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing 
       const said = () => (state.known.length < 2
         ? `Tik ${state.known.length ? 'nog een punt' : 'een punt'} aan waarvan je beide getallen van de assen kunt aflezen, liefst een kruising van twee hulplijnen. Neem het tweede punt schuin aan de andere kant.`
         : mapper(state.known) == null ? 'Vul bij beide punten in wat er op de assen staat. Ze moeten in beide getallen verschillen.'
-          : 'Tik nu punten op de lijn aan. Elk punt komt in de tabel hieronder. Voor een andere lijn pas je eerst de watertemperatuur aan.');
+          : `Tik nu punten op de lijn aan. Elk punt komt in de tabel hieronder. ${what.next}`);
       const step = hint(said());
       kids.push(step,
         el('div', { class: 'vf-rowbar' }, [
@@ -91,15 +109,14 @@ export function mountGraph(root, { onPoint, onRemove = null, open = openDrawing 
           state.known.length || state.taken.length ? button('Laatste punt weg', () => { const last = state.taken.pop(); if (last) onRemove?.(last.box, last); else state.known.pop(); draw(); }) : null,
         ].filter(Boolean)),
         frame,
-        selectField({ get b() { return state.box; }, set b(v) { state.box = v ?? 'kW'; state.known.forEach((p) => { p.value = null; }); } }, 'b', [{ value: 'kW', label: 'Vermogen in kW' }, { value: 'cop', label: 'COP' }], { label: 'Wat toont de grafiek', onChange: draw }),
-        numberField(state, 'water', { label: 'Watertemperatuur van deze lijn', unit: '°C' }),
+        ...what.fields(state, draw),
         ...state.known.flatMap((p, i) => [
-          numberField(p, 'out', { label: `Punt ${i + 1}: buitentemperatuur`, unit: '°C', onChange: typed }),
-          numberField(p, 'value', { label: `Punt ${i + 1}: waarde`, unit: unit(), onChange: typed }),
+          numberField(p, 'out', { label: `Punt ${i + 1}: ${what.across}`, unit: what.acrossUnit(), onChange: typed }),
+          numberField(p, 'value', { label: `Punt ${i + 1}: ${what.up}`, unit: unit(), onChange: typed }),
         ]));
-      if (map && state.taken.length) kids.push(hint(`Laatst gelezen: ${showNumber(state.taken.at(-1).value)} ${unit()} bij ${showNumber(state.taken.at(-1).out)} °C buiten.`));
+      if (map && state.taken.length) kids.push(hint(`Laatst gelezen: ${what.say(state.taken.at(-1))}.`));
     }
     root.replaceChildren(...kids);
   }
-  draw();
+  if (given) show(); else draw();
 }

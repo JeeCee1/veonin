@@ -47,7 +47,7 @@ for (const file of files) {
         const label = text(raw).trim();
         if (label.length < 1 || /^[a-z]$/.test(label) || /^(x|y|area|plan)$/.test(label)) continue;
         // The count of tables found is a sentence, not a field name.
-        if (label === 'tabellen gevonden' || label.startsWith(':')) continue;
+        if (label.endsWith(' gevonden') || label.startsWith(':')) continue;
         seen += 1;
         if (!infoFor(label)) open.push(`${file}: ${label}`);
       }

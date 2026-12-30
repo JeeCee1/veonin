@@ -1,4 +1,4 @@
-/* Veonin — js/diagram-file.js — v0.172.0
+/* Veonin — js/diagram-file.js — v0.220.0
  * The diagrams in a file the user picked: a PDF, a scan or a photo. Numbers
  * that are drawn rather than written are read off the picture, on this device.
  *
@@ -51,7 +51,7 @@ async function wordsIn({ data, width, height }) {
   return (await readPicture(canvas)).filter((x) => !x.phrase).map((x) => ({ text: x.text, x: (x.x0 + x.x1) / 2, y: (x.y0 + x.y1) / 2 }));
 }
 
-export async function readDiagrams(file, { onPage = null } = {}) {
+export async function readDiagrams(file, { onPage = null, worth = null } = {}) {
   if (isPicture(file)) {
     onPage?.(1, 1);
     const got = await look(await openDrawing(file));
@@ -68,7 +68,7 @@ export async function readDiagrams(file, { onPage = null } = {}) {
     return (await drawing.read()).filter((w) => !w.phrase).map((w) => ({ text: w.text, x: (w.x0 + w.x1) / 2, y: drawing.height - (w.y0 + w.y1) / 2 }));
   };
   const bare = [];
-  const out = await diagramsIn(doc, lib.OPS, { look: wordsOn, onPage, onBare: (n) => bare.push(n) });
+  const out = await diagramsIn(doc, lib.OPS, { look: wordsOn, onPage, onBare: (n) => bare.push(n), worth, ...(worth ? { maxPages: 600 } : {}) });
   // A scan: pages with a picture on them and no lines of their own.
   if (!out.length) {
     for (const n of bare.slice(0, MOST)) {

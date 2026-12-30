@@ -1,4 +1,4 @@
-/* Veonin — js/valve-library.js — v0.202.0
+/* Veonin — js/valve-library.js — v0.220.0
  * Your own valves and manifolds, on this device and for every project.
  *
  * What a data sheet says is the maker's, so none of it is in this repository
@@ -16,13 +16,15 @@ import { turnTable } from './pipe-network.js';
 import { getAll, put, remove } from './storage.js';
 
 const STORE = 'valves';
-export const KIND = Object.freeze({ VALVE: 'valve', MANIFOLD: 'manifold', HEAT_PUMP: 'heat-pump', FITTING: 'fitting', RADIATOR: 'radiator' });
+export const KIND = Object.freeze({ VALVE: 'valve', MANIFOLD: 'manifold', PUMP: 'pump', HEAT_PUMP: 'heat-pump', FITTING: 'fitting', RADIATOR: 'radiator' });
 
 export const valves = [...EXAMPLE_VALVES];
 export const manifolds = [];
 export const heatPumps = [];
 export const fittings = [];
 export const radiators = [];
+/** Circulators: { id, name, curves: [{ name, points }], picture, from }. */
+export const pumps = [];
 
 /** Put what was stored into the lists, in place: everyone holds the same array. */
 export function fillLibrary(records) {
@@ -31,7 +33,8 @@ export function fillLibrary(records) {
   manifolds.splice(0, manifolds.length, ...own.filter((r) => r.kind === KIND.MANIFOLD).map((r) => ({ id: r.id, name: r.name, manifoldKv: r.manifoldKv })));
   fittings.splice(0, fittings.length, ...own.filter((r) => r.kind === KIND.FITTING).map((r) => ({ id: r.id, name: r.name, fitting: r.fitting })));
   radiators.splice(0, radiators.length, ...own.filter((r) => r.kind === KIND.RADIATOR).map((r) => ({ id: r.id, name: r.name, radiator: r.radiator })).sort((a, b) => a.name.localeCompare(b.name)));
-  heatPumps.splice(0, heatPumps.length, ...own.filter((r) => r.kind === KIND.HEAT_PUMP).map((r) => ({ id: r.id, name: r.name, chart: r.chart })));
+  pumps.splice(0, pumps.length, ...own.filter((r) => r.kind === KIND.PUMP).map((r) => ({ id: r.id, name: r.name, curves: r.curves, picture: r.picture ?? null, from: r.from ?? null })).sort((a, b) => a.name.localeCompare(b.name)));
+  heatPumps.splice(0, heatPumps.length, ...own.filter((r) => r.kind === KIND.HEAT_PUMP).map((r) => ({ id: r.id, name: r.name, chart: r.chart, picture: r.picture ?? null })));
 }
 export async function loadLibrary() { fillLibrary(await getAll(STORE)); }
 
@@ -51,9 +54,16 @@ export async function keepManifold({ name, manifoldKv }, now = new Date()) {
   await loadLibrary();
   return id;
 }
-export async function keepHeatPump({ name, chart }, now = new Date()) {
+export async function keepHeatPump({ name, chart, picture = null }, now = new Date()) {
   const id = `heat-pump-${slug(name)}`;
-  await put(STORE, { id, kind: KIND.HEAT_PUMP, savedAt: now.toISOString(), name, chart });
+  await put(STORE, { id, kind: KIND.HEAT_PUMP, savedAt: now.toISOString(), name, chart, ...(picture ? { picture } : {}) });
+  await loadLibrary();
+  return id;
+}
+/** Read from one page of one sheet it is one record, whatever it is called later. */
+export const pumpId = (from) => `pump-${slug(from)}`;
+export async function keepPump({ id, name, curves, picture = null, from = null }, now = new Date()) {
+  await put(STORE, { id, kind: KIND.PUMP, savedAt: now.toISOString(), name, curves, from, ...(picture ? { picture } : {}) });
   await loadLibrary();
   return id;
 }

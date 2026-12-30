@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.218.0
+/* Veonin — js/schema-form.js — v0.220.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -19,12 +19,12 @@ import { supplyStudy } from './design-study.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
 import { createDistributor, distributorName, mixingReturn, orderInScheme, siblingsOf } from './distributors.js';
-import { createPipeRun, GENERATOR } from './pipe-network.js';
+import { createPipeRun } from './pipe-network.js';
 import { solveProject } from './balancing.js';
 import { schemaSvg, zoneLegend } from './schema-svg.js';
 import { zoneMarks, zonesOf } from './zoning.js';
-import { separates, withSeparation } from './separation.js';
-import { toKPa } from './hydraulics.js';
+import { pumpList, pumpScreen, pumpsOf } from './pump-view.js';
+import { withSeparation } from './separation.js';
 import { t } from './text-nl.js';
 import { mountGroupsForm } from './groups-form.js';
 import { createGroup } from './project.js';
@@ -243,7 +243,8 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     if (picker.addEventListener) picker.addEventListener('change', () => pick(picker.value));
 
     const pumps = (solved.domains ?? []).filter((d) => d.head != null);
-    const mainName = separates(project.design?.separationKind) ? 'Secundaire pomp, na de scheiding' : 'Hoofdpomp';
+    const pump = view.pump == null ? null : pumpsOf(project, solved).find((p) => p.key === view.pump.key) ?? null;
+    if (pump) { root.replaceChildren(pumpScreen(project, pump, { state: view.pump, redraw, onBack: () => { view.pump = null; draw(); } })); return; }
     const row = part ? net.byId.get(part.key) : null;
     const notes = [...(row?.findings ?? [])]
       .filter((f) => f.code.startsWith('net.'));
@@ -277,9 +278,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         ...nodeFields(part.node),
       ]) : null,
       ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
-      ...pumps.map((d) => el('p', { class: 'vv-kv', text:
-        `${d.id === GENERATOR ? mainName : `Pomp ${d.name}`}: ${shown(showNumber(Number(toKPa(d.head).toFixed(1))), 'pressure', 'kPa')}`
-        + `${d.flow == null ? '' : ` bij ${shown(showNumber(Math.round(d.flow * 1000)), 'water', 'l/h')}`}, maatgevend ${d.indexCircuit}` })),
+      open || ticking || view.order ? null : pumpList(project, solved, (key) => { view.pump = { key }; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } }),
       ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
       ticking || view.order ? null : el('div', { class: 'vf-rowbar' }, [
         addButton('radiator', 'Groep toevoegen', addGroup),

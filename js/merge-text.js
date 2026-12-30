@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.219.0
+/* Veonin — js/merge-text.js — v0.220.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -30,7 +30,7 @@ export const FIELD = Object.freeze({
     outdoor: ['buiten op de koudste dag', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
     ventilation: ['ventilatie', (r) => of.ventilation[r['design/ventilationConcept']] ?? null],
     separation: ['wat er tussen opwekker en groepen zit', (r) => of.separation[r['design/separationKind']] ?? null],
-    pump: ['stand van de pomp'], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
+    pump: ['stand van de pomp'], pumps: ['gekozen pompen', (v) => (Object.values(v ?? {}).map((x) => x.name).filter(Boolean).join(', ') || null)], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
     machine: ['opwekker', (r) => [of.generator[r['generator/kind']], r['generator/ratedW'] == null ? null : KW(r['generator/ratedW'])].filter(Boolean).join(', ')],
     tank: ['vat voor warm water', (r) => (r['generator/tankL'] == null ? null : `${showNumber(r['generator/tankL'])} liter${r['generator/tankTemp'] == null ? '' : ` van ${C(r['generator/tankTemp'])}`}`)],
     'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/standingKWh': ['stilstandverlies van het vat', unit('kWh per dag')], 'generator/dhwYearKWh': ['gemeten warmte voor warm water', unit('kWh per jaar')], 'generator/dhwCop': ['SCOP voor warm water', plain], 'generator/bufferL': ['buffervat', unit('liter')],

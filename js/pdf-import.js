@@ -1,5 +1,5 @@
 /**
- * Veonin — js/pdf-import.js — v0.75.0
+ * Veonin — js/pdf-import.js — v0.220.0
  *
  * The bridge from a PDF to the things that can read one.
  *
@@ -62,7 +62,7 @@ export function resetPdfJs() { loader = null; }
  * the positioned `items`, which a project importer needs because a DanBasic
  * table is laid out in columns that only mean anything by their x position.
  */
-export async function extractText(data, { inject = null, maxPages = 200 } = {}) {
+export async function extractText(data, { inject = null, maxPages = 600 } = {}) {
   const findings = [];
   let lib;
   try {

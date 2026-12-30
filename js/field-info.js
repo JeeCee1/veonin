@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.219.0
+/* Veonin — js/field-info.js — v0.220.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -177,6 +177,18 @@ export const FIELDS = Object.freeze({
   'Grafiek (plaatje of PDF)': ['Een grafiek met de buitentemperatuur onderaan en vermogen of COP opzij.', NONE, 'Twee punten die je kent leggen de assen vast; elk volgend punt wordt daaruit omgerekend.'],
   Bladzijde: ['De pagina van de PDF waar de grafiek op staat.', NONE, 'Doet niet mee aan de berekening.'],
   'Wat toont de grafiek': ['Of de lijnen vermogen of COP zijn.', NONE, 'Bepaalt in welke tabel de punten komen.'],
+  'Punt 1: debiet': ['Hoeveel water er bij dit punt op de as staat.', NONE, 'Twee punten leggen de as vast.'],
+  'Punt 2: debiet': ['Hoeveel water er bij dit punt op de as staat.', NONE, 'Twee punten leggen de as vast.'],
+  'Punt 1: opvoerhoogte': ['Welke druk er bij dit punt op de as staat.', NONE, 'Twee punten leggen de as vast.'],
+  'Punt 2: opvoerhoogte': ['Welke druk er bij dit punt op de as staat.', NONE, 'Twee punten leggen de as vast.'],
+  'Debiet op de as in': ['De eenheid die bij de horizontale as staat.', NONE, 'Wordt omgerekend naar m³/h.'],
+  'Druk op de as in': ['De eenheid die bij de verticale as staat.', NONE, '1 meter waterkolom = 9,8 kPa = 98 mbar.'],
+  'Naam van deze lijn': ['Welke stand van de pomp deze lijn is.', NONE, 'Elke naam krijgt een eigen lijn.'],
+  'Pomp uit mijn lijst': ['Een pomp die je eerder hebt ingelezen.', NONE, 'Zijn grafiek komt hieronder te staan.'],
+  'Datablad van de pomp': ['De pdf van de fabrikant, of een foto van de grafiek.', NONE, 'Veonin zoekt op elke bladzijde een grafiek of tabel met debiet en druk. Een getekende lijn wordt gevolgd, een tabel overgenomen. Is het een plaatje, dan tik je de lijn aan.'],
+  'Naam van de pomp': ['Hoe hij in je lijst staat.', NONE, 'Uit de kop van de bladzijde; pas hem gerust aan.'],
+  'Stand of lijn': ['Welke lijn uit de grafiek telt.', NONE, 'Een pomp met standen heeft er een per stand.'],
+  'Punten van deze lijn': ['Hoeveel druk de pomp levert bij elk debiet.', NONE, 'Tussen twee punten recht doorgetrokken. Voorbij het laatste punt zegt Veonin niets.'],
   'Watertemperatuur van deze lijn': ['Bij welke aanvoer deze lijn hoort.', NONE, 'Elke watertemperatuur krijgt een eigen kolom.'],
   'Punt 1': ['Wat de assen bij dit punt aangeven.', NONE, 'Verschil in waarde / verschil in plaats = schaal van de as.'],
   'Punt 2': ['Wat de assen bij dit punt aangeven.', NONE, 'Verschil in waarde / verschil in plaats = schaal van de as.'],
@@ -313,7 +325,7 @@ export const VALUES = Object.freeze({
   Ruimten: ['Hoeveel ruimten alles hebben wat nodig is.', null, 'Een ruimte telt mee zodra haar warmteverlies te berekenen is.'],
   Veonin: ['Wat deze app uitrekent met de gegevens die er nu staan.', null, 'Zelfde getallen als onder Warmteverlies.'],
   'Vergelijking met DanBasic': ['Wat DanBasic per ruimte afdrukte, naast wat er hier uitkomt.', null, 'Een paar procent verschil is gewoon. Een groot verschil zonder dat jij iets veranderde is een reden om die ruimte na te kijken.'],
-  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht, met wat er via een verwarmde vloer weglekt. Voor het hele huis telt lucht tussen ruimten niet dubbel.'],
+  Warmteverlies: ['Hoeveel warmte er op de koudste dag bij moet om het huis warm te houden.', LOAD, 'Transmissie + lucht + opwarmen na een koelere nacht, met wat er via een verwarmde vloer weglekt. Voor het hele huis telt lucht tussen ruimten niet dubbel. Warm water zit niet in dit getal, wel in de balk eronder: de warmtepomp maakt het erbij.'],
   Opvoerhoogte: ['Hoeveel druk de pomp moet leveren.', null, 'Drukverlies van de zwaarste kring: leidingen + bochten + ventiel. 10 kPa is ongeveer 1 meter.'],
   Blokkerend: ['Wat nog ontbreekt of niet kan.', 'Per melding staat de bron erbij.', 'Zolang dit niet nul is, is de uitkomst niet volledig.'],
   Afgeraden: ['Wat kan, maar beter anders.', 'Per melding staat de bron erbij.', 'Houdt de berekening niet tegen.'],

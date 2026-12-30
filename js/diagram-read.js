@@ -1,4 +1,4 @@
-/* Veonin — js/diagram-read.js — v0.172.0
+/* Veonin — js/diagram-read.js — v0.220.0
  * Reads a drawn diagram in a PDF without anyone tapping it.
  *
  * chart-reconstruct.js proved that the lines on a data sheet can be read
@@ -136,7 +136,7 @@ export function axis(words, plot, side) {
 }
 
 /** A line inside a plot that is no part of its grid, joined where it was drawn in pieces. */
-function curvesIn(lines, plot) {
+export function curvesIn(lines, plot) {
   const inside = (p) => p.x > plot.x0 - 1.5 && p.x < plot.x1 + 1.5 && p.y > plot.y0 - 1.5 && p.y < plot.y1 + 1.5;
   const pieces = lines.filter((l) => l.every(inside)).map((l) => l.filter((p, i) => i === 0 || Math.hypot(p.x - l[i - 1].x, p.y - l[i - 1].y) > 1e-6))
     .filter((l) => l.length > 1 && !l.every((p) => Math.abs(p.x - l[0].x) < 0.4) && !l.every((p) => Math.abs(p.y - l[0].y) < 0.4))
@@ -277,11 +277,13 @@ function joined(items) {
  * `lib` is the PDF library; `look(page)` reads the words off the picture and is
  * only asked when the page has lines but no numbers of its own.
  */
-export async function diagramsIn(doc, ops, { look = null, onPage = null, onBare = null, maxPages = 60 } = {}) {
+export async function diagramsIn(doc, ops, { look = null, onPage = null, onBare = null, maxPages = 60, worth = null } = {}) {
   const out = [];
   for (let n = 1; n <= Math.min(doc.numPages, maxPages); n += 1) {
     onPage?.(n, doc.numPages);
     const page = await doc.getPage(n);
+    // The lines are the slow part; words that rule a page out come first.
+    if (worth) { const said = (await page.getTextContent()).items.map((t) => t.str).join(' '); if (said.trim() && !worth.test(said)) { page.cleanup?.(); continue; } }
     const list = await page.getOperatorList();
     const lines = linesOf(list, ops);
     const plots = plotsIn(lines);

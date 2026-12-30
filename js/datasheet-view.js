@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.211.0
+/* Veonin — js/datasheet-view.js — v0.220.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -13,7 +13,7 @@ import { readTable, rowsText, settingsText, tablesIn, turnsIn, valveFrom } from 
 import { button, el, numberField, rebuildKeepingFocus, selectField, textField, withTip, about, card, dropButton } from './form.js';
 import { isPicture, readDiagrams } from './diagram-file.js';
 import { kvText } from './diagram-read.js';
-import { drawnNote, pumpFields, readPumpSheet } from './heatpump-view.js';
+import { choiceText, drawnNote, pumpFields, readPumpSheet } from './heatpump-view.js';
 import { pumpTablesIn, readChart } from './heatpump-table.js';
 import { extractText } from './pdf-import.js';
 import { t } from './text-nl.js';
@@ -22,7 +22,7 @@ import { FITTING_ROWS, fittingText, readFitting } from './pipe-parts.js';
 import { jointsFor } from './pipe-system-form.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { RADIATOR, RADIATOR_KINDS, radiatorProblems } from './radiator-kind.js';
-import { dropFromLibrary, fittings, heatPumps, keepFitting, keepHeatPump, keepManifold, keepRadiator, keepValve, KIND, manifoldProblems, manifolds, ownValves, radiators } from './valve-library.js';
+import { dropFromLibrary, fittings, heatPumps, keepFitting, keepHeatPump, keepManifold, keepRadiator, keepValve, KIND, manifoldProblems, manifolds, ownValves, pumps, radiators } from './valve-library.js';
 
 /** These make a table unusable; the other checks are for the reader to weigh. */
 const FATAL = new Set(['row-widths', 'settings-unique', 'rows-rising']);
@@ -222,8 +222,8 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     };
     return [
       found.pumps?.length > 1 ? selectField({ get at() { return null; }, set at(v) { if (v != null) { const { waters, power, cop } = found.pumps[Number(v)]; Object.assign(form, { waters, power, cop, input: null }); } } }, 'at',
-        found.pumps.map((x, i) => ({ value: String(i), label: `Tabel ${i + 1}, pagina ${x.page ?? 1}: water ${x.waters}` })), {
-          label: `${found.pumps.length} tabellen gevonden`, emptyLabel: 'Kies een andere tabel', onChange: redraw, hint: 'Een blad heeft vaak een tabel per type. Kies die van jouw toestel.',
+        found.pumps.map((x, i) => ({ value: String(i), label: choiceText(x, i) })), {
+          label: `${found.pumps.length} toestellen gevonden`, emptyLabel: 'Kies een andere tabel', onChange: redraw, hint: 'Een blad heeft vaak een tabel per type. Kies die van jouw toestel.',
         }) : null,
       found.pumpDrawn ? hint(drawnNote(found.pumpDrawn, found.file)) : null,
       ...pumpFields({ get: chart, set: (key, x) => { form[key] = x; }, redraw }),
@@ -242,6 +242,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
       ...radiators.map((x) => ({ id: x.id, name: x.name, what: 'Radiator', edit: () => { form = { ...blank(), kind: KIND.RADIATOR, name: x.name, radiator: structuredClone(x.radiator) }; } })),
       ...fittings.map((f) => ({ id: f.id, name: f.name, what: 'Fittingen', edit: () => { form = { ...blank(), kind: KIND.FITTING, name: f.name, ...fittingText(f.fitting) }; } })),
       ...heatPumps.map((m) => ({ id: m.id, name: m.name, what: 'Warmtepomp', edit: () => { form = { ...blank(), ...m.chart, kind: KIND.HEAT_PUMP, name: m.name }; } })),
+      ...pumps.map((m) => ({ id: m.id, name: m.name, what: 'Pomp', edit: null })),
       ...manifolds.map((m) => ({ id: m.id, name: m.name, what: 'Verdeler', edit: () => { form = { ...blank(), ...m.manifoldKv, kind: KIND.MANIFOLD, name: m.name }; } })),
     ];
     if (!rows.length) return [];
@@ -249,10 +250,10 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
       el('p', { class: 'vv-sub', text: 'Mijn lijst' }),
       el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, rows.map((r) => el('tr', {}, [
         el('td', { class: 'vf-wrap', text: r.name }), el('td', { text: r.what }),
-        el('td', {}, [button('Aanpassen', () => { r.edit(); notice = null; draw(); })]),
+        el('td', {}, r.edit ? [button('Aanpassen', () => { r.edit(); notice = null; draw(); })] : []),
         el('td', {}, [dropButton('×', async () => { await dropFromLibrary(r.id); onChange?.(); draw(); })]),
       ])))]),
-      about('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een radiator, verdeler of warmtepomp houdt zijn gegevens in het project.'),
+      about('Een project dat een verwijderd ventiel gebruikt meldt dat het ontbreekt. Een pomp lees je in op Schema, bij Pompen. Een radiator, verdeler, pomp of warmtepomp houdt zijn gegevens in het project.'),
     ];
   }
 

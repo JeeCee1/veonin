@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.219.0
+// Veonin — js/text-nl.js — v0.220.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -163,6 +163,11 @@ const T = {
     'Lees de stand van het diagram af en voer hem met de hand in; hij wordt vastgelegd als handmatig, niet als datablad.',
 
   // pump
+  'pumpCurve.unread': () => 'niet elke regel is een debiet, een dubbele punt en een druk',
+  'pumpCurve.onePoint': () => 'een lijn heeft minstens twee punten nodig',
+  'pumpCurve.twice': () => 'hetzelfde debiet staat er twee keer',
+  'pumpCurve.beyond': (p) => `de lijn van deze pomp loopt niet tot ${shown(bare(Math.round(p.flow)), 'water', 'l/h')}, het debiet dat hier nodig is. Kies een hogere stand of een grotere pomp`,
+  'pumpCurve.short': (p) => `deze pomp levert ${shown(bare(p.have.toFixed(1).replace('.', ',')), 'pressure', 'kPa')} bij ${shown(bare(Math.round(p.flow)), 'water', 'l/h')}, en de leidingen vragen ${shown(bare(p.need.toFixed(1).replace('.', ',')), 'pressure', 'kPa')}. Kies een hogere stand, een grotere pomp of een dikkere leiding naar de zwaarste groep`,
   'pump.designPointMissing': () => 'ontwerpdebiet of opvoerhoogte ontbreekt',
   'pump.designPointInvalid': (p) =>
     `een ontwerppunt van ${shown(p.designFlow, 'water', 'm\u00b3/h')} bij ${p.designHead} Pa kan niet`,

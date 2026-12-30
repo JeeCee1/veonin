@@ -56,7 +56,8 @@ check('Germany without a postcode has no outdoor temperature', de.design.outdoor
 check('no country, nothing filled', fillAssumed(createProject({ name: 'q' }), null).length === 0);
 
 console.log('\nthe efficiency behind the fixed temperature');
-for (const frost of ['preheater', 'enthalpy', 'unbalance']) {
+check('the exchanger is as good with an unbalance as with a preheater', impliedEfficiency({ country: 'NL', concept: 'balanced', frost: 'unbalance', outdoor: -10 }) === impliedEfficiency({ country: 'NL', concept: 'balanced', frost: 'preheater', outdoor: -10 }));
+for (const frost of ['preheater', 'enthalpy']) {
   const o = { country: 'NL', concept: 'balanced', heatRecovery: true, outdoor: -10, frost };
   const t = supplyTemperature({ ...o, efficiency: null });
   check(`${frost}: ${impliedEfficiency(o)} % gives ${t} °C`, Math.abs(supplyTemperature({ ...o, efficiency: impliedEfficiency(o) }) - t) < 0.2);

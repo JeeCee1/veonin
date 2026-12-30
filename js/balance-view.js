@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.193.0
+/* Veonin — js/balance-view.js — v0.209.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * First the list to take along: what to set on each flow meter, and what should
@@ -26,7 +26,7 @@ const LACK = {
   load: ['Van deze ruimten ontbreekt de warmtevraag nog', 'Wat daarvoor nog moet staat bovenaan bij Nog nodig. Tot dan verdeelt Veonin het water naar oppervlak.'],
   temperature: ['Van deze ruimten ontbreekt de ruimtetemperatuur', 'Vul die in bij Ruimten.'],
   area: ['Van deze kringen ontbreekt het oppervlak', 'Teken ze bij Vloerkringen op de plattegrond, of vul het in bij Groepen.'],
-  covering: ['In deze ruimten ontbreekt de vloerbedekking', 'Vul die in bij de verdieping op Ruimten.'],
+  covering: ['In deze ruimten ontbreekt de vloerbedekking', 'Vul die in bij de verdieping of de ruimte, op Ruimten.'],
   spacing: ['Van deze kringen ontbreekt de legafstand', 'Vul die in bij Groepen.'],
   water: ['Van deze kringen ontbreekt de aanvoertemperatuur', 'Vul die in op Opwekker.'],
 };

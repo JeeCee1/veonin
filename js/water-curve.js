@@ -1,4 +1,4 @@
-/* Veonin — js/water-curve.js — v0.207.0
+/* Veonin — js/water-curve.js — v0.209.0
  * How warm the water must be: on the coldest day, and at every other.
  *
  * Each circuit asks the least supply that still keeps its rooms warm. The
@@ -25,6 +25,7 @@ import { designOverTemperature } from './floor-heating.js';
 import { distributorName, levelFor } from './distributors.js';
 import { outputAt } from './emitter.js';
 import { SEVERITY } from './valves.js';
+import { settleSpacing } from './floor-loops.js';
 import { supplyStudy, withChanges } from './design-study.js';
 
 /** Follows the weather, or stays. Not said is staying: a mixing valve with a knob. */
@@ -84,6 +85,7 @@ export const spreadOf = (project) => project.design?.spread ?? usualSpread(proje
 export function settleWater(project) {
   const d = project?.design;
   if (!d) return;
+  settleSpacing(project);
   d.assumed = d.assumed ?? {};
   const free = (key) => d[key] == null || d.assumed[key] === true;
   const put = (key, value) => { d[key] = value; if (value == null) delete d.assumed[key]; else d.assumed[key] = true; };

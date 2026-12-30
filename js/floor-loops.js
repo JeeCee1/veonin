@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.176.0
+/* Veonin — js/floor-loops.js — v0.209.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -50,7 +50,7 @@ import { coil, feeders, flood, laneGrid, lengthOf, tie, WALL } from './loop-layo
 import { checkCircuits, DEFAULT_LEAD_M, MAX_LENGTH_BY_SIZE_M, PATTERN } from './floor-circuits.js';
 
 /** Offered while nobody chose one: ordinary for living rooms. */
-export const USUAL_SPACING_M = 0.15;
+export const USUAL_SPACING_M = 0.1;
 const MOST = 16;
 /** Orders in which feeders are tried before the best is taken. */
 const TRIES = 12;
@@ -185,6 +185,19 @@ export const roomSpacing = (project, room) => room.loops?.spacingM ?? projectSpa
 
 /** Closer than the rest, and no closer than a pipe can be bent: what is offered, m. */
 export const usualEdgeSpacing = (spacing) => (spacing > 0.1001 ? 0.1 : 0.05);
+/** A circuit that is not drawn and got no spacing follows its room, else the project. */
+export function settleSpacing(project) {
+  const drawn = new Set((project.rooms ?? []).flatMap((r) => Object.values(r.loops?.groups ?? {})));
+  for (const g of project.groups ?? []) {
+    const fh = g.floorHeating;
+    if (fh == null) continue;
+    if (drawn.has(g.id)) { delete fh.followsSpacing; continue; }
+    if (fh.spacingM != null && !fh.followsSpacing) continue;
+    const room = (project.rooms ?? []).find((r) => r.id === g.rooms?.[0]);
+    Object.assign(fh, { spacingM: room ? roomSpacing(project, room) : projectSpacing(project), followsSpacing: true });
+  }
+}
+
 /** The edge zone of a room as it is laid: { widthM, spacingM, pipes }, or null. */
 export function edgeOf(project, room) {
   const wanted = room.loops?.edgeWidthM;
@@ -697,7 +710,7 @@ function upgrade(project, room) {
   if (set.spacingM !== undefined) return;
   const first = (project.groups ?? []).find((g) => Object.values(set.groups ?? {}).includes(g.id));
   const own = first?.floorHeating?.spacingM ?? null;
-  Object.assign(set, { spacingM: own === USUAL_SPACING_M ? null : own, joins: set.joins ?? {}, lay: set.lay ?? {}, spacing: set.spacing ?? {}, groups: set.groups ?? {} });
+  Object.assign(set, { spacingM: own === projectSpacing(project) ? null : own, joins: set.joins ?? {}, lay: set.lay ?? {}, spacing: set.spacing ?? {}, groups: set.groups ?? {} });
 }
 
 /** Put what the drawing says into the groups. Harmless to repeat. */

@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-fields.js — v0.201.0
+/* Veonin — js/pipe-fields.js — v0.209.0
  * The fields of one stretch of pipe, wherever that stretch is met: under the
  * drawing on Schema and with the group itself on Groepen.
  *
@@ -120,7 +120,7 @@ export function groupPipeFields(project, group, { solved, redraw }) {
     el('p', { class: 'vf-hint', text: groupPipeComplete(group, project)
       ? loss == null ? 'Het verlies tot de pomp is nog niet te bepalen.' : `Verlies tot de pomp, zonder ventiel: ${shown(showNumber(Number(toKPa(loss).toFixed(1))), 'pressure', 'kPa')}.`
       : group.circuitLoss != null
-        ? `Tot de leiding is ingevuld geldt het getypte circuitverlies van ${shown(showNumber(toKPa(group.circuitLoss)), 'pressure', 'kPa')}, voor de hele weg.`
+        ? `Tot de leiding is ingevuld geldt het getypte circuitverlies van ${shown(showNumber(Number(toKPa(group.circuitLoss).toFixed(1))), 'pressure', 'kPa')}, voor de hele weg.`
         : 'Vul buissoort, maat en lengte in; dan volgt het verlies.' }),
   ];
 }

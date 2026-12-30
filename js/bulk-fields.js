@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.206.1
+/* Veonin — js/bulk-fields.js — v0.209.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -94,7 +94,7 @@ function build(project, sort) {
 }
 
 /** `given` is what the form itself already has: its choices, and what it does after one. */
-export function roomFields(project, { types, floorOver, ceilingOn, onType }) {
+export function roomFields(project, { covering, types, floorOver, ceilingOn, onType }) {
   const typedFloors = (r) => (r.envelope ?? []).filter((e) => e.derived == null && kindOf(project, e) === 'floor');
   const cold = (r, v) => (v.heated == null ? isUnheated(project, r) : v.heated === 'no');
   const warm = (r, v) => !cold(r, v);
@@ -119,6 +119,7 @@ export function roomFields(project, { types, floorOver, ceilingOn, onType }) {
     number('Algemeen', 'area', 'Vloeroppervlak', 'm\u00b2', { applies: (r) => planAreaOf(r) == null, ...plain('area') }),
     number('Algemeen', 'height', 'Hoogte', 'm', { reset: 'de verdieping', ...plain('height') }),
     number('Algemeen', 'indoorTemp', 'Ontwerptemperatuur', '\u00b0C', { reset: 'de norm', applies: warm, get: (r) => r.indoorTemp ?? null, set: (r, v) => { r.indoorTemp = v; if (v == null) onType(r); else r.indoorTempProvenance = 'manual'; } }),
+    select('Algemeen', 'covering', 'Vloerbedekking', covering, { reset: 'de verdieping', applies: warm, get: (r) => (r.coveringLayers?.length ? MIXED : coveringOf(r) ?? null), set: (r, v) => { r.coveringLayers = null; setCovering(r, v); } }),
     number('Algemeen', 'temp', 'Temperatuur', '\u00b0C', { reset: 'de warmtebalans', applies: cold, ...plain('temp') }),
     select('Dak, plafond en vloer', 'topKind', 'Dak of plafond', TOP, { reset: 'de verdieping', ...plain('topKind') }),
     select('Dak, plafond en vloer', 'ceilingOn', 'Boven het plafond', ceilingOn, { reset: 'de verdieping', applies: (r, v) => chosen(v, 'topKind', 'ceiling') !== 'roof', get: (r) => (r.topKind === 'ceiling' ? r.ceilingOn ?? null : null), set: (r, v) => { r.ceilingOn = v; if (v != null) r.topKind = 'ceiling'; } }),
@@ -181,7 +182,7 @@ function setLoop(project, floor, m) {
 /** One from the list, fully open. */
 const openValve = (found) => (found == null ? null : { definition: found, openSetting: found.settings[settingOrder(found.settings).at(-1)], xp: KVS });
 
-export function groupFields(project, { library, methods, covering, types, radiators, zones, bases }) {
+export function groupFields(project, { library, methods, types, radiators, zones, bases }) {
   // What hangs where on a floor plan is chosen there.
   const drawn = new Set((project.rooms ?? []).flatMap((r) => Object.values(r.loops?.groups ?? {})));
   const loose = (g) => !drawn.has(g.id);
@@ -241,9 +242,8 @@ export function groupFields(project, { library, methods, covering, types, radiat
     number(FANS, 'airflowM3PerH', 'Luchtdebiet per unit', 'm\u00b3/h', { ...fan('airflowM3PerH'), air: true }),
     select(FLOOR, 'zone', 'Zone', zones, { ...floors('zone'), keep: true }),
     number(FLOOR, 'surfaceMaxC', 'Hoogste vloertemperatuur', '\u00b0C', { ...floors('surfaceMaxC'), reset: 'de zone' }),
-    number(FLOOR, 'spacing', 'Legafstand', 'cm', { applies: (g, v) => floor(g, v) && loose(g), get: (g) => (g.floorHeating?.spacingM == null ? null : Number((g.floorHeating.spacingM * 100).toFixed(2))), set: (g, v) => { g.floorHeating.spacingM = v == null ? null : v / 100; } }),
+    number(FLOOR, 'spacing', 'Legafstand', 'cm', { applies: (g, v) => floor(g, v) && loose(g), reset: 'het project', get: (g) => (g.floorHeating?.spacingM == null || g.floorHeating.followsSpacing ? null : Number((g.floorHeating.spacingM * 100).toFixed(2))), set: (g, v) => { g.floorHeating.spacingM = v == null ? null : v / 100; delete g.floorHeating.followsSpacing; } }),
     select(FLOOR, 'pipeMm', 'Buismaat', Object.keys(MAX_LENGTH_BY_SIZE_M).map((mm) => ({ value: mm, label: `${mm} \u00d7 2 mm` })), { applies: (g, v) => floor(g, v) && loose(g), get: (g) => g.floorHeating?.pipeMm ?? null, set: (g, v) => { g.floorHeating.pipeMm = v == null ? null : Number(v); } }),
-    select(FLOOR, 'covering', 'Vloerbedekking', covering, { reset: 'de verdieping', applies: floor, get: (g) => (g.floorHeating?.coveringLayers?.length ? MIXED : g.floorHeating ? coveringOf(g.floorHeating) ?? null : null), set: (g, v) => { g.floorHeating.coveringLayers = null; setCovering(g.floorHeating, v); } }),
     number(FLOOR, 'kh', 'Warmtedoorgang kh', 'W/m\u00b2K', { ...floors('kh'), reset: 'legafstand en vloerbedekking' }),
     number(FLOOR, 'loopLength', 'Lengte van de kring', 'm', { applies: floor, reset: 'de tekening', get: (g) => { const f = g.floorHeating; return f == null || (f.areaByRoom != null && !f.lengthKnown) ? null : f.lengthM ?? null; }, set: (g, v) => setLoop(project, g.floorHeating, v) }),
     select('Ventiel', 'valve', 'Afsluiter', library.map((v) => ({ value: v.id, label: `${v.brand} ${v.model} ${v.size}` })), { applies: (g, v) => library.length > 0 && (byRadiator(g, v) || hasValve(g)), get: (g) => g.valve?.definition?.id ?? null, set: (g, v) => { g.valve = openValve(library.find((x) => x.id === v)); } }),

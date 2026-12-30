@@ -1,5 +1,5 @@
 /**
- * Veonin — js/distributors.js — v0.207.0
+ * Veonin — js/distributors.js — v0.209.0
  *
  * Distributors as nodes in a tree, which is what a Strangschema is.
  *
@@ -85,7 +85,7 @@ export function distributorName(project, node) {
 
 /**
  * What hangs on a manifold, or on the source (null), in the order of the scheme:
- * [{ kind, id, node, storeyId }]. On the source storey by storey, from below.
+ * [{ kind, id, node, storeyId }]. On the source storey by storey, the top one first, as in the house.
  * Within that as someone put it (`order`), else radiators before manifolds and
  * circuits as they come.
  */
@@ -97,7 +97,7 @@ export function siblingsOf(project, parentId) {
   const nodes = (project.distributors ?? []).filter((d) => (d.parentId ?? null) === parentId)
     .map((node) => ({ kind: 'distributor', id: node.id, node, storeyId: storeyServed(project, node)?.id ?? null }));
   const all = parentId == null ? [...groups, ...nodes] : [...nodes, ...groups];
-  const floor = (x) => (parentId == null ? level.get(x.storeyId) ?? Infinity : 0);
+  const floor = (x) => (parentId == null ? -(level.get(x.storeyId) ?? -Infinity) : 0);
   const compare = (a, b) => (a === b ? 0 : a < b ? -1 : 1);
   return all.map((x, i) => ({ ...x, i })).sort((a, b) => compare(floor(a), floor(b)) || compare(a.node.order ?? Infinity, b.node.order ?? Infinity) || a.i - b.i)
     .map(({ i, ...x }) => x);
@@ -111,15 +111,10 @@ export function peersOf(project, kind, node) {
   return own == null ? [] : parentId == null ? all.filter((x) => x.storeyId === own.storeyId) : all;
 }
 
-/** One place up (-1) or down (1) in the scheme. */
-export function moveInScheme(project, kind, node, by) {
-  const list = peersOf(project, kind, node).map((x) => x.node);
-  const at = list.indexOf(node);
-  if (at < 0 || at + by < 0 || at + by >= list.length) return false;
-  list.splice(at, 1);
-  list.splice(at + by, 0, node);
-  list.forEach((x, i) => { x.order = i + 1; });
-  return true;
+/** Those that hang beside each other, as they were dragged: `keys` are 'group:id' or 'distributor:id'. */
+export function orderInScheme(peers, keys) {
+  const order = keys.map((k) => peers.find((x) => `${x.kind}:${x.id}` === k)?.node).filter(Boolean);
+  order.forEach((x, i) => { x.order = i + 1; });
 }
 
 /**

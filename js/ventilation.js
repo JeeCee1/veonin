@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.205.0
+/* Veonin — js/ventilation.js — v0.209.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -33,7 +33,7 @@
 import { groundedEnvelope } from './derived-geometry.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import {
-  COUNTRY, VENTILATION_CONCEPT, canonicalRoomType, normIndoorTemp,
+  COUNTRY, VENTILATION_CONCEPT, canonicalRoomType, usualIndoorTemp,
   roomIsInternal, roomVolume, missingGeometry, storeyOf,
 } from './project.js';
 
@@ -184,8 +184,10 @@ export function supplyTemperature({ country, concept, heatRecovery, efficiency, 
 export function impliedEfficiency({ country, concept, frost = null, outdoor = null }) {
   if (country === COUNTRY.DE) return DE_AIR.defaultEfficiency;
   if (outdoor == null || outdoor >= EXTRACT_TEMP) return null;
-  const temp = supplyTemperature({ country, concept, heatRecovery: true, efficiency: null, frost, outdoor });
-  return Math.round((temp - outdoor) / (NL_AIR.frostShare[frost ?? FROST.UNBALANCE] * (EXTRACT_TEMP - outdoor)) * 100);
+  // An unbalance or a preheater is something outside the exchanger: that one stays as good as it is.
+  const how = frost === FROST.ENTHALPY ? frost : FROST.PREHEATER;
+  const temp = supplyTemperature({ country, concept, heatRecovery: true, efficiency: null, frost: how, outdoor });
+  return Math.round((temp - outdoor) / (EXTRACT_TEMP - outdoor) * 100);
 }
 
 export const DE_AIR = Object.freeze({
@@ -347,7 +349,7 @@ export function defaultAirSource(project, room) {
   return AIR_SOURCE.OUTSIDE;
 }
 
-const tempOf = (country, room) => room.indoorTemp ?? normIndoorTemp(country, room.type).temp;
+const tempOf = (project, room) => room.indoorTemp ?? usualIndoorTemp(project, room.type);
 
 /** The temperature behind a source, and which room it was read from. */
 export function airSourceTemperature(project, room, source) {
@@ -355,17 +357,17 @@ export function airSourceTemperature(project, room, source) {
   if (source === AIR_SOURCE.HALL) {
     const halls = others.filter((r) => canonicalRoomType(r.type) === 'hall');
     const near = halls.find((r) => r.storeyId != null && r.storeyId === room.storeyId) ?? halls[0] ?? null;
-    if (near) return { temp: tempOf(project.country, near), from: near.name ?? near.id };
-    return { temp: normIndoorTemp(project.country, 'hall').temp, from: null };
+    if (near) return { temp: tempOf(project, near), from: near.name ?? near.id };
+    return { temp: usualIndoorTemp(project, 'hall'), from: null };
   }
   if (source === AIR_SOURCE.NEIGHBOURS) {
     const temps = others
       .filter((r) => ['living', 'bedroom', 'office'].includes(canonicalRoomType(r.type)))
-      .map((r) => tempOf(project.country, r)).filter((x) => x != null);
-    return { temp: temps.length ? Math.min(...temps) : normIndoorTemp(project.country, 'living').temp, from: null };
+      .map((r) => tempOf(project, r)).filter((x) => x != null);
+    return { temp: temps.length ? Math.min(...temps) : usualIndoorTemp(project, 'living'), from: null };
   }
   const found = others.find((r) => roomSource(r.id) === source);
-  return found ? { temp: tempOf(project.country, found), from: found.name ?? found.id } : { temp: null, from: null };
+  return found ? { temp: tempOf(project, found), from: found.name ?? found.id } : { temp: null, from: null };
 }
 
 /** The concept in force. A project from before v0.123.0 may still say -hr. */

@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.202.0
+/* Veonin — js/datasheet-view.js — v0.209.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -208,7 +208,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
   }
 
   function pumpPart(redraw) {
-    const chart = () => ({ name: form.name, waters: form.waters, power: form.power, cop: form.cop });
+    const chart = () => ({ name: form.name, waters: form.waters, power: form.power, cop: form.cop, input: form.input ?? null });
     const now = readChart(chart());
     const keep = async (use) => {
       const { name, ...figures } = chart();
@@ -221,7 +221,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
       onChange?.(); draw();
     };
     return [
-      found.pumps?.length > 1 ? selectField({ get at() { return null; }, set at(v) { if (v != null) { const { waters, power, cop } = found.pumps[Number(v)]; Object.assign(form, { waters, power, cop }); } } }, 'at',
+      found.pumps?.length > 1 ? selectField({ get at() { return null; }, set at(v) { if (v != null) { const { waters, power, cop } = found.pumps[Number(v)]; Object.assign(form, { waters, power, cop, input: null }); } } }, 'at',
         found.pumps.map((x, i) => ({ value: String(i), label: `Tabel ${i + 1}, pagina ${x.page ?? 1}: water ${x.waters}` })), {
           label: `${found.pumps.length} tabellen gevonden`, emptyLabel: 'Kies een andere tabel', onChange: redraw, hint: 'Een blad heeft vaak een tabel per type. Kies die van jouw toestel.',
         }) : null,

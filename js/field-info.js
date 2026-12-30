@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.208.0
+/* Veonin — js/field-info.js — v0.209.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -72,6 +72,9 @@ export const FIELDS = Object.freeze({
   Ventilatieroosters: ['Openingen in kozijn of muur die lucht doorlaten.', 'EN 12831-1:2017 en DIN 1946-6.', 'Wordt opgeteld bij wat door de kieren komt.'],
   'Warmteterugwinning (WTW)': ['Een toestel dat de verse lucht opwarmt met de afgevoerde lucht.', LOAD, 'De verse lucht komt warmer binnen, dus het temperatuurverschil is kleiner.'],
   Vorstbeveiliging: ['Hoe het toestel voorkomt dat het bij vorst dichtvriest.', 'ISSO 51:2023, erratum.', 'De wisselaar zelf blijft even goed. Bij onbalans blaast het toestel op koude dagen minder koude lucht in, dus er komt minder warmte terug: dan telt 75 % van het rendement. Met een elektrische voorverwarmer blijft de lucht warmer, maar die gebruikt stroom. Hier gaat het om de warmte die het huis nog vraagt, niet om de stroom.'],
+  'Warm water per persoon': ['Hoeveel warm water een persoon per dag gebruikt, op 40 °C zoals het uit de douche komt.', per('NTA 8800: 856 kWh per persoon per jaar.', 'BWP-Leitfaden 2023, naar DIN EN 15450.'), 'Liters × 0,001163 × (40 − 10) = kWh.'],
+  'Stilstandverlies van het vat': ['Hoeveel warmte het vat per dag verliest zonder dat iemand water gebruikt.', 'Staat op het energielabel van het vat.', 'Telt op bij het warme water van een dag. Watt × 24 / 1000 = kWh per dag.'],
+  'Opgenomen vermogen in kW per buitentemperatuur': ['De stroom die de warmtepomp gebruikt.', NONE, 'COP = vermogen / opgenomen vermogen.'],
   'Rendement van de WTW': ['Welk deel van de warmte uit de afgevoerde lucht terugkomt.', per('ISSO 51:2023. Het getal staat op het datablad.', 'EN 12831-1. Het getal staat op het datablad.'), per('Toevoer = buiten + rendement × (20 − buiten). Bij onbalans telt 75 % daarvan.', 'Toevoer = buiten + rendement × (20 − buiten).')],
   Luchtdebiet: ['Hoeveel verse lucht deze ruimte krijgt.', per('Bouwbesluit.', 'DIN 1946-6.'), AIR],
   'Systeem in deze ruimte': ['Of deze ruimte lucht krijgt van een rooster of van een toestel.', 'ISSO 51:2023, systeem E.', 'Bepaalt de temperatuur van de binnenkomende lucht.'],

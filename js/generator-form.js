@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.202.0
+/* Veonin — js/generator-form.js — v0.209.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -14,7 +14,7 @@ import { groupFindings } from './finding-groups.js';
 import { explain, button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, about } from './form.js';
 import { sections } from './sections.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
-import { hotWater, TANK_TEMP, USE_KWH } from './hot-water.js';
+import { hotWater, TANK_TEMP, USE_KWH, heatOf, litresOf, STANDING_KWH, TAP_C } from './hot-water.js';
 import { heatPumpPart } from './heatpump-view.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { zonesOf } from './zoning.js';
@@ -125,7 +125,11 @@ function hotWaterPart(project, { number, asked }) {
     number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0 }),
     number(part(project, 'tankL'), 'v', { label: 'Inhoud van het vat', unit: 'liter', min: 0 }),
     w ? number(part(project, 'tankTemp'), 'v', { label: 'Temperatuur van het vat', unit: '°C', placeholder: showNumber(TANK_TEMP) }) : null,
-    w ? number(part(project, 'useKWh'), 'v', { label: 'Verbruik per persoon', unit: 'kWh/dag', placeholder: showNumber(per) }) : null,
+    w ? number({
+      get v() { const k = project.generator?.useKWh; return k == null ? null : Number(litresOf(k).toFixed(0)); },
+      set v(x) { project.generator = { ...project.generator, useKWh: x == null ? null : Number(heatOf(x).toFixed(4)) }; },
+    }, 'v', { label: 'Warm water per persoon', unit: 'liter/dag', min: 0, placeholder: String(Math.round(litresOf(per))), hint: `Water van ${TAP_C} °C, zoals het uit de douche komt. Dit is ${n(w.per, 2)} kWh per persoon per dag. Een douche van 8 minuten is ongeveer 60 liter.` }) : null,
+    w ? number(part(project, 'standingKWh'), 'v', { label: 'Stilstandverlies van het vat', unit: 'kWh/dag', min: 0, placeholder: showNumber(STANDING_KWH), hint: 'Wat het vat verliest als niemand water gebruikt. Staat op het energielabel van het vat, soms in watt: 60 W is 1,4 kWh per dag.' }) : null,
     w == null ? null : el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, [
       row('Warmte per dag, met stilstand van het vat', `${n(w.dailyKWh)} kWh`),
       row('Tijd daarvoor op de koudste dag', w.hours == null ? 'vul een vermogen in' : `${time(w.hours)} per dag`),

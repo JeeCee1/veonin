@@ -20,6 +20,7 @@ const check = (n, ok, d = '') => {
 const near = (a, b, tol = 0.05) => a != null && Math.abs(a - b) <= tol;
 const house = () => {
   const p = createProject({ name: 'Proef', country: 'NL' });
+  p.design.loopSpacingM = 0.15;
   p.storeys = [createStorey({ id: 's', name: 'Begane grond', height: 2.6 })];
   // The door between the two.
   p.storeys[0].passages = [{ id: 1, x: 8, y: 2, width: 0.1, height: 0.9, from: null }];

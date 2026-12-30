@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.208.0
+/* Veonin — js/project.js — v0.209.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -304,7 +304,8 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       supplyDesign: null,        // °C
       returnDesign: null,        // °C
       spread: null,              // K; null is what is usual for the generator
-      loopSpacingM: null,        // floor heating pipe, centre to centre; null reads as 0,15
+      loopSpacingM: null,        // floor heating pipe, centre to centre; null reads as 0,10
+      roomTemps: {},             // °C per kind of room, where the house differs from the norm
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
       /**
        * ONE temperature standing in for every unheated space at once.
@@ -756,6 +757,8 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
     area: area ?? null,          // m²
     height: height ?? null,      // m
     indoorTemp: indoorTemp ?? null, // θi, °C — never defaulted
+    coveringR: null,             // what lies on its floor; null follows the storey
+    coveringLayers: null,        // that floor layer by layer, or null
     /**
      * Everything here is what the USER fixed; null follows the norm.
      *
@@ -913,26 +916,23 @@ export function effectiveMethod(project, group) {
   return group?.method ?? project?.design?.balancingMethod ?? null;
 }
 
+/** The temperature a kind of room gets here: what the project says, else the norm. */
+export const usualIndoorTemp = (project, roomType) => project?.design?.roomTemps?.[canonicalRoomType(roomType)] ?? normIndoorTemp(project?.country, roomType).temp;
+
+/** What lies on the floor of a room: its own, else that of its storey. */
+export const roomCoveringR = (project, room) => room?.coveringR ?? (project.storeys ?? []).find((s) => s.id === room?.storeyId)?.coveringR ?? null;
+
 /**
- * The covering resistance for a floor circuit, from its storey when the
- * circuit has none.
+ * The covering resistance over a floor circuit, from the rooms it lies in.
  *
- * Per storey rather than per project, because that is how a house is
- * actually finished: tiles downstairs, something soft up. A circuit keeps
- * its own value when it has one — a bathroom in a wooden-floored storey is
- * the ordinary exception, not a reason to answer twenty-three times.
- *
- * A group serving rooms on more than one storey has no single answer, so
- * it gets none and is asked.
+ * Under rooms with different floors the one that lets the least heat through
+ * counts, so that the circuit is not promised too much. One room without an
+ * answer leaves it open.
  */
 export function effectiveCoveringR(project, group) {
   if (group?.floorHeating?.coveringR != null) return group.floorHeating.coveringR;
-  const ids = new Set((group?.rooms ?? [])
-    .map((id) => (project.rooms ?? []).find((r) => r.id === id)?.storeyId)
-    .filter((x) => x != null));
-  if (ids.size !== 1) return null;
-  const storey = (project.storeys ?? []).find((st) => st.id === [...ids][0]);
-  return storey?.coveringR ?? null;
+  const all = (group?.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => roomCoveringR(project, r));
+  return !all.length || all.includes(null) ? null : Math.max(...all);
 }
 
 export function effectiveHeight(project, room) {
@@ -1102,7 +1102,7 @@ export function missingInputs(project) {
       // kh replaces the pair, where a system sheet gives one.
       const byTable = g.floorHeating.kh != null;
       need(!byTable && g.floorHeating.spacingM == null, 'need.floorSpacing', { group: who }, { scope: 'group', id: g.id, field: 'spacingM' });
-      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who }, [...(project.storeys ?? []).filter((st) => project.rooms.some((r) => r.storeyId === st.id && g.rooms.includes(r.id))).map((st) => ({ scope: 'storey', id: st.id, field: 'coveringR' })), { scope: 'group', id: g.id, field: 'coveringR' }]);
+      need(!byTable && effectiveCoveringR(project, g) == null, 'need.floorCovering', { group: who }, [...(project.storeys ?? []).filter((st) => project.rooms.some((r) => r.storeyId === st.id && g.rooms.includes(r.id))).map((st) => ({ scope: 'storey', id: st.id, field: 'coveringR' })), ...g.rooms.map((id) => ({ scope: 'room', id, field: 'coveringR' }))]);
     }
     need(g.rooms.length === 0, 'need.groupRooms', { group: who }, { scope: 'group', id: g.id, field: 'rooms' });
   }

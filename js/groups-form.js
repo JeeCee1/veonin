@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.207.0
+/* Veonin — js/groups-form.js — v0.209.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -43,20 +43,10 @@ import { beginBulk, bulkFields, picker, pickSets, pickStrip, sealUndo, undoLine 
 import { groupFields } from './bulk-fields.js';
 
 import { feeding, ZONE_SOURCE } from './zoning.js';
-import { coveringOf, coveringRFromLayers, setCovering, SURFACE_MAX_C } from './floor-heating.js';
-import { layerResistance } from './construction-layers.js';
+import { SURFACE_MAX_C } from './floor-heating.js';
+import { coveringName } from './covering-form.js';
+import { roomSpacing, projectSpacing } from './floor-loops.js';
 
-const COVERING_OPTIONS = [
-  { value: 'ownLayers', label: 'Eigen opbouw — laag voor laag' },
-  { value: 'none', label: 'Geen' },
-  { value: 'tile', label: 'Tegel of steen' },
-  { value: 'thinVinyl', label: 'Dunne vinyl' },
-  { value: 'laminate', label: 'Laminaat' },
-  { value: 'engineeredWood', label: 'Meerlaags hout' },
-  { value: 'thickWood', label: 'Massief hout' },
-  { value: 'carpet', label: 'Tapijt' },
-  { value: 'thickCarpet', label: 'Dik tapijt' },
-];
 import { boostedOutput, withoutFans, PLACEMENT, exchangeFromType, chooseFan, FAN_LIBRARY, newBooster } from './booster.js';
 import { canCarryRoom } from './floor-heating.js';
 import { supplyStudy } from './design-study.js';
@@ -530,36 +520,7 @@ function exchangePanel(group, b) {
 }
 
 /** Floor heating: what it can carry, against what the room asks. */
-/**
- * The covering, laid out layer by layer, when the list of names does not fit.
- *
- * Jeroen asked how a user is supposed to know Rλ. The honest answer is that
- * they mostly do not, but they DO know what is on their floor: 14 mm oak on
- * 2 mm foam. That build-up computes to 0.128 where the list's nearest name,
- * "massief hout", says 0.10 — and Veonin refuses the whole build-up at 0.15,
- * so that 28 % is not cosmetic.
- *
- * The figure is written straight back into coveringR, so everything
- * downstream keeps reading one field and nothing had to learn about layers.
- */
-function coveringLayerRows(fh, redraw) {
-  if (!fh.coveringLayers) return [];
-  const rows = [layerList(fh.coveringLayers, {
-    onChange: () => {
-      const { r, findings } = coveringRFromLayers(fh.coveringLayers, layerResistance);
-      fh.coveringR = r;
-      fh.coveringFindings = findings;
-      redraw({ keepFocus: true });
-    },
-  })];
-  for (const f of fh.coveringFindings ?? []) {
-    rows.push(remark(f.severity, t(f.code, f.params)));
-  }
-  return rows;
-}
-
 function floorHeatingPanel(project, group, redraw) {
-  const needs = openFields(project);
   const fh = group.floorHeating;
   // What this circuit is asked, over the floor it lies under; undrawn, circuits share the room.
   const rooms = (group.rooms ?? []).map((id) => project.rooms?.find((r) => r.id === id)).filter(Boolean);
@@ -597,35 +558,14 @@ function floorHeatingPanel(project, group, redraw) {
     // The model keeps metres because every formula downstream is in SI; the
     // field shows centimetres because that is how a legafstand is spoken of.
     numberField({
-      get spacingCm() { return fh.spacingM == null ? null : fh.spacingM * 100; },
-      set spacingCm(v) { fh.spacingM = v == null ? null : v / 100; },
+      get spacingCm() { return fh.spacingM == null || fh.followsSpacing ? null : Number((fh.spacingM * 100).toFixed(2)); },
+      set spacingCm(v) { fh.spacingM = v == null ? null : v / 100; delete fh.followsSpacing; },
     }, 'spacingCm', {
-      label: 'Legafstand', unit: 'cm', needed: needs.has(`group:${group.id}:spacingM`) && `group:${group.id}:spacingM`,
-      hint: 'Hart op hart. Samen met de weerstand van de vloerbedekking bepaalt dit de afgifte per m².',
+      label: 'Legafstand', unit: 'cm', placeholder: showNumber(Number(((rooms[0] ? roomSpacing(project, rooms[0]) : projectSpacing(project)) * 100).toFixed(1))),
+      hint: 'Hart op hart. Leeg volgt Project. Samen met de weerstand van de vloerbedekking bepaalt dit de afgifte per m².',
       onChange: () => redraw({ keepFocus: true }),
     }),
-    selectField({
-      get covering() {
-        if (fh.coveringLayers?.length) return 'ownLayers';
-        return coveringOf(fh);
-      },
-      set covering(v) {
-        if (v === 'ownLayers') {
-          // Start from whatever was picked, so switching to layers does not
-          // throw away the figure that was already there.
-          fh.coveringLayers = fh.coveringLayers ?? [];
-          return;
-        }
-        fh.coveringLayers = null;
-        setCovering(fh, v);
-      },
-    }, 'covering', COVERING_OPTIONS, {
-      label: 'Vloerbedekking', needed: needs.has(`group:${group.id}:coveringR`) && `group:${group.id}:coveringR`,
-      hint: 'Bepaalt hoeveel warmte de vloer doorlaat; tapijt houdt het meest tegen. Volgt de verdieping zolang je hier niets kiest. Staat jouw vloer er niet bij, kies dan Eigen opbouw. Boven 0,15 m\u00b2K/W is een vloer voor vloerverwarming te dicht.',
-      onChange: () => redraw(),
-    }),
-    ...coveringLayerRows(fh, redraw),
-    el('p', { class: 'vf-hint', text: fh.coveringR == null ? '' : `Rλ = ${showNumber(fh.coveringR)} m²K/W` }),
+    el('p', { class: 'vf-hint', text: `Vloerbedekking: ${rooms.map((r) => `${r.name ?? r.id} ${coveringName(r) ?? coveringName((project.storeys ?? []).find((s) => s.id === r.storeyId)) ?? (r.coveringR ?? null) ?? 'nog niet gekozen'}`).join(', ') || 'nog geen ruimte'}. Die hoort bij de ruimte: kies hem op Ruimten.` }),
     numberField(fh, 'kh', {
       label: 'Warmtedoorgang kh', unit: 'W/m²K',
       hint: 'Alleen invullen als het systeemblad van jouw vloerverwarming er een geeft. Dan gaat die voor op legafstand en Rλ.',
@@ -736,7 +676,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
     const state = view.bulk;
     root.replaceChildren(bulkFields({
       state, noun: GROUPS, to: 'Groepen', items: perStorey(project).flatMap((x) => perRoom(project, x.groups).flatMap((y) => y.groups)).filter((g) => state.ids.has(g.id)),
-      fields: groupFields(project, { library, methods: METHODS, covering: COVERING_OPTIONS.filter((o) => o.value !== 'ownLayers'), types: TYPES, radiators, zones: FLOOR_ZONES, bases: BASES }),
+      fields: groupFields(project, { library, methods: METHODS, types: TYPES, radiators, zones: FLOOR_ZONES, bases: BASES }),
       apart: 'Naam, notitie, eigen vloeropbouw en de losse onderdelen in een leiding horen bij één groep. Die wijzig je daar.',
       onBack: () => { state.step = 'pick'; draw(); },
       onApply: (_, undo) => { view.bulk = null; view.undo = undo; redraw(); sealUndo(view.undo); draw(); },
@@ -775,10 +715,10 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
         undoLine(view, GROUPS, () => redraw(), () => draw()),
         view.bulk ? sets(lists) : null,
-        ...(lists.length ? lists.flatMap(({ title, groups }) => [
-          title == null ? null : subheading(title),
+        ...(lists.length ? lists.map(({ title, groups }) => el('section', { class: title == null ? null : 'vg-storey' }, [
+          title == null ? null : el('h3', { class: 'vg-storey-name', text: title }),
           ...perRoom(project, groups).flatMap((x) => [x.title == null ? null : el('p', { class: 'vv-sub', text: x.title }), rowList(x.groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: [waiting(g) && circuitFrom(g) ? null : kindOfGroup(g), circuitFrom(g)].filter(Boolean).join(', '), needed: waiting(g), both: circuitFrom(g) != null, onOpen: () => go(g.id) })), { pick: view.bulk ? picker(view.bulk, draw) : null, onOrder: (keys) => { reorder(project.groups, keys); redraw(); } })]),
-        ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
+        ].filter(Boolean))) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
         (project.groups ?? []).length < 2 ? null : !view.bulk ? el('div', { class: 'vf-rowbar' }, [button('Meer tegelijk wijzigen', () => { view.bulk = beginBulk(); draw(); })])
           : pickStrip({ state: view.bulk, noun: GROUPS, onCancel: () => { view.bulk = null; draw(); }, onNext: () => { view.bulk.step = 'edit'; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } } }),
       ].filter(Boolean));

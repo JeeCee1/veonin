@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-table.js — v0.168.0
+/* Veonin — js/heatpump-table.js — v0.209.0
  * What a heat pump gives, and its COP, by outdoor and water temperature.
  *
  * Kept as text, one line per outdoor temperature and one figure per water
@@ -41,15 +41,21 @@ function readRows(text, width, limit) {
 
 /** The three boxes to a table; problems say which line does not read. */
 export function readChart(chart) {
-  if (!chart || !(chart.waters || chart.power || chart.cop)) return { waters: [], power: [], cop: [], problems: [], empty: true };
+  if (!chart || !(chart.waters || chart.power || chart.cop || chart.input)) return { waters: [], power: [], cop: [], problems: [], empty: true };
   const waters = entries(chart.waters).map(number);
   const problems = [];
   if (!waters.length) problems.push({ code: 'hp.watersMissing', params: {} });
   else if (!waters.every(isWater) || !rising(waters)) problems.push({ code: 'hp.watersUnread', params: {} });
   const power = readRows(chart.power, waters.length, 1000);
   const cop = readRows(chart.cop, waters.length, 15);
-  problems.push(...power.problems.map((p) => ({ ...p, box: 'power' })), ...cop.problems.map((p) => ({ ...p, box: 'cop' })));
-  return { waters, power: power.rows, cop: cop.rows, problems, empty: false };
+  const input = readRows(chart.input, waters.length, 1000);
+  problems.push(...power.problems.map((p) => ({ ...p, box: 'power' })), ...cop.problems.map((p) => ({ ...p, box: 'cop' })), ...input.problems.map((p) => ({ ...p, box: 'input' })));
+  // What comes out over what goes in: where a sheet gives both, the COP need not be typed.
+  const made = cop.rows.length ? [] : input.rows.flatMap((r) => {
+    const out = power.rows.find((p) => p.out === r.out);
+    return out ? [{ out: r.out, v: r.v.map((x, k) => (x == null || out.v[k] == null ? null : Math.round(out.v[k] / x * 100) / 100)) }] : [];
+  });
+  return { waters, power: power.rows, cop: made.length ? made : cop.rows, derived: made.length > 0, problems, empty: false };
 }
 
 /** Straight line through points [x, y]; `low` and `high` say what lies outside. */
@@ -102,14 +108,22 @@ export function against({ chart, loadW, outdoorDesignTemp, supplyAt, indoorTemp 
   const t = readChart(chart);
   if (t.empty || t.problems.length || !t.power.length || outdoorDesignTemp == null) return { rows: [], balance: null };
   const need = (out) => (loadW == null ? null : loadW * Math.max(0, indoorTemp - out) / (indoorTemp - outdoorDesignTemp) + extraW);
-  const at = (out) => { const water = supplyAt(out); const { watts, cop, why } = pumpAt(chart, out, water); return { out, water, need: need(out), watts, cop, why }; };
+  // A sheet with one water temperature says nothing about warmer water. Its figures are shown then, marked as such.
+  const only = t.waters.length === 1 ? t.waters[0] : null;
+  const at = (out) => {
+    const water = supplyAt(out);
+    const held = only != null && water > only;
+    const { watts, cop, why } = pumpAt(chart, out, held ? only : water);
+    return { out, water, need: need(out), watts, cop, why, held };
+  };
   const temps = [...new Set([outdoorDesignTemp, ...t.power.map((r) => r.out)])].filter((x) => x >= outdoorDesignTemp && x < indoorTemp - 4).sort((a, b) => a - b);
   let balance = null;
   if (loadW != null) {
     const enough = (x) => { const r = at(x); return r.watts != null && r.watts >= r.need; };
     if (!enough(outdoorDesignTemp)) for (let x = outdoorDesignTemp; x < indoorTemp - 4; x += 0.5) if (enough(x)) { balance = Math.round(x * 2) / 2; break; }
   }
-  return { rows: temps.map(at), balance };
+  const rows = temps.map(at);
+  return { rows, balance, held: rows.some((r) => r.held) ? only : null };
 }
 
 // ---------------------------------------------------------------------------

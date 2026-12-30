@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.189.0
+/* Veonin — js/project-form.js — v0.209.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -18,7 +18,7 @@ import { pipeText, pipingFields } from './pipe-system-form.js';
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus, about, remark } from './form.js';
 import { sections } from './sections.js';
 import { SEVERITY } from './valves.js';
-import { COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE } from './project.js';
+import { canonicalRoomType, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, normIndoorTemp, ROOM_TYPES_BY_COUNTRY, usualIndoorTemp } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
@@ -30,7 +30,7 @@ import {
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
   nlAirtightness, deWindFactor, supplyTemperature, impliedEfficiency, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
 } from './ventilation.js';
-import { t } from './text-nl.js';
+import { t, roomTypeNl } from './text-nl.js';
 import { designTempForPostcode, climateWindows, windowAge } from './design-temp.js';
 
 /**
@@ -708,6 +708,19 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
 
     part('Ventilatie', () => (project.country == null ? '' : labelOf(conceptsFor(project.country), project.design.ventilationConcept) ?? ''), ventilationFields(project, { air, needs, redraw })),
 
+    part('Temperatuur per soort ruimte', () => { const own = Object.keys(project.design.roomTemps ?? {}).length; return own ? `${own} aangepast` : 'volgt de norm'; }, project.country == null ? [el('p', { class: 'vf-hint', text: 'Kies eerst het land.' })] : [
+      about('Grijs is wat de norm geeft. Vul je hier iets anders in, dan krijgen alle ruimten van die soort dat, behalve waar je zelf al een temperatuur hebt ingevuld.'),
+      ...ROOM_TYPES_BY_COUNTRY[project.country].map((type) => numberField({
+        get v() { return project.design.roomTemps?.[type] ?? null; },
+        set v(x) {
+          const temps = { ...project.design.roomTemps, [type]: x };
+          if (x == null) delete temps[type];
+          project.design.roomTemps = temps;
+          for (const r of project.rooms ?? []) if (canonicalRoomType(r.type) === type && (r.indoorTemp == null || r.indoorTempProvenance === PROVENANCE.GENERIC)) Object.assign(r, { indoorTemp: usualIndoorTemp(project, type), indoorTempProvenance: PROVENANCE.GENERIC });
+        },
+      }, 'v', { label: roomTypeNl(type), unit: '\u00b0C', placeholder: showNumber(normIndoorTemp(project.country, type).temp), onChange: () => redraw({ keepFocus: true }) })),
+    ]),
+
     part('Systeem en inregelen', () => [labelOf(TOPOLOGIES, project.design.topology), labelOf(METHODS, project.design.balancingMethod)].filter(Boolean).join(', '), [
       selectField({
         get method() { return project.design.balancingMethod ?? null; },
@@ -725,8 +738,8 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         onChange: () => { typedDesign(project, 'topology'); redraw(); },
       }),
       numberField({ get cm() { return project.design.loopSpacingM == null ? null : Number((project.design.loopSpacingM * 100).toFixed(1)); }, set cm(v) { project.design.loopSpacingM = v > 0 ? v / 100 : null; } }, 'cm', {
-        label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '15', onChange: () => redraw({ keepFocus: true }),
-        hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 15 cm.',
+        label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '10', onChange: () => redraw({ keepFocus: true }),
+        hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 10 cm.',
       }),
     ]),
     part('Leidingen', () => (project.design.piping ? pipeText(settle([{ name: 'Project', piping: project.design.piping }])) : ''), [

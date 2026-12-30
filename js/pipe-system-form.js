@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system-form.js — v0.201.0
+/* Veonin — js/pipe-system-form.js — v0.209.0
  * The pipe of a project, a storey or a room: three or four fields that show, in
  * the empty choice, what they follow.
  *
@@ -60,7 +60,7 @@ export function pipingFields(owner, above, { manifold = true, needs = null, redr
   const ask = (key) => needs?.has(`project:${key}`) && `project:${key}`;
   return [
     selectField(set('system'), 'system', PIPE_SYSTEMS.map((s) => ({ value: s.id, label: s.label })), { label: 'Buissoort', needed: ask('pipeSystem'), emptyLabel: up.from ? `Volgt ${up.from}: ${systemLabel(up.system)}` : '\u2014 nog niet gekozen \u2014', onChange: () => redraw() }),
-    system ? jointField(set('joint'), system, { emptyLabel: up.from && same && up.joint ? follows(jointName(up.joint)) : `Reken met ${jointName(jointsOn({ system })[0])}`, onChange: () => redraw() }) : null,
+    system ? jointField(set('joint'), system, { emptyLabel: up.from && same ? follows(jointName(up.joint ?? jointsOn({ system })[0])) : `Reken met ${jointName(jointsOn({ system })[0])}`, onChange: () => redraw() }) : null,
     system ? selectField(set('size'), 'size', sizesOf(system), { label: 'Maat naar radiatoren', needed: ask('pipeSize'), emptyLabel: follows(up.size && sizeLabel({ size: up.size }), up.sizeFrom), onChange: () => redraw() }) : null,
     system && manifold ? selectField(set('manifoldSize'), 'manifoldSize', sizesOf(system), { label: 'Maat naar verdelers', needed: ask('manifoldSize'), emptyLabel: follows(wide.size && sizeLabel({ size: wide.size }), wide.sizeFrom), onChange: () => redraw() }) : null,
   ].filter(Boolean);

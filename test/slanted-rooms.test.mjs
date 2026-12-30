@@ -17,6 +17,7 @@ const near = (a, b, e = 0.011) => Math.abs(a - b) <= e;
 const room = (id, storeyId, [x, y, w, l], corners = null, parts = [], temp = 20) => ({ ...createRoom({ id, name: id, storeyId }), planX: x, planY: y, planWidth: w, planLength: l, planCorners: corners, planParts: parts, indoorTemp: temp });
 function house(rooms, storeys = 1) {
   const p = createProject({ name: 'x', country: 'NL' });
+  p.design.loopSpacingM = 0.15;
   p.storeys = Array.from({ length: storeys }, (_, i) => ({ ...createStorey({ id: `s${i}`, name: `S${i}` }), height: 2.5 }));
   p.rooms = rooms; deriveGeometry(p);
   return p;

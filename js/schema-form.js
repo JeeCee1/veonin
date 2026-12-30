@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.207.0
+/* Veonin — js/schema-form.js — v0.209.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -13,9 +13,10 @@ import { shown } from './display-units.js';
 import { SOURCE_NL } from './text-nl.js';
 import { freshId } from './ids.js';
 import { drawnRooms, removeWithCircuits, syncLoops } from './floor-loops.js';
+import { rowList } from './sections.js';
 import { button, el, fieldset, numberField, rebuildKeepingFocus, selectField, showNumber, textField, about, remark, card, addButton, dropButton } from './form.js';
 import { MAX_LENGTH_BY_SIZE_M } from './floor-circuits.js';
-import { createDistributor, distributorName, mixingReturn, moveInScheme, peersOf } from './distributors.js';
+import { createDistributor, distributorName, mixingReturn, orderInScheme, siblingsOf } from './distributors.js';
 import { createPipeRun, GENERATOR } from './pipe-network.js';
 import { solveProject } from './balancing.js';
 import { schemaSvg, zoneLegend } from './schema-svg.js';
@@ -156,17 +157,22 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
   const drawnOn = (group) => (project.distributors ?? []).some((d) => d.id === group.distributorId && d.place != null)
     && (project.rooms ?? []).some((r) => Object.values(r.loops?.groups ?? {}).includes(group.id));
 
-  /** Up and down among what hangs beside it, as storeys go up and down. */
-  function orderPart(part) {
-    const peers = peersOf(project, part.kind, part.node).map((x) => x.node);
-    if (peers.length < 2) return null;
-    const at = peers.indexOf(part.node);
-    const move = (by) => { moveInScheme(project, part.kind, part.node, by); redraw(); };
-    return el('div', { class: 'vf-rowbar' }, [
-      at > 0 ? button('\u2191 Hoger in het schema', () => move(-1)) : null,
-      at < peers.length - 1 ? button('\u2193 Lager in het schema', () => move(1)) : null,
-      peers.some((x) => x.order != null) ? button('Volgorde terugzetten', () => { for (const x of peers) delete x.order; redraw(); }) : null,
-    ].filter(Boolean));
+  /** Everything that hangs beside something else, to be dragged. A storey keeps its place in the house. */
+  function orderLists() {
+    const storeys = project.storeys ?? [];
+    const title = (x) => (x.kind === 'distributor' ? distributorName(project, x.node) : x.node.name ?? x.node.id);
+    const source = siblingsOf(project, null);
+    const places = [...new Set(source.map((x) => x.storeyId))];
+    const lists = [
+      ...places.map((id) => ({ title: places.length < 2 ? SOURCE_NL[project.generator?.kind] ?? 'Opwekker' : storeys.find((s) => s.id === id)?.name ?? 'Zonder verdieping', peers: source.filter((x) => x.storeyId === id) })),
+      ...project.distributors.map((d) => ({ title: distributorName(project, d), peers: siblingsOf(project, d.id) })),
+    ].filter((l) => l.peers.length > 1);
+    if (!lists.length) return [el('p', { class: 'vf-hint', text: 'Er hangt nog nergens meer dan \u00e9\u00e9n onderdeel naast elkaar.' })];
+    return lists.map((l) => el('section', { class: 'vg-storey' }, [
+      el('h3', { class: 'vg-storey-name', text: l.title }),
+      rowList(l.peers.map((x) => ({ key: `${x.kind}:${x.id}`, title: title(x), onOpen: () => { view.order = false; view.picked = `${x.kind}:${x.id}`; draw(); } })), { onOrder: (keys) => { orderInScheme(l.peers, keys); redraw(); } }),
+      l.peers.some((x) => x.node.order != null) ? button('Volgorde terugzetten', () => { for (const x of l.peers) delete x.node.order; redraw(); }) : null,
+    ].filter(Boolean)));
   }
 
   function groupFields(group, solved) {
@@ -183,7 +189,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const solved = solveProject(project);
     const net = solved.network;
     const all = parts();
-    const part = all.find((p) => p.key === view.picked) ?? all[0] ?? null;
+    const part = all.find((p) => p.key === view.picked) ?? null;
     view.picked = part?.key ?? null;
     const pick = (key) => { view.picked = key; draw(); };
 
@@ -198,11 +204,22 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
     const notes = [...(row?.findings ?? []), ...(part?.kind === 'group' ? solved.groups.find((g) => g.id === part.node.id)?.findings ?? [] : [])]
       .filter((f) => f.code.startsWith('net.'));
 
+    const many = siblingsOf(project, null).length > 1 || project.distributors.some((d) => siblingsOf(project, d.id).length > 1);
+    // One part open: the drawing makes way for its fields, and comes back with nothing chosen.
+    const open = part != null;
     root.replaceChildren(card('Leidingschema', [
-      about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen.'),
-      zoneLegend(zonesOf(project).zones),
-      all.length ? schemaSvg(net.rows, { zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
+      about('Hoe de leidingen lopen, van de opwekker naar elke groep. Tik op een onderdeel om het in te vullen; de tekening klapt dan in. Verdiepingen staan zoals in het huis, met de onderste onderaan.'),
+      open ? el('div', { class: 'vf-rowbar' }, [button('\u25b8 Schema tonen', () => { view.picked = null; draw(); }), el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
+      open || view.order ? null : zoneLegend(zonesOf(project).zones),
+      view.order && !open ? el('div', {}, [about('Sleep aan de drie streepjes. Wat aan een andere verdeler hangt staat in een eigen lijst; waar iets aan hangt kies je bij dat onderdeel.'), ...orderLists()]) : null,
+      open || view.order ? null : all.length ? schemaSvg(net.rows, { zones: zoneMarks(project), onPick: (r) => pick(`${r.kind}:${r.id}`), selected: view.picked, index: pumps.map((d) => d.indexId) })
         : el('p', { class: 'vv-empty', text: 'Nog geen groepen. Maak ze op het tabblad Groepen.' }),
+      many && !open ? button(view.order ? 'Klaar met slepen' : 'Volgorde wijzigen', () => { view.order = !view.order; draw(); }) : null,
+      part ? fieldset(titleOf(part), [
+        ...notes.map(warn),
+        row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,
+        ...(part.kind === 'group' ? groupFields(part.node, solved) : nodeFields(part.node)),
+      ]) : null,
       ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
       ...pumps.map((d) => el('p', { class: 'vv-kv', text:
         `${d.id === GENERATOR ? mainName : `Pomp ${d.name}`}: ${shown(showNumber(Number(toKPa(d.head).toFixed(1))), 'pressure', 'kPa')}`
@@ -212,13 +229,6 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
         addButton('manifold', 'Verdeler toevoegen', () => add('manifold')),
         addButton('tee', 'Aftakking toevoegen', () => add('tee')),
       ]),
-      part ? el('div', { class: 'vf-rowbar' }, [el('label', { for: 'vf-part-picker', text: 'Onderdeel' }), picker]) : null,
-      part ? fieldset(titleOf(part), [
-        orderPart(part),
-        ...notes.map(warn),
-        row?.velocity != null ? el('p', { class: 'vf-hint', text: `Snelheid ${showNumber(Number(row.velocity.toFixed(2)))} m/s, ${showNumber(Math.round(row.gradient))} Pa per meter buis.` }) : null,
-        ...(part.kind === 'group' ? groupFields(part.node, solved) : nodeFields(part.node)),
-      ]) : null,
     ].filter(Boolean)));
   }
 

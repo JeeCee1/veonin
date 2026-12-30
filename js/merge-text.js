@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.207.0
+/* Veonin — js/merge-text.js — v0.209.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -32,12 +32,12 @@ export const FIELD = Object.freeze({
     pump: ['stand van de pomp'], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
     machine: ['opwekker', (r) => [of.generator[r['generator/kind']], r['generator/ratedW'] == null ? null : KW(r['generator/ratedW'])].filter(Boolean).join(', ')],
     tank: ['vat voor warm water', (r) => (r['generator/tankL'] == null ? null : `${showNumber(r['generator/tankL'])} liter${r['generator/tankTemp'] == null ? '' : ` van ${C(r['generator/tankTemp'])}`}`)],
-    'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/bufferL': ['buffervat', unit('liter')],
+    'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/standingKWh': ['stilstandverlies van het vat', unit('kWh per dag')], 'generator/bufferL': ['buffervat', unit('liter')],
     'design/airtightness': ['gemeten luchtdichtheid', (v) => plain(v.qv10 ?? v.qEnv50)], 'design/airtightnessClass': ['luchtdichtheidsklasse', plain],
     'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M],
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],
     'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
-    'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
+    'design/roomTemps': ['temperatuur per soort ruimte'], 'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
     'design/annualMeanTemp': ['grond, gemiddeld over het jaar', C], 'design/groundFactor': ['jaarschommeling van de grond', plain], 'design/groundwaterFactor': ['factor grondwater', plain],
     'design/buildingMass': ['zwaarte van het gebouw', words(of.mass)], 'design/unheatedTemp': ['temperatuur van onverwarmde ruimten', C], 'design/maxSupply': ['maximale aanvoer', C],
     'design/manifoldKv': ['gegevens van de verdeler'], 'design/sourcePlace': ['plaats van de opwekker'], 'design/soilLambda': ['grondsoort', plain], 'design/loopCheck': ['controle van de kringen'],
@@ -54,6 +54,7 @@ export const FIELD = Object.freeze({
   room: {
     name: ['naam'], indoorTemp: ['temperatuur', C], type: ['soort', words(of.room)], area: ['vloeroppervlak', M2], height: ['hoogte', M], heated: ['verwarmd', plain], internal: ['inpandig', plain],
     shape: ['vorm en plaats', (r) => (r.planWidth == null ? null : `${M(r.planWidth)} bij ${M(r.planLength)}${r.planParts?.length ? `, met ${r.planParts.length + 1} delen` : ''}`)],
+    coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], coveringLayers: ['lagen van de vloerbedekking'],
     topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], floorOver: ['wat onder de vloer ligt', words({ ...of.floorOn, heated: 'verwarmd' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
     circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], topUp: ['extra verwarming bij tekort'], wallsWas: ['eigen muren die bewaard zijn'], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
     ventilation: ['ventilatie'], 'ventilation/designFlow': ['luchtdebiet', unit('dm³/s')], 'ventilation/airChangeOverride': ['luchtwisseling', unit('per uur')], 'ventilation/supplyFlow': ['toevoer', unit('m³/h')],

@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.200.0
+/* Veonin — js/heatpump-view.js — v0.209.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -15,7 +15,7 @@ import { hotWater } from './hot-water.js';
 import { t } from './text-nl.js';
 import { dropFromLibrary, heatPumps, keepHeatPump } from './valve-library.js';
 
-const BLANK = { name: null, waters: null, power: null, cop: null };
+const BLANK = { name: null, waters: null, power: null, cop: null, input: null };
 const hint = (text, warn = false) => el('p', { class: `vf-hint${warn ? ' vf-warn' : ''}`, text });
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -64,8 +64,10 @@ export function pumpFields({ get, set, redraw }) {
   return [
     textField(bound('waters'), 'v', { label: 'Watertemperaturen', placeholder: '35; 45; 55', onChange: redraw, hint: 'De aanvoer waarvoor de fabrikant getallen geeft, van laag naar hoog.' }),
     area('power', 'Vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
+    area('input', 'Opgenomen vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
+    now.derived ? hint(`Daaruit volgt de COP: ${now.cop.map((r) => `${showNumber(r.out)} \u00b0C: ${r.v.map((x) => (x == null ? '\u2013' : showNumber(x))).join('; ')}`).join(', ')}.`) : null,
     area('cop', 'COP per buitentemperatuur', '-15: COP; COP; COP\n-7: COP; COP; COP'),
-    about('Eén regel per buitentemperatuur: de temperatuur, een dubbele punt, en één getal per watertemperatuur. Een streepje als het blad niets geeft.'),
+    about('Eén regel per buitentemperatuur: de temperatuur, een dubbele punt, en één getal per watertemperatuur. Een streepje als het blad niets geeft. Geeft het blad maar \u00e9\u00e9n watertemperatuur, vul dan alleen die in, met \u00e9\u00e9n getal per regel. Opgenomen vermogen \u00f3f COP is genoeg: COP = vermogen / opgenomen vermogen.'),
     textField(bound('name'), 'v', { label: 'Naam van de warmtepomp', placeholder: 'Merk en type', onChange: redraw, hint: 'Nodig om hem in je lijst te bewaren, voor al je projecten.' }),
   ];
 }
@@ -87,7 +89,7 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     if (got.figures) adopt(got.figures);
     redraw();
   }
-  const adopt = ({ waters, power, cop }) => write({ ...chart(), waters, power, cop });
+  const adopt = ({ waters, power, cop }) => write({ ...chart(), waters, power, cop, input: null });
 
   const now = readChart(chart());
 
@@ -142,7 +144,7 @@ function outcome(project, { chart, now, report, loadW }) {
     const p = points.reduce((a, b) => (Math.abs(b.outdoorTemp - out) < Math.abs(a.outdoorTemp - out) ? b : a));
     return Math.min(supplyDesign, Math.round(p.supply));
   };
-  const { rows, balance } = against({ chart, loadW, outdoorDesignTemp, supplyAt, extraW: hotWater(project)?.extraW ?? 0 });
+  const { rows, balance, held } = against({ chart, loadW, outdoorDesignTemp, supplyAt, extraW: hotWater(project)?.extraW ?? 0 });
   const kW = (w) => (w == null ? '\u2014' : showNumber(Number((w / 1000).toFixed(1))));
   const cold = pumpAt(chart, outdoorDesignTemp, supplyDesign);
   const n = showNumber;
@@ -156,9 +158,10 @@ function outcome(project, { chart, now, report, loadW }) {
         el('td', { text: r.cop == null ? '\u2014' : n(Number(r.cop.toFixed(1))) }),
       ]))),
     ]),
-    hint(points.length ? 'De watertemperatuur volgt de stooklijn.' : 'Overal gerekend met de aanvoer van de koudste dag. Zodra er een stooklijn is volgt het water die.'),
-    cold.watts == null ? hint(cold.why === 'cold' ? `De tabel loopt niet tot ${n(outdoorDesignTemp)} °C buiten. Verder dan de laatste regel rekent Veonin niet door.`
+    hint(points.length ? 'De watertemperatuur volgt de stooklijn: is het buiten minder koud, dan verliest het huis minder warmte en is minder warm water genoeg. Daarom loopt hij af.' : 'Overal gerekend met de aanvoer van de koudste dag. Zodra er een stooklijn is volgt het water die.'),
+    held != null ? hint(`Je blad geeft alleen getallen bij ${n(held)} \u00b0C water. Bij warmer water levert een warmtepomp meestal iets minder en daalt de COP duidelijk. Vermogen en COP hierboven zijn daar dus te gunstig.`, true) : null,
+    cold.watts == null && (held == null || cold.why === 'cold') ? hint(cold.why === 'cold' ? `De tabel loopt niet tot ${n(outdoorDesignTemp)} °C buiten. Verder dan de laatste regel rekent Veonin niet door.`
       : `De tabel loopt niet tot ${n(supplyDesign)} °C water. Verder dan de laatste kolom rekent Veonin niet door.`, true) : null,
-    balance != null ? explain(hint(`Vanaf ${n(balance)} °C buiten redt de warmtepomp het alleen. Als het kouder is, moet er iets bijspringen.`), 'Balanspunt') : null,
+    balance != null ? explain(hint(`${held == null ? 'Vanaf' : 'Vanaf ongeveer'} ${n(balance)} °C buiten redt de warmtepomp het alleen. Als het kouder is, moet er iets bijspringen.`), 'Balanspunt') : null,
   ];
 }

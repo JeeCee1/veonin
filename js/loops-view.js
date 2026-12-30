@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.193.0
+/* Veonin — js/loops-view.js — v0.209.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -164,7 +164,7 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
       say(known.filter((r) => r.need > 0 && r.passing >= r.need), 'de doorgaande leidingen geven al genoeg of te veel. Een eigen kring is dan niet nodig; isoleer de leidingen als het er te warm wordt.'),
       say(known.filter((r) => r.need > 0 && r.passing < r.need && !r.coil && r.passing >= 0.5 * r.need), 'de doorgaande leidingen geven meer dan de helft van wat nodig is.'),
       say(known.filter((r) => r.hot > 0.5), 'waar de leidingen dicht op elkaar liggen kan de vloer warmer worden dan toegestaan. Isoleer daar een deel van de leidingen.'),
-      say(rows.filter((r) => r.missing === 'covering'), 'de vloerbedekking ontbreekt nog. Vul die in bij Groepen, of bij de verdieping op Ruimten.'),
+      say(rows.filter((r) => r.missing === 'covering'), 'de vloerbedekking ontbreekt nog. Vul die in bij de verdieping of de ruimte, op Ruimten.'),
       say(rows.filter((r) => r.missing === 'temperature'), 'de ruimtetemperatuur of de aanvoer- en retourtemperatuur ontbreekt nog, of het water is te koud.'),
     ].filter(Boolean);
   }

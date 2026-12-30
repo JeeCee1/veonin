@@ -25,7 +25,7 @@ mountGroupsForm(p, root, { library: [] });
 const says = (id) => [...root.querySelectorAll('.vn-row')].find((x) => x.querySelector('.vn-row-name').textContent === id).querySelector('.vn-row-value');
 const text = (id) => says(id).textContent;
 check('read, drawn, and by hand', text('A').includes('uit import') && text('B').includes('uit tekening') && text('C').includes('zelf toegevoegd'), ['A', 'B', 'C'].map(text).join(' | '));
-check('beside what it still waits for', text('A') === 'uit import, 3 inputs nodig', text('A'));
+check('beside what it still waits for', text('A') === 'uit import, 2 inputs nodig', text('A'));
 check('printed and drawn since: the drawing', text('D').includes('uit tekening'));
 check('a radiator says nothing of the kind', !/uit |zelf/.test(says('Keuken').textContent));
 

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.208.0
+/* Veonin — js/rooms-form.js — v0.209.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -40,13 +40,14 @@ import { rowList, screen, sections } from './sections.js';
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
   planAreaOf, constructionU,
-  normIndoorTemp, storeyBase, canonicalRoomType, roomIsInternal, effectiveHeight,
+  normIndoorTemp, usualIndoorTemp, storeyBase, canonicalRoomType, roomIsInternal, effectiveHeight,
   storeyDepth, storeyOf, ROOM_TYPES_BY_COUNTRY, COUNTRY, VENTILATION_CONCEPT } from './project.js';
 import {
   AIR_SOURCE, deAirChange, roomSource, conceptOf, nlSystem, nlRequiredFlow, deRoomFlows, defaultAirSource,
   airAsks, airSourceTemperature, asksRoomSystem, needsGrilleFlow,
 } from './ventilation.js';
 import { coveringOf, setCovering } from './floor-heating.js';
+import { COVERINGS, roomCoveringFields } from './covering-form.js';
 import { clashCutout, planCutout } from './plan-cutout.js';
 import { pictureField, ridgePicture, roofPicture, roofSection, slopeSketch } from './roof-sketch.js';
 import { putPart } from './plan-edges.js';
@@ -71,17 +72,6 @@ import { layersPanel } from './layers-form.js';
 import { floorRestsOn, planConstruction, planElements, SIDE_NAME, takePlanWalls, giveBackWalls, wallComparison } from './plan-envelope.js';
 import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape, slopeFromRun } from './roof-geometry.js';
 
-/** The same list the group form offers, minus its own-build-up option. */
-const STOREY_COVERING_OPTIONS = [
-  { value: 'none', label: 'Geen' },
-  { value: 'tile', label: 'Tegel of steen' },
-  { value: 'thinVinyl', label: 'Dunne vinyl' },
-  { value: 'laminate', label: 'Laminaat' },
-  { value: 'engineeredWood', label: 'Meerlaags hout' },
-  { value: 'thickWood', label: 'Massief hout' },
-  { value: 'carpet', label: 'Tapijt' },
-  { value: 'thickCarpet', label: 'Dik tapijt' },
-];
 import { ADJACENCY, DE_NEIGHBOUR_DWELLING_TEMP, NL_NEIGHBOUR_DWELLING_TEMP } from './heatload.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { startingConstructions } from './era-defaults.js';
@@ -473,7 +463,7 @@ function airFields(project, room, needs, redraw) {
 function prefillTemp(project, room) {
   if (room.indoorTemp != null) return;
   if (room.type == null || project.country == null) return;
-  const { temp } = normIndoorTemp(project.country, room.type);
+  const temp = usualIndoorTemp(project, room.type);
   if (temp == null) return;
   room.indoorTemp = temp;
   room.indoorTempProvenance = PROVENANCE.GENERIC;
@@ -481,6 +471,13 @@ function prefillTemp(project, room) {
 
 function normTempOffer(project, room, redraw) {
   if (room.type == null || project.country == null) return null;
+  const own = project.design?.roomTemps?.[canonicalRoomType(room.type)] ?? null;
+  if (own != null) {
+    return room.indoorTemp === own ? el('p', { class: 'vf-hint', text: `Volgt Project: ${showNumber(own)} °C voor deze ruimtesoort.` }) : el('div', { class: 'vf-offer' }, [
+      el('span', { class: 'vf-hint', text: `Op Project staat ${showNumber(own)} °C voor deze ruimtesoort.` }),
+      button('Overnemen', () => { room.indoorTemp = own; room.indoorTempProvenance = PROVENANCE.GENERIC; redraw(); }),
+    ]);
+  }
   const { temp, findings, assumed } = normIndoorTemp(project.country, room.type);
   if (temp == null) {
     return el('p', { class: 'vf-hint', text: findings.map((f) => t(f.code, f.params ?? {})).join(' ') });
@@ -938,10 +935,10 @@ function floorPanel(project, storey, redraw) {
     selectField({
       get covering() { return coveringOf(storey); },
       set covering(v) { setCovering(storey, v); },
-    }, 'covering', STOREY_COVERING_OPTIONS, {
+    }, 'covering', COVERINGS, {
       needed: needs.has(`storey:${storey.id}:coveringR`) && `storey:${storey.id}:coveringR`,
       label: 'Vloerbedekking', onChange: redraw,
-      hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee; per kring kun je iets anders kiezen.',
+      hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee; per ruimte kun je iets anders kiezen.',
     }),
     ...groundFields(project, storey, redraw),
   ].filter(Boolean));
@@ -1653,8 +1650,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     const page = (project.storeys ?? []).find((x) => x.id === view.storey);
     root.replaceChildren(bulkFields({
       state, items, noun: rooms ? ROOMS : STOREYS, to: page?.name ?? 'Ruimten',
-      fields: rooms ? roomFields(project, { types: userRoomTypes(project), floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, onType: (r) => prefillTemp(project, r) })
-        : storeyFields(project, { floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, covering: STOREY_COVERING_OPTIONS, shapes: ROOFS.map(([value, label]) => ({ value, label })) }),
+      fields: rooms ? roomFields(project, { covering: COVERINGS, types: userRoomTypes(project), floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, onType: (r) => prefillTemp(project, r) })
+        : storeyFields(project, { floorOver: FLOOR_OVER, ceilingOn: CEILING_ON, covering: COVERINGS, shapes: ROOFS.map(([value, label]) => ({ value, label })) }),
       apart: rooms ? 'Naam, tekening en de losse regels van de tabel bij Schil horen bij één ruimte. Die wijzig je bij de ruimte zelf.' : 'Naam en de plaats van goten en nok op de plattegrond horen bij één verdieping. Die wijzig je daar.',
       // Back from the rooms of ticked storeys is back to those storeys.
       onBack: () => { view.bulk = state.from ?? { ...state, step: 'pick' }; draw(); },
@@ -1786,7 +1783,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
             redraw({ keepFocus: true });
           },
         }),
-        normTempOffer(project, room, redraw)]),
+        normTempOffer(project, room, redraw),
+        ...roomCoveringFields(room, storeyOf(project, room), { needed: needs.has(`room:${room.id}:coveringR`) && `room:${room.id}:coveringR`, redraw })]),
       ],
       plan: () => planFields(project, room, view.replaced, redraw),
       envelope: () => [

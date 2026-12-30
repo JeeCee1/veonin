@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.208.0
+/* Veonin — js/project-store.js — v0.209.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -396,6 +396,15 @@ export function fillDefaults(project) {
   // Until v0.206.0 every surface had its own build-up and the house had none.
   const loose = !Object.prototype.hasOwnProperty.call(project, 'build');
   singleIds(project);
+  // Until v0.209.0 a circuit lay 15 cm apart unless told otherwise. What was drawn like that stays like that.
+  if (project.design && !Object.prototype.hasOwnProperty.call(project.design, 'roomTemps') && project.design.loopSpacingM == null && (project.rooms ?? []).some((r) => r.loops)) project.design.loopSpacingM = 0.15;
+  // And the covering stood with the circuit instead of with the room above it.
+  for (const g of project.groups ?? []) {
+    const fh = g.floorHeating;
+    if (fh?.coveringR == null && !fh?.coveringLayers?.length) continue;
+    for (const r of (project.rooms ?? []).filter((x) => g.rooms?.includes(x.id))) if (r.coveringR == null || r.coveringR < fh.coveringR) Object.assign(r, { coveringR: fh.coveringR ?? null, coveringLayers: fh.coveringLayers ?? null, ...(fh.covering ? { covering: fh.covering } : {}) });
+    if ((project.rooms ?? []).some((x) => g.rooms?.includes(x.id))) { fh.coveringR = null; delete fh.covering; delete fh.coveringLayers; delete fh.coveringFindings; }
+  }
   adoptOrigin(project);
   mendImportedWalls(project, kindOf, surface);
 

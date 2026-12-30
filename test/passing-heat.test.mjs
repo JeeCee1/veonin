@@ -45,6 +45,7 @@ console.log('\none pipe, two pipes');
 console.log('\na house');
 {
   const p = createProject({ name: 'Proef', country: 'NL' });
+  p.design.loopSpacingM = 0.15;
   Object.assign(p.design, { supplyDesign: 38, returnDesign: 32 });
   p.storeys = [Object.assign(createStorey({ id: 's', name: 'Begane grond', height: 2.6 }), { coveringR: 0.05 })];
   const [s] = p.storeys;

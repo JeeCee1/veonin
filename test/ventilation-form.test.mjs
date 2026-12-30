@@ -161,6 +161,9 @@ console.log('\na setting for valves');
   check('no groups, no valves: not asked', !shown([]));
   check('nor with floor circuits, or a radiator without a valve', !shown([{ id: 'a', rooms: [], floorHeating: {}, valve: null }, { id: 'b', rooms: [], emitter: {}, valve: null }]));
   check('it is there with a valve', shown([{ id: 'b', rooms: [], emitter: {}, valve: { definition: { id: 'x' } } }]));
+  check('without a heat pump no word about one', !legend('Systeem en inregelen').textContent.includes('Met een warmtepomp'));
+  p.generator = { kind: 'heat-pump' }; mountProjectForm(p, root);
+  check('with one it says why 2 K', legend('Systeem en inregelen').textContent.includes('Met een warmtepomp is 2 K'));
   check('and with one that is only named', shown([{ id: 'b', rooms: [], emitter: {}, valve: { productName: 'X' } }]));
 }
 

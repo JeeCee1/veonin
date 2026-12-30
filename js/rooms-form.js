@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.194.0
+/* Veonin — js/rooms-form.js — v0.196.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -943,7 +943,7 @@ function floorPanel(project, storey, redraw) {
     }, 'covering', STOREY_COVERING_OPTIONS, {
       needed: needs.has(`storey:${storey.id}:coveringR`) && `storey:${storey.id}:coveringR`,
       label: 'Vloerbedekking', onChange: redraw,
-      hint: 'Voor alle vloerverwarming op deze verdieping, tenzij een groep zelf iets anders heeft.',
+      hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee; per kring kun je iets anders kiezen.',
     }),
     ...groundFields(project, storey, redraw),
   ].filter(Boolean));

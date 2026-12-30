@@ -1,4 +1,4 @@
-/* Veonin — js/import-origin.js — v0.189.0
+/* Veonin — js/import-origin.js — v0.196.0
  * Which figures came from an import, for as long as they are what was read.
  *
  * Beside each part stands what the import put there. A figure is an imported
@@ -23,7 +23,7 @@ const reach = (owner, path) => {
   const key = steps.pop();
   return { holder: steps.reduce((o, k) => o?.[k], owner) ?? null, key };
 };
-const surface = (e) => `${e.construction ?? ''}|${e.area ?? ''}`;
+export const surface = (e) => `${e.construction ?? ''}|${e.area ?? ''}`;
 
 function stamp(kind, owner, paths, maybe) {
   const values = {};

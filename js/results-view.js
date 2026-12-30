@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.195.0
+/* Veonin — js/results-view.js — v0.196.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -302,6 +302,7 @@ function roomDetail(report, room, columns) {
   if (room.floorDown > 0) {
     kids.push(el('p', { class: 'vn-hint', text: `Via de vloer verdwijnt ${shown(num(room.floorDown), 'power', 'W')} naar beneden. Dat komt uit de buizen in de vloer.`
       + `${room.floorFraction == null ? '' : ` Gerekend is met ${num(room.floorFraction * 100)} % van wat de ruimte verder nodig heeft; dat percentage volgt uit de isolatie van de vloer.`}`
+      + `${room.floorLeast == null ? '' : ` Dat is wat deze vloer zonder vloerverwarming ook zou verliezen. De ${num(room.floorLeast * 100)} % die de norm voor de vloerverwarming geeft komt lager uit, en een warme vloer verliest nooit minder dan een koude.`}`
       + ` Naar boven, de ruimte in, moet ${shown(num(room.emitterWatts), 'power', 'W')}. Alleen daarvoor telt hoe warm de vloer mag worden.` }));
   }
   kids.push(...findingNodes(findingsFor(report, room.room), { showWhere: false }));

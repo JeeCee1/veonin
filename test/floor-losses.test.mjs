@@ -45,9 +45,27 @@ console.log('\nthe Netherlands: out of the room, into the source');
   const { b, l } = of(house('NL', 1));
   check('the room loses exactly the 480 W of its floor', near(cold.watts - l.watts, 480), cold.watts - l.watts);
   // Rc = 1/0,5 − 0,17 − 0,04 = 1,79: 25 %.
-  check('Rc 1,79 sends 25 % of the room\'s power down', near(l.floorDown, 0.25 * l.watts) && l.floorFraction === 0.25);
+  // In a room with ten times the walls, or it would be under the 480 W.
+  const big = house('NL', 1);
+  for (const e of big.rooms[0].envelope) if (e.name !== 'Vloer') e.area *= 10;
+  const large = of(big).l;
+  check('Rc 1,79 sends 25 % of the room\'s power down', near(large.floorDown, 0.25 * large.watts) && large.floorFraction === 0.25, large.floorDown);
   check('the source pays it, the building figure does not', near(b.generatorWatts, b.watts + l.floorDown) && near(b.floorExtra, l.floorDown));
   check('the five steps', [0.35, 1, 2, 3, 3.1].map(nlFloorLossFraction).join() === '0.85,0.4,0.25,0.15,0.1');
+}
+
+console.log('\nthe Netherlands: never less than a cold floor');
+{
+  // Hardly any walls: the percentage follows the room, the 32 × 0,5 × 30 of
+  // the floor does not.
+  const p = house('NL', 1);
+  for (const e of p.rooms[0].envelope) if (e.name !== 'Vloer') e.area *= 0.1;
+  const { b, l } = of(p);
+  const share = nlFloorLossFraction(1.79) * l.watts;
+  check('the percentage gives less than 480 W here', share < 480, share);
+  check('so the 480 W stands', near(l.floorDown, 480) && near(l.floorLeak, 480), l.floorDown);
+  check('and it is not called a percentage', l.floorFraction === null && l.floorLeast === 0.25);
+  check('the source pays it', near(b.generatorWatts, b.watts + 480));
 }
 
 console.log('\nGermany: the norm figure stays, the floor does not heat itself');

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.195.0
+// Veonin — js/text-nl.js — v0.196.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -762,7 +762,7 @@ const T = {
     `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
   'temp.noTableForCountry': (p) =>
     `voor ${p.country} heeft Veonin geen tabel met ontwerptemperaturen per ruimtesoort; die staat in de nationale norm en die is voor dit project niet in bezit`,
-  'heat.floorLossNl': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} uit de verwarmingsbuizen naar grond, kruipruimte of buiten. Dat zit in het warmteverlies. De percentages van ISSO 51 (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand`,
+  'heat.floorLossNl': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} uit de verwarmingsbuizen naar grond, kruipruimte of buiten. Dat zit in het warmteverlies. De percentages van ISSO 51 (85, 40, 25, 15 of 10 %, naar de Rc van de vloer) zijn uit tweede hand. Een vloer telt nooit voor minder dan hij zonder vloerverwarming zou verliezen`,
   'heat.topUp': (p) => `${p.room}: extra verwarming buiten de opwekker om vult op de koudste dag ${shown(nf(p.watts), 'power', 'W')} aan`,
   'heat.topUpUnknown': (p) => `hoeveel extra verwarming ${p.room} nodig heeft volgt zodra de afgifte en de watertemperaturen bekend zijn`,
   'heat.floorLossDe': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} meer naar beneden dan zonder vloerverwarming, omdat de buizen warmer zijn dan de ruimte. Dat zit in het warmteverlies, boven op de Norm-Heizlast. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis`,
@@ -986,6 +986,12 @@ const T = {
     `de ventieltabel is niet sluitend: over ${nf(p.checked)} regels wijkt Q = kv·√dp tot ${nf(p.worst)} % af, ruim boven de ${nf(p.tolerance)} % die afronding verklaart. Waarschijnlijk is de kv-kolom hier de kvs bij volledig open terwijl het debiet bij de voorinstelling hoort. De waarden zijn overgenomen maar niet geverifieerd: controleer ze tegen het ventielblad voordat je ze gebruikt`,
   'danbasic.manifoldFlowMismatch': (p) =>
     `bij verdeler ${p.unit} tellen de ${nf(p.circuits)} gelezen kringen op tot ${shown(nf(p.sum), 'water', 'l/h')}, terwijl de afdruk ${shown(nf(p.printed), 'water', 'l/h')} noemt — ${nf(p.off)} % verschil. Er is vrijwel zeker een kring niet gelezen`,
+  'danbasic.openingsTaken': (p) =>
+    `van de buitenwanden is ${nf(p.area)} m\u00b2 aan ramen en deuren afgetrokken. DanBasic drukt de hele wand af, met de ramen erin; dat volgt uit het warmteverlies dat er per ruimte bij staat`,
+  'danbasic.openingsTakenAssumed': (p) =>
+    `van de buitenwanden is ${nf(p.area)} m\u00b2 aan ramen en deuren afgetrokken. DanBasic drukt meestal de hele wand af, met de ramen erin, maar uit deze afdruk is dat niet na te rekenen. Kijk \u00e9\u00e9n buitenwand na`,
+  'danbasic.circuitsLargerThanRoom': (p) =>
+    `in ${p.room} ligt volgens de afdruk ${nf(p.area)} m\u00b2 vloerverwarming in ${nf(p.circuits)} kring${p.circuits === 1 ? '' : 'en'}, terwijl de ruimte ${nf(p.floor)} m\u00b2 groot is. Dat staat zo in DanBasic en is zo overgenomen; kijk de kringen van deze ruimte na`,
   'danbasic.storeysFromUnits': (p) =>
     `${nf(p.storeys)} verdiepingen afgeleid uit de ruimtenummering (00.001 betekent eenheid 00). Ze krijgen g\u00e9\u00e9n hoogte: die staat niet in de afdruk, en de hoogtecorrectie voor windbelasting hangt er wel van af`,
   'danbasic.manifoldMixes': (p) =>

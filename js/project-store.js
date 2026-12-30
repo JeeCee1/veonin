@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.191.1
+/* Veonin — js/project-store.js — v0.196.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -24,7 +24,9 @@
  */
 
 import { adjacencyForBauteil } from './danbasic-project.js';
-import { adoptOrigin } from './import-origin.js';
+import { adoptOrigin, surface } from './import-origin.js';
+import { mendImportedWalls } from './import-walls.js';
+import { kindOf } from './derived-geometry.js';
 import { createDistributor } from './distributors.js';
 import {
   BALANCING_METHOD, SCHEMA, createProject, createRoom, createGroup, createStorey, canonicalRoomType, VENTILATION_CONCEPT,
@@ -392,6 +394,7 @@ export function fillDefaults(project) {
   const added = [];
   singleIds(project);
   adoptOrigin(project);
+  mendImportedWalls(project, kindOf, surface);
 
   const fill = (target, template, where) => {
     for (const [key, value] of Object.entries(template)) {
@@ -426,6 +429,11 @@ export function fillDefaults(project) {
     if (Object.prototype.hasOwnProperty.call(node, 'printed')) continue;
     if (/^m/.test(String(node.id))) { node.printed = node.name ?? null; node.name = null; }
     else if (/^(Verdeler|Aftakking) \d+$/.test(node.name ?? '')) node.name = null;
+  }
+  // Until v0.196.0 a storey was "Bouwlaag 00", also where the printout named it.
+  for (const node of project.distributors ?? []) {
+    const storey = (project.storeys ?? []).find((s) => `m${s.id}` === node.id && s.name === `Bouwlaag ${s.id}`);
+    if (storey && node.printed && !/^Verteiler/.test(node.printed)) storey.name = node.printed;
   }
   for (const node of project.distributors ?? []) fill(node, createDistributor({ id: node.id }), 'distributor');
   for (const storey of project.storeys ?? []) fill(storey, createStorey({ id: storey.id }), 'storey');

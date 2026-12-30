@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.195.0
+/* Veonin — js/report.js — v0.196.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -648,6 +648,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         floorDown: r.load.floorDown ?? 0,
         topUp: r.load.topUp ?? 0,
         floorFraction: r.load.floorFraction ?? null,
+        floorLeast: r.load.floorLeast ?? null,
         transmission: r.load.transmission?.watts == null ? null : r.load.transmission.watts + (r.load.floorLeak ?? 0),
         ventilation: r.load.ventilation?.watts ?? null,
         reheat: r.load.reheat?.watts ?? null,

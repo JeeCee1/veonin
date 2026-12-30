@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.195.0
+/* Veonin — js/heatload.js — v0.196.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -203,7 +203,9 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
     const w = el.area * uEffective * f * dTheta * (1 - (el.heatedOut ?? 0));
     // The label may be a CODE (from the floor plan) or a typed name. Passed
     // through either way: rendering it is the text layer's job, not this one's.
-    perElement.push({ adjacency: el.adjacency ?? null, part: el.part ?? null, heated: el.heatedShare > 0 ? el.heatedShare : null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
+    // What the heated part would lose with the heating of the room elsewhere.
+    const unheatedLoss = el.area * uEffective * f * dTheta * (el.heatedOut ?? 0);
+    perElement.push({ unheatedLoss, adjacency: el.adjacency ?? null, part: el.part ?? null, heated: el.heatedShare > 0 ? el.heatedShare : null, element: el.nameCode ?? el.name ?? '?', side: el.side ?? null, area: el.area, u: el.u, uEffective, f, watts: w });
     inputs.push([`U ${el.nameCode ?? el.name ?? '?'}`, el.provenance ?? PROVENANCE.MANUAL]);
     watts += w;
   }
@@ -428,8 +430,14 @@ function floorLosses(project, country, resolved, rooms) {
       if (heated.some((e) => e.adjacency === 'ground' && e.enteredU == null)) {
         findings.push({ code: 'heat.floorRcWithSoil', severity: SEVERITY.NOT_RECOMMENDED, params: { room: r.room } });
       }
-      r.load.floorDown = nlFloorLossFraction(rc) * (r.load.watts - (r.load.topUp ?? 0));
-      r.load.floorFraction = nlFloorLossFraction(rc);
+      // A warm floor loses at least what a cold one would. The percentages do
+      // not know the temperature below, so in a large or mild room they can
+      // come out under that.
+      const share = nlFloorLossFraction(rc) * (r.load.watts - (r.load.topUp ?? 0));
+      const least = r.load.transmission.perElement.reduce((s, e) => s + Math.max(0, e.unheatedLoss), 0);
+      r.load.floorDown = Math.max(share, least);
+      r.load.floorFraction = share >= least ? nlFloorLossFraction(rc) : null;
+      r.load.floorLeast = share < least ? nlFloorLossFraction(rc) : null;
       r.load.floorLeak = r.load.floorDown;
       extra += r.load.floorLeak;
       return;

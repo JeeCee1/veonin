@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.193.0
+/* Veonin — js/status-strip.js — v0.219.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -71,6 +71,8 @@ export function statusOf(report) {
     /** What those stand in the way of: ['inregelen', 18]. */
     stops: byWhatStops(groupFindings([...(bands[SEVERITY.NOT_PERMITTED] ?? []), ...(bands.unclassified ?? [])])).map((x) => [x.what, x.groups.length]),
     advisory: kinds(bands[SEVERITY.NOT_RECOMMENDED]),
+    /** What hot water asks on top, averaged over the day; null without a heat pump that makes it. */
+    waterW: report.hotWaterW ?? null,
     /** Progress, not failure: true only once every room computes. */
     roomsDone: rooms.length > 0 && complete === rooms.length,
   };
@@ -82,7 +84,7 @@ export function statusOf(report) {
  */
 export function splitOf(load) {
   if (load?.watts == null || !load.parts) return null;
-  const posts = [['shell', 'Muren, ramen, dak en vloer', load.parts.transmission], ['air', 'Ventilatie en kieren', load.parts.ventilation], ['reheat', 'Opwarmen na een koelere nacht', load.parts.reheat]]
+  const posts = [['shell', 'Transmissie', load.parts.transmission], ['air', 'Ventilatie en kieren', load.parts.ventilation], ['reheat', 'Nachtverlaging', load.parts.reheat]]
     .map(([key, label, watts]) => ({ key, label, watts: Math.max(0, watts ?? 0) })).filter((x) => x.watts > 0);
   const all = posts.reduce((sum, x) => sum + x.watts, 0);
   if (!(all > 0)) return null;
@@ -112,11 +114,13 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
   const kids = [];
 
   if (s.watts != null && total > 0) {
+    // No loss of the house: it comes on top, so it has watts and no share.
+    const hot = s.waterW > 0 ? `Warm water, erbovenop ${shown(num(s.waterW), 'power', 'W')}` : null;
     kids.push(el('div', { class: 'vr-figures' }, [
       explain(el('span', { class: 'vr-stat-label', text: 'Warmteverlies' }), 'Warmteverlies'),
       el('span', { class: 'vr-big', text: `${shown(num(s.watts), 'power', 'W')}` }),
-      s.split && el('div', { class: 'vr-bar', role: 'img', 'aria-label': s.split.map((x) => `${x.label} ${x.share} %`).join(', ') }, s.split.map((x) => el('span', { class: `is-${x.key}`, style: `flex: ${x.share}` }))),
-      s.split && el('ul', { class: 'vr-legend' }, s.split.map((x) => el('li', { class: `is-${x.key}`, text: `${x.label} ${x.share} %` }))),
+      s.split && el('div', { class: 'vr-bar', role: 'img', 'aria-label': [...s.split.map((x) => `${x.label} ${x.share} %`), hot].filter(Boolean).join(', ') }, [...s.split.map((x) => el('span', { class: `is-${x.key}`, style: `flex: ${x.share}` })), hot ? el('span', { class: 'is-water', style: `flex: ${Math.round(100 * s.waterW / s.split.reduce((sum, x) => sum + x.watts, 0))}` }) : null].filter(Boolean)),
+      s.split && el('ul', { class: 'vr-legend' }, s.split.map((x) => el('li', { class: `is-${x.key}`, text: `${x.label} ${x.share} %` })).concat(hot ? [el('li', { class: 'is-water', text: hot })] : [])),
     ]));
   }
   if (open.length) {

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.215.0
+/* Veonin — js/report.js — v0.219.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -715,6 +715,8 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     },
     heatingCurve: curveSection,
     /** Present only for the sections this project actually carries. */
+    /** What hot water asks of the heat pump, averaged over the day. Not in the loss of the house. */
+    hotWaterW: hotWater(project)?.extraW ?? null,
     ...optional,
     sectionsPresent: Object.keys(optional),
     deliverable: {

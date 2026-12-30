@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.216.0
+/* Veonin — js/app.js — v0.219.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -34,7 +34,8 @@ import { openRemarks, openTargets } from './blocking-fields.js';
 import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
 import { mountProjectForm } from './project-form.js';
-import { mountRoomsForm } from './rooms-form.js';
+import { mountRoomsForm, ROOM_GROUPS } from './rooms-form.js';
+import { collect, lightUp, mountSearch, namesOn } from './search.js';
 import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountLoopsView } from './loops-view.js';
@@ -376,6 +377,51 @@ const GROUPS = [
   { id: 'meer', label: 'Meer', icon: icon('more'), tabs: ['projecten', 'importeren', 'gegevens', 'instellingen', 'hulp'] },
 ];
 
+/** The names on the screens of one room and of one group, read from a copy so that nothing here moves. */
+function insideNames() {
+  const out = [];
+  const copy = structuredClone(project);
+  const host = document.createElement('div');
+  try {
+    const room = project.rooms?.[0];
+    if (room) {
+      const form = mountRoomsForm(copy, host);
+      for (const { value, label } of ROOM_GROUPS) {
+        form.show({ storey: room.storeyId ?? null, room: room.id, group: value });
+        for (const { text } of namesOn(host).filter((x) => x.kind !== 'line')) out.push({ title: text, where: `Ruimten \u203a een ruimte \u203a ${label}`, go: () => { shell.select('ruimten'); forms.ruimten.show({ storey: room.storeyId ?? null, room: room.id, group: value }); lightUp(shell.panel('ruimten'), text); } });
+      }
+    }
+    for (const [group, what] of [[project.groups?.find((g) => g.emitter), 'een radiator'], [project.groups?.find((g) => g.floorHeating), 'een vloerkring']]) {
+      if (!group) continue;
+      mountSchemaForm(copy, host, { library: valves }).pick(`group:${group.id}`);
+      for (const { text } of namesOn(host)) out.push({ title: text, where: `Schema \u203a ${what}`, go: () => { shell.select('schema'); openName(shell.panel('schema'), 'Leidingschema'); forms.schema.pick(`group:${group.id}`); lightUp(shell.panel('schema'), text); } });
+    }
+  } catch (err) { console.warn('[veonin] zoeken', err); }
+  return out;
+}
+const openName = (panel, title) => [...panel.querySelectorAll('.vn-row')].find((n) => n.querySelector('.vn-row-name')?.textContent === title)?.click();
+function searchables() {
+  const pages = tabs().map(({ id, label }) => { const panel = shell.panel(id); if (!panel.childNodes.length) shell.refresh(id); return { id, label, panel }; });
+  const at = (id) => { shell.select(id); return shell.panel(id); };
+  return collect({ tabs: pages, rooms: project.rooms ?? [], groups: project.groups ?? [], inside: insideNames, lead: {
+    tab: (id) => { closeScreens(at(id)); globalThis.scrollTo?.({ top: 0 }); },
+    room: (r) => { at('ruimten'); forms.ruimten.show({ storey: r.storeyId ?? null, room: r.id }); },
+    group: (g) => { openName(at('schema'), 'Leidingschema'); forms.schema.pick(`group:${g.id}`); },
+    part: (id, title, name = null) => { const panel = at(id); closeScreens(panel); openName(panel, title); if (name) lightUp(panel, name); },
+    name: (id, text) => { const panel = at(id); lightUp(panel, text); },
+  } });
+}
+function startSearch() {
+  const [press, menu] = ['bar-search', 'search-menu'].map((id) => document.getElementById(id));
+  if (!press || !menu) return;
+  press.appendChild(icon('search'));
+  const show = (on) => { if (on) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', ''); press.setAttribute('aria-expanded', String(on)); if (on) search.open(); };
+  const search = mountSearch(menu, { entries: searchables, close: () => show(false) });
+  press.addEventListener('click', () => show(menu.hasAttribute('hidden')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+  document.addEventListener('pointerdown', (e) => { if (!menu.hasAttribute('hidden') && !menu.contains(e.target) && !press.contains(e.target)) show(false); });
+}
+
 /** Which part of a tab is open, as long as the app is. */
 const PAGES = {};
 /** The Dropbox panel: one node for as long as the app runs, shown on Instellingen. */
@@ -519,6 +565,7 @@ function start() {
     if (id === 'projecten') forms.projecten?.reload();
   } });
 
+  startSearch();
   refreshStrip();
   if (syncRoot) {
     sync = mountSync(syncRoot, {

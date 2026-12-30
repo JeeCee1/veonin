@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.212.0
+/* Veonin — js/usage-view.js — v0.219.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -11,7 +11,7 @@ import { bare, shown } from './display-units.js';
 import { el, numberField, selectField, showNumber, explain, withTip, about, card } from './form.js';
 import { buildingHeatLoad } from './heatload.js';
 import { designTempForPostcode, loadClimateData } from './design-temp.js';
-import { CARRIERS, coldRooms, fetchDegreeDays, usageCheck, WINTER_DAY_C } from './usage-check.js';
+import { CARRIERS, coldRooms, fetchDegreeDays, cooksOn, hotWaterOf, usageCheck, WINTER_DAY_C } from './usage-check.js';
 import { t } from './text-nl.js';
 
 const NAMES = [
@@ -41,7 +41,7 @@ function whyMore(house, calculated, kW) {
 }
 
 export function mountUsageView(project, root, { onChange = null, fetcher = undefined } = {}) {
-  const usage = project.usage ?? { carrier: null, amount: null, hotWater: null, efficiency: null, from: null, to: null, weather: null };
+  const usage = project.usage ?? { carrier: null, amount: null, hotWater: null, cooking: null, efficiency: null, from: null, to: null, weather: null };
   const answer = el('div', {});
   let busy = false;
   let failed = null;
@@ -121,6 +121,19 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
     ];
   }
 
+  /** Grey is what follows from Opwekker, put in what this meter counts. */
+  function hotWaterField(carrier, typed) {
+    const got = hotWaterOf(project, usage);
+    const n = (x, d = 0) => showNumber(Number(x.toFixed(d)));
+    const how = got.amount == null
+      ? { persons: 'Vul bij Opwekker, Warm water, het aantal personen of de gemeten warmte in, dan rekent Veonin dit uit.', period: 'Vul de periode in, dan rekent Veonin dit uit.', cop: 'Vul bij Opwekker de SCOP voor warm water in, of de tabel met COP, dan rekent Veonin dit uit.' }[got.why] ?? null
+      : `Grijs volgt uit Opwekker, Warm water: ${n(got.heat)} kWh warmte in deze periode, ${got.measured ? 'uit je meting' : 'uit het aantal personen'}. ${usage.carrier === 'heat' ? '' : usage.carrier === 'heatPump' ? `Gedeeld door ${got.own ? 'de SCOP voor warm water' : 'de COP uit je tabel bij de watertemperatuur van het vat'}, ${n(got.cop, 1)}.` : `Dat is ${n(got.amount)} ${carrier.unit} bij hetzelfde rendement als voor verwarming; voor warm water ligt het vaak iets lager.`}`;
+    return numberField(usage, 'hotWater', {
+      label: 'Daarvan voor warm water', unit: carrier.unit, onChange: typed, placeholder: got.amount == null ? null : n(got.amount), needed: false, note: got.amount == null ? how : null,
+      hint: `${got.amount == null ? '' : `${how} `}Zelf meten kan ook: neem het verbruik van juli en augustus samen, min het koken, en doe dat keer zes voor een heel jaar. Zit het er niet in, vul dan 0 in.`,
+    });
+  }
+
   function draw() {
     const carrier = CARRIERS[usage.carrier];
     const typed = () => { keep(); show(); };
@@ -134,10 +147,8 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         dateField(usage, 'from', 'Van', dated),
         dateField(usage, 'to', 'Tot en met', dated),
         numberField(usage, 'amount', { label: 'Verbruik in die periode', unit: carrier.unit, onChange: typed }),
-        numberField(usage, 'hotWater', {
-          label: 'Daarvan voor warm water en koken', unit: carrier.unit, onChange: typed,
-          hint: 'Weet je het niet: neem het verbruik van juli en augustus samen, en doe dat keer zes voor een heel jaar. Zit het er niet in, vul dan 0 in.',
-        }),
+        hotWaterField(carrier, typed),
+        cooksOn(usage.carrier) ? numberField(usage, 'cooking', { label: 'Koken op gas', unit: carrier.unit, onChange: typed, hint: `De gasmeter telt ook het fornuis mee. Kook je elektrisch, laat dit dan leeg. Gemiddeld gaat het om ongeveer ${usage.carrier === 'gasM3' ? '37 m³' : '360 kWh'} per jaar (keuze.nl).` }) : null,
         usage.carrier === 'heatPump'
           ? numberField(usage, 'efficiency', { label: 'Gemiddeld rendement (SCOP)', unit: '', onChange: typed, hint: 'Geleverde warmte gedeeld door stroom, over dezelfde periode. Toont je warmtepomp de geleverde warmte, kies die dan hierboven; dat is nauwkeuriger.' })
           : usage.carrier === 'heat' ? null

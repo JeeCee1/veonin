@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.218.0
+ * Veonin — js/data-view.js — v0.219.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -86,6 +86,9 @@ const LINK = Object.freeze({
   makerA: ['Stelrad: tabel met watt per meter en n', 'https://www.stelrad.eu/en-gb/radiator/novello/'],
   makerB: ['Radson: technische fiche met n', 'https://www.radson.com/docs/TF_std_vanaf_01072020.pdf'],
   makerC: ['Purmo: type 10, 20 en 30 met n', 'https://www.purmo.com/au/products/panels/purmo-hygiene.htm'],
+  medians: ['heatalgo.com: middenwaarden van vijf merken', 'https://heatalgo.com/en-us/calculation-method/radiators'],
+  calxia: ['calxia.com: drie merken naast elkaar', 'https://calxia.com/de/haustechnik/heizkoerper-leistung-rechner/'],
+  makerD: ['Kermi: type 10, 20 en 30 met n', 'https://assets.heizung-billiger.de/documents/kermi-profil-k-v-vplus-hygiene-technik.pdf'],
   schoeck: ['Sch\u00f6ck: GEG en DIN 4108 Beiblatt 2', 'https://www.schoeck.com/en/normen-und-regelwerke'],
   bosy: ['bosy-online: tabel 10b uit DIN EN 12831 Beiblatt 1', 'http://www.bosy-online.de/klimazonen/02b_anlagen_heizlast.pdf'],
   floorTemp: ['vloerverwarmingspomp.nl: grenzen uit EN 1264', 'https://www.vloerverwarmingspomp.nl/aanvoertemperatuur-vloerverwarming/'],
@@ -208,25 +211,25 @@ export function dataSections() {
   out.push(section({
     title: 'Radiatorafgifte per strekkende meter',
     standing: STANDING.GENERIC,
-    source: 'Tabel van één fabrikant bij 75/65/20, EN 442',
-    links: [LINK.makerA],
-    columns: ['Hoogte (mm)', 'Type 11', 'Type 21', 'Type 22', 'Type 33'],
+    source: 'Het midden van minstens drie fabrikanten bij 75/65/20, EN 442, afgerond op 10 W',
+    links: [LINK.medians, LINK.calxia],
+    columns: ['Hoogte (mm)', 'Type 10', '11', '20', '21', '22', '33'],
     rows: [...new Set(genericTable().map((r) => r.heightMm))].sort((a, b) => a - b).map((h) => [
       h,
-      ...[11, 21, 22, 33].map((t) => genericTable().find((r) => r.heightMm === h && r.type === t)?.wattsPerM ?? '—'),
+      ...[10, 11, 20, 21, 22, 33].map((t) => genericTable().find((r) => r.heightMm === h && r.type === t)?.wattsPerM ?? '—'),
     ]),
     limit: `Bij ${GENERIC_CONDITION.supply}/${GENERIC_CONDITION.ret}/${GENERIC_CONDITION.room}. `
-      + `Vier fabrikanten liggen bij type 22 op 600 mm binnen ${(GENERIC_SPREAD * 100).toFixed(1)} % van elkaar. `
+      + `Vier fabrikanten liggen bij type 22 op 600 mm binnen ${Math.round(GENERIC_SPREAD * 100)} % van elkaar. Tussen twee hoogten rekent Veonin rechtdoor. `
       + 'Een datablad van jouw eigen radiator gaat hier altijd voor.',
   }));
 
   out.push(section({
     title: 'Radiatorexponent n per type',
     standing: STANDING.GENERIC,
-    source: 'Bladen van drie fabrikanten, alle hoogten samen',
-    links: [LINK.makerA, LINK.makerB, LINK.makerC],
+    source: 'Bladen van vier fabrikanten, alle hoogten samen; gerekend wordt met de gebruikelijke waarde',
+    links: [LINK.medians, LINK.makerA, LINK.makerB, LINK.makerC, LINK.makerD],
     columns: ['Type', 'Van', 'Tot', 'Veonin rekent met'],
-    rows: Object.entries(RADIATOR_TYPES).filter(([, t]) => t.exponent).map(([type, { exponent }]) => [type, ...[exponent.min, exponent.max, (exponent.min + exponent.max) / 2].map((x) => String(Number(x.toFixed(3))).replace('.', ','))]),
+    rows: Object.entries(RADIATOR_TYPES).filter(([, t]) => t.exponent).map(([type, { exponent }]) => [type, ...[exponent.min, exponent.max, exponent.typical].map((x) => String(Number(x.toFixed(3))).replace('.', ','))]),
     limit: 'n zegt hoe snel de afgifte daalt bij koeler water. Staat n op het blad van jouw radiator, vul die in. Type 44 heeft geen waarde.',
   }));
 

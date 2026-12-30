@@ -1,4 +1,4 @@
-/* Veonin — js/hot-water.js — v0.209.0
+/* Veonin — js/hot-water.js — v0.219.0
  * Hot water made by a heat pump: how much a day, how long that takes, and what
  * it asks on top of the heating.
  *
@@ -19,6 +19,7 @@
 
 import { GENERATOR } from './generator.js';
 import { pumpAt, ratedGenerator, readChart } from './heatpump-table.js';
+import { copAt } from './part-load.js';
 import { COUNTRY } from './project.js';
 
 export const USE_KWH = Object.freeze({ [COUNTRY.NL]: 2.35, [COUNTRY.DE]: 1.45 });
@@ -37,15 +38,61 @@ export const TAP_C = 40;
 export const litresOf = (kWh) => kWh / (PER_LITRE * (TAP_C - COLD_C));
 export const heatOf = (litres) => litres * PER_LITRE * (TAP_C - COLD_C);
 
-/** Null while nobody said how many persons, or when it is no heat pump. */
+/**
+ * The heat for hot water in a year, kWh: { yearKWh, measured }, or null while
+ * nothing is known. What was measured goes before what follows from persons.
+ * Any generator has it: a meter counts it, also where a boiler makes it at once.
+ */
+export function hotWaterYear(project) {
+  const g = project?.generator;
+  if (g == null) return null;
+  if (g.dhwYearKWh != null && g.dhwYearKWh >= 0) return { yearKWh: g.dhwYearKWh, measured: true };
+  if (!(g.persons > 0)) return null;
+  const country = project.country === COUNTRY.DE ? COUNTRY.DE : COUNTRY.NL;
+  // Without a tank nothing stands still.
+  const standing = g.kind === GENERATOR.HEAT_PUMP || g.tankL > 0 ? g.standingKWh ?? STANDING_KWH : 0;
+  return { yearKWh: ((g.useKWh ?? USE_KWH[country]) * g.persons + standing) * 365, measured: false };
+}
+
+/** The outdoor temperature a year of hot water is reckoned at while the period has none of its own. */
+const YEAR_C = 10;
+/**
+ * How much heat for hot water per kWh of electricity over a year: { cop, own }.
+ * That is a seasonal figure (SCOP). Typed, from the label; else the COP the table
+ * gives with the water of the tank, at the mean outdoor temperature.
+ */
+export function hotWaterCop(project, outdoor = null) {
+  const g = project?.generator;
+  if (g?.dhwCop > 0) return { cop: g.dhwCop, own: true };
+  const { waters } = readChart(g?.chart);
+  const water = Math.min((g?.tankTemp ?? TANK_TEMP) + OVER_K, waters.at(-1) ?? Infinity);
+  const outs = readChart(g?.chart).cop.map((r) => r.out);
+  if (!outs.length || water === Infinity) return { cop: null, own: false };
+  return { cop: copAt(g.chart, Math.min(Math.max(outdoor ?? YEAR_C, Math.min(...outs)), Math.max(...outs)), water).cop, own: false };
+}
+
+/** What the meter counted for it in `days`: { amount, why }. `carrier` as in usage-check.js. */
+export function hotWaterMetered(project, { key, carrier, efficiency, days, outdoor = null }) {
+  const year = hotWaterYear(project);
+  if (year == null) return { amount: null, why: 'persons' };
+  if (!(days > 0)) return { amount: null, why: 'period' };
+  const heat = year.yearKWh * days / 365;
+  if (key !== 'heatPump') return { amount: heat / (carrier.kWh * (efficiency ?? carrier.efficiency)), heat, measured: year.measured, why: null };
+  const { cop, own } = hotWaterCop(project, outdoor);
+  return cop > 0 ? { amount: heat / cop, heat, cop, own, measured: year.measured, why: null } : { amount: null, why: 'cop' };
+}
+
+/** Null while nobody said how many persons or what was measured, or when it is no heat pump. */
 export function hotWater(project) {
   const g = project?.generator;
-  if (g?.kind !== GENERATOR.HEAT_PUMP || !(g.persons > 0)) return null;
+  const year = hotWaterYear(project);
+  if (g?.kind !== GENERATOR.HEAT_PUMP || year == null || !(year.yearKWh > 0)) return null;
   const country = project.country === COUNTRY.DE ? COUNTRY.DE : COUNTRY.NL;
   const per = g.useKWh ?? USE_KWH[country];
   const tankTemp = g.tankTemp ?? TANK_TEMP;
-  const useKWh = per * g.persons;
-  const dailyKWh = useKWh + (g.standingKWh ?? STANDING_KWH);
+  const dailyKWh = year.yearKWh / 365;
+  // What is measured has the tank standing still in it.
+  const useKWh = Math.max(0, dailyKWh - (g.standingKWh ?? STANDING_KWH));
   // At the temperature of the tank it gives less than for heating. Where the
   // table stops short of that, its hottest column.
   const { waters } = readChart(g.chart);
@@ -55,7 +102,7 @@ export function hotWater(project) {
   const lift = tankTemp - COLD_C;
   const leastL = lift > 0 ? useKWh * ROOM[country] / (PER_LITRE * lift) : null;
   return {
-    persons: g.persons, per, useKWh, dailyKWh, tankTemp, powerW,
+    persons: g.persons ?? null, measured: year.measured, yearKWh: year.yearKWh, per, useKWh, dailyKWh, tankTemp, powerW,
     water: fromTable == null ? null : water, short: fromTable != null && water < tankTemp + OVER_K,
     hours: powerW > 0 ? dailyKWh * 1000 / powerW : null,
     extraW: dailyKWh * 1000 / 24,

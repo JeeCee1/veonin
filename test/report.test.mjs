@@ -583,7 +583,7 @@ console.log('\na project built from a drawing reports that it was');
   check('a generic emitter exponent is reported', r.sectionsPresent.includes('emitterExponents'));
   check('...for every group that carries one', r.emitterExponents.groups.length === 4);
   check('...with the band it came from',
-    Object.values(r.emitterExponents.bands)[0].min === 1.31);
+    Object.values(r.emitterExponents.bands)[0].min === 1.29);
   check('...as advice, not a refusal',
     Object.values(r.findings).flat()
       .filter((f) => f.code === 'report.exponentNotFromDatasheet')

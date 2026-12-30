@@ -173,14 +173,14 @@ import { roomShares } from '../js/project.js';
 console.log('\nthe generic watts-per-metre table');
 {
   const table = genericTable();
-  check('it covers six heights and four types', table.length === 24, `${table.length}`);
+  check('it covers four heights and six types', table.length === 24, `${table.length}`);
   check('every row is marked generic, never datasheet',
     table.every((r) => r.provenance === 'generic'));
   check('every row carries the condition it holds at',
     table.every((r) => r.condition === GENERIC_CONDITION));
   check('every row carries the measured spread, so nothing reads as exact',
     table.every((r) => r.spread === GENERIC_SPREAD));
-  check('the spread is the 3.4 % measured across four makers', near(GENERIC_SPREAD, 0.034, 1e-9));
+  check('the spread is that of four makers: 1666 to 1732 around 1690', near(GENERIC_SPREAD, (1732 - 1666) / 1690, 0.002));
 
   // Output must rise with height and with type, or the table is corrupt.
   for (const type of genericTypes()) {
@@ -194,13 +194,7 @@ console.log('\nthe generic watts-per-metre table');
       byType.every((w, i) => i === 0 || w > byType[i - 1]), byType.join(' '));
   }
 
-  // The anchor: type 22 at 600 mm is 1732 W/m, which is what Belrad's
-  // explicitly-stated 75/65/20 rating gives over its length. Two independent
-  // routes to the same watt is why the unlabelled table is read as 75/65/20.
-  check('type 22 at 600 mm is the cross-checked 1732 W/m',
-    table.find((r) => r.type === 22 && r.heightMm === 600).wattsPerM === 1732);
-  check('...which is Belrad 2771 W over 1600 mm, to the watt',
-    Math.round(2771 / 1.6) === 1732);
+  check('no figure of one maker: rounded to ten watts', table.every((r) => r.wattsPerM % 10 === 0));
 
   check('narrowing by type returns only that type',
     genericTable({ types: [22] }).every((r) => r.type === 22));

@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.218.0
+/* Veonin — js/field-info.js — v0.219.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -294,7 +294,10 @@ export const FIELDS = Object.freeze({
   Van: ['Eerste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Tot en met': ['Laatste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
   'Verbruik in die periode': ['Eindstand min beginstand van de meter.', null, 'Warmte = (verbruik − warm water) × rendement.'],
-  'Daarvan voor warm water en koken': ['Het deel dat niet naar de verwarming ging.', null, 'Gaat van het verbruik af.'],
+  'Daarvan voor warm water': ['Het deel dat naar douche en kraan ging en niet naar de verwarming.', null, 'Warmte uit Opwekker × dagen / 365, gedeeld door het rendement van de ketel of de SCOP van de warmtepomp. Gaat van het verbruik af.'],
+  'Koken op gas': ['Wat het fornuis van de gasmeter nam.', null, 'Gaat van het verbruik af.'],
+  'Gemeten warmte voor warm water': ['Hoeveel warmte er in een jaar in het warme water ging, van de teller van je warmtepomp of ketel.', null, 'Gaat voor de berekening uit personen, liters en stilstand. Gedeeld door 365 is het de warmte per dag.'],
+  'SCOP voor warm water': ['Hoeveel warmte de warmtepomp over een heel jaar geeft per kWh stroom, als hij warm water maakt.', 'Op het energielabel; gemeten volgens EN 16147.', 'Stroom = warmte / SCOP.'],
   'Gemiddeld rendement (SCOP)': ['Hoeveel warmte de warmtepomp maakt uit één deel stroom.', 'EN 14825 voor de opgave van de fabrikant.', 'Warmte = stroom × SCOP.'],
   'Rendement van de ketel': ['Welk deel van het gas als warmte in het water komt.', 'Op bovenwaarde.', 'Warmte = gas × rendement.'],
   'Naam van dit apparaat': ['Hoe dit apparaat heet bij de laatste wijziging van een project.', null, 'Een browser geeft de echte naam niet door. Leeg staat er het soort apparaat. Een andere browser op hetzelfde apparaat telt als een ander apparaat.'],

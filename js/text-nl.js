@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.218.0
+// Veonin — js/text-nl.js — v0.219.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -801,8 +801,8 @@ const T = {
   'loops.throughBlock': (p) => `De aanvoer van kring ${p.number} gaat door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
   'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,
   'usage.needAmount': () => 'Vul het verbruik in, dan volgt de vergelijking',
-  'usage.needHotWater': () => 'Vul in hoeveel daarvan voor warm water en koken is, of 0',
-  'usage.hotWaterTooMuch': () => 'Voor warm water en koken staat evenveel of meer dan het hele verbruik',
+  'usage.needHotWater': () => 'Vul in hoeveel daarvan voor warm water is, of 0',
+  'usage.hotWaterTooMuch': () => 'Voor warm water en koken samen staat evenveel of meer dan het hele verbruik',
   'usage.needScop': () => 'Vul het gemiddelde rendement van de warmtepomp in',
   'usage.needWeather': () => 'De buitentemperaturen van deze periode ontbreken nog',
   'usage.weatherGaps': (p) => `Van ${nf(p.missing)} dagen ontbreekt de buitentemperatuur. Kies een periode die iets eerder eindigt`,

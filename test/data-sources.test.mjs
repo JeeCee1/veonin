@@ -33,7 +33,7 @@ p.groups = ['generic', 'datasheet'].map((from) => Object.assign(createGroup({ id
 check('a name with the earlier figure is still that name', coveringOf(p.rooms[0]) === 'tile' && coveringOf(p.storeys[0]) === 'laminate');
 fillDefaults(p);
 check('a covering chosen by name takes the new figure', p.rooms[0].coveringR === COVERING_R.tile && p.storeys[0].coveringR === COVERING_R.laminate && p.rooms[1].coveringR === 0);
-check('a generic exponent follows, one from a sheet stays', p.groups[0].emitter.exponent === 1.335 && p.groups[1].emitter.exponent === 1.31);
+check('a generic exponent follows, one from a sheet stays', p.groups[0].emitter.exponent === 1.33 && p.groups[1].emitter.exponent === 1.31);
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.218.0
+/* Veonin — js/groups-form.js — v0.219.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -348,7 +348,7 @@ function foilFields(project, group, redraw) {
  * required nominal output is still given, which is the unit radiators are
  * sold in.
  */
-function sizingPanel(project, group, table = genericTable()) {
+function sizingPanel(project, group, table = genericTable({ types: [11, 21, 22, 33] })) {
   const study = supplyStudy(project);
   const mine = study.groups?.find((g) => g.id === group.id);
   if (mine?.load == null) {

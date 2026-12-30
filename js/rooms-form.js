@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.214.0
+/* Veonin — js/rooms-form.js — v0.219.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -1014,7 +1014,7 @@ function emitterSummary(project, room, redraw) {
  * The groups a room's settings fall into, and which needed fields each holds.
  * Everything not named elsewhere belongs to the first.
  */
-const ROOM_GROUPS = [
+export const ROOM_GROUPS = [
   { value: 'general', label: 'Algemeen', fields: ['type', 'indoorTemp', 'coveringR'] },
   { value: 'plan', label: 'Plattegrond', fields: ['area', 'height'] },
   { value: 'envelope', label: 'Schil', fields: ['envelope'] },

@@ -89,17 +89,17 @@ console.log('\nan output from the size');
   followSize(e);
   check('not without a length', e.watts === null);
   e.lengthMm = 1000; followSize(e);
-  check('type 22, 600 × 1000: the table, at its own temperatures', e.watts === 1732 && e.wattsProvenance === 'generic' && e.condition.supply === 75);
+  check('type 22, 600 × 1000: the table, at its own temperatures', e.watts === 1690 && e.wattsProvenance === 'generic' && e.condition.supply === 75);
   check('the chosen mean stays chosen', e.basis === 'logarithmic');
   e.lengthMm = 2000; followSize(e);
-  check('it follows the size', e.watts === 3464);
+  check('it follows the size', e.watts === 3380);
   Object.assign(e, { watts: 3000, wattsProvenance: 'manual' }); e.lengthMm = 1000; followSize(e);
   check('until somebody types one', e.watts === 3000);
   Object.assign(e, { watts: null, wattsProvenance: null }); followSize(e);
-  check('emptied it follows again', e.watts === 1732);
+  check('emptied it follows again', e.watts === 1690);
   e.heightMm = 1200; followSize(e);
   check('beyond the table it gives nothing', e.watts === null && nominalFromDimensions({ type: 22, heightMm: 1200, lengthMm: 1000 }).findings[0].code === 'rad.noGenericForDimensions');
-  check('halfway two heights, halfway the output', perMetreAt(22, 550) === (1494 + 1732) / 2 && perMetreAt(22, 600) === 1732 && perMetreAt(10, 600) === null);
+  check('halfway two heights, halfway the output', perMetreAt(22, 550) === (1460 + 1690) / 2 && perMetreAt(22, 600) === 1690 && perMetreAt(10, 600) === 610 && perMetreAt(30, 600) === null);
 }
 
 console.log('\nthe other sorts, and the own list');
@@ -120,7 +120,7 @@ console.log('\nthe other sorts, and the own list');
   other.lengthMm = 1500; followSize(other);
   check('a longer panel gives more', other.watts === 2700 && other.wattsProvenance === 'list');
   other.heightMm = 500; followSize(other);
-  check('another height is another radiator: the table again', other.fromList === null && other.watts === Math.round(1494 * 1.5) && other.wattsProvenance === 'generic');
+  check('another height is another radiator: the table again', other.fromList === null && other.watts === Math.round(1460 * 1.5) && other.wattsProvenance === 'generic');
   check('the list itself is not touched', radiator.lengthMm === 1000 && radiator.watts === 1800);
 }
 

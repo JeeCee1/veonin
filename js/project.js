@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.194.0
+/* Veonin — js/project.js — v0.199.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -1313,3 +1313,9 @@ export function temperatureLevels(project) {
   }
   return { levels: [...levels.values()], findings };
 }
+
+/** Whether extra heating fills what this group is short: all its rooms have it. */
+export const hasExtra = (project, group) => {
+  const rooms = (group.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean);
+  return rooms.length > 0 && rooms.every((r) => r.topUp === true);
+};

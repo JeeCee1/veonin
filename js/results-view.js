@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.197.0
+/* Veonin — js/results-view.js — v0.199.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -32,7 +32,7 @@
  */
 
 import { shown } from './display-units.js';
-import { explain } from './form.js';
+import { explain, extraTag } from './form.js';
 import { LAYER_NL, signed } from './norm-basis.js';
 import { byWhatStops, groupFindings } from './finding-groups.js';
 import { t, refusalWord, SEVERITY_LABEL } from './text-nl.js';
@@ -359,6 +359,7 @@ function heatLoadSection(report) {
         'aria-label': `Toon details voor ${r.room ?? 'deze ruimte'}`,
       }, ['+']),
       label,
+      extraTag(r.extraHeating),
       band ? el('span', { class: `vr-dot is-${band === 'unclassified' ? 'not-recommended' : band}`, title: BAND_LABEL[band], text: '●' }) : null,
     ]);
     const row = el('tr', { class: 'vr-room' }, [
@@ -468,6 +469,7 @@ function balancingSection(report) {
         return el('tr', {}, [
           el('th', { class: 'vv-rowhead' }, [
             el('span', { text: g.group ?? '—' }),
+            extraTag(b.extraHeating?.includes(g.group)),
             band ? el('span', { class: `vr-dot is-${band === 'unclassified' ? 'not-recommended' : band}`, title: BAND_LABEL[band], text: '●' }) : null,
           ]),
           el('td', { text: num(g.flow, 3) }),

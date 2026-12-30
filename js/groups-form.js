@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.198.1
+/* Veonin — js/groups-form.js — v0.199.0
  * The Groepen tab: what serves each room, and with what.
  *
  * A group is one emitter on one valve, serving one or more rooms. The rooms
@@ -18,10 +18,10 @@
 
 import { shown } from './display-units.js';
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
+import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import { reorder } from './drag-order.js';
-import { createGroup, BALANCING_METHOD, effectiveMethod, TOPOLOGY, supplyFor } from './project.js';
+import { createGroup, BALANCING_METHOD, effectiveMethod, hasExtra, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
 import { MEAN_BASIS } from './emitter.js';
 import { groupPipeComplete } from './pipe-network.js';
@@ -692,7 +692,7 @@ export function mountGroupsForm(project, root, { library = [], onChange = null }
           + 'een vloerverwarmingsverdeler met acht kringen is acht groepen, want elke kring heeft zijn eigen inregeling.', [add]),
         ...(lists.length ? lists.flatMap(({ title, groups }) => [
           title == null ? null : subheading(title),
-          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } }),
+          rowList(groups.map((g) => ({ key: g.id, title: g.name ?? g.id, tag: extraTag(hasExtra(project, g)), value: kindOfGroup(g), needed: waiting(g), onOpen: () => go(g.id) })), { onOrder: (keys) => { reorder(project.groups, keys); redraw(); } }),
         ]).filter(Boolean) : [el('p', { class: 'vv-empty', text: 'Nog geen groepen. Voeg er een toe.' })]),
       );
       return;

@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.198.1
+/* Veonin — js/design-view.js — v0.199.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -21,7 +21,7 @@
 
 import { shown } from './display-units.js';
 import { t } from './text-nl.js';
-import { button, explain, subheading, withTip } from './form.js';
+import { button, explain, extraTag, showNumber, subheading, withTip } from './form.js';
 import { supplyStudy, withChanges, designSpread } from './design-study.js';
 
 function num(v, decimals = 0) {
@@ -88,6 +88,9 @@ function headline(study) {
 /** A table wider than a phone slides in its own box, not the page with it. */
 const sliding = (table) => (table == null ? null : el('div', { class: 'vf-slide' }, [table]));
 
+/** "45 / 35 °C", as it stands everywhere else. */
+const pair = (supply, ret) => `${showNumber(supply)} / ${showNumber(Number(ret.toFixed(2)))} \u00b0C`.replaceAll(' ', '\u00a0');
+
 function groupTable(study) {
   if (study.groups == null) return null;
   return el('table', { class: 'vv-table vd-groups' }, [
@@ -95,7 +98,7 @@ function groupTable(study) {
       /**
        * "Nu" was wrong, not merely terse. The column holds the emitter's
        * NOMINAL rating — its nameplate figure at the condition it was tested
-       * on, usually 75/65/20 — and beside a column headed "Bij ontwerp" it
+       * on, usually 75/65/20 — and beside a column headed "Bij ontwerp", now "Levert bij", it
        * read as "what it gives now, which will drop". A radiator showing
        * 1500 W next to 729 W is not losing anything; 1500 is the catalogue
        * number and 729 is what that same radiator does at 45/35.
@@ -106,9 +109,9 @@ function groupTable(study) {
        */
       el('th', { class: 'vv-rowhead', text: 'Groep' }),
       el('th', { text: 'Vraag' }),
+      explain(el('th', {}, [`Levert bij ${pair(study.designSupply, study.designSupply - study.spread)}`]), 'Levert bij'),
       el('th', { text: 'Nominaal' }),
       el('th', { text: 'Nodig' }),
-      el('th', { text: 'Bij ontwerp' }),
       el('th', { text: 'Voorstel' }),
     ])]),
     el('tbody', {}, study.groups.map((g) => {
@@ -117,11 +120,12 @@ function groupTable(study) {
         el('th', { class: 'vv-rowhead' }, [
           el('span', { text: g.group }),
           binding ? el('span', { class: 'vd-binding', text: 'maatgevend' }) : null,
+          extraTag(g.helped),
         ]),
         el('td', { text: `${shown(num(g.load), 'power', 'W')}` }),
+        el('td', { text: `${shown(num(g.outputAtDesign), 'power', 'W')}${g.ownCircuit ? ` (bij ${pair(g.designSupply, g.designReturn)})` : ''}` }),
         el('td', { text: `${shown(num(g.nominal), 'power', 'W')}` }),
         el('td', { text: `${num(g.requiredSupply, 1)} °C` }),
-        el('td', { text: `${shown(num(g.outputAtDesign), 'power', 'W')}` }),
         el('td', {
           text: g.extraWatts >= 0.5 ? `${shown(num(g.extraWatts), 'power', 'W')} extra verwarming` : g.adequateAtDesign
             ? '—'
@@ -143,11 +147,12 @@ function groupTable(study) {
 function tableLegend(study) {
   const rows = [
     ['Vraag', 'Het warmteverlies van de ruimten die deze groep bedient, in W.'],
+    ['Levert bij', 'Wat hetzelfde element levert bij de temperaturen die erbij staan, in W. Lager dan nominaal, want het water is koeler dan bij de test. Een groep met een eigen temperatuur heeft die erachter staan.'],
     ['Nominaal', 'De plaatjewaarde van het afgifte-element, bij de conditie waarop het beproefd is \u2014 meestal 75/65/20. Niet wat het nu levert.'],
     ['Nodig', 'De aanvoertemperatuur die deze groep nodig heeft om de vraag te halen, in \u00b0C. Dit is de kolom die de laagst haalbare aanvoer bepaalt: de hoogste waarde erin is maatgevend.'],
-    ['Bij ontwerp', `Wat hetzelfde element levert bij de aanvoer en spreiding die hierboven staan ingesteld${study?.spread == null ? '' : ` (spreiding ${study.spread} K)`}, in W. Lager dan nominaal, want de aanvoer is lager dan de testconditie.`],
     ['Voorstel', 'De nominale maat die w\u00e9l zou volstaan, met de factor erbij. Alleen ingevuld waar de groep tekortkomt. Heeft de ruimte extra verwarming, dan staat hier hoeveel die moet geven.'],
     ['maatgevend', 'De groep die de laagst haalbare aanvoer van het hele huis bepaalt. Die \u00e9\u00e9n groep aanpakken verlaagt de aanvoer; de rest aanpakken niet.'],
+    ['extra verwarming', 'Wat deze ruimte tekortkomt geeft een eigen kachel. Daarom telt ze niet mee voor de laagst haalbare aanvoer. Je kiest dat bij Ruimten, onder Afgifte.'],
   ];
   return el('details', { class: 'vd-legend' }, [
     el('summary', { text: 'Wat betekenen de kolommen?' }),

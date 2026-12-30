@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.196.0
+/* Veonin — js/rooms-form.js — v0.199.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -34,7 +34,7 @@
 import { buildingHeatLoad } from './heatload.js';
 import { shown } from './display-units.js';
 import { freshId } from './ids.js';
-import { el, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
+import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import {
   createRoom, createConstruction, createStorey, applyConstructions,
@@ -1680,7 +1680,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const storeys = project.storeys ?? [];
     const roomList = (rooms) => rowList(rooms.map((r) => ({
-      key: r.id, title: r.name ?? r.id, value: isUnheated(project, r) ? 'onverwarmd' : temperatureOf(r), needed: roomNeeds(r), onOpen: () => go({ room: r.id, group: null }),
+      key: r.id, title: r.name ?? r.id, tag: extraTag(r.topUp === true), value: isUnheated(project, r) ? 'onverwarmd' : temperatureOf(r), needed: roomNeeds(r), onOpen: () => go({ room: r.id, group: null }),
     })), { onOrder: (keys) => { reorder(project.rooms ?? [], keys); reorder(project.unheatedSpaces ?? [], keys); redraw(); } });
 
     // One storey, or the rooms on none while there are storeys.

@@ -57,6 +57,15 @@ function textOf(report) {
   return root.textContent;
 }
 
+console.log('\nextra heating is said where the room is named');
+{
+  const p = demoProject();
+  check('not without it', !textOf(buildReport(p, opts)).includes('Woonkamer extra verwarming'));
+  p.rooms[0].topUp = true;
+  const got = textOf(buildReport(p, opts));
+  check('in the heat loss and in the balancing, that room only', got.split('Woonkamer extra verwarming').length === 3 && got.split('extra verwarming').length >= 3 && !got.includes('Keuken extra'), got.split('Woonkamer extra verwarming').length);
+}
+
 console.log('\nthe dash: an absent total is never a number');
 {
   const r = broken();

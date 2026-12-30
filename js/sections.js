@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.191.2
+/* Veonin — js/sections.js — v0.199.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -23,15 +23,16 @@ const waiting = (node) => node.querySelectorAll?.('.is-needed, .is-needed-cell')
 
 /**
  * Rows to tap: [{ title, value, needed, onOpen, key, fixed, both }]. What is
- * needed takes the place of the value, or with `both` follows it. With `onOrder`,
+ * needed takes the place of the value, or with `both` follows it. `tag` is a
+ * node behind the name. With `onOrder`,
  * which hears the keys in their new order, each gets a grip to drag it by.
  */
 export function rowList(rows, { onOrder = null } = {}) {
   const drag = onOrder && rows.filter((r) => !r.fixed).length > 1;
   const lines = [];
-  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false }) => {
+  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false, tag = null }) => {
     const row = el('button', { type: 'button', class: 'vn-row', 'data-row': key ?? title }, [
-      el('span', { class: 'vn-row-name', text: title }),
+      el('span', { class: 'vn-row-name' }, [title, tag].filter((x) => x != null)),
       el('span', { class: `vn-row-value${needed ? ' is-needed-text' : ''}`, text: [needed && !both ? null : value, needed ? needText(needed) : null].filter((x) => x != null).join(', ') }),
     ]);
     row.addEventListener?.('click', onOpen);

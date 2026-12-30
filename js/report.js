@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.197.0
+/* Veonin — js/report.js — v0.199.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -23,7 +23,7 @@
 import { separates, SEPARATION, separationCheck } from './separation.js';
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
-import { COUNTRY, DELIVERABLE, loopAreaIn, missingInputs } from './project.js';
+import { COUNTRY, DELIVERABLE, hasExtra, loopAreaIn, missingInputs } from './project.js';
 import { buildingHeatLoad } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, controllerParameters } from './heating-curve.js';
@@ -641,8 +641,9 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       generatorWatts: load.generatorWatts ?? null,
       floorExtra: load.floorExtra ?? 0,
       topUp: load.topUp ?? 0,
-      rooms: load.rooms.map((r) => ({
+      rooms: load.rooms.map((r, i) => ({
         room: r.room,
+        extraHeating: project.rooms?.[i]?.topUp === true,
         watts: r.load.lossWatts ?? r.load.watts,
         /** What radiators and floor give the room, and what a floor sends down. */
         emitterWatts: r.load.emitterWatts ?? null,
@@ -699,6 +700,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         : null,
       indexCircuit: solved.indexCircuit,
       groups: solved.groups,
+      extraHeating: (project.groups ?? []).filter((g) => hasExtra(project, g)).map((g) => g.name ?? g.id),
       snapshot: solved.snapshot,
     },
     heatingCurve: curveSection,

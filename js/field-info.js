@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.223.0
+/* Veonin — js/field-info.js — v0.224.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -64,7 +64,8 @@ export const FIELDS = Object.freeze({
   Ventilatiesysteem: ['Hoe verse lucht het huis in komt en vuile lucht eruit gaat. Het debiet is per ruimte aan te passen, bij Lucht.', per('Systeem A tot en met E, ISSO 51.', 'DIN 1946-6.'), 'Bepaalt van welke temperatuur de lucht opgewarmd moet worden.'],
   Woningtype: ['Het soort huis. Nodig om de luchtdichtheid te schatten.', 'ISSO 51: basiswaarde voor de luchtdichtheid.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
   Ligging: ['Hoeveel gevels aan de buitenlucht grenzen. Nodig om de luchtdichtheid te schatten.', 'ISSO 51: factor voor de ligging.', 'Basiswaarde × ligging × bouwjaarfactor = luchtdichtheid.'],
-  'Gemeten luchtdichtheid': ['Hoeveel lucht er bij een blaasproef door de kieren gaat.', per('NEN 2686 of EN ISO 9972 voor de meting.', 'EN ISO 9972 voor de meting.'), 'Vervangt de afgeleide waarde in de berekening van de kierlucht.'],
+  'Gemeten luchtdichtheid': ['Hoeveel lucht er bij een blaasproef door de kieren gaat.', per('NEN 2686 of EN ISO 9972 voor de meting.', 'EN ISO 9972 voor de meting.'), 'Vervangt de geschatte waarde in de berekening van de kierlucht. Een andere eenheid wordt omgerekend: van 10 naar 50 Pa is × 5^0,67 = 2,94, en dan per m² vloer, per m³ inhoud of per m² schil.'],
+  'Wat staat er in je meetrapport': ['De eenheid van de blowerdoortest: per m² vloer, per m³ inhoud, per m² schil of voor het hele huis.', NONE, 'Bepaalt hoe Veonin de meting omrekent naar de eenheid van het gekozen land.'],
   Luchtdichtheidsklasse: ['Hoe dicht het huis is, in een klasse.', 'EN 12831-1:2017 met de Duitse bijlage.', 'De klasse geeft een lek per m² buitenschil; × schil × windfactor = kierlucht.'],
   'Afscherming tegen wind': ['Hoe vrij het huis in de wind staat.', 'EN 12831-1:2017, tabel B.8.', 'Bepaalt de windfactor waarmee de kierlucht vermenigvuldigd wordt.'],
   'Meer dan één buitengevel': ['Of de wind aan de ene kant naar binnen en aan de andere kant naar buiten kan.', 'EN 12831-1:2017, tabel B.8.', 'Bepaalt de windfactor.'],

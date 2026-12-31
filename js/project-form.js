@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.223.0
+/* Veonin — js/project-form.js — v0.224.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -33,6 +33,7 @@ import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, window
 import { openFields } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
+  measuredTightness, tightnessUnit,
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
   nlAirtightness, deWindFactor, supplyTemperature, impliedEfficiency, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
 } from './ventilation.js';
@@ -121,7 +122,7 @@ function leakNote(project, derived) {
   const leak = load.watts == null ? null : load.rooms.reduce((sum, r) => sum + (r.load.ventilation?.detail?.infWatts ?? 0), 0);
   if (!(leak > 0)) return [];
   const w = (x) => shown(showNumber(Math.round(x / 10) * 10), 'power', 'W');
-  const guessed = project.design.airtightness?.qv10 == null;
+  const guessed = tightnessUnit(project) == null;
   const fans = load.rooms.some((r) => r.load.ventilation?.detail?.summed);
   return [
     el('p', { class: 'vf-hint', text: `Door kieren verliest dit huis op de koudste dag ${w(leak)}${guessed && derived.value != null ? '. Dat is een schatting uit bouwjaar en woningtype; meten is nauwkeuriger' : ''}.` }),
@@ -131,32 +132,71 @@ function leakNote(project, derived) {
   ];
 }
 
+const TIGHTNESS_UNIT_LIST = [
+  { value: 'qv10', label: 'qv;10 per m\u00b2 vloer', unit: 'dm\u00b3/s per m\u00b2 vloer bij 10 Pa' },
+  { value: 'qv10House', label: 'qv;10 van het hele huis', unit: 'dm\u00b3/s bij 10 Pa' },
+  { value: 'n50', label: 'n50: per m\u00b3 inhoud', unit: 'keer per uur bij 50 Pa' },
+  { value: 'qEnv50', label: 'q50: per m\u00b2 buitenschil', unit: 'm\u00b3/h per m\u00b2 schil bij 50 Pa' },
+  { value: 'v50', label: 'V50 van het hele huis', unit: 'm\u00b3/h bij 50 Pa' },
+];
+
 /**
- * Airtightness is stored as one object with a provenance, but entered as
- * separate numbers: qv10 for the Netherlands, qEnv50 for Germany. The shim
- * copies back and keeps whatever else is there — including an n50 from before
- * the 2017 method, which cannot be converted and is only quoted in the report.
+ * One measurement, in the unit of the report. It is stored under that unit's
+ * name, so that nothing is converted before it is needed.
  */
 function airtightnessProxy(project) {
+  const { design } = project;
+  const own = () => (project.country === COUNTRY.DE ? 'qEnv50' : 'qv10');
+  const unit = () => tightnessUnit(project, own()) ?? design.airtightnessUnit ?? own();
   const write = (key, value) => {
-    const next = { ...(project.design.airtightness ?? {}), [key]: value };
-    if (value != null) next.provenance = PROVENANCE.MANUAL;
-    const empty = next.qv10 == null && next.qEnv50 == null && next.n50 == null;
-    project.design.airtightness = empty ? null : next;
+    design.airtightness = value == null ? null : { [key]: value, provenance: PROVENANCE.MANUAL };
+    // Germany calls a measured house class E; elsewhere nobody can choose it.
+    if (value != null) design.airtightnessClass = 'E';
+    else if (project.country !== COUNTRY.DE && design.airtightnessClass === 'E') design.airtightnessClass = null;
   };
   return {
-    get qv10() { return project.design.airtightness?.qv10 ?? null; },
-    set qv10(value) { write('qv10', value); },
-    get qEnv50() { return project.design.airtightness?.qEnv50 ?? null; },
-    set qEnv50(value) { write('qEnv50', value); },
-    // A value entered before the classes existed was a measurement.
-    get cls() { return project.design.airtightnessClass ?? (this.qEnv50 != null ? 'E' : null); },
+    get unit() { return unit(); },
+    // The figure is the one of the report; only what it stands for changes.
+    set unit(key) { const v = this.measured; design.airtightnessUnit = key; if (v != null) write(key ?? own(), v); },
+    get measured() { return design.airtightness?.[unit()] ?? null; },
+    set measured(value) { const key = unit(); design.airtightnessUnit = key; write(key, value); },
+    get cls() { return design.airtightnessClass ?? (tightnessUnit(project) != null ? 'E' : null); },
     set cls(value) {
-      project.design.airtightnessClass = value;
+      design.airtightnessClass = value;
       // Choosing "not chosen" with a figure still stored would read as E again.
-      if (value == null) write('qEnv50', null);
+      if (value == null) write(own(), null);
     },
   };
+}
+
+/** The measurement and the unit of the report, alike for both countries. */
+function measuredFields(project, air, { needs, redraw, placeholder = null, hint }) {
+  const want = project.country === COUNTRY.DE ? 'qEnv50' : 'qv10';
+  const m = measuredTightness(project, want);
+  const mine = TIGHTNESS_UNIT_LIST.find((x) => x.value === air.unit);
+  const wanted = TIGHTNESS_UNIT_LIST.find((x) => x.value === want).unit;
+  const size = { floor: 'de vloeroppervlakken', volume: 'de vloeroppervlakken en hoogten', envelope: 'de oppervlakken van de schil' };
+  const note = m == null || m.from === want ? null
+    : m.value == null ? `Omrekenen kan zodra ${size[m.missing]} compleet zijn.`
+      : `Omgerekend: ${showNumber(Number(m.value.toFixed(2)))} ${wanted}.`;
+  const key = ['project:qEnv50', 'project:airtightness'].find((k) => needs.has(k)) ?? false;
+  return [
+    selectField(air, 'unit', TIGHTNESS_UNIT_LIST, {
+      label: 'Wat staat er in je meetrapport', emptyLabel: '\u2014 gewone eenheid van dit land \u2014', onChange: redraw,
+      hint: 'Kies wat er in het rapport van de blowerdoortest staat. Veonin rekent het om naar wat de norm van het gekozen land vraagt.',
+    }),
+    numberField(air, 'measured', {
+      needed: key, label: 'Gemeten luchtdichtheid', unit: mine.unit, min: 0,
+      placeholder: air.unit === want ? placeholder : null, hint, note,
+      tip: {
+        title: 'Luchtdichtheid',
+        body: 'Hoeveel lucht er door kieren gaat bij een vast drukverschil. Nederland meet bij 10 pascal en deelt door de vloer, Duitsland bij 50 pascal en deelt door de buitenschil. Een meting hoef je maar \u00e9\u00e9n keer in te vullen: Veonin rekent hem om.',
+        source: 'Omrekening van 10 naar 50 pascal met exponent 0,67. Een schatting wordt nooit omgerekend: die hoort bij de norm van het land.',
+        consequence: 'Bepaalt de lucht die de wind door kieren naar binnen drukt.',
+      },
+      onChange: () => redraw({ keepFocus: true }),
+    }),
+  ];
 }
 
 /** Yes, no, or derive it: a select over true, false and null. */
@@ -221,20 +261,13 @@ function ventilationFields(project, { air, needs, redraw }) {
         needed: needs.has('project:dwellingPosition') && 'project:dwellingPosition', label: 'Ligging', ...chosen('dwellingPosition'),
         hint: 'Meer buitengevel betekent meer kieren.',
       }),
-      numberField(air, 'qv10', {
-        label: 'Gemeten luchtdichtheid', unit: 'dm\u00b3/s per m\u00b2 vloer bij 10 Pa',
+      ...measuredFields(project, air, {
+        needs, redraw,
         placeholder: derived.value == null ? null : showNumber(Number(derived.value.toFixed(2))),
         hint: derived.value == null
           ? 'Alleen invullen na een blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
           : `Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
-            + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor bouwjaar ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))}. Een meting gaat voor.`,
-        tip: {
-          title: 'Luchtdichtheid',
-          body: 'Hoeveel lucht er door kieren gaat bij een drukverschil van 10 pascal, per vierkante meter vloer. In rapporten heet dit qv;10.',
-          source: 'Afgeleide waarde: basiswaarden en liggingsfactoren uit ISSO 51, tweedehands. De bouwjaarfactor komt uit ISSO 53; voor ISSO 51 zijn alleen de grenzen 0,7 en 4,3 bevestigd.',
-          consequence: 'Bepaalt de infiltratie: de lucht die de wind door kieren naar binnen drukt.',
-        },
-        onChange: () => redraw({ keepFocus: true }),
+            + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor bouwjaar ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))} dm\u00b3/s per m\u00b2 vloer. Een meting gaat voor.`,
       }),
       ...leakNote(project, derived),
     );
@@ -248,15 +281,10 @@ function ventilationFields(project, { air, needs, redraw }) {
           title: 'Luchtdichtheid van de schil',
           body: 'Hoeveel lucht er bij een drukverschil van 50 pascal door elke vierkante meter schil lekt. De schil is alles wat aan buiten, grond of een onverwarmde ruimte grenst.',
           source: 'DIN/TS 12831-1:2020, uit publicaties',
-          consequence: 'Zonder blowerdoortest geldt C, ook bij een nieuw huis. Een test levert vaak een lagere last op. Een oude n50-waarde is hier niet bruikbaar: die is per m\u00b3 volume, niet per m\u00b2 schil.',
+          consequence: 'Zonder blowerdoortest geldt C, ook bij een nieuw huis. Een test levert vaak een lagere last op. Heb je een meting, kies dan E.',
         },
       }),
-      air.cls === 'E' ? numberField(air, 'qEnv50', {
-        needed: needs.has('project:qEnv50') && 'project:qEnv50',
-        label: 'Gemeten luchtdichtheid', unit: 'm\u00b3/h per m\u00b2 schil bij 50 Pa',
-        hint: 'Uit de blowerdoortest: gemeten debiet gedeeld door het schiloppervlak.',
-        onChange: () => redraw({ keepFocus: true }),
-      }) : null,
+      ...(air.cls === 'E' ? measuredFields(project, air, { needs, redraw, hint: 'Uit het rapport van de blowerdoortest.' }) : []),
       selectField(d, 'shieldingSituation', SHIELDING_SITUATIONS, {
         label: 'Afscherming tegen wind', emptyLabel: '\u2014 niet gekozen: gerekend met normaal \u2014', onChange: redraw,
         tip: {

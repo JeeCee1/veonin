@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.223.0
+/* Veonin — js/project.js — v0.224.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -257,7 +257,8 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * 50 Pa and is the German one. Neither can be turned into the other.
        * Without a measurement ventilation.js derives one and says so.
        */
-      airtightness: null,        // { qv10, qEnv50, provenance }
+      airtightness: null,        // { one of TIGHTNESS_UNITS, provenance }
+      airtightnessUnit: null,    // the unit of the report; null is the country's own
       airtightnessClass: null,   // DE: A to E; null reads as C, not tested
       // Three-state on purpose: null is "not asked yet" and refuses, because
       // an empty answer must not read as "no grilles". Germany only.

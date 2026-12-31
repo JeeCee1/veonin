@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.219.0
+ * Veonin — js/data-view.js — v0.224.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -422,6 +422,7 @@ export function dataSections() {
     columns: ['Grootheid', 'Waarde'],
     rows: [
       ['NL: van luchtdichtheid bij 10 Pa naar infiltratie', n(NL_AIR.infiltrationFactor)],
+      ['Meting omrekenen van 10 naar 50 Pa: exponent', n(DE_AIR.leakExponent)],
       ['NL: factor systeem A / B / C / D / E', Object.values(NL_AIR.systemFactor).map(n).join(' / ')],
       ['NL: basis schuin dak / plat dak / appartement', Object.values(NL_AIR.base).map(n).join(' / ')],
       ['NL: ligging tussen / hoek / vrijstaand', Object.values(NL_AIR.position).map(n).join(' / ')],

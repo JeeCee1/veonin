@@ -1,4 +1,4 @@
-/* Veonin — js/help-view.js — v0.218.0
+/* Veonin — js/help-view.js — v0.224.0
  * What goes for every screen, said once and not at each box: how to read the
  * app, how the heating works, and the words that come back all over.
  *
@@ -43,6 +43,8 @@ const PARTS = [
     ['Zonder ventilator (A)', 'Alle lucht komt op eigen kracht binnen. Wat door kieren komt is ook verse lucht. De Nederlandse norm telt per ruimte daarom alleen het grootste: kieren of roosters. Voorbeeld: kieren 100 en rooster 150, dan telt 150.'],
     ['Met ventilatoren (D)', 'Het toestel haalt zijn eigen lucht binnen, en de wind blaast daarnaast gewoon door de kieren. Dan tellen ze op. Warmteterugwinning warmt alleen de lucht van het toestel op. Voorbeeld: kieren 100 en toestel 150 met 80 % terugwinning, dan telt 100 + 30 = 130.'],
     ['Een lek huis', 'Zijn de kieren 200, dan telt bij A 200 en bij D 200 + 30 = 230. Dan verliest D meer dan A. Niet omdat het toestel slecht is, maar omdat de kieren blijven.'],
+    ['Waarom Nederland hoger uitkomt dan Duitsland', 'De muren en ramen geven in beide landen bijna hetzelfde. Het verschil zit in de lucht. Beide normen schatten hoe lek een huis is, maar ze rekenen anders terug van de drukproef naar een koude dag. Bij systeem D telt Nederland ongeveer 17 % van het lek bij 50 pascal, Duitsland meestal 5 %. Bij gelijke kieren is dat ruim drie keer zoveel koude lucht. Daarnaast rekent Nederland met meer lucht door het toestel.'],
+    ['Wat je daaraan kunt doen', 'Vul een gemeten luchtdichtheid in: dan vervalt de schatting. Vul bij warmteterugwinning ook het rendement en de vorstbeveiliging in, want leeg rekent de norm voorzichtig. Vergelijk de uitkomst daarna met je verbruik, bij Ontwerp.'],
     ['Een dicht huis', 'Zijn de kieren 30, dan telt bij A 150 en bij D 30 + 30 = 60. Daar is D veel zuiniger. Kieren dichten hoort dus bij warmteterugwinning.'],
     ['Schatten of meten', 'Zonder meting schat Veonin de kieren uit bouwjaar en woningtype. Een blowerdoortest geeft het echte getal en scheelt vaak veel. In Duitsland gaat dit deel van de berekening anders.'],
   ]],

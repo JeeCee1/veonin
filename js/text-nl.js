@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.223.1
+// Veonin — js/text-nl.js — v0.224.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -119,6 +119,10 @@ const PROV_NL = {
  * Dutch sentence. Same reason PROV_NL exists: an identifier is for the code,
  * not for the person reading the report.
  */
+const TIGHTNESS_UNIT_NL = {
+  qv10: 'dm\u00b3/s per m\u00b2 vloer bij 10 Pa', qv10House: 'dm\u00b3/s bij 10 Pa', n50: 'keer per uur bij 50 Pa',
+  qEnv50: 'm\u00b3/h per m\u00b2 schil bij 50 Pa', v50: 'm\u00b3/h bij 50 Pa',
+};
 const ZONE_NL = {
   occupied: 'verblijfszone',
   bathroom: 'badkamer',
@@ -1178,7 +1182,8 @@ const T = {
   'vent.deFacadesAssumed': () => 'aangenomen dat de woning meer dan \u00e9\u00e9n buitengevel heeft',
   'vent.deEfficiencyAssumed': (p) => `rendement van de WTW aangenomen op ${nf(p.percent)} %; controleer dit bij een ouder toestel`,
   'vent.deBathUncertain': (p) => `badkamer: minimaal ${nf(p.used)} luchtwisseling per uur. Publicaties spreken elkaar tegen; 0,5 komt ook voor`,
-  'vent.permeabilityWasN50': (p) => `dit project bewaart nog n50 = ${nf(p.n50)} per uur. Die waarde is per m\u00b3 volume en niet om te rekenen naar m\u00b2 schil, dus zij telt niet mee`,
+  'vent.tightnessConverted': (p) => `gemeten luchtdichtheid ${nf(p.given)} ${TIGHTNESS_UNIT_NL[p.from]}, omgerekend naar ${nf(p.value)} ${TIGHTNESS_UNIT_NL[p.to]}`,
+  'vent.tightnessNeedsSize': (p) => `${{ floor: 'de vloeroppervlakken', volume: 'de vloeroppervlakken en hoogten', envelope: 'de oppervlakken van de schil' }[p.size]}, om de gemeten luchtdichtheid om te rekenen`,
   'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,
 
   // design outdoor temperature looked up for a postcode

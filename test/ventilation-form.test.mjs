@@ -40,7 +40,7 @@ const projectLabels = (...a) => { mountProjectForm(project(...a), root); return 
 
 console.log('\nthe Project tab, per country and system');
 {
-  const nl = ['Ventilatiesysteem', 'Woningtype', 'Ligging', 'Gemeten luchtdichtheid'];
+  const nl = ['Ventilatiesysteem', 'Woningtype', 'Ligging', 'Wat staat er in je meetrapport', 'Gemeten luchtdichtheid'];
   const de = ['Ventilatiesysteem', 'Luchtdichtheidsklasse', 'Afscherming tegen wind', 'Meer dan één buitengevel', 'Minimum luchtwisseling badkamer'];
   const expect = [
     ['NL', 'natural', {}, nl], ['NL', 'supply', {}, nl], ['NL', 'exhaust', {}, nl],
@@ -51,7 +51,7 @@ console.log('\nthe Project tab, per country and system');
     ['DE', 'exhaust', {}, [...de, 'Ventilatieroosters']],
     ['DE', 'balanced', { heatRecovery: false }, [...de, 'Warmteterugwinning (WTW)']],
     ['DE', 'balanced', { heatRecovery: true }, [...de, 'Warmteterugwinning (WTW)', 'Rendement van de WTW']],
-    ['DE', 'natural', { airtightnessClass: 'E' }, [...de.slice(0, 2), 'Gemeten luchtdichtheid', ...de.slice(2), 'Ventilatieroosters']],
+    ['DE', 'natural', { airtightnessClass: 'E' }, [...de.slice(0, 2), 'Wat staat er in je meetrapport', 'Gemeten luchtdichtheid', ...de.slice(2), 'Ventilatieroosters']],
   ];
   for (const [country, concept, design, want] of expect) {
     const got = projectLabels(country, concept, design);

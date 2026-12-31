@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.212.0
+/* Veonin — js/ventilation.js — v0.224.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -33,6 +33,7 @@
 import { groundedEnvelope } from './derived-geometry.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import {
+  effectiveHeight,
   COUNTRY, VENTILATION_CONCEPT, canonicalRoomType, usualIndoorTemp,
   roomIsInternal, roomVolume, missingGeometry, storeyOf,
 } from './project.js';
@@ -123,11 +124,55 @@ export function nlYearFactor(year) {
   return Math.min(NL_AIR.yearFactor.max, Math.max(NL_AIR.yearFactor.min, f));
 }
 
+/** The units a blower door report comes in: per m² floor and per house at 10 Pa; per volume, per m² envelope and per house at 50 Pa. */
+export const TIGHTNESS_UNITS = Object.freeze(['qv10', 'qv10House', 'n50', 'qEnv50', 'v50']);
+/** The unit a measurement stands in, or null when nothing was measured. */
+export const tightnessUnit = (project, own = null) => {
+  const a = project.design?.airtightness ?? {};
+  return own != null && a[own] != null ? own : TIGHTNESS_UNITS.find((k) => a[k] != null) ?? null;
+};
+
+/**
+ * One measurement in the unit a country calculates with; null without one.
+ *
+ * What was measured is air through cracks, and that is the same whoever asks.
+ * Only the pressure and what it is divided by differ. An ESTIMATE is not
+ * converted: that belongs to the norm it comes from.
+ */
+export function measuredTightness(project, want) {
+  const from = tightnessUnit(project, want);
+  if (from == null) return null;
+  const given = project.design.airtightness[from];
+  if (from === want) return { value: given, from, given, missing: null };
+  const rooms = project.rooms ?? [];
+  const size = {
+    floor: () => (rooms.some((r) => r.area == null) ? null : rooms.reduce((s, r) => s + r.area, 0)),
+    volume: () => {
+      const each = rooms.map((r) => roomVolume({ ...r, height: effectiveHeight(project, r) }));
+      return each.some((v) => v == null) ? null : each.reduce((s, v) => s + v, 0);
+    },
+    envelope: () => {
+      const each = rooms.map((r) => (r.internal === true ? { area: 0, missing: [] } : envelopeArea(r)));
+      return each.some((e) => e.missing.length) ? null : each.reduce((s, e) => s + e.area, 0);
+    },
+  };
+  // dm³/s at 10 Pa to m³/h at 50 Pa.
+  const k = 3.6 * 5 ** DE_AIR.leakExponent;
+  const [per, factor] = { qv10: ['floor', k], qv10House: [null, k], n50: ['volume', 1], qEnv50: ['envelope', 1], v50: [null, 1] }[from];
+  const [over, back] = { qv10: ['floor', k], qEnv50: ['envelope', 1] }[want];
+  for (const need of [per, over]) if (need != null && !(size[need]() > 0)) return { value: null, from, given, missing: need };
+  return { value: given * factor * (per ? size[per]() : 1) / back / size[over](), from, given, missing: null };
+}
+const converted = (m, want) => (m.value == null
+  ? { value: null, source: null, findings: [need('vent.tightnessNeedsSize', 'airtightness', { size: m.missing })] }
+  : { value: m.value, source: 'measured', from: m.from === want ? null : m.from, given: m.given, findings: [] });
+const conversionNote = (t, want) => (t.from == null ? [] : [info('vent.tightnessConverted', { from: t.from, given: t.given, to: want, value: Number(t.value.toFixed(2)) })]);
+
 /** The airtightness at 10 Pa, dm³/s per m² floor: measured, or derived. */
 export function nlAirtightness(project) {
   const d = project.design ?? {};
-  const measured = d.airtightness?.qv10 ?? null;
-  if (measured != null) return { value: measured, source: 'measured', findings: [] };
+  const measured = measuredTightness(project, 'qv10');
+  if (measured != null) return converted(measured, 'qv10');
   const year = project.construction?.year ?? null;
   const base = NL_AIR.base[d.dwellingType] ?? null;
   const position = NL_AIR.position[d.dwellingPosition] ?? null;
@@ -253,10 +298,11 @@ export function deWindFactor({ several, shielding = null, height = null }) {
 /** The class in force: chosen, or measured, or the one for "not tested". */
 export function deAirtightness(project) {
   const a = project.design?.airtightness ?? null;
-  const cls = project.design?.airtightnessClass ?? (a?.qEnv50 != null ? 'E' : null);
+  const measured = measuredTightness(project, 'qEnv50');
+  const cls = project.design?.airtightnessClass ?? (measured != null ? 'E' : null);
   if (cls === 'E') {
-    if (a?.qEnv50 == null) return { value: null, cls, source: null, findings: [need('vent.permeabilityUnknown', 'qEnv50')] };
-    return { value: a.qEnv50, cls, source: 'measured', provenance: a.provenance ?? PROVENANCE.MANUAL, findings: [] };
+    if (measured == null) return { value: null, cls, source: null, findings: [need('vent.permeabilityUnknown', 'qEnv50')] };
+    return { ...converted(measured, 'qEnv50'), cls, provenance: a.provenance ?? PROVENANCE.MANUAL };
   }
   const used = cls ?? DE_AIR.defaultClass;
   return { value: DE_AIR.tightness[used], cls: used, source: cls == null ? 'assumed' : 'chosen', provenance: PROVENANCE.GENERIC, findings: [] };
@@ -629,6 +675,7 @@ function resolveNL(project, outdoor, refuse) {
   if (tightness.source === 'derived') {
     notes.push(info('vent.nlTightnessDerived', { value: Number(tightness.value.toFixed(2)), year }));
   }
+  notes.push(...conversionNote(tightness, 'qv10'));
   if (height == null) notes.push(info('vent.heightUnknown', { limit: NL_AIR.windFactorHeight }));
   const recovers = supplyTemp !== outdoor;
   if (recovers && project.design.frostProtection == null) {
@@ -760,9 +807,7 @@ function resolveDE(project, outdoor, refuse) {
 
   const notes = [info(DE_AIR.source.noteCode)];
   if (tightness.source === 'assumed') notes.push(info('vent.deTightnessAssumed', { value: tightness.value }));
-  if (project.design.airtightness?.n50 != null && project.design.airtightness?.qEnv50 == null) {
-    notes.push(info('vent.permeabilityWasN50', { n50: project.design.airtightness.n50 }));
-  }
+  notes.push(...conversionNote(tightness, 'qEnv50'));
   if (facades.source === 'assumed') notes.push(info('vent.deFacadesAssumed'));
   if (height == null) notes.push(info('vent.heightUnknown', { limit: DE_AIR.assumedHeight }));
   if (balanced && hasHeatRecovery(project) && project.design.recoveryEfficiency == null) {

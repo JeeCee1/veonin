@@ -16,7 +16,7 @@
 import { createProject, createRoom, createStorey, COUNTRY, VENTILATION_CONCEPT as SYSTEM } from '../js/project.js';
 import { buildingHeatLoad, simultaneousNL, ADJACENCY } from '../js/heatload.js';
 import {
-  resolveVentilation, nlYearFactor, nlAirtightness, nlRequiredFlow, deRoomFlows, deSystemFlow,
+  resolveVentilation, nlYearFactor, nlAirtightness, deAirtightness, measuredTightness, nlRequiredFlow, deRoomFlows, deSystemFlow,
   supplyTemperature, deWindFactor, severalFacades, buildingHeight, envelopeArea, roomSource, FROST,
 } from '../js/ventilation.js';
 import { fillDefaults } from '../js/project-store.js';
@@ -404,8 +404,26 @@ console.log('\nan older project keeps its answers');
   check('a stored measurement is read as class E', r.house.tightnessClass === 'E' && r.house.tightness === 2.5);
   project.design.airtightness = { n50: 2.4 };
   const old = resolve(project);
-  check('an n50 is not converted, and the report says so',
-    old.house.tightnessClass === 'C' && codes(old.findings).includes('vent.permeabilityWasN50'));
+  check('an n50 is converted: × volume / envelope', old.house.tightnessClass === 'E' && codes(old.findings).includes('vent.tightnessConverted'));
+  const vol = project.rooms.reduce((s, r) => s + r.area * r.height, 0);
+  check('by hand', near(old.house.tightness, 2.4 * vol / old.house.envelopeArea, 1e-6), old.house.tightness);
+}
+
+console.log('\none measurement, in the unit of either country');
+{
+  const rooms = () => [room('woon', 'living', 30, 20, 40), room('bad', 'bath', 6, 24, 5)];
+  const at = (country, airtightness, extra = {}) => { const p = house(country, { ...extra, airtightness }, rooms()); return { p, q: measuredTightness(p, country === 'NL' ? 'qv10' : 'qEnv50') }; };
+  const area = 36; const vol = rooms().reduce((s, r) => s + r.area * r.height, 0);
+  const k = 3.6 * 5 ** 0.67;
+  check('n50 to the floor', near(at('NL', { n50: 3 }).q.value, 3 * vol / k / area, 1e-9));
+  check('the whole house at 10 Pa', near(at('NL', { qv10House: 36 }).q.value, 1, 1e-9));
+  const de = at('DE', { qv10: 1 }); const back = at('NL', { qEnv50: de.q.value });
+  check('there and back is the same', near(back.q.value, 1, 1e-9), back.q.value);
+  check('the whole house at 50 Pa', near(at('NL', { v50: 36 * k }).q.value, 1, 1e-9));
+  check('its own unit is left alone', at('NL', { qv10: 0.6 }).q.value === 0.6);
+  check('an estimate is not converted', at('DE', null).q === null && deAirtightness(at('DE', null).p).source === 'assumed');
+  const bare = at('NL', { n50: 3 }).p; bare.rooms[0].height = null;
+  check('without a height it says what is missing', nlAirtightness(bare).findings[0]?.code === 'vent.tightnessNeedsSize');
 }
 
 console.log('\nthe sentence under a room adds up to its number');
@@ -422,7 +440,7 @@ console.log('\nevery code seen here has Dutch text');
   const missing = [...seen].filter((c) => !KNOWN_CODES.includes(c));
   check(`all ${seen.size} codes have text`, seen.size > 15 && missing.length === 0, missing.join(', '));
   check('and none of them renders a hole', [...seen].every((c) => !/undefined|ontbrekende/.test(
-    t(c, { rooms: ['x'], room: 'x', why: 'high', height: 11, limit: 10, total: 1, factor: 0.46, value: 1, year: 2000, temp: 10, percent: 90, used: 1, n50: 2 }))));
+    t(c, { rooms: ['x'], room: 'x', why: 'high', height: 11, limit: 10, total: 1, factor: 0.46, value: 1, year: 2000, temp: 10, percent: 90, used: 1, from: 'n50', to: 'qv10', given: 2, size: 'floor' }))));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

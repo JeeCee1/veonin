@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.231.0
+/* Veonin — js/app.js — v0.232.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -36,6 +36,7 @@ import { loadClimateData } from './design-temp.js';
 import { mountProjectForm, nightSays } from './project-form.js';
 import { mountRoomsForm, ROOM_GROUPS } from './rooms-form.js';
 import { collect, lightUp, mountSearch, namesOn } from './search.js';
+import { mountTour } from './tour.js';
 import { mountSchemaForm } from './schema-form.js';
 import { mountDesignView } from './design-view.js';
 import { mountLoopsView } from './loops-view.js';
@@ -413,6 +414,19 @@ function searchables() {
     name: (id, text) => { const panel = at(id); lightUp(panel, text); },
   } });
 }
+/** The walk through the app: brings a page up, and says what to light up on it. */
+const tour = mountTour(document.body, { visit: ({ tab, open = null, at }) => {
+  shell.select(tab);
+  const panel = shell.panel(tab);
+  if (tab === 'ruimten') forms.ruimten?.show({ storey: null, room: null });
+  closeScreens(panel);
+  if (open) openName(panel, open);
+  globalThis.scrollTo?.({ top: 0 });
+  if (at == null) return null;
+  if (at.startsWith('#')) return document.querySelector(at);
+  const hit = namesOn(panel).find((x) => x.text === at)?.node ?? [...panel.querySelectorAll('.vn-row-name, .vv-sub, h2, h3, legend')].find((n) => n.textContent.startsWith(at));
+  return hit?.closest?.('.vf-field, .vn-row') ?? hit ?? null;
+} });
 function startSearch() {
   const [press, menu] = ['bar-search', 'search-menu'].map((id) => document.getElementById(id));
   if (!press || !menu) return;
@@ -546,7 +560,7 @@ function tabs() {
     // constant the app calculates with, and what it does not have.
     { id: 'gegevens', label: 'Gegevens', render: (panel) => mountDataView(panel) },
     { id: 'instellingen', label: 'Instellingen', render: (panel) => mountSettingsView(panel, { sync: syncRoot, onChange: () => { refreshStrip(); shell.refresh(); } }) },
-    { id: 'hulp', label: 'Hulp', render: (panel) => mountHelpView(panel) },
+    { id: 'hulp', label: 'Hulp', render: (panel) => mountHelpView(panel, { onTour: () => tour.start() }) },
   ];
 }
 
@@ -605,7 +619,7 @@ function start() {
   const appear = () => html.classList.remove('is-starting');
   html.classList.add('is-starting');
   setTimeout(appear, LONGEST_START_MS);
-  loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).finally(appear).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
+  loadLibrary().catch(() => {}).then(() => separateNames().catch(() => {})).then(openMostRecent).finally(appear).then(() => { if (projectId == null) tour.offer(); }).then(async () => { sync?.round(); await sweepPictures(await everyProject()); }).catch(() => {});
 
   /**
    * The climate tables load after the shell, not before it.

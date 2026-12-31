@@ -1,4 +1,4 @@
-/* Veonin — js/night-view.js — v0.235.0
+/* Veonin — js/night-view.js — v0.235.1
  * Cooler at night: what it brings or costs, on the Ontwerp tab.
  *
  * Worked out once the part is on screen, and in pieces, so that a phone stays
@@ -112,7 +112,9 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
       const point = designTempForPostcode(code, project.country, data).temp == null ? null : data.codes[project.country]?.[project.country === 'NL' ? code.slice(0, 4) : code];
       if (!point) throw new Error('postcode');
       const first = iso(new Date(until.getTime() - 364 * 864e5));
-      const raw = await fetchYear({ lat: point[0], lon: point[1], from: first, to: iso(until) }, fetcher);
+      const where = { lat: point[0], lon: point[1], from: first, to: iso(until) };
+      // A hiccup on the way: once more.
+      const raw = await fetchYear(where, fetcher).catch(async () => { await new Promise((go) => { setTimeout(go, 1500); }); return fetchYear(where, fetcher); });
       const days = binDays(raw);
       if (days.reduce((s, b) => s + b.days, 0) < 330) throw new Error('weather gaps');
       night.weather = { key, days, first, last: iso(until), means: raw.mean.map((t) => (Number.isFinite(t) ? Math.round(t) : null)) };

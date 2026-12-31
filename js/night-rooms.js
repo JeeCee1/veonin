@@ -1,4 +1,4 @@
-/* Veonin — js/night-rooms.js — v0.235.0
+/* Veonin — js/night-rooms.js — v0.235.1
  * How each room goes through a cooler night, beside the house as a whole.
  *
  * The house decides when the heating stops and starts and how much it gives; that
@@ -26,8 +26,12 @@ export function roomNights(house, machine, rooms, when, night) {
   const length = ((when.warm - when.from) % 24 + 24) % 24;
   const area = rooms.reduce((s, r) => s + r.area, 0);
   const water = Math.max(2, (house.water(1) - house.indoor) / 2);
+  // The rooms of the norm together lose more than the house, and the norm's wind is not
+  // this day's: brought back to what the house loses on this day.
+  const blown = house.lossOn && when.wind != null ? house.lossOn(when.mean, when.wind) * (house.indoor - house.cold) / house.loadW : 1;
+  const scale = blown * house.loadW / rooms.reduce((s, r) => s + r.lossW, 0);
   const all = rooms.map((r) => {
-    const H = r.lossW / (r.target - house.cold);
+    const H = scale * r.lossW / (r.target - house.cold);
     const C = Math.max(house.capacityWh * r.area / area - (r.floor ? SCREED * r.area : 0), house.capacityWh * r.area / area / 2);
     return { r, H, C, K: r.floor ? r.lossW / water : 0, Cf: SCREED * r.area, T: r.target, F: r.target + (r.floor ? H * (r.target - when.mean) / (r.lossW / water) : 0), low: r.target, atWarm: r.target, ready: null };
   });
@@ -40,13 +44,14 @@ export function roomNights(house, machine, rooms, when, night) {
       // Two passes: what warm rooms do not take goes to the others.
       const want = all.map((x) => { const aim = resting[i] ? x.r.target - when.depth : x.r.target; return Math.max(0, x.H * (aim - out) * (1 - gainPart) + (aim - x.T) * x.C); });
       const got = all.map(() => 0);
-      let left = heat[i];
+      // Once it had to be warm, a room that is not goes on asking.
+      let left = h >= length ? Math.max(heat[i], Math.min(house.loadW, want.reduce((a, b) => a + b, 0))) : heat[i];
       for (let pass = 0; pass < 3 && left > 1; pass += 1) {
         const open = all.map((x, k) => (got[k] < want[k] - 0.5 ? x.r.gives : 0));
         const sum = open.reduce((a, b) => a + b, 0);
         if (!(sum > 0)) break;
         let spent = 0;
-        for (const k of open.keys()) { const add = Math.min(want[k] - got[k], left * open[k] / sum); if (open[k] > 0) { got[k] += add; spent += add; } }
+        for (const k of open.keys()) { const add = Math.min(want[k] - got[k], Math.max(0, all[k].r.gives - got[k]), left * open[k] / sum); if (open[k] > 0) { got[k] += add; spent += add; } }
         left -= spent;
       }
       for (const [k, x] of all.entries()) {

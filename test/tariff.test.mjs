@@ -36,7 +36,7 @@ console.log('the exchange');
   const hours = (n) => Array.from({ length: n }, (_, i) => Date.UTC(2026, 0, 1, 0) / 1000 - 3600 + i * 3600);
   const at = hours(24 * 8); const price = at.map((_, i) => (i % 24 === 18 ? 200 : 100));
   const calls = [];
-  const good = async (url) => { calls.push(url); return { ok: true, json: async () => ({ unix_seconds: at, price }) }; };
+  const good = async (url) => { calls.push(url); if (url.includes('smard')) return { ok: false, status: 503 }; return { ok: true, json: async () => ({ unix_seconds: at, price }) }; };
   const got = await fetchPrices({ country: 'NL', from: '2026-01-01', to: '2026-01-08' }, good);
   check('by the clock here, in euros per kWh', got.prices[0].date === '2026-01-01' && got.prices[0].hour === 0 && got.prices[18].hour === 18 && near(got.prices[18].price, 0.2, 1e-9), got.prices[0]);
   const m = binPrices(got.prices, [3, 3, 3, 3, 8, 8, 8, 8], '2026-01-01');
@@ -46,6 +46,11 @@ console.log('the exchange');
   check('a temperature that was not there: the mean of the year', near(pricesOf({ contract: 'hourly', markup: 0, market: m }, 'NL', { mean: -9, winter: 1 })[18], 0.242, 1e-9));
   const second = await fetchPrices({ country: 'NL', from: '2026-01-01', to: '2026-01-02' }, async (url) => (url.includes('energyzero') ? { ok: true, json: async () => ({ Prices: at.slice(0, 48).map((s) => ({ readingDate: new Date(s * 1000).toISOString(), price: 0.1 })) }) } : { ok: false, status: 504 }));
   check('the second source when the first does not answer', second.source === 'EnergyZero' && second.prices.length === 48 && second.prices[0].hour === 0);
+  const monday = Date.UTC(2025, 11, 28, 23); const week = 7 * 864e5;
+  const smard = async (url) => ({ ok: true, json: async () => (url.endsWith('index_hour.json') ? { timestamps: [monday - 9 * week, monday, monday + week, monday + 9 * week] }
+    : { series: Array.from({ length: 168 }, (_, i) => [Number(url.match(/_(\d+)\.json/)[1]) + i * 36e5, i === 5 ? null : 120]) }) });
+  const official = await fetchPrices({ country: 'NL', from: '2026-01-01', to: '2026-01-08' }, smard);
+  check('SMARD first: the weeks of the period, only its days, a gap left out', official.source.includes('SMARD') && official.prices.length === 191 && official.prices[0].date === '2026-01-01' && official.prices[0].hour === 0 && near(official.prices[0].price, 0.12, 1e-9), official.prices.length);
   check('no source, no price', await fetchPrices({ country: 'DE', from: '2026-01-01', to: '2026-01-02' }, async () => ({ ok: false, status: 504 })).then(() => false, () => true));
 }
 

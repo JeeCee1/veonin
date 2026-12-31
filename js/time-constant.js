@@ -1,4 +1,4 @@
-/* Veonin — js/time-constant.js — v0.231.0
+/* Veonin — js/time-constant.js — v0.233.0
  * How slowly a house cools, and what ISSO 51 takes off the cold for it.
  *
  *   time constant [h] = stored heat [Wh/K] / loss through the outside [W/K]
@@ -40,23 +40,50 @@ export const correctionFor = (hours) => Math.min(CORRECTION.most, Math.max(CORRE
 export const MASS = Object.freeze({ light: 31, medium: 46, heavy: 72 });
 
 /**
- * How much heat the house holds, in one answer for everything that asks:
- * what was chosen, else the layers when every wall and floor has them, else
- * medium. `light` is what the table of the warm-up surcharge wants to know; it
- * has no medium, and the heavy half is the higher one, so medium goes with heavy.
+ * How much heat the house holds, in one answer for everything that asks.
+ *
+ * WHAT HAS LAYERS counts with its layers. What has none counts for its share of
+ * the surface in the chosen class: a quarter of all walls and floors unknown is a
+ * quarter of 31, 46 or 72 Wh per m² of floor. Inner walls and floors between
+ * storeys have two sides, so they weigh double. On a storey that is not drawn the
+ * inner walls are not known in size either, so there the class stands for all.
+ *
+ * `known` is the part that comes from layers, 0 to 1; `guessed` names the rest.
+ * `waiting`: there are layers, but only on storeys that are not drawn.
+ * `light` is what the table of the warm-up surcharge wants to know; it has no
+ * medium, and the heavy half is the higher one, so medium goes with heavy.
  */
 export function massOf(project, chosen = project.design?.buildingMass ?? null) {
-  const area = (project.rooms ?? []).reduce((s, r) => s + (r.area > 0 && r.indoorTemp != null ? r.area : 0), 0);
-  const built = chosen == null && area > 0 ? timeConstant(project) : null;
-  const counted = built != null && built.hours != null && built.without.length === 0 && built.storedWhPerK > 0;
   const kind = chosen ?? 'medium';
-  const capacityWh = counted ? built.storedWhPerK : MASS[kind] * area;
+  const rooms = (project.rooms ?? []).filter((r) => r.area > 0 && r.indoorTemp != null);
+  const area = rooms.reduce((s, r) => s + r.area, 0);
+  const { parts, without } = area > 0 ? timeConstant(project) : { parts: [], without: [] };
+  const undrawn = new Set(parts.filter((p) => p.what === 'notDrawn').map((p) => p.storeyId));
+  const roughArea = rooms.filter((r) => undrawn.has(r.storeyId)).reduce((s, r) => s + r.area, 0);
+  const seen = parts.filter((p) => !undrawn.has(p.storeyId));
+  const surface = seen.reduce((s, p) => s + p.surface, 0);
+  const layered = seen.filter((p) => p.wh != null);
+  const drawnPart = surface > 0 ? layered.reduce((s, p) => s + p.surface, 0) / surface : 0;
+  const drawnArea = area - roughArea;
+  const capacityWh = layered.reduce((s, p) => s + p.wh, 0) + MASS[kind] * (roughArea + drawnArea * (1 - drawnPart));
   const perM2 = area > 0 ? capacityWh / area : MASS[kind];
-  return { counted, kind, capacityWh, perM2, light: counted ? perM2 < (MASS.light + MASS.medium) / 2 : kind === 'light' };
+  const known = area > 0 ? drawnPart * drawnArea / area : 0;
+  return { known, waiting: known === 0 && parts.some((p) => p.wh != null), counted: known > 1 - 1e-9, kind, capacityWh, perM2, guessed: without.map((w) => (w.what === 'notDrawn' ? { ...w, what: 'storey' } : w)), light: perM2 < (MASS.light + MASS.medium) / 2 };
 }
 
 const OUTSIDE = new Set([ADJACENCY.OUTDOOR, ADJACENCY.GROUND, ADJACENCY.UNHEATED, ADJACENCY.CUSTOM]);
 const INNER = new Set([ADJACENCY.HEATED_NEIGHBOUR, ADJACENCY.SAME_TEMPERATURE]);
+
+/** What has no layers, in words. */
+const WITHOUT_NL = {
+  construction: (name) => name ?? 'een vlak zonder opbouw', innerWall: (at) => `binnenmuren ${at}`, floorBetween: (at) => `vloer van ${at}`,
+  storey: (at) => `alles op ${at}, want daar zijn nog niet alle ruimten getekend`,
+  notDrawn: (at) => `binnenmuren ${at}, want daar zijn nog niet alle ruimten getekend`,
+};
+export function withoutText(without) {
+  const names = without.map((w) => WITHOUT_NL[w.what](w.name));
+  return `${names.slice(0, 6).join('; ')}${names.length > 6 ? ` en nog ${names.length - 6}` : ''}`;
+}
 
 /** Inner walls and floors between storeys, once each: [{ what, storey, construction, area }]. */
 function between(project) {
@@ -88,7 +115,9 @@ function between(project) {
 }
 
 /**
- * { hours, correctionK, storedWhPerK, lossWPerK, without, missing }.
+ * { hours, correctionK, storedWhPerK, lossWPerK, without, missing, parts }.
+ * `parts`: every wall, floor and roof, [{ what, storeyId, surface, wh }], where
+ * `wh` is null without layers and `surface` counts each side that faces a room.
  * `without`: what has no layers and does not count. `missing`: what the loss
  * lacks; then there is no answer. `base` is the temperature before correction.
  */
@@ -97,6 +126,7 @@ export function timeConstant(project, { base = -10, groundMean = 10.5, groundFac
   const byId = new Map((project.constructions ?? []).map((c) => [c.id, c]));
   const without = new Map();
   const missing = [];
+  const parts = [];
   let [stored, loss] = [0, 0];
   const lacks = (what, name) => without.set(`${what}|${name ?? ''}`, { what, name: name ?? null });
   /** Wh/m²K; 0 where insulation lies on the inside, null where the layers do not say. */
@@ -117,6 +147,7 @@ export function timeConstant(project, { base = -10, groundMean = 10.5, groundFac
       const own = byId.get(e.construction);
       const wh = capacity(resolveLayers(own?.layers?.length ? own : e), 1);
       if (wh == null) lacks('construction', own?.name ?? own?.id ?? e.name); else if (e.area > 0) stored += wh * e.area;
+      if (e.area > 0) parts.push({ what: 'construction', storeyId: room.storeyId, surface: e.area, wh: wh == null ? null : wh * e.area });
     }
     for (const e of groundedEnvelope(project, room, slabs)) {
       if (!OUTSIDE.has(e.adjacency)) continue;
@@ -132,11 +163,12 @@ export function timeConstant(project, { base = -10, groundMean = 10.5, groundFac
   }
   for (const it of between(project)) {
     const where = it.storey.name ?? it.storey.id;
-    if (it.what === 'notDrawn') { lacks('notDrawn', where); continue; }
+    if (it.what === 'notDrawn') { lacks('notDrawn', where); parts.push({ what: 'notDrawn', storeyId: it.storey.id, surface: 0, wh: null }); continue; }
     const wh = capacity(byId.get(it.construction) ? resolveLayers(byId.get(it.construction)) : null, 2);
     if (wh == null) lacks(it.what, where); else stored += wh * it.area;
+    parts.push({ what: it.what, storeyId: it.storey.id, surface: 2 * it.area, wh: wh == null ? null : wh * it.area });
   }
   const known = !missing.length && loss > 0;
   const hours = known ? stored / loss : null;
-  return { hours, correctionK: known ? Math.round(correctionFor(hours) * 10) / 10 : null, storedWhPerK: stored, lossWPerK: known ? loss : null, without: [...without.values()], missing };
+  return { hours, correctionK: known ? Math.round(correctionFor(hours) * 10) / 10 : null, storedWhPerK: stored, lossWPerK: known ? loss : null, without: [...without.values()], missing, parts };
 }

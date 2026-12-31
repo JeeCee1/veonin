@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.231.0
+/* Veonin — js/field-info.js — v0.233.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -310,7 +310,7 @@ export const FIELDS = Object.freeze({
   'Wat heb je gemeten': ['Welke meterstand je hebt.', null, 'Bepaalt hoe het verbruik in warmte wordt omgerekend.'],
   'Mag koeler zijn vanaf': ['Het uur waarop het binnen koeler mag worden. De verwarming kan al eerder uit, want het huis houdt warmte vast.', null, 'Tot dit uur blijft het binnen hoogstens een halve graad onder de gewone temperatuur.'],
   'Moet weer warm zijn om': ['Het uur waarop het binnen weer op temperatuur moet zijn, op een halve graad na.', null, 'Veonin zoekt hoe laat de verwarming daarvoor aan moet.'],
-  'Hoe zwaar is het huis': ['Hoeveel warmte muren en vloeren vasthouden.', 'EN ISO 13790, tabel 12.', 'Licht 31, middel 46, zwaar 72 Wh per m² vloer en per graad. Of uit de lagen van je constructies. Een verwarmde dekvloer telt apart.'],
+  'Hoe zwaar is het huis': ['Hoeveel warmte muren en vloeren vasthouden.', 'EN ISO 13790, tabel 12.', 'Licht 31, middel 46, zwaar 72 Wh per m² vloer en per graad. Wat lagen heeft telt met zijn lagen; de rest met je keuze, naar zijn aandeel in alle muren, vloeren en daken. Een verwarmde dekvloer telt apart.'],
   Stroomprijs: ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
   'Prijs van de warmte': ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
   Gasprijs: ['Wat je per m³ gas betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs. 1 m³ gas is 9,77 kWh op bovenwaarde.'],

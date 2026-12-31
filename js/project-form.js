@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.231.0
+/* Veonin — js/project-form.js — v0.233.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -28,7 +28,7 @@ import { canonicalRoomType, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE,
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, startFor } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
-import { timeConstant } from './time-constant.js';
+import { timeConstant, withoutText } from './time-constant.js';
 import { fillAssumed, typedDesign, NL_BASE_TEMP, windowOf } from './assumed-design.js';
 import { openFields } from './blocking-fields.js';
 import { missingInputs } from './project.js';
@@ -488,10 +488,6 @@ function postcodeSuggestion(project, redraw) {
   return lines;
 }
 
-const WITHOUT_NL = {
-  construction: (name) => name ?? 'een vlak zonder opbouw', innerWall: (at) => `binnenmuren ${at}`, floorBetween: (at) => `vloer van ${at}`,
-  notDrawn: (at) => `binnenmuren ${at}, want daar zijn nog niet alle ruimten getekend`,
-};
 /** NL: how slowly this house cools, always shown, and counted only when asked. */
 function slowHouseFields(project, redraw) {
   const d = project.design;
@@ -511,8 +507,7 @@ function slowHouseFields(project, redraw) {
   out.push(said(`Tijdconstante: ${n(got.hours, 0)} uur. Buiten ${d.slowHouse ? 'wordt' : 'zou'} dat ${reached}${d.slowHouse ? '' : ' zijn'}.`));
   out.push(about(`Tijdconstante = ${n(got.storedWhPerK, 0)} Wh/K opgeslagen / ${n(got.lossWPerK, 0)} W/K verlies = ${n(got.hours, 0)} uur. Correctie: 0,016 \u00d7 ${n(got.hours, 0)} \u2212 0,8 = ${got.correctionK > 0 ? `${n(got.correctionK)} graden${got.correctionK >= 4 ? ', het maximum' : ''}` : 'minder dan 0, dus geen'}.`));
   if (got.without.length) {
-    const names = got.without.map((w) => WITHOUT_NL[w.what](w.name));
-    out.push(about(`Telt niet mee, want zonder lagen: ${names.slice(0, 6).join('; ')}${names.length > 6 ? ` en nog ${names.length - 6}` : ''}. De correctie valt daardoor eerder te klein uit dan te groot.`));
+    out.push(about(`Telt niet mee, want zonder lagen: ${withoutText(got.without)}. De correctie valt daardoor eerder te klein uit dan te groot.`));
   }
   if (d.slowHouse && !d.assumed?.outdoorDesignTemp) out.push(said('Je hebt zelf een buitentemperatuur ingevuld, dus die geldt. Maak dat vak leeg om de correctie te gebruiken.', true));
   return out;

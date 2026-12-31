@@ -4,7 +4,7 @@
  */
 import { createConstruction, createProject, createRoom, createStorey } from '../js/project.js';
 import { recalc } from '../js/recalc.js';
-import { correctionFor, timeConstant } from '../js/time-constant.js';
+import { correctionFor, MASS, massOf, timeConstant, withoutText } from '../js/time-constant.js';
 
 let passed = 0; let failed = 0;
 const check = (name, ok, extra = '') => { if (ok) { passed += 1; console.log(`  ok   ${name}`); } else { failed += 1; console.log(`  FAIL ${name}${extra !== '' ? ` — ${JSON.stringify(extra)}` : ''}`); } };
@@ -57,6 +57,25 @@ check('without layers it is left out: less, never more', less.hours < got.hours 
 const open = house(); open.rooms[0].envelope[0].u = null;
 check('without a U there is no answer', timeConstant(open).hours === null && timeConstant(open).missing[0].room === 'a');
 check('nor without rooms', timeConstant(createProject({ country: 'NL' })).hours === null);
+
+console.log('part of it layers, part of it a class');
+{
+  const m = massOf(p);
+  check('all layers: the layers, whatever was chosen', m.counted && near(m.capacityWh, got.storedWhPerK, 1e-6) && near(massOf(p, 'light').capacityWh, m.capacityWh, 1e-9), m);
+  // Without the inner wall: 12,5 m² of two sides out of 130 + 40 + 40 + 25 + 80.
+  const q = massOf(bare, 'heavy'); const share = 25 / 315;
+  check('one part unknown: its share of the class', near(q.known, 1 - share, 1e-3) && near(q.capacityWh, less.storedWhPerK + 72 * 80 * share, 5), q);
+  check('and it is named', withoutText(q.guessed) === 'binnenmuren Beneden', withoutText(q.guessed));
+  check('light, middle and heavy differ by that share only', near(q.capacityWh - massOf(bare, 'light').capacityWh, (72 - 31) * 80 * share, 1));
+  const none = house(); for (const c of none.constructions) c.layers = null;
+  const z = massOf(none, 'medium');
+  check('no layers at all: exactly the class', z.known === 0 && near(z.perM2, MASS.medium, 1e-9) && !z.light && massOf(none, 'light').light, z);
+  const half = house(); half.rooms[2].planX = null; half.rooms[2].planY = null;
+  const h = massOf(half, 'heavy');
+  for (const r of half.rooms) r.planX = r.planY = null;
+  check('layers on storeys that are not drawn wait, and that is said', massOf(half).waiting && massOf(half).known === 0 && !massOf(none).waiting);
+  check('a storey that is not drawn follows the class', !h.counted && h.known < 0.51 && h.guessed.some((w) => w.what === 'storey' && w.name === 'Boven'), h);
+}
 
 console.log('counted only when asked');
 check('off: −10', p.design.outdoorDesignTemp === -10 && p.design.assumed.outdoorDesignTemp);

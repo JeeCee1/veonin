@@ -1,4 +1,4 @@
-/* Veonin — js/night-view.js — v0.231.0
+/* Veonin — js/night-view.js — v0.233.0
  * Cooler at night: what it brings or costs, on the Ontwerp tab.
  *
  * Worked out once the part is on screen, and in pieces, so that a phone stays
@@ -15,7 +15,7 @@ import { GENERATOR } from './generator.js';
 import { buildingHeatLoad } from './heatload.js';
 import { BAND, binDays, boilerModel, HEATING_LIMIT, plainModel, pumpModel, SCREED, studyNight, USUAL_SWING } from './night-setback.js';
 import { loopAreaIn } from './project.js';
-import { massOf } from './time-constant.js';
+import { massOf, withoutText } from './time-constant.js';
 import { fillAssumed, REHEAT_HOURS, reheatFor } from './assumed-design.js';
 import { shown } from './display-units.js';
 import { CARRIERS, fetchYear } from './usage-check.js';
@@ -53,10 +53,10 @@ export function houseOf(project, chosen = project.design?.buildingMass ?? null) 
   const under = new Set(floors.flatMap((g) => g.rooms));
   const drawn = floors.reduce((s, g) => s + (g.rooms ?? []).reduce((t, id) => t + (loopAreaIn(g, id) ?? 0), 0), 0);
   const floorArea = drawn > 0 ? drawn : rooms.filter((r) => under.has(r.id)).reduce((s, r) => s + r.area, 0);
-  const { counted, kind: mass, capacityWh } = massOf(project, chosen);
+  const { counted, known, guessed, kind: mass, capacityWh } = massOf(project, chosen);
   return {
     house: { loadW, indoor, cold, capacityWh, floorShare: all > 0 ? loads(floors) / all : floors.length ? 1 : 0, floorWh: SCREED * floorArea, water },
-    counted, mass, perM2: capacityWh / area, hours: capacityWh * (indoor - cold) / loadW,
+    counted, known, guessed, mass, perM2: capacityWh / area, hours: capacityWh * (indoor - cold) / loadW,
   };
 }
 
@@ -177,6 +177,7 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
         did();
       });
       kids.push(el('div', { class: 'vf-checks' }, [el('label', { for: 'night-on-cold' }, [box, ' Ook op de koudste dagen verlagen'])]));
+      if (d.outdoorDesignTemp != null) kids.push(el('p', { class: 'vf-hint', text: `De koudste dagen zijn die rond ${showNumber(d.outdoorDesignTemp)} \u00b0C buiten: de temperatuur waarmee je warmteverlies is berekend.` }));
       if (!d.setbackOnCold) kids.push(el('p', { class: 'vf-hint', text: 'Op de koudste dagen blijft het huis dag en nacht even warm. Er is \u2019s ochtends dan niets in te halen, dus radiatoren en opwekker hoeven niet groter. Zet dit ook zo in je thermostaat of regeling.' }));
       else {
         const typed = { get v() { return d.reheatFactor; }, set v(x) { d.reheatFactor = x; if (d.assumed) delete d.assumed.reheatFactor; } };
@@ -200,19 +201,26 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
   function draw() {
     const typed = () => { keep(); if (done) show(); };
     const pump = project.generator?.kind === GENERATOR.HEAT_PUMP;
-    const got = houseOf(project, null);
+    const got = massOf(project);
+    const perM2 = `${showNumber(Math.round(got.perM2))} Wh per m\u00b2 vloer en per graad`;
+    const kinds = { light: 'licht', medium: 'middel', heavy: 'zwaar' };
     root.replaceChildren(card('Nachtverlaging', [
       about('\u2019s Nachts minder verwarmen spaart warmte, maar \u2019s ochtends moet je dat inhalen. Bij een warmtepomp kost dat soms meer stroom dan je hebt bespaard: hij werkt dan met warmer water, op het koudste moment van de dag. Veonin rekent het voor jouw huis uit, van niet verlagen tot vijf graden.'),
       timeField('from', 'Mag koeler zijn vanaf'),
       timeField('warm', 'Moet weer warm zijn om'),
-      selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht: houten vloeren en wanden' }, { value: 'medium', label: 'Middel: stenen muren, houten vloeren' }, { value: 'heavy', label: 'Zwaar: stenen muren, betonnen vloeren' }], {
-        label: 'Hoe zwaar is het huis', emptyLabel: got.counted ? `\u2014 volgt uit de lagen: ${showNumber(Math.round(got.perM2))} Wh per m\u00b2 en graad \u2014` : `\u2014 vooraf ingevuld: middel \u2014`,
-        hint: 'Een zwaar huis koelt langzaam af en warmt langzaam op. Hebben al je constructies lagen, dan rekent Veonin het uit.', onChange: () => { keep(); draw(); },
-      }),
+      got.counted ? el('p', { class: 'vf-hint', text: `Hoe zwaar het huis is, volgt uit de lagen van je constructies: ${perM2}.` })
+        : selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht: houten vloeren en wanden' }, { value: 'medium', label: 'Middel: stenen muren, houten vloeren' }, { value: 'heavy', label: 'Zwaar: stenen muren, betonnen vloeren' }], {
+          label: 'Hoe zwaar is het huis', emptyLabel: '\u2014 vooraf ingevuld: middel \u2014',
+          hint: 'Een zwaar huis koelt langzaam af en warmt langzaam op. Geef je constructies lagen, dan rekent Veonin die mee.',
+          onChange: () => { keep(); draw(); },
+        }),
+      got.known > 0 && !got.counted ? el('p', { class: 'vf-hint', text: `${showNumber(Math.max(1, Math.min(99, Math.round(100 * got.known))))} % volgt uit de lagen van je constructies, de rest is geschat als ${kinds[got.kind]}. Samen ${perM2}.` }) : null,
+      got.waiting ? el('p', { class: 'vf-hint', text: `Je lagen tellen nog niet mee: ${withoutText(got.guessed.filter((w) => w.what === 'storey'))}. Zonder tekening is niet bekend hoeveel binnenmuur er is, dus geldt je keuze.` }) : null,
+      got.known > 0 && !got.counted ? about(`Geschat als ${kinds[got.kind]}, want zonder lagen: ${withoutText(got.guessed)}. Zo\u2019n deel telt mee naar zijn aandeel in alle muren, vloeren en daken; binnenmuren en tussenvloeren met twee kanten.`) : null,
       project.generator?.kind !== GENERATOR.CONDENSING_BOILER ? numberField(night, 'powerPrice', { label: pump ? 'Stroomprijs' : 'Prijs van de warmte', unit: '\u20ac per kWh', onChange: typed }) : numberField(night, 'gasPrice', { label: 'Gasprijs', unit: '\u20ac per m\u00b3', onChange: typed }),
       answer,
       choice,
-    ]));
+    ].filter(Boolean)));
     drawChoice();
     if (seen) { work(); weather(); }
   }

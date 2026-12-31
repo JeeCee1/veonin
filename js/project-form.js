@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.228.0
+/* Veonin — js/project-form.js — v0.229.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -26,7 +26,8 @@ import { sections } from './sections.js';
 import { SEVERITY } from './valves.js';
 import { canonicalRoomType, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, normIndoorTemp, ROOM_TYPES_BY_COUNTRY, usualIndoorTemp, effectiveMethod, BALANCING_METHOD } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
-import { QUALIFIER, erasForYear, fabricLabel } from './era-from-year.js';
+import { eraOf, QUALIFIER, erasForYear, startFor, startText } from './era-from-year.js';
+import { followYears } from './era-defaults.js';
 import { PROVENANCE } from './valves.js';
 import { timeConstant } from './time-constant.js';
 import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, windowOf } from './assumed-design.js';
@@ -526,6 +527,7 @@ function constructionProxy(project) {
   const write = (patch) => {
     const next = { ...(project.construction ?? {}), ...patch, provenance: PROVENANCE.MANUAL };
     project.construction = next.year == null && next.qualifier == null ? null : next;
+    if (startFor(project) != null) followYears(project, eraOf(project));
   };
   return {
     get year() { return project.construction?.year ?? null; },
@@ -538,6 +540,8 @@ function constructionProxy(project) {
     set windowYear(value) { write({ windowYear: value }); },
     get floorYear() { return project.construction?.floorYear ?? null; },
     set floorYear(value) { write({ floorYear: value }); },
+    get glass() { return project.construction?.glass ?? null; },
+    set glass(value) { write({ glass: value || null }); },
     get qualifier() { return project.construction?.qualifier ?? null; },
     set qualifier(value) { write({ qualifier: value || null }); },
   };
@@ -563,9 +567,14 @@ function renovation(project, construction, redraw) {
     one('roofYear', 'Dak gerenoveerd in', 'Isolatie op het dak of op de zoldervloer, bijna overal. Laat leeg als het dak nog is zoals gebouwd.'),
     one('wallYear', 'Gevel gerenoveerd in', 'Ook een spouw die later is gevuld telt, als bijna de hele gevel is gedaan.'),
     one('windowYear', 'Ramen vernieuwd in', 'Bijna alle ramen, met isolerend glas en goede kierdichting bij de ramen die open kunnen.'),
-    one('floorYear', 'Vloer gerenoveerd in', floorCounts ? 'Een deel van de vloer hangt boven buitenlucht, dus die telt mee.' : 'Telt niet voor de kieren: een vloer op grond of boven een kruipruimte vangt geen wind. Mag leeg blijven.', says),
+    one('floorYear', 'Vloer gerenoveerd in', floorCounts ? 'Een deel van de vloer hangt boven buitenlucht, dus die telt mee.' : 'Voor de isolatie. Voor de kieren telt hij niet: een vloer op grond of boven een kruipruimte vangt geen wind.', says),
   ];
 }
+
+const GLASS = [
+  { value: 'single', label: 'Enkel glas' }, { value: 'double', label: 'Gewoon dubbel glas' }, { value: 'hr', label: 'HR' },
+  { value: 'hrPlus', label: 'HR+' }, { value: 'hrPlusPlus', label: 'HR++' }, { value: 'triple', label: 'Drievoudig (HR+++)' },
+];
 
 /** The qualifiers that replace the year rather than refine it. */
 const QUALIFIERS = [
@@ -652,10 +661,14 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
       selectField(construction, 'qualifier', QUALIFIERS, {
         label: 'Afwijkend niveau',
         emptyLabel: '— volgt het bouwjaar —',
-        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. ' + (project.country === COUNTRY.NL ? 'Voor de kierlucht tellen de jaren die je na de keuze Gerenoveerd invult. De ventilatie blijft het bouwjaar volgen, tenzij je het debiet zelf invult.' : 'De ventilatie verandert er niet door.'),
+        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niet meer alles over de isolatie. ' + (project.country === COUNTRY.NL ? 'Na Gerenoveerd vul je per deel het jaar in; daaruit volgen de startwaarden bij Constructies. Een deel zonder jaar telt als nog zoals gebouwd. Voor de kierlucht tellen de jaren die je na de keuze Gerenoveerd invult. De ventilatie blijft het bouwjaar volgen, tenzij je het debiet zelf invult.' : 'De ventilatie verandert er niet door.'),
         onChange: redraw,
       }),
       ...renovation(project, construction, redraw),
+      project.country === COUNTRY.NL && construction.year != null ? selectField(construction, 'glass', GLASS, {
+        label: 'Soort glas', emptyLabel: '\u2014 niet gekozen \u2014', onChange: redraw,
+        hint: 'Voor de startwaarde van de ramen. Bij isolerend glas staat de soort vaak op de strip tussen de ruiten. Weet je alleen dat het HR is, kies dan HR.',
+      }) : null,
       ...eraPanel(project),
       field(project.design, 'groundLevel', {
         label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
@@ -868,10 +881,11 @@ function eraPanel(project) {
   const year = project.construction?.year ?? null;
   const qualifier = project.construction?.qualifier ?? null;
   if (year == null && qualifier == null) return [];
+  const start = startFor(project);
+  if (start != null) {
+    return [el('p', { class: 'vf-hint', text: 'Bij Ruimten, Constructies vult de knop Startwaarden invullen de isolatie in, elk deel uit zijn eigen jaar. Dat zijn aannamen; wat je zelf invult gaat voor.' }), about(startText(start))];
+  }
   const r = erasForYear(year, { qualifier, country: project.country });
   const lines = r.findings.map((f) => (f.severity === SEVERITY.INFORMATIONAL ? about(t(f.code, f.params ?? {})) : el('p', { class: 'vf-hint', text: t(f.code, f.params ?? {}) })));
-  if (r.fabric) {
-    lines.push(el('p', { class: 'vf-hint', text: `Isolatie uit die tijd (${fabricLabel(r.fabric)}) kun je laten invullen bij Ruimten, Constructies.` }));
-  }
   return lines;
 }

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.224.0
+ * Veonin — js/data-view.js — v0.229.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -35,7 +35,7 @@ import { ROUGHNESS_MM, PIPE_SYSTEMS } from './pipes.js';
 import { MAX_LENGTH_BY_SIZE_M, MAX_CIRCUIT_LENGTH_M, DEFAULT_LEAD_M } from './floor-circuits.js';
 import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from './booster.js';
 import { fabricLabel } from './era-from-year.js';
-import { ERA_FABRIC, SURFACE_R } from './era-defaults.js';
+import { ERA_FABRIC, GLASS_U, LABEL_RC, SURFACE_R } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
 import { HIGH_TEMP_C, LAYERS, POOR_U } from './air-layers.js';
@@ -107,6 +107,7 @@ const LINK = Object.freeze({
   radiation: ['VDE Verlag: Stefan-Boltzmann, proefhoofdstuk', 'https://www.vde-verlag.de/buecher/leseprobe/9783800741243_PROBE_01.pdf'],
   paint: ['Wikipedia: emissiviteit van verf', 'https://en.wikipedia.org/wiki/Emissivity'],
   wien: ['TU Wien: tabel 7 uit EN ISO 6946', 'https://publik.tuwien.ac.at/files/publik_289834.pdf'],
+  isso821: ['ISSO 82.1, zesde druk', 'https://www.vastgoedbs.nl/wp-content/uploads/2021/04/ISSO-82.1-6e-druk.pdf'],
   stimular: ['Stichting Stimular: isolatie per bouwjaar', 'https://www.stimular.nl/maatregelen/grootschalige-isolatiemaatregelen/'],
   tno: ['TNO 2023 P12572', 'https://publications.tno.nl/publication/34642039/rdc0GA/TNO-2023-P12572.pdf'],
   iploNew: ['Informatiepunt Leefomgeving: ventilatie, nieuwbouw', 'https://iplo.nl/regelgeving/regels-voor-activiteiten/technische-bouwactiviteit/nieuwbouw/rijksregels/ventilatie-bbl/'],
@@ -371,6 +372,26 @@ export function dataSections() {
     columns: ['Periode', 'Gevel', 'Dak', 'Vloer'],
     rows: Object.entries(ERA_FABRIC).map(([era, f]) => [fabricLabel(era), f.wall ?? '—', f.roof ?? '—', f.floor ?? '—']),
     limit: 'Alleen als startwaarde. Een gemeten of opgezochte waarde voor dit huis gaat altijd voor.',
+  }));
+
+  out.push(section({
+    title: 'Isolatiewaarden na renovatie',
+    standing: STANDING.PUBLISHED,
+    source: 'ISSO 82.1, zesde druk, tabel 8.10 en paragraaf 8.7.2.1',
+    links: [LINK.isso821],
+    columns: ['Vanaf', 'Gevel', 'Dak', 'Vloer'],
+    rows: LABEL_RC.map((r) => [...r]),
+    limit: 'Is een deel later geïsoleerd en is de dikte niet bekend, dan geldt de periode vóór die van de renovatie, met Rc 2,5 als hoogste. Nooit lager dan wat bij het bouwjaar hoort. Weet je de dikte, vul dan de lagen in.',
+  }));
+
+  out.push(section({
+    title: 'Ramen per soort glas',
+    standing: STANDING.PUBLISHED,
+    source: 'ISSO 82.1, zesde druk, tabel 8.14. Glas en kozijn samen, kozijn van hout of kunststof',
+    links: [LINK.isso821],
+    columns: ['Glas', 'U (W/m²K)'],
+    rows: Object.entries({ single: 'Enkel glas', double: 'Gewoon dubbel glas', hr: 'HR', hrPlus: 'HR+', hrPlusPlus: 'HR++', triple: 'Drievoudig (HR+++)' }).map(([k, name]) => [name, GLASS_U[k]]),
+    limit: 'Alleen als startwaarde. De U van de leverancier gaat voor.',
   }));
 
   out.push(section({

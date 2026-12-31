@@ -1,4 +1,4 @@
-/* Veonin — js/search.js — v0.219.0
+/* Veonin — js/search.js — v0.229.0
  * Finding anything in the app by a word: a page, a box, a room, a group, a
  * word that is explained, a table.
  *
@@ -36,13 +36,17 @@ export function namesOn(root) {
   return out;
 }
 
-/** The best first: what it is called, before what is said of it. Every word has to be there. */
-export function searchIn(entries, ask) {
+/**
+ * The best first: what it is called, before what is said of it. Every word has
+ * to be there, letter for letter. `related` also looks at where something
+ * stands and at what is in a table; without it only the name and its text count.
+ */
+export function searchIn(entries, ask, { related = false } = {}) {
   const words = plain(ask).split(' ').filter(Boolean);
   if (!words.length || plain(ask).length < 2) return [];
   const found = [];
   for (const e of entries) {
-    const [name, all] = [plain(e.title), plain(`${e.title} ${e.where} ${e.text ?? ''} ${e.more ?? ''}`)];
+    const [name, all] = [plain(e.title), plain(related ? `${e.title} ${e.where} ${e.text ?? ''} ${e.more ?? ''}` : `${e.title} ${e.text ?? ''}`)];
     if (!words.every((w) => all.includes(w))) continue;
     const at = name.indexOf(words[0]);
     const inName = words.every((w) => name.includes(w));
@@ -101,11 +105,17 @@ export function mountSearch(root, { entries, close }) {
   const list = el('div', { class: 'vn-list vq-list', role: 'listbox', hidden: '' });
   const says = el('p', { class: 'vf-hint', role: 'status', 'aria-live': 'polite' });
   const box = el('input', { type: 'search', class: 'vf-input vq-box', placeholder: 'Zoek een veld, ruimte, begrip of tabel', 'aria-label': 'Zoeken in Veonin', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+  const wide = el('input', { type: 'checkbox', id: 'vq-related' });
+  const more = el('button', { type: 'button', class: 'vf-button', hidden: '' });
+  const widen = (on) => { wide.checked = on; look(); };
   function look() {
     const ask = box.value;
     all ??= entries();
-    const got = searchIn(all, ask);
-    says.textContent = plain(ask).length < 2 ? '' : got.length ? '' : 'Niets gevonden. Probeer een ander woord.';
+    const got = searchIn(all, ask, { related: wide.checked });
+    const others = got.length || wide.checked ? 0 : searchIn(all, ask, { related: true }).length;
+    says.textContent = plain(ask).length < 2 || got.length ? '' : others ? 'Niets met deze naam of uitleg.' : 'Niets gevonden. Probeer een ander woord.';
+    more.textContent = `Toon ${others} gerelateerd`;
+    more.hidden = !others;
     list.replaceChildren(...got.map((e) => {
       const row = el('button', { type: 'button', class: 'vn-row', role: 'option' }, [
         el('span', { class: 'vn-row-name' }, [e.title, el('span', { class: 'vb-under', text: e.where }), e.text ? el('span', { class: 'vb-under vq-text', text: e.text }) : null].filter(Boolean)),
@@ -117,6 +127,8 @@ export function mountSearch(root, { entries, close }) {
   }
   box.addEventListener?.('input', look);
   box.addEventListener?.('keydown', (e) => { if (e.key === 'Enter') list.querySelector?.('button')?.click(); });
-  root.replaceChildren(box, says, list);
+  wide.addEventListener?.('change', look);
+  more.addEventListener?.('click', () => widen(true));
+  root.replaceChildren(box, el('label', { class: 'vq-related', for: 'vq-related' }, [wide, ' Gerelateerd: ook alles op een pagina met die naam, en wat in de tabellen staat']), says, more, list);
   return { open() { all = null; look(); box.focus(); box.select?.(); } };
 }

@@ -1,5 +1,5 @@
 /**
- * Veonin — js/era-from-year.js — v0.185.0
+ * Veonin — js/era-from-year.js — v0.229.0
  *
  * One building year, two tables, no second dropdown.
  *
@@ -53,7 +53,7 @@
 
 import { SEVERITY } from './valves.js';
 import { SPECIFIC_LOAD, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
-import { ERA_FABRIC, ERA_FABRIC_COUNTRY } from './era-defaults.js';
+import { ERA_FABRIC, ERA_FABRIC_COUNTRY, startingValues } from './era-defaults.js';
 
 /** Qualifiers that override the year for the rule of thumb. */
 export const QUALIFIER = Object.freeze({
@@ -142,7 +142,7 @@ export function erasForYear(year, { qualifier = null, country = null } = {}) {
       year,
       qualifier,
       country,
-      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year } }],
+      findings: [{ code: 'year.qualifierWins', severity: SEVERITY.INFORMATIONAL, params: { qualifier, year, country } }],
     };
   }
 
@@ -178,6 +178,30 @@ export function erasForYear(year, { qualifier = null, country = null } = {}) {
 
   return { load, fabric, year, qualifier: null, country, findings };
 }
+
+/**
+ * What there is to start from for this project: startingValues, or null where
+ * nothing may be said. Renovated without one year says nothing about any part;
+ * with a year, the parts without one are as they were built.
+ */
+export function startFor(project) {
+  const c = project.construction ?? {};
+  if (project.country !== ERA_FABRIC_COUNTRY || c.year == null || c.qualifier === QUALIFIER.PASSIVHAUS) return null;
+  if (c.qualifier === QUALIFIER.RENOVATED && [c.roofYear, c.wallYear, c.floorYear, c.windowYear, c.glass].every((x) => x == null)) return null;
+  const got = startingValues(c, bandFor(c.year, ERA_FABRIC));
+  return got.constructions.length ? got : null;
+}
+/** The same in a sentence: what is taken for each part, and what is still to be said. */
+export function startText({ parts, constructions, missing }) {
+  const n = (x) => String(x).replace('.', ',');
+  const glass = constructions.find((c) => c.kind === 'window');
+  const lines = parts.map((p) => `${p.name} ${p.renovated ? `gerenoveerd in ${p.year}` : `uit ${p.year}`}: Rc ${n(p.rc)}`);
+  if (glass) lines.push(`Beglazing: U ${n(glass.u)}`);
+  const open = missing.map((m) => (m === 'Beglazing' ? 'Beglazing: kies bij Project het soort glas' : `${m}: geen waarde bekend voor dit bouwjaar`));
+  return `${[...lines, ...open].join('. ')}.`;
+}
+/** The building period startingValues takes, for followYears. */
+export const eraOf = (project) => (project.construction?.year == null ? null : bandFor(project.construction.year, ERA_FABRIC));
 
 /** A fabric key as a readable period, from its own key. */
 export function fabricLabel(key) {

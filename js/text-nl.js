@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.228.0
+// Veonin — js/text-nl.js — v0.229.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -771,14 +771,6 @@ const T = {
   'save.saved': (p) => `opgeslagen om ${p.at instanceof Date ? p.at.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '—'}`,
   'save.failed': () => 'opslaan mislukt — je wijzigingen staan alleen nog op het scherm',
 
-  // starting values from the build period
-  'era.fromBuildPeriod': (p) =>
-    `${nf(p.count)} constructies ingevuld als aanname op grond van de bouwperiode ${p.era}. Dat zijn geen gemeten waarden: het rapport vermeldt ze als aanname, en één gemeten U is er meer waard dan alle vier geschat`,
-  'era.noFabricForPeriod': (p) =>
-    `voor bouwperiode ${p.era} staan geen isolatiewaarden in de tabel; de dichtstbijzijnde periode nemen zou een gok over een gok zijn`,
-  'era.noGlazingForPeriod': (p) =>
-    `voor ${p.era} geeft de tabel geen beglazing; die hangt sterker af van latere vervanging dan van het bouwjaar`,
-
   // norm indoor temperatures
   'temp.borrowedFromGermany': (p) =>
     `${nf(p.temp)} \u00b0C komt uit de Duitse tabel, niet uit de norm van ${p.country}. Die norm is niet in bezit. Let op de richting: het enige dat ik over de Nederlandse waarden vond, wijst op h\u00f3gere binnentemperaturen dan de Duitse \u2014 dan is dit een ondergrens en geen schatting, en te laag kiezen levert te kleine radiatoren`,
@@ -1092,7 +1084,8 @@ const T = {
   'year.missing': () => 'het bouwjaar is nog niet ingevuld',
   'year.implausible': (p) => `${nf(p.year)} is geen plausibel bouwjaar`,
   'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekend afwijkend niveau`,
-  'year.qualifierWins': (p) =>
+  'year.qualifierWins': (p) => (p.qualifier === 'renovated' && p.country === 'NL')
+    ? 'Vul bij Project per gerenoveerd deel het jaar in. Daaruit volgen de startwaarden voor de isolatie. Een deel zonder jaar telt als nog zoals gebouwd.' :
     `${p.qualifier === 'renovated' ? 'Gerenoveerd' : 'Passiefhuis'} gaat voor het bouwjaar ${nf(p.year)}. Voor de vuistregel wordt dat niveau gebruikt; startwaarden voor de constructies vult Veonin niet in, want wat een renovatie heeft gedaan is niet uit een jaartal af te leiden`,
   'year.noCountry': () => 'Kies eerst het land; daarna zoekt Veonin op wat bij dit bouwjaar gewoon was.',
   'year.fabricTableWrongCountry': () => 'Voor Duitsland heeft Veonin geen isolatiewaarden per bouwjaar. Vul bij Ruimten, Constructies zelf de U in, of de lagen; dan rekent Veonin hem uit.',

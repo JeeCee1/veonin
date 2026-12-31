@@ -32,5 +32,20 @@ first('minimaal').go(); first('keuken').go(); first('eigen aanvoer').go();
 check('each leads to its place', went.join() === 'opwekker|Minimaal debiet,k,inside', went.join());
 check('and is lit up there', lightUp(root, 'Minimaal debiet') && root.querySelector('.is-found').textContent.includes('Minimaal debiet') && !lightUp(root, 'bestaat niet'));
 
+const night = [{ title: 'Moet weer warm zijn om', where: 'Ontwerp › Nachtverlaging', text: 'Het uur.' }, { title: 'Nachtverlaging', where: 'Ontwerp', text: '' }, { title: 'Graden lager', where: 'Ontwerp', text: 'Bij nachtverlaging.' }];
+check('a name and its text, not where it stands', searchIn(night, 'nachtverlaging').map((x) => x.title).join() === 'Nachtverlaging,Graden lager');
+check('related also takes where it stands', searchIn(night, 'nachtverlaging', { related: true }).length === 3);
+{
+  const { mountSearch } = await import('../js/search.js');
+  const box = document.createElement('div'); mountSearch(box, { entries: () => night.slice(0, 1), close() {} });
+  const [ask, wide] = [box.querySelector('.vq-box'), box.querySelector('#vq-related')];
+  const more = [...box.querySelectorAll('button')].find((b) => b.classList.contains('vf-button'));
+  check('off to begin with', wide.checked === false && more.hidden);
+  ask.value = 'nachtverlaging'; ask.dispatchEvent(new window.Event('input'));
+  check('nothing by name: it says how many are related', !more.hidden && more.textContent === 'Toon 1 gerelateerd' && box.querySelectorAll('.vn-row').length === 0);
+  more.click();
+  check('one press shows them', wide.checked && more.hidden && box.querySelectorAll('.vn-row').length === 1);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

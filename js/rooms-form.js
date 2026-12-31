@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.226.0
+/* Veonin — js/rooms-form.js — v0.229.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -74,8 +74,7 @@ import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape, slopeFromRun } from './ro
 
 import { ADJACENCY, DE_NEIGHBOUR_DWELLING_TEMP, NL_NEIGHBOUR_DWELLING_TEMP } from './heatload.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
-import { startingConstructions } from './era-defaults.js';
-import { erasForYear, fabricLabel } from './era-from-year.js';
+import { erasForYear, startFor, startText } from './era-from-year.js';
 import { t } from './text-nl.js';
 
 /**
@@ -501,68 +500,40 @@ function normTempOffer(project, room, redraw) {
 let lastReport = '';
 
 /**
- * Starting values for the constructions, from the project's building year.
+ * Starting values for the constructions, from the years on the Project tab.
  *
- * THE PERIOD SELECT THAT USED TO BE HERE IS GONE. It asked the same question
- * the Project tab asks, in a different vocabulary: the fabric-default periods
- * and the rule-of-thumb periods share no boundaries, so the two selects could
- * not be reconciled and the user had to answer twice and hope the answers
- * agreed. The year resolves both, so this reads it instead of asking again.
- *
- * It refuses rather than guessing when the year falls outside what the fabric
- * table covers — before 1965, 2004 to 2011, after 2021 — or when a qualifier
- * says the year does not describe the building. A renovation's date says
- * nothing about what the renovation did.
+ * Each part takes its own year: that of its renovation, else the building
+ * year. Windows take the glass. What cannot be told is said by name and left
+ * out, and nothing that is there already is overwritten.
  */
 function periodStarter(project, redraw) {
-  const year = project.construction?.year ?? null;
-  const qualifier = project.construction?.qualifier ?? null;
-  const resolved = erasForYear(year, { qualifier, country: project.country });
-
-  // What the last click did. A button that correctly does nothing — because
-  // every code it would add is already taken — must still SAY so, or it reads
-  // as broken and gets clicked again.
+  const start = startFor(project);
+  const { year = null, qualifier = null } = project.construction ?? {};
+  // A button that correctly does nothing must still SAY so, or it reads as broken and gets clicked again.
   const report = el('span', { class: 'vf-starter-note', role: 'status', 'aria-live': 'polite' });
+  const why = year == null && qualifier == null ? 'Vul het bouwjaar in op het tabblad Project.'
+    : erasForYear(year, { qualifier, country: project.country }).findings.map((f) => t(f.code, f.params ?? {})).join(' ');
 
   const apply = button('Startwaarden invullen', () => {
-    if (resolved.fabric == null) {
-      report.textContent = resolved.findings.map((f) => t(f.code, f.params ?? {})).join(' ')
-        || 'Vul eerst het bouwjaar in op het tabblad Project.';
-      return;
-    }
-    const { constructions, findings } = startingConstructions(resolved.fabric);
-    if (!constructions.length) {
-      report.textContent = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
-      return;
-    }
-    const taken = new Set((project.constructions ?? []).map((c) => c.id));
+    if (start == null) { report.textContent = why; return; }
     const added = [];
     const skipped = [];
-    for (const c of constructions) {
-      if (taken.has(c.id)) { skipped.push(c.id); continue; }
-      project.constructions.push(createConstruction(c));
-      const made = project.constructions[project.constructions.length - 1];
+    for (const c of start.constructions) {
+      if (project.constructions.some((x) => x.id === c.id)) { skipped.push(c.name); continue; }
+      const made = createConstruction(c);
       made.provenance = c.provenance;
       made.fromEra = c.fromEra;
-      added.push(c.id);
+      project.constructions.push(made);
+      added.push(c.name);
     }
     lastReport = [
-      added.length ? `${added.join(', ')} toegevoegd als aanname uit ${fabricLabel(resolved.fabric)}.` : null,
-      skipped.length ? `${skipped.join(', ')} bestond al en is niet overschreven — een ingevoerde waarde gaat voor een geschatte.` : null,
-      added.length === 0 && skipped.length ? 'Er is dus niets veranderd.' : null,
+      added.length ? `${added.join(', ')} toegevoegd als aanname.` : null,
+      skipped.length ? `${skipped.join(', ')} bestond al en is niet overschreven.` : null,
     ].filter(Boolean).join(' ');
     redraw();
   });
-
-  // What the button will do, before it is pressed.
-  const where = resolved.fabric != null
-    ? el('span', { class: 'vf-hint', text: `uit bouwjaar ${year} → ${fabricLabel(resolved.fabric)}` })
-    : el('span', { class: 'vf-hint', text: year == null && qualifier == null
-      ? 'Vul het bouwjaar in op het tabblad Project.'
-      : resolved.findings.map((f) => t(f.code, f.params ?? {})).join(' ') });
-
   report.textContent = lastReport;
-  return el('span', { class: 'vf-starter' }, [apply, where, report]);
+  return el('span', { class: 'vf-starter' }, [apply, el('span', { class: 'vf-hint', text: start == null ? why : startText(start) }), report]);
 }
 
 /**

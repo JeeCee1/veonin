@@ -16,7 +16,7 @@
 import { createProject, createRoom, createStorey, COUNTRY, VENTILATION_CONCEPT as SYSTEM } from '../js/project.js';
 import { buildingHeatLoad, simultaneousNL, ADJACENCY } from '../js/heatload.js';
 import {
-  resolveVentilation, nlYearFactor, nlAirtightness, deAirtightness, measuredTightness, nlRequiredFlow, deRoomFlows, deSystemFlow,
+  resolveVentilation, nlYearFactor, nlAirtightness, deAirtightness, measuredTightness, crackYear, nlUnitMinimum, nlRequiredFlow, deRoomFlows, deSystemFlow,
   supplyTemperature, deWindFactor, severalFacades, buildingHeight, envelopeArea, roomSource, FROST,
 } from '../js/ventilation.js';
 import { fillDefaults } from '../js/project-store.js';
@@ -409,6 +409,31 @@ console.log('\nan older project keeps its answers');
   check('by hand', near(old.house.tightness, 2.4 * vol / old.house.envelopeArea, 1e-6), old.house.tightness);
 }
 
+console.log('\na renovated house, and what the unit really moves');
+{
+  const rooms = () => [room('woon', 'living', 40, 20, 40), room('slaap', 'bedroom', 20, 20, 20), room('bad', 'bath', 6, 22, 5), room('hal', 'hall', 8, 20, 5)];
+  const old = (extra) => { const p = house('NL', { ventilationConcept: SYSTEM.BALANCED, heatRecovery: true, dwellingType: 'pitched', dwellingPosition: 'detached' }, rooms(), 1960); Object.assign(p.construction, extra); return p; };
+  check('built in 1960 it is 1,4 × 4,3', near(nlAirtightness(old({})).value, 1.4 * 4.3, 1e-9));
+  check('and that is said', codes(resolve(old({})).findings).includes('vent.nlOldHouse'));
+  const done = { roofYear: 2015, wallYear: 2020, windowYear: 2005 };
+  check('redone, the oldest of the three counts', near(nlAirtightness(old(done)).value, 1.4 * nlYearFactor(2005), 1e-9) && nlAirtightness(old(done)).renovated);
+  check('and nothing is said any more', !codes(resolve(old(done)).findings).includes('vent.nlOldHouse'));
+  check('two of the three do not count yet', nlAirtightness(old({ roofYear: 2015, wallYear: 2020 })).year === 1960);
+  check('a year before the house was built neither', crackYear(old({ ...done, windowYear: 1950 })).year === 1960);
+  check('the ventilation keeps the building year', near(at(resolve(old(done)), old(done), 'woon').detail.flow, 28, 1e-9));
+  // Supply 0,7 × 40 and 0,7 × 20 is 42 dm³/s, or 151,2 m³/h.
+  check('the minimum of the unit', near(nlUnitMinimum(old({})), 151.2, 1e-6), nlUnitMinimum(old({})));
+  const p = old(done); p.design.unitFlow = 108; const r = resolve(p);
+  check('108 m³/h is 30 dm³/s, over the rooms as 2 to 1', near(at(r, p, 'woon').detail.flow, 20, 1e-9) && near(at(r, p, 'slaap').detail.flow, 10, 1e-9) && near(at(r, p, 'bad').detail.flow, 30, 1e-9));
+  check('less than the law asks is said', codes(r.findings).includes('vent.unitFlowLow'));
+  p.rooms[1].ventilation.designFlow = 12;
+  check('what was typed for a room stays', near(at(resolve(p), p, 'slaap').detail.flow, 12, 1e-9) && near(at(resolve(p), p, 'woon').detail.flow, 18, 1e-9));
+  const de = house('DE', { ventilationConcept: SYSTEM.BALANCED, heatRecovery: true, unitFlow: 90 }, rooms());
+  check('Germany divides the same figure', near(deRoomFlows(de).supply.reduce((s, x) => s + x, 0), 90, 1e-9) && near(deRoomFlows(de).extract.reduce((s, x) => s + x, 0), 90, 1e-9));
+  de.design.ventilationConcept = SYSTEM.EXHAUST;
+  check('without a balanced unit it does nothing', !near(deRoomFlows(de).total, 90));
+}
+
 console.log('\none measurement, in the unit of either country');
 {
   const rooms = () => [room('woon', 'living', 30, 20, 40), room('bad', 'bath', 6, 24, 5)];
@@ -440,7 +465,7 @@ console.log('\nevery code seen here has Dutch text');
   const missing = [...seen].filter((c) => !KNOWN_CODES.includes(c));
   check(`all ${seen.size} codes have text`, seen.size > 15 && missing.length === 0, missing.join(', '));
   check('and none of them renders a hole', [...seen].every((c) => !/undefined|ontbrekende/.test(
-    t(c, { rooms: ['x'], room: 'x', why: 'high', height: 11, limit: 10, total: 1, factor: 0.46, value: 1, year: 2000, temp: 10, percent: 90, used: 1, from: 'n50', to: 'qv10', given: 2, size: 'floor' }))));
+    t(c, { rooms: ['x'], room: 'x', why: 'high', height: 11, limit: 10, total: 1, factor: 0.46, value: 1, year: 2000, temp: 10, percent: 90, used: 1, flow: 100, asked: 150, renovated: false, from: 'n50', to: 'qv10', given: 2, size: 'floor' }))));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

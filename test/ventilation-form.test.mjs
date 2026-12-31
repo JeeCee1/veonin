@@ -44,13 +44,13 @@ console.log('\nthe Project tab, per country and system');
   const de = ['Ventilatiesysteem', 'Luchtdichtheidsklasse', 'Afscherming tegen wind', 'Meer dan één buitengevel', 'Minimum luchtwisseling badkamer'];
   const expect = [
     ['NL', 'natural', {}, nl], ['NL', 'supply', {}, nl], ['NL', 'exhaust', {}, nl],
-    ['NL', 'balanced', {}, [...nl, 'Warmteterugwinning (WTW)']],
-    ['NL', 'balanced', { heatRecovery: true }, [...nl, 'Warmteterugwinning (WTW)', 'Vorstbeveiliging', 'Rendement van de WTW']],
+    ['NL', 'balanced', {}, [...nl, 'Warmteterugwinning (WTW)', 'Debiet van het toestel']],
+    ['NL', 'balanced', { heatRecovery: true }, [...nl, 'Warmteterugwinning (WTW)', 'Debiet van het toestel', 'Vorstbeveiliging', 'Rendement van de WTW']],
     ['NL', 'per-room', {}, [...nl, 'Vorstbeveiliging', 'Rendement van de WTW']],
     ['DE', 'natural', {}, [...de, 'Ventilatieroosters']],
     ['DE', 'exhaust', {}, [...de, 'Ventilatieroosters']],
-    ['DE', 'balanced', { heatRecovery: false }, [...de, 'Warmteterugwinning (WTW)']],
-    ['DE', 'balanced', { heatRecovery: true }, [...de, 'Warmteterugwinning (WTW)', 'Rendement van de WTW']],
+    ['DE', 'balanced', { heatRecovery: false }, [...de, 'Warmteterugwinning (WTW)', 'Debiet van het toestel']],
+    ['DE', 'balanced', { heatRecovery: true }, [...de, 'Warmteterugwinning (WTW)', 'Debiet van het toestel', 'Rendement van de WTW']],
     ['DE', 'natural', { airtightnessClass: 'E' }, [...de.slice(0, 2), 'Wat staat er in je meetrapport', 'Gemeten luchtdichtheid', ...de.slice(2), 'Ventilatieroosters']],
   ];
   for (const [country, concept, design, want] of expect) {

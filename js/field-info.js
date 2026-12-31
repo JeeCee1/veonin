@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.224.0
+/* Veonin — js/field-info.js — v0.225.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -41,6 +41,10 @@ export const FIELDS = Object.freeze({
   Naam: ['Hoe het in de app en in het rapport heet.', NAME, 'Doet niet mee aan de berekening.'],
   Land: ['Het land waar de woning staat.', LOAD, 'Bepaalt welke rekenmethode en welke vaste waarden gelden.'],
   Waarvoor: ['Waar je het rapport voor gebruikt.', 'De formulieren vragen elk hun eigen gegevens.', 'Verandert alleen welke onderdelen in het rapport moeten staan.'],
+  'Dak gerenoveerd in': ['Het jaar waarin bijna het hele dak is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren.'],
+  'Gevel gerenoveerd in': ['Het jaar waarin bijna de hele gevel of spouw is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren.'],
+  'Ramen vernieuwd in': ['Het jaar waarin bijna alle ramen isolerend glas en kierdichting kregen.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren. Het energielabel neemt het jaar van het dak als de gevel in een ander jaar is gedaan; Veonin neemt de voorzichtige kant.'],
+  'Debiet van het toestel': ['Hoeveel lucht het ventilatietoestel verplaatst op de gewone stand.', per('Leeg: Bouwbesluit, het minimum per ruimte.', 'Leeg: DIN 1946-6, naar vloeroppervlak.'), 'Wordt over de ruimten verdeeld in dezelfde verhouding als de norm.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Hier kies je geen ander jaar, omdat een gerenoveerd huis zelden in zijn geheel aan de eisen van één jaar voldoet: het dak is geïsoleerd, de gevel niet. Veonin vult dan geen startwaarden in; je kiest per constructie wat er echt zit.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
@@ -316,7 +320,7 @@ export const FIELDS = Object.freeze({
   'Koken op gas': ['Wat het fornuis van de gasmeter nam.', null, 'Gaat van het verbruik af.'],
   'Gemeten warmte voor warm water': ['Hoeveel warmte er in een jaar in het warme water ging, van de teller van je warmtepomp of ketel.', null, 'Gaat voor de berekening uit personen, liters en stilstand. Gedeeld door 365 is het de warmte per dag.'],
   'SCOP voor warm water': ['Hoeveel warmte de warmtepomp over een heel jaar geeft per kWh stroom, als hij warm water maakt.', 'Op het energielabel; gemeten volgens EN 16147.', 'Stroom = warmte / SCOP.'],
-  'Gemiddeld rendement (SCOP)': ['Hoeveel warmte de warmtepomp maakt uit één deel stroom.', 'EN 14825 voor de opgave van de fabrikant.', 'Warmte = stroom × SCOP.'],
+  'SCOP voor verwarmen': ['Hoeveel warmte de warmtepomp maakt uit één deel stroom.', 'EN 14825 voor de opgave van de fabrikant.', 'Warmte = stroom × SCOP.'],
   'Rendement van de ketel': ['Welk deel van het gas als warmte in het water komt.', 'Op bovenwaarde.', 'Warmte = gas × rendement.'],
   'Naam van dit apparaat': ['Hoe dit apparaat heet bij de laatste wijziging van een project.', null, 'Een browser geeft de echte naam niet door. Leeg staat er het soort apparaat. Een andere browser op hetzelfde apparaat telt als een ander apparaat.'],
   Koppeltekst: ['Een tekst waarmee een ander apparaat zich koppelt, zonder daar bij Dropbox in te loggen.', null, 'Hij bevat de app key, de code van Dropbox en het bewijs dat bij die code hoort. Hij werkt \u00e9\u00e9n keer en verloopt snel.'],
@@ -408,6 +412,8 @@ export const VALUES = Object.freeze({
 
   // Usage check
   'Warmte voor verwarming': ['Warmte die in de periode het huis in ging.', null, '(Verbruik − warm water) × rendement.'],
+  'Warmte voor warm water': ['De warmte die naar douche en kraan ging.', NONE, 'Stroom voor warm water × SCOP voor warm water.'],
+  'Met alle ruimten warm, uit je verbruik': ['Wat het huis nodig zou hebben als ook de koude ruimten verwarmd waren.', NONE, 'Uitkomst uit je verbruik × berekend met alles warm / berekend met de koude ruimten.'],
   Graaddagen: ['Hoe koud de periode was.', 'Als stookgrens zijn 16 en 18 °C gangbaar.', 'Per dag: stookgrens − gemiddelde buitentemperatuur, als dat meer dan nul is.'],
   'Verlies per graad': ['Hoeveel warmte het huis verliest per graad kouder buiten.', null, 'Warmte × 1000 / (graaddagen × 24).'],
   'Nodig bij': ['Het vermogen op de koudste dag, volgens je meterstand.', null, 'Verlies per graad × (binnen − buiten).'],

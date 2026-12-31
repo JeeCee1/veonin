@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.224.0
+/* Veonin — js/project-form.js — v0.225.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -33,7 +33,7 @@ import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, window
 import { openFields } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
-  measuredTightness, tightnessUnit,
+  measuredTightness, tightnessUnit, crackYear, nlUnitMinimum, deRoomFlows,
   NL_AIR, DE_AIR, FROST, DWELLING_TYPE, DWELLING_POSITION, SHIELDING, CONCEPTS_BY_COUNTRY,
   nlAirtightness, deWindFactor, supplyTemperature, impliedEfficiency, severalFacades, buildingHeight, conceptOf, hasHeatRecovery,
 } from './ventilation.js';
@@ -267,7 +267,7 @@ function ventilationFields(project, { air, needs, redraw }) {
         hint: derived.value == null
           ? 'Alleen invullen na een blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
           : `Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
-            + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor bouwjaar ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))} dm\u00b3/s per m\u00b2 vloer. Een meting gaat voor.`,
+            + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor ${derived.renovated ? 'renovatiejaar' : 'bouwjaar'} ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))} dm\u00b3/s per m\u00b2 vloer. Een meting gaat voor.`,
       }),
       ...leakNote(project, derived),
     );
@@ -333,6 +333,15 @@ function ventilationFields(project, { air, needs, redraw }) {
       label: 'Warmteterugwinning (WTW)',
       hint: 'De afgevoerde lucht verwarmt de toevoerlucht voor.',
       ...chosen('heatRecovery'),
+    }));
+  }
+  if (concept === VENTILATION_CONCEPT.BALANCED) {
+    const least = nl ? nlUnitMinimum(project) : deRoomFlows({ ...project, design: { ...d, unitFlow: null } }).total;
+    fields.push(numberField(d, 'unitFlow', {
+      label: 'Debiet van het toestel', unit: 'm\u00b3/h voor het hele huis', min: 0,
+      placeholder: least > 0 ? showNumber(Math.round(least)) : null,
+      hint: `Zoveel lucht als het toestel op de gewone stand verplaatst. Het staat in het menu van het toestel of in het inregelrapport. Veonin verdeelt het over de ruimten zoals de norm dat doet; wat je bij een ruimte zelf invult blijft staan. ${nl ? 'Grijs is het wettelijke minimum bij het bouwjaar, voor alle ruimten samen.' : 'Grijs is wat de norm bij dit vloeroppervlak vraagt.'}`,
+      onChange: () => redraw({ keepFocus: true }),
     }));
   }
   const unit = (concept === VENTILATION_CONCEPT.BALANCED && recovers) || (nl && concept === VENTILATION_CONCEPT.PER_ROOM);
@@ -521,9 +530,29 @@ function constructionProxy(project) {
   return {
     get year() { return project.construction?.year ?? null; },
     set year(value) { write({ year: value }); },
+    get roofYear() { return project.construction?.roofYear ?? null; },
+    set roofYear(value) { write({ roofYear: value }); },
+    get wallYear() { return project.construction?.wallYear ?? null; },
+    set wallYear(value) { write({ wallYear: value }); },
+    get windowYear() { return project.construction?.windowYear ?? null; },
+    set windowYear(value) { write({ windowYear: value }); },
     get qualifier() { return project.construction?.qualifier ?? null; },
     set qualifier(value) { write({ qualifier: value || null }); },
   };
+}
+
+/** When roof, walls and windows were redone. Only the Dutch cracks go by a year. */
+function renovation(project, construction, redraw) {
+  if (project.country !== COUNTRY.NL || construction.year == null) return [];
+  const { year, renovated, partly } = crackYear(project);
+  const one = (key, label, hint = null, note = null) => numberField(construction, key, { label, step: '1', min: 1800, max: 2100, hint, note, onChange: () => redraw({ keepFocus: true }) });
+  return [
+    one('roofYear', 'Dak gerenoveerd in', 'Isolatie op het dak of op de zoldervloer, bijna overal. Laat leeg als het dak nog is zoals gebouwd.'),
+    one('wallYear', 'Gevel gerenoveerd in', 'Ook een spouw die later is gevuld telt, als bijna de hele gevel is gedaan.'),
+    one('windowYear', 'Ramen vernieuwd in', 'Bijna alle ramen, met isolerend glas en goede kierdichting bij de ramen die open kunnen.',
+      partly ? 'Vul alle drie de jaren in, dan tellen ze voor de kieren. Tot die tijd telt het bouwjaar.'
+        : renovated ? `De kieren worden geschat als bij een huis uit ${year}, het oudste van de drie.` : null),
+  ];
 }
 
 /** The qualifiers that replace the year rather than refine it. */
@@ -608,10 +637,11 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           : 'Hieruit volgen de startwaarden voor de isolatie (knop Startwaarden invullen bij Constructies), de luchtdichtheid en het ventilatiedebiet: 0,7 dm\u00b3/s per m\u00b2 tot en met 1992, daarna 0,9.',
         onChange: redraw,
       }),
+      ...renovation(project, construction, redraw),
       selectField(construction, 'qualifier', QUALIFIERS, {
         label: 'Afwijkend niveau',
         emptyLabel: '— volgt het bouwjaar —',
-        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. Kierlucht en ventilatie blijven het bouwjaar volgen, tenzij je ze zelf invult.',
+        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. ' + (project.country === COUNTRY.NL ? 'Voor de kierlucht tellen de jaren van dak, gevel en ramen hierboven. De ventilatie blijft het bouwjaar volgen, tenzij je het debiet zelf invult.' : 'De ventilatie verandert er niet door.'),
         onChange: redraw,
       }),
       ...eraPanel(project),

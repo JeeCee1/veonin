@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.222.0
+/* Veonin — js/usage-view.js — v0.225.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -10,6 +10,7 @@
 import { bare, shown } from './display-units.js';
 import { el, numberField, selectField, showNumber, explain, withTip, about, card } from './form.js';
 import { buildingHeatLoad } from './heatload.js';
+import { hotWaterCop } from './hot-water.js';
 import { designTempForPostcode, loadClimateData } from './design-temp.js';
 import { CARRIERS, coldRooms, fetchDegreeDays, cooksOn, hotWaterOf, usageCheck, WINTER_DAY_C } from './usage-check.js';
 import { t } from './text-nl.js';
@@ -30,11 +31,13 @@ function dateField(usage, key, label, onChange) {
 }
 
 /** Why the heat loss at the top of the app is another figure than the one compared here. */
-function whyMore(house, calculated, kW) {
+function whyMore(house, calculated, kW, whole) {
   // The Dutch norm adds the posts up as squares, so there they are named without a figure.
-  const cold = house.parts.transmission + house.parts.ventilation + (house.floorExtra ?? 0) - calculated;
+  const cold = whole - calculated;
+  const draught = house.parts.transmission + house.parts.ventilation + (house.floorExtra ?? 0) - whole;
   const parts = [
     house.parts.reheat > 50 ? house.simultaneity ? 'de opwarmtoeslag' : `de opwarmtoeslag van ${shown(kW(house.parts.reheat), 'power', 'kW')}` : null,
+    draught > 50 ? 'de kierlucht van de koudste dag' : null,
     cold > 50 ? house.simultaneity ? 'doordat daar alle ruimten warm zijn' : `${shown(kW(cold), 'power', 'kW')} doordat daar alle ruimten warm zijn` : null,
   ].filter(Boolean);
   return parts.length ? `Het warmteverlies van het huis is ${shown(kW(house.lossWatts), 'power', 'kW')}. Dat is meer dan hier, door ${parts.join(' en ')}.` : `Het warmteverlies van het huis is ${shown(kW(house.lossWatts), 'power', 'kW')}.`;
@@ -83,16 +86,27 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
     answer.replaceChildren(...[
       r.low == null ? null : el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, [
         row('Warmte voor verwarming', `${showNumber(Math.round(r.heat))} kWh`),
+        hotHeat() == null ? null : row('Warmte voor warm water', `${showNumber(Math.round(hotHeat()))} kWh`),
         row('Graaddagen, stookgrens 16 en 18 °C', usage.weather.sums.map((s) => Math.round(s)).join(' en ')),
         row('Verlies per graad', `${Math.round(r.perK[0])} tot ${Math.round(r.perK[1])} W/K`),
         row(`Nodig bij ${showNumber(r.outdoor)} °C buiten, uit je verbruik`, `${bare(kW(r.low), 'power', 'kW')} tot ${shown(kW(r.high), 'power', 'kW')}`),
         r.calculated == null ? null : row(Object.keys(usage.cold ?? {}).length ? 'Berekend, met de koude ruimten' : 'Berekend: muren, glas en lucht', `${shown(kW(r.calculated), 'power', 'kW')}`),
+        r.all == null ? null : row('Met alle ruimten warm, uit je verbruik', `${bare(kW(r.all.low), 'power', 'kW')} tot ${shown(kW(r.all.high), 'power', 'kW')}`),
       ].filter(Boolean))]),
       ...r.findings.map((f) => el('p', { class: `vf-hint${f.severity === 'not-recommended' ? ' vf-warn' : ''}`, text: `${t(f.code, f.params)}.` })),
       r.calculated == null ? null : el('p', { class: 'vf-hint', text: `Zo komt het percentage tot stand: ${shown(kW(r.calculated), 'power', 'kW')} berekend, gedeeld door ${shown(kW((r.low + r.high) / 2), 'power', 'kW')}, het midden tussen ${kW(r.low)} en ${kW(r.high)}.` }),
-      r.calculated == null ? null : el('p', { class: 'vf-hint', text: whyMore(house, r.calculated, kW) }),
+      r.calculated == null || project.country !== 'NL' ? null : el('p', { class: 'vf-hint', text: 'Voor deze vergelijking telt de helft van de kierlucht. De norm rekent met de koudste dag; over een heel jaar waait er minder door de kieren.' }),
+      r.calculated == null ? null : el('p', { class: 'vf-hint', text: whyMore(house, r.calculated, kW, r.whole) }),
       usage.weather ? el('p', { class: 'vf-hint', text: `Buitentemperatuur van ${usage.weather.days} dagen: Open-Meteo.com (CC BY 4.0).` }) : null,
     ].filter(Boolean));
+  }
+
+  /** The heat in the hot water: what the meter counted times its own SCOP. */
+  function hotHeat() {
+    if (usage.carrier !== 'heatPump') return null;
+    const { cop } = hotWaterCop(project, usage.weather?.mean ?? null);
+    const amount = usage.hotWater ?? hotWaterOf(project, usage).amount;
+    return cop > 0 && amount > 0 ? amount * cop : null;
   }
 
   /** Which rooms were heated then, and how cold the others got. */
@@ -129,8 +143,20 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
       ? { persons: 'Vul bij Opwekker, Warm water, het aantal personen of de gemeten warmte in, dan rekent Veonin dit uit.', period: 'Vul de periode in, dan rekent Veonin dit uit.', cop: 'Vul bij Opwekker de SCOP voor warm water in, of de tabel met COP, dan rekent Veonin dit uit.' }[got.why] ?? null
       : `Grijs volgt uit Opwekker, Warm water: ${n(got.heat)} kWh warmte in deze periode, ${got.measured ? 'uit je meting' : 'uit het aantal personen'}. ${usage.carrier === 'heat' ? '' : usage.carrier === 'heatPump' ? `Gedeeld door ${got.own ? 'de SCOP voor warm water' : 'de COP uit je tabel bij de watertemperatuur van het vat'}, ${n(got.cop, 1)}.` : `Dat is ${n(got.amount)} ${carrier.unit} bij hetzelfde rendement als voor verwarming; voor warm water ligt het vaak iets lager.`}`;
     return numberField(usage, 'hotWater', {
-      label: 'Daarvan voor warm water', unit: carrier.unit, onChange: typed, placeholder: got.amount == null ? null : n(got.amount), needed: false, note: got.amount == null ? how : null,
+      label: 'Daarvan voor warm water', unit: carrier.unit, onChange: typed, placeholder: got.amount == null ? null : n(got.amount), needed: false, note: got.amount == null && usage.hotWater == null ? how : null,
       hint: `${got.amount == null ? '' : `${how} `}Zelf meten kan ook: neem het verbruik van juli en augustus samen${cooksOn(usage.carrier) ? ', min het koken,' : ''} en doe dat keer zes voor een heel jaar. Zit het er niet in, vul dan 0 in.`,
+    });
+  }
+
+  /** The same figure as on Opwekker, so it is typed once. */
+  function hotWaterScop(typed) {
+    const { cop, own } = hotWaterCop(project, usage.weather?.mean ?? null);
+    return numberField({
+      get dhwCop() { return project.generator?.dhwCop ?? null; },
+      set dhwCop(v) { project.generator = { ...project.generator, dhwCop: v }; },
+    }, 'dhwCop', {
+      label: 'SCOP voor warm water', min: 0, needed: false, onChange: typed, placeholder: own || cop == null ? null : showNumber(Number(cop.toFixed(1))),
+      hint: 'Geleverde warmte gedeeld door stroom, alleen voor warm water. Het is hetzelfde veld als bij Opwekker, Warm water. Lager dan bij verwarmen, omdat het water warmer moet.',
     });
   }
 
@@ -148,9 +174,10 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         dateField(usage, 'to', 'Tot en met', dated),
         numberField(usage, 'amount', { label: 'Verbruik in die periode', unit: carrier.unit, onChange: typed }),
         hotWaterField(carrier, typed),
+        usage.carrier === 'heatPump' ? hotWaterScop(typed) : null,
         cooksOn(usage.carrier) ? numberField(usage, 'cooking', { label: 'Koken op gas', unit: carrier.unit, onChange: typed, hint: `De gasmeter telt ook het fornuis mee. Kook je elektrisch, laat dit dan leeg. Gemiddeld gaat het om ongeveer ${usage.carrier === 'gasM3' ? '37 m³' : '360 kWh'} per jaar (keuze.nl).` }) : null,
         usage.carrier === 'heatPump'
-          ? numberField(usage, 'efficiency', { label: 'Gemiddeld rendement (SCOP)', unit: '', onChange: typed, hint: 'Geleverde warmte gedeeld door stroom, over dezelfde periode. Toont je warmtepomp de geleverde warmte, kies die dan hierboven; dat is nauwkeuriger.' })
+          ? numberField(usage, 'efficiency', { label: 'SCOP voor verwarmen', unit: '', onChange: typed, hint: 'Geleverde warmte gedeeld door stroom, over dezelfde periode. Toont je warmtepomp de geleverde warmte, kies die dan hierboven; dat is nauwkeuriger.' })
           : usage.carrier === 'heat' ? null
             : numberField(percent, 'efficiency', { label: 'Rendement van de ketel', unit: '%', placeholder: showNumber(carrier.efficiency * 100), onChange: typed, hint: 'Op bovenwaarde. Leeg rekent met 90 %, gewoon voor een HR-ketel.' }),
         ...roomFields(typed),

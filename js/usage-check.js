@@ -1,4 +1,4 @@
-/* Veonin — js/usage-check.js — v0.222.0
+/* Veonin — js/usage-check.js — v0.225.0
  * What the house really used, beside what is calculated.
  *
  * The heat a house takes over a period, divided by how cold that period was,
@@ -46,7 +46,12 @@ export const LIMITS = Object.freeze([16, 18]);
 /** Fewer degree days than this say little: sun and habits outweigh the cold. */
 export const LEAST_DEGREE_DAYS = 300;
 /** Calculated over measured: where the gap stops being ordinary. Our choice. */
-export const ORDINARY = Object.freeze({ low: 0.9, high: 1.6 });
+export const ORDINARY = Object.freeze({ low: 0.9, high: 1.3 });
+/**
+ * What of the Dutch design draught a whole year sees. The design day counts
+ * 0,46 of the leak at 10 Pa, the yearly figure of NEN 8088 is 0,23.
+ */
+export const YEAR_DRAUGHT = 0.5;
 
 /** Inside walls, floors and doors to a cold room, W/(m²·K). Uninsulated; an estimate. */
 export const INSIDE_U = 2;
@@ -85,6 +90,27 @@ export function coldRooms(project, cold, house) {
     out.set(room.id, { share, temp: WINTER_DAY_C + share * (room.indoorTemp - WINTER_DAY_C), typed: typed != null });
   }
   return out;
+}
+
+/**
+ * The house with the draught of an ordinary day instead of the design day.
+ * Only the Dutch norm sets the two apart; a German house comes back as it is.
+ */
+export function ordinaryAir(house) {
+  const parts = house?.rooms?.map((r) => r.load?.ventilation?.detail);
+  if (!parts?.length || parts.some((d) => d?.country !== 'NL')) return house;
+  const sum = (of) => parts.reduce((s, d) => s + of(d), 0);
+  const less = (d) => (1 - YEAR_DRAUGHT) * d.infWatts;
+  // Without a fan the cracks are part of the supply, so only the larger counts.
+  const saved = sum((d) => (d.summed ? less(d) : 0))
+    + Math.max(0, Math.max(sum((d) => (d.summed ? 0 : d.ventWatts)), sum((d) => (d.summed ? 0 : d.infWatts)))
+      - Math.max(sum((d) => (d.summed ? 0 : d.ventWatts)), YEAR_DRAUGHT * sum((d) => (d.summed ? 0 : d.infWatts))));
+  const rooms = house.rooms.map((r) => {
+    const v = r.load.ventilation; const d = v.detail;
+    const watts = d.summed ? v.watts - less(d) : Math.max(d.ventWatts, YEAR_DRAUGHT * d.infWatts);
+    return { ...r, load: { ...r.load, ventilation: { ...v, watts } } };
+  });
+  return { ...house, rooms, parts: { ...house.parts, ventilation: house.parts.ventilation - saved } };
 }
 
 /** The calculated loss with those rooms as cold as they were. */
@@ -176,12 +202,16 @@ export function usageCheck(project, usage, weather, house) {
   const result = { low, high, heat, perK: [Math.min(...perK), Math.max(...perK)], indoor, outdoor };
   if (house?.watts == null) return { ...result, calculated: null, findings: [{ code: 'usage.noCalculation', severity: SEVERITY.INFORMATIONAL, params: {} }] };
   // Heating up after a set-back is power, not loss.
-  const calculated = lossAsUsed(project, house, coldRooms(project, usage.cold, house));
+  const usual = ordinaryAir(house);
+  const calculated = lossAsUsed(project, usual, coldRooms(project, usage.cold, usual));
   if (calculated == null) return { ...result, calculated: null, findings: [{ code: 'usage.noCalculation', severity: SEVERITY.INFORMATIONAL, params: {} }] };
+  // The same usage, had every room been heated.
+  const whole = lossAsUsed(project, usual, new Map());
+  const all = Object.keys(usage.cold ?? {}).length && calculated > 0 ? { low: low * whole / calculated, high: high * whole / calculated } : null;
   const over = [calculated / high, calculated / low];
   const code = over[1] < ORDINARY.low ? 'usage.calculatedLow' : over[0] > ORDINARY.high ? 'usage.calculatedHigh' : 'usage.agrees';
   return {
-    ...result, calculated, ratio: over,
+    ...result, calculated, all, whole, ratio: over,
     findings: [{ code, severity: code === 'usage.agrees' ? SEVERITY.INFORMATIONAL : SEVERITY.NOT_RECOMMENDED, params: { low, high, calculated, percent: 100 * calculated / ((low + high) / 2) } }],
   };
 }

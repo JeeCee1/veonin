@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.224.0
+// Veonin — js/text-nl.js — v0.225.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -828,9 +828,10 @@ const T = {
   'usage.noCalculation': () => 'De berekening is nog niet compleet, dus er is nog niets om mee te vergelijken',
   'usage.nothingHeated': () => 'Alle ruimten staan op niet verwarmd. Zet er minstens een op verwarmd',
   'usage.agrees': (p) =>
-    `Dat past bij elkaar: berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. De berekening valt normaal hoger uit, want die houdt de verwarmde ruimten dag en nacht op temperatuur`,
+    (p.percent <= 110 ? `Dat past bij elkaar: berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt`
+      : `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Iets hoger is gewoon, want de berekening houdt de verwarmde ruimten dag en nacht op temperatuur`),
   'usage.calculatedHigh': (p) =>
-    `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Dat is meer dan gewoon. Kijk of de isolatie beter is dan je invulde en of de luchtdichtheid klopt. Zet hierboven ruimten die niet verwarmd waren op niet verwarmd. \u2019s Nachts lager stoken verklaart ook een deel`,
+    `Berekend is ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Dat is duidelijk te hoog. Kijk of de isolatie beter is dan je invulde en of de luchtdichtheid klopt; bij een oud huis zijn de geschatte kieren vaak de oorzaak. Zet hierboven ruimten die niet verwarmd waren op niet verwarmd. \u2019s Nachts lager stoken verklaart ook een deel`,
   'usage.calculatedLow': (p) =>
     `Berekend is maar ${nf(p.percent, 0)} % van wat uit je verbruik volgt. Waarschijnlijk mist er verlies: een ruimte, een vlak, een te lage U-waarde of te weinig lucht. Een installatie op deze berekening kan te klein uitvallen`,
   'foil.needSize': () => 'Vul de hoogte en lengte van de radiator in, dan volgt wat folie scheelt',
@@ -1174,7 +1175,7 @@ const T = {
   'vent.nlSecondHand': () => 'ventilatie NL: toevoertemperaturen en systeem E komen uit het ISSO-erratum van 1 september 2023; de factoren voor systeem, woningtype en ligging komen uit tweede hand, en het debiet per ruimte uit het Bouwbesluit',
   'vent.nlInfiltrationByFloor': (p) => `infiltratie: ${shown(nf(p.total), 'air', 'dm\u00b3/s')} voor de hele woning, verdeeld naar vloeroppervlak zoals ISSO 51 het doet. Daardoor krijgt ook een inpandige ruimte een deel. Per ruimte staat erbij wat een verdeling naar buitenoppervlak zou geven`,
   'vent.nlFactor046': (p) => `omrekening van luchtdichtheid naar infiltratie met factor ${nf(p.factor)}: bevestigd door publicaties en rapporten, niet in de norm zelf gelezen`,
-  'vent.nlTightnessDerived': (p) => `luchtdichtheid ${nf(p.value)} dm\u00b3/s per m\u00b2 bij 10 Pa, afgeleid uit bouwjaar ${p.year}, woningtype en ligging en dus niet gemeten. De formule voor het bouwjaar komt uit ISSO 53`,
+  'vent.nlTightnessDerived': (p) => `luchtdichtheid ${nf(p.value)} dm\u00b3/s per m\u00b2 bij 10 Pa, afgeleid uit ${p.renovated ? 'renovatiejaar' : 'bouwjaar'} ${p.year}, woningtype en ligging en dus niet gemeten. De formule voor het bouwjaar komt uit ISSO 53`,
   'vent.nlFrostUnknown': (p) => `de vorstbeveiliging van de WTW is niet ingevuld; gerekend als onbalans, met toevoerlucht van ${nf(p.temp)} \u00b0C op de ontwerpdag`,
   'vent.heightUnknown': (p) => `de gebouwhoogte is niet bekend omdat verdiepingen of hun hoogten ontbreken; gerekend als tot ${nf(p.limit)} m`,
   'vent.deSecondHand': () => 'ventilatie DE: formules en waarden uit publicaties over EN 12831-1:2017, DIN/TS 12831-1:2020 en DIN 1946-6:2019, niet in de normen zelf gelezen',
@@ -1182,6 +1183,8 @@ const T = {
   'vent.deFacadesAssumed': () => 'aangenomen dat de woning meer dan \u00e9\u00e9n buitengevel heeft',
   'vent.deEfficiencyAssumed': (p) => `rendement van de WTW aangenomen op ${nf(p.percent)} %; controleer dit bij een ouder toestel`,
   'vent.deBathUncertain': (p) => `badkamer: minimaal ${nf(p.used)} luchtwisseling per uur. Publicaties spreken elkaar tegen; 0,5 komt ook voor`,
+  'vent.nlOldHouse': (p) => `de norm schat dit huis door zijn bouwjaar op een lek van ${nf(p.value)} dm\u00b3/s per m\u00b2 vloer. Is het gerenoveerd, dan is dat waarschijnlijk veel te hoog. Vul bij Project, Woning de jaren van dak, gevel en ramen in, of een gemeten luchtdichtheid`,
+  'vent.unitFlowLow': (p) => `het toestel verplaatst ${nf(p.flow)} m\u00b3/h; de wet vraagt bij dit bouwjaar een capaciteit van ${nf(p.asked)} m\u00b3/h. Gerekend is met het toestel`,
   'vent.tightnessConverted': (p) => `gemeten luchtdichtheid ${nf(p.given)} ${TIGHTNESS_UNIT_NL[p.from]}, omgerekend naar ${nf(p.value)} ${TIGHTNESS_UNIT_NL[p.to]}`,
   'vent.tightnessNeedsSize': (p) => `${{ floor: 'de vloeroppervlakken', volume: 'de vloeroppervlakken en hoogten', envelope: 'de oppervlakken van de schil' }[p.size]}, om de gemeten luchtdichtheid om te rekenen`,
   'need.roomArea': (p) => `ruimte ${p.room} heeft geen vloeroppervlak, en de Nederlandse eis rekent per m\u00b2 vloer`,

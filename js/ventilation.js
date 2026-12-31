@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.224.0
+/* Veonin — js/ventilation.js — v0.225.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -168,12 +168,29 @@ const converted = (m, want) => (m.value == null
   : { value: m.value, source: 'measured', from: m.from === want ? null : m.from, given: m.given, findings: [] });
 const conversionNote = (t, want) => (t.from == null ? [] : [info('vent.tightnessConverted', { from: t.from, given: t.given, to: want, value: Number(t.value.toFixed(2)) })]);
 
+/**
+ * The year the cracks go by: the building year, or that of the renovation.
+ *
+ * ISSO 82.1 lets a renovation count once nearly the whole shell and all the
+ * windows were done. Of roof, walls and windows the OLDEST is taken: a house
+ * is as leaky as what was longest left alone. Until all three are known the
+ * building year stands.
+ */
+export function crackYear(project) {
+  const c = project.construction ?? {};
+  const built = c.year ?? null;
+  const each = [c.roofYear, c.wallYear, c.windowYear];
+  if (built == null || each.some((y) => y == null)) return { year: built, renovated: false, partly: each.some((y) => y != null) };
+  const year = Math.min(...each);
+  return year > built ? { year, renovated: true, partly: false } : { year: built, renovated: false, partly: false };
+}
+
 /** The airtightness at 10 Pa, dm³/s per m² floor: measured, or derived. */
 export function nlAirtightness(project) {
   const d = project.design ?? {};
   const measured = measuredTightness(project, 'qv10');
   if (measured != null) return converted(measured, 'qv10');
-  const year = project.construction?.year ?? null;
+  const { year, renovated } = crackYear(project);
   const base = NL_AIR.base[d.dwellingType] ?? null;
   const position = NL_AIR.position[d.dwellingPosition] ?? null;
   const findings = [];
@@ -182,7 +199,7 @@ export function nlAirtightness(project) {
   if (position == null) findings.push(need('need.dwellingPosition', 'dwellingPosition'));
   if (findings.length) return { value: null, source: null, findings };
   const factor = nlYearFactor(year);
-  return { value: base * position * factor, source: 'derived', base, position, yearFactor: factor, year, findings: [] };
+  return { value: base * position * factor, source: 'derived', base, position, yearFactor: factor, year, renovated, findings: [] };
 }
 
 /** The flow a Dutch room must get, dm³/s, before the user overrides it. */
@@ -580,6 +597,31 @@ export function resolveVentilation(project) {
     : resolveDE(project, outdoor, refuse);
 }
 
+/**
+ * What the unit really moves, over the rooms as the requirement divides it.
+ *
+ * Supply and extract are each the whole flow of the unit. What someone typed
+ * for one room stays, and the others share what is left. Null without a figure.
+ */
+function nlUnitShares(project, year) {
+  const total = unitFlowOf(project);
+  if (total == null) return null;
+  const { rooms } = project;
+  const flows = rooms.map((r) => r.ventilation?.designFlow ?? nlRequiredFlow(r, year).flow ?? 0);
+  const outside = rooms.map((r) => (r.ventilation?.airSource ?? defaultAirSource(project, r)) === AIR_SOURCE.OUTSIDE);
+  const share = (group) => {
+    const fixed = rooms.reduce((s, r, i) => s + (group(i) && r.ventilation?.designFlow != null ? flows[i] : 0), 0);
+    const free = rooms.reduce((s, r, i) => s + (group(i) && r.ventilation?.designFlow == null ? flows[i] : 0), 0);
+    return free > 0 ? Math.max(0, total / 3.6 - fixed) / free : 1;
+  };
+  const [supply, extract] = [share((i) => outside[i]), share((i) => !outside[i])];
+  return { shares: outside.map((x) => (x ? supply : extract)), asked: 3.6 * flows.reduce((s, f, i) => s + (outside[i] ? f : 0), 0) };
+}
+/** The flow of a balanced unit for the whole house, m³/h, or null. */
+export const unitFlowOf = (project) => (conceptOf(project) === VENTILATION_CONCEPT.BALANCED && project.design?.unitFlow > 0 ? project.design.unitFlow : null);
+/** What the Dutch minimum adds up to for a unit, m³/h, or null. */
+export const nlUnitMinimum = (project) => nlUnitShares({ ...project, design: { ...project.design, unitFlow: 1 } }, project.construction?.year ?? null)?.asked ?? null;
+
 function resolveNL(project, outdoor, refuse) {
   const { rooms } = project;
   const concept = conceptOf(project);
@@ -612,10 +654,12 @@ function resolveNL(project, outdoor, refuse) {
     frost: project.design.frostProtection ?? null, outdoor,
   });
 
+  const unit = nlUnitShares(project, year);
   const resolved = rooms.map((room, i) => {
     if (room.indoorTemp == null) return blocked([needRoom('need.roomIndoorTemp', room, 'indoorTemp')]);
     const own = room.ventilation?.designFlow ?? null;
-    const required = own != null ? { flow: own, basis: 'entered', findings: [] } : nlRequiredFlow(room, year);
+    const asked = own != null ? { flow: own, basis: 'entered', findings: [] } : nlRequiredFlow(room, year);
+    const required = own == null && unit != null && asked.flow != null ? { flow: asked.flow * unit.shares[i], basis: 'unit', findings: [] } : asked;
     if (required.flow == null) return blocked(required.findings);
 
     const mechanical = mechanicalSupply(COUNTRY.NL, concept, room);
@@ -673,8 +717,10 @@ function resolveNL(project, outdoor, refuse) {
     info('vent.nlFactor046', { factor: NL_AIR.infiltrationFactor }),
   ];
   if (tightness.source === 'derived') {
-    notes.push(info('vent.nlTightnessDerived', { value: Number(tightness.value.toFixed(2)), year }));
+    notes.push(info('vent.nlTightnessDerived', { value: Number(tightness.value.toFixed(2)), year: tightness.year, renovated: tightness.renovated }));
+    if (!tightness.renovated && tightness.yearFactor > 1.6) notes.push(info('vent.nlOldHouse', { value: Number(tightness.value.toFixed(1)) }));
   }
+  if (unit != null && unitFlowOf(project) < unit.asked - 1) notes.push(info('vent.unitFlowLow', { flow: unitFlowOf(project), asked: Math.round(unit.asked) }));
   notes.push(...conversionNote(tightness, 'qv10'));
   if (height == null) notes.push(info('vent.heightUnknown', { limit: NL_AIR.windFactorHeight }));
   const recovers = supplyTemp !== outdoor;
@@ -855,7 +901,7 @@ export function deRoomFlows(project) {
   if (noArea.length) return { extract, supply: zeros, total: 0, findings: noArea.map((r) => needRoom('need.roomArea', r, 'area')) };
   const byArea = deSystemFlow(rooms.reduce((s, r) => s + r.area, 0));
   const wet = extract.reduce((s, x) => s + x, 0);
-  const total = Math.max(byArea, Math.min(wet, DE_AIR.extractLimit * byArea));
+  const total = unitFlowOf(project) ?? Math.max(byArea, Math.min(wet, DE_AIR.extractLimit * byArea));
   const spread = (own, weight) => {
     const fixed = own.reduce((s, x) => s + (x ?? 0), 0);
     const parts = own.reduce((s, x, i) => s + (x == null ? weight[i] : 0), 0);

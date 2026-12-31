@@ -1,4 +1,4 @@
-/* Veonin — js/night-setback.js — v0.231.0
+/* Veonin — js/night-setback.js — v0.234.0
  * What it brings or costs to let the house cool at night.
  *
  * A day is walked through in steps of ten minutes, over and over until it
@@ -85,7 +85,7 @@ export function pumpModel(generator, loadW) {
     if (!most.has(key)) most.set(key, (powers ? (edge(chart.power, o, w) ?? 0) * 1000 : null) || generator?.ratedW || loadW);
     return most.get(key);
   };
-  return { cop, cap, seen, least: generator?.minimumW ?? leastOf(generator?.chart) ?? 0 };
+  return { cop, cap, seen, sized: powers || generator?.ratedW > 0, coldKnown: powers, least: generator?.minimumW ?? leastOf(generator?.chart) ?? 0 };
 }
 /** Electric or district heat: how warm the water is makes no difference to what it costs. */
 export const plainModel = (generator, loadW) => ({ cop: () => 1, cap: () => generator?.ratedW ?? 2 * loadW, seen: { estimated: false }, least: 0 });
@@ -186,6 +186,41 @@ export function bestNight(house, machine, when) {
   return best ?? { late: true };
 }
 
+/**
+ * How cold a night may get for the house to be let cool, in whole degrees.
+ *
+ * Warming up asks `extra(out)` watts beside the ordinary loss. Two things have to give that:
+ * the machine, at that outdoor temperature and the water it takes; and radiators
+ * and floors, which were chosen for the loss of the coldest day and no more. The
+ * loss is counted in full, without what people and sun do, as in the norm.
+ *
+ * { above, by, extraW, lossW, capW }: `above` is null when it never fits, `by` says
+ * what falls short one degree colder: 'machine', 'emitters', or null for nothing.
+ */
+export function limitOf(house, machine, extra) {
+  const H = house.loadW / (house.indoor - house.cold);
+  const at = (out) => {
+    const lossW = H * (house.indoor - out);
+    const extraW = extra(out);
+    const part = (lossW + extraW) / house.loadW;
+    const capW = machine.cap(out, house.water(Math.min(1, part)));
+    return { lossW, capW, extraW, short: part > 1 + 1e-9 ? 'emitters' : capW < lossW + extraW - 1e-6 ? 'machine' : null };
+  };
+  const coldest = Math.ceil(house.cold);
+  let above = null; let by = null;
+  for (let out = HEATING_LIMIT; out >= coldest; out -= 1) {
+    const got = at(out);
+    if (got.short) { by = got.short; break; }
+    above = out;
+  }
+  const { lossW, capW, extraW } = at(above ?? HEATING_LIMIT);
+  return { above, by, extraW, lossW, capW };
+}
+/** How many degrees a house loses in so many hours without heating. */
+export const cooledIn = (house, hours, out) => (house.indoor - out) * (1 - Math.exp(-Math.max(0, hours) * house.loadW / (house.indoor - house.cold) / house.capacityWh));
+/** Whether a day is one of cooling at night: its coldest hour, at which the house warms up, has to stay above the limit. */
+const allowed = (above, mean, swing) => above === undefined || (above !== null && mean - swing / 2 >= above - 1e-9);
+
 /** Line through [x, y] points, flat beyond both ends. */
 function between(points, x) {
   if (x <= points[0][0]) return points[0][1];
@@ -201,9 +236,11 @@ export const USUAL_SWING = 5;
 /**
  * Everything the screen shows. `year` is [{ mean, swing, days }] or null. `go`
  * is asked between two days, to leave the screen room; false ends it, with null.
- * Returns { depths: [{ depth, energyKWh, plainKWh, late }], plainKWh, best, days(depth) }.
+ * `above(depth)` is the coldest night on which it is still done, as limitOf says;
+ * null for never, undefined for always. Colder nights go without.
+ * Returns { depths: [{ depth, energyKWh, plainKWh, late, above }], plainKWh, best, days(depth) }.
  */
-export async function studyNight(house, machine, { from, warm, year = null }, go = async () => true) {
+export async function studyNight(house, machine, { from, warm, year = null, above = () => undefined }, go = async () => true) {
   const swingAt = (mean) => {
     const near = (year ?? []).filter((b) => Math.abs(b.mean - mean) <= 3);
     const n = near.reduce((s, b) => s + b.days, 0);
@@ -219,23 +256,24 @@ export async function studyNight(house, machine, { from, warm, year = null }, go
   const knots = year ? [least, ...KNOTS.filter((x) => x > least + 0.5)] : shown;
   const plain = knots.map((x) => [x, at(x, 0).energyKWh]);
   const weights = year ?? shown.map((mean) => ({ mean, days: 1 }));
-  const sum = (points) => weights.filter((b) => b.mean < HEATING_LIMIT).reduce((s, b) => s + b.days * between(points, b.mean), 0);
+  const sum = (points, limit) => weights.filter((b) => b.mean < HEATING_LIMIT).reduce((s, b) => s + b.days * between(allowed(limit, b.mean, swingAt(b.mean)) ? points : plain, b.mean), 0);
   const plainKWh = sum(plain);
   const depths = [];
   for (const depth of DEPTHS) {
     let late = null;
+    const limit = above(depth);
     const points = [];
     for (const [i, x] of knots.entries()) {
       if (!await go()) return null;
       const d = at(x, depth);
       // Not warm in time on such a day: that day goes without.
-      if (d.late) { late = Math.max(late ?? -Infinity, x); points.push(plain[i]); } else points.push([x, d.energyKWh]);
+      if (d.late) { if (allowed(limit, x, swingAt(x))) late = Math.max(late ?? -Infinity, x); points.push(plain[i]); } else points.push([x, d.energyKWh]);
     }
-    depths.push({ depth, energyKWh: sum(points), plainKWh, late });
+    depths.push({ depth, energyKWh: sum(points, limit), plainKWh, late, above: limit });
   }
   // A deeper night has to be worth it: one in a thousand is no reason.
   const cheap = depths.reduce((a, b) => (b.energyKWh < a.energyKWh - 0.001 * plainKWh ? b : a));
-  return { depths, plainKWh, best: cheap.energyKWh < plainKWh * 0.995 ? cheap.depth : 0, days: (depth) => shown.map((mean) => ({ mean, plain: at(mean, 0), night: at(mean, depth) })) };
+  return { depths, plainKWh, best: cheap.energyKWh < plainKWh * 0.995 ? cheap.depth : 0, days: (depth) => shown.map((mean) => { const plainDay = at(mean, 0); return { mean, plain: plainDay, night: allowed(above(depth), mean, swingAt(mean)) ? at(mean, depth) : { ...plainDay, stays: true } }; }) };
 }
 
 /** Days of a year by their mean temperature: whole degrees, with how far the day swings. */

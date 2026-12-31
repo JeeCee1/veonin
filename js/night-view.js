@@ -1,4 +1,4 @@
-/* Veonin — js/night-view.js — v0.233.0
+/* Veonin — js/night-view.js — v0.234.0
  * Cooler at night: what it brings or costs, on the Ontwerp tab.
  *
  * Worked out once the part is on screen, and in pieces, so that a phone stays
@@ -13,7 +13,7 @@ import { designTempForPostcode, loadClimateData } from './design-temp.js';
 import { about, card, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip } from './form.js';
 import { GENERATOR } from './generator.js';
 import { buildingHeatLoad } from './heatload.js';
-import { BAND, binDays, boilerModel, HEATING_LIMIT, plainModel, pumpModel, SCREED, studyNight, USUAL_SWING } from './night-setback.js';
+import { BAND, binDays, boilerModel, cooledIn, HEATING_LIMIT, limitOf, plainModel, pumpModel, SCREED, studyNight, USUAL_SWING } from './night-setback.js';
 import { loopAreaIn } from './project.js';
 import { massOf, withoutText } from './time-constant.js';
 import { fillAssumed, REHEAT_HOURS, reheatFor } from './assumed-design.js';
@@ -56,8 +56,26 @@ export function houseOf(project, chosen = project.design?.buildingMass ?? null) 
   const { counted, known, guessed, kind: mass, capacityWh } = massOf(project, chosen);
   return {
     house: { loadW, indoor, cold, capacityWh, floorShare: all > 0 ? loads(floors) / all : floors.length ? 1 : 0, floorWh: SCREED * floorArea, water },
-    counted, known, guessed, mass, perM2: capacityWh / area, hours: capacityWh * (indoor - cold) / loadW,
+    area, counted, known, guessed, mass, perM2: capacityWh / area, hours: capacityWh * (indoor - cold) / loadW,
   };
+}
+
+/** What makes the heat, as night-setback.js wants it. */
+function machineOf(project, loadW) {
+  const kind = project.generator?.kind ?? null;
+  return kind === GENERATOR.HEAT_PUMP ? pumpModel(project.generator, loadW)
+    : kind === GENERATOR.CONDENSING_BOILER ? boilerModel(project.generator, loadW, spreadOf(project) ?? 10) : plainModel(project.generator, loadW);
+}
+
+/** How cold a night may get to be `depth` cooler: limitOf with the surcharge of the norm. Undefined where it is done on every night. */
+export function nightLimit(project, got, machine, depth) {
+  if (project.design.setbackOnCold === true || !(depth > 0)) return undefined;
+  const hours = project.design.reheatHours ?? REHEAT_HOURS;
+  const [from, warm] = ['from', 'warm'].map((key) => hoursOf(project.night?.[key] ?? USUAL[key]));
+  const resting = ((warm - from) % 24 + 24) % 24 - hours;
+  const { light } = massOf(project);
+  // A heavy house does not get that cool in one night, and has less to catch up.
+  return limitOf(got.house, machine, (out) => got.area * reheatFor({ cooledK: Math.min(depth, cooledIn(got.house, resting, out)), hours, light }));
 }
 
 /** `fetcher` and `rest` are there for the tests. */
@@ -100,10 +118,11 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const pump = kind === GENERATOR.HEAT_PUMP;
     const boiler = boilerModel(project.generator, house.loadW, spreadOf(project) ?? 10);
     const burns = kind === GENERATOR.CONDENSING_BOILER;
-    const machine = pump ? pumpModel(project.generator, house.loadW) : burns ? boiler : plainModel(project.generator, house.loadW);
+    const machine = machineOf(project, house.loadW);
+    const above = (one) => { const kept = new Map(); return (depth) => { if (!kept.has(depth)) kept.set(depth, nightLimit(project, got, one, depth)?.above); return kept.get(depth); }; };
     const wait = async () => { await rest(); return mine === round; };
-    const study = await studyNight(house, machine, when, wait);
-    const beside = pump && study ? await studyNight(house, boiler, when, wait) : null;
+    const study = await studyNight(house, machine, { ...when, above: above(machine) }, wait);
+    const beside = pump && study ? await studyNight(house, boiler, { ...when, above: above(boiler) }, wait) : null;
     if (mine !== round || !study || (pump && !beside)) return;
     done = { ...got, when, pump, burns, study, beside, estimated: machine.seen.estimated };
     show();
@@ -124,7 +143,8 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const verdict = !best ? 'Niet verlagen is hier het voordeligst.'
       : `Het voordeligst is ${n(best.depth)} ${best.depth === 1 ? 'graad' : 'graden'} lager: ${n(-change(best), 1)} % minder ${thing}${yearly ? `, ${n(amount(best.plainKWh - best.energyKWh))} ${unit} per jaar` : ''}${yearly && price > 0 ? `, dus \u20ac ${n(amount(best.plainKWh - best.energyKWh) * price)}` : ''}.`;
     // Deeper that changes nothing: the house does not get there.
-    const flat = study.depths.find((d, i) => i > 0 && study.depths.slice(i).every((x) => Math.abs(x.energyKWh - study.depths[i - 1].energyKWh) < 0.001 * d.plainKWh));
+    const flat = study.depths.find((d, i) => i > 0 && study.depths.slice(i).every((x) => x.above === study.depths[i - 1].above && x.above !== null && Math.abs(x.energyKWh - study.depths[i - 1].energyKWh) < 0.001 * d.plainKWh));
+    const never = study.depths.filter((d) => d.above === null);
     const late = study.depths.filter((d) => d.late != null);
     const chosen = night.show ?? (study.best || 3);
     const days = study.days(chosen);
@@ -138,13 +158,15 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
         ...study.depths.map((d) => cells([`${d.depth} \u00b0C${d.depth === project.design.setbackK ? ', jouw keuze' : ''}`, `${n(amount(d.energyKWh))} ${unit}`, `${signed(change(d), 1)} %`, ...(yearly && price > 0 ? [`\u20ac ${n(amount(d.energyKWh) * price)}`] : [])])),
       ])]),
       yearly ? null : el('p', { class: 'vf-hint', text: `Dit zijn losse dagen samen: gemiddeld ${days.map((d) => n(d.mean)).join(', ')} \u00b0C buiten. ${!project.location ? 'Vul op Project je postcode in, dan rekent Veonin een heel jaar met het weer bij jou.' : failed ? 'Het weer van het afgelopen jaar was niet op te halen. Controleer de postcode en je internetverbinding.' : 'Het weer van het afgelopen jaar wordt opgehaald.'}` }),
+      best?.above != null && best.above > Math.ceil(house.cold) ? el('p', { class: 'vf-hint', text: `Alleen in nachten die boven ${n(best.above)} \u00b0C blijven. Voor koudere nachten is zonder verlaging gerekend.` }) : null,
       flat ? el('p', { class: 'vf-hint', text: `Dieper dan ${n(flat.depth - 1)} ${flat.depth === 2 ? 'graad' : 'graden'} maakt geen verschil: zo ver koelt je huis in \u00e9\u00e9n nacht niet af.` }) : null,
+      never.length ? el('p', { class: 'vf-hint', text: `${never.map((d) => n(d.depth)).join(', ')} ${never.length === 1 && never[0].depth === 1 ? 'graad' : 'graden'} lager past niet: ook bij zacht weer is er te weinig over om binnen ${n(project.design.reheatHours ?? REHEAT_HOURS, 1)} uur op te warmen.` }) : null,
       late.length ? el('p', { class: 'vf-hint', text: `Bij ${late.map((d) => n(d.depth)).join(', ')} graden lager is het op dagen van ${n(Math.max(...late.map((d) => d.late)))} \u00b0C en kouder niet op tijd weer warm. Voor die dagen is zonder verlaging gerekend.` }) : null,
       other != null || beside ? el('p', { class: 'vf-hint', text: other ? `Ter vergelijking, met een cv-ketel in hetzelfde huis: ${n(-change(other), 1)} % minder gas bij ${n(other.depth)} ${other.depth === 1 ? 'graad' : 'graden'} lager. Een ketel heeft nauwelijks last van warmer water en van een koude ochtend; een warmtepomp wel.` : 'Ook met een cv-ketel zou verlagen in dit huis niets opleveren.' }) : null,
       el('p', { class: 'vv-sub', text: 'Hoe zo\u2019n nacht verloopt' }),
       selectField({ get v() { return String(chosen); }, set v(x) { night.show = x == null ? null : Number(x); } }, 'v', study.depths.map((d) => ({ value: String(d.depth), label: `${d.depth} \u00b0C lager` })), { label: 'Laat zien voor', onChange: () => { keep(); show(); } }),
       el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [head(['Buiten \u00b0C', 'Uit om', 'Weer aan om', 'Zonder verlagen', 'Met verlagen', 'Laagste binnen']), el('tbody', {}, days.map(({ mean, plain, night: x }) => cells([
-        n(mean), ...(x.late ? ['\u2014', 'niet op tijd', `${n(amount(plain.energyKWh), 1)} ${unit}`, '\u2014', '\u2014']
+        n(mean), ...(x.stays ? ['blijft aan', '\u2014', `${n(amount(plain.energyKWh), 1)} ${unit}`, '\u2014', `${n(x.low, 1)} \u00b0C`] : x.late ? ['\u2014', 'niet op tijd', `${n(amount(plain.energyKWh), 1)} ${unit}`, '\u2014', '\u2014']
           : [clock(when.from - x.off), clock(when.warm - x.on), `${n(amount(plain.energyKWh), 1)} ${unit}`, `${n(amount(x.energyKWh), 1)} ${unit}`, `${n(x.low, 1)} \u00b0C`]),
       ])))])]),
       about(`Binnen gemiddeld ${n(house.indoor, 1)} \u00b0C. \u201cWeer warm\u201d is binnen een halve graad daarvan, en zo ver mag het \u2019s avonds v\u00f3\u00f3r de verlaging ook al zakken: daarom kan de verwarming eerder uit. Aan gaat hij zo laat als kan om op tijd warm te zijn, met het vermogen dat het minst kost.`),
@@ -156,12 +178,34 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     ].filter(Boolean));
   }
 
+  /** Down to how cold the house may cool at night, and what to do on colder ones. */
+  function limitText() {
+    const hint = (text) => el('p', { class: 'vf-hint', text });
+    const d = project.design;
+    const stay = 'Laat het huis dan dag en nacht even warm, en zet dat zo in je thermostaat of regeling. Radiatoren en opwekker hoeven dan niet groter.';
+    const got = project.generator?.kind == null ? { missing: true } : houseOf(project);
+    if (got.missing) return [hint(`Op de koudste dagen is er geen vermogen over om \u2019s ochtends op te warmen. ${stay}`), hint('Tot welke temperatuur je wel kunt verlagen, rekent Veonin uit zodra opwekker, warmteverlies en stooklijn bekend zijn.')];
+    const machine = machineOf(project, got.house.loadW);
+    const limit = nightLimit(project, got, machine, d.setbackK);
+    const kW = (watts) => shown(showNumber(Number((watts / 1000).toFixed(1))), 'power', 'kW');
+    const pump = project.generator.kind === GENERATOR.HEAT_PUMP;
+    const it = pump ? 'je warmtepomp' : 'je opwekker';
+    const time = `${showNumber(d.reheatHours ?? REHEAT_HOURS)} uur`;
+    const why = limit.by === 'machine' ? `heeft ${it} te weinig over om \u2019s ochtends in ${time} op te warmen` : `geven radiatoren en vloer te weinig om \u2019s ochtends in ${time} op te warmen`;
+    const out = limit.above == null ? [hint(`Zo ver verlagen past niet: ook bij zacht weer ${why}. Verlaag minder, of geef het meer tijd.`)]
+      : limit.by == null ? [hint('Je mag in elke nacht verlagen: er is genoeg vermogen over om op te warmen.')]
+        : [el('p', { class: 'vv-kv', text: `Verlaag alleen in nachten die boven ${showNumber(limit.above)} \u00b0C blijven.` }), hint(`Wordt het kouder, dan ${why}. ${stay}`)];
+    if (pump && !machine.coldKnown) out.push(hint(machine.sized ? 'Dit is een schatting: een warmtepomp geeft bij kou vaak minder. Vul bij Opwekker de tabel Vermogen en COP in, dan rekent Veonin daarmee.' : 'Dit is een schatting: het vermogen van je warmtepomp is niet ingevuld. Veonin neemt aan dat hij op de koudste dag precies genoeg geeft.'));
+    if (limit.above != null) out.push(about(`Bij ${showNumber(limit.above)} \u00b0C buiten verliest je huis ${kW(limit.lossW)}. Opwarmen vraagt ${kW(limit.extraW)} erbij: de opwarmtoeslag van de norm voor ${showNumber(d.setbackK)} \u00b0C in ${time}, of minder als je huis in \u00e9\u00e9n nacht niet zo ver afkoelt.${pump && machine.sized ? ` Je warmtepomp geeft dan ${kW(limit.capW)}.` : ''} Radiatoren en vloer zijn gerekend op de koudste dag, ${kW(got.house.loadW)}, dus meer dan dat samen telt Veonin niet. Zon, mensen en warm water zitten er niet in.`));
+    return out;
+  }
+
   /** What to do with it. Only here does a cooler night begin to count in the project. */
   const choice = el('div', {});
   function drawChoice() {
     const d = project.design;
     fillAssumed(project);
-    const did = () => { if (project.night == null && Object.keys(night).length) project.night = night; fillAssumed(project); if (onChange) onChange(); drawChoice(); if (done) show(); };
+    const did = (again = false) => { if (project.night == null && Object.keys(night).length) project.night = night; fillAssumed(project); if (onChange) onChange(); drawChoice(); if (again === true && seen) work(); else if (done) show(); };
     const area = (project.rooms ?? []).reduce((s, r) => s + (r.area > 0 ? r.area : 0), 0);
     const kids = [
       el('p', { class: 'vv-sub', text: 'Jouw keuze' }),
@@ -174,16 +218,17 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
         d.setbackOnCold = box.checked || null;
         // Worked out again: a nought from before would stand for the surcharge.
         d.reheatFactor = null; if (d.assumed) delete d.assumed.reheatFactor;
-        did();
+        did(true);
       });
       kids.push(el('div', { class: 'vf-checks' }, [el('label', { for: 'night-on-cold' }, [box, ' Ook op de koudste dagen verlagen'])]));
       if (d.outdoorDesignTemp != null) kids.push(el('p', { class: 'vf-hint', text: `De koudste dagen zijn die rond ${showNumber(d.outdoorDesignTemp)} \u00b0C buiten: de temperatuur waarmee je warmteverlies is berekend.` }));
-      if (!d.setbackOnCold) kids.push(el('p', { class: 'vf-hint', text: 'Op de koudste dagen blijft het huis dag en nacht even warm. Er is \u2019s ochtends dan niets in te halen, dus radiatoren en opwekker hoeven niet groter. Zet dit ook zo in je thermostaat of regeling.' }));
+      const hours = () => numberField(d, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', placeholder: showNumber(REHEAT_HOURS), onChange: () => did(true), hint: d.setbackOnCold ? 'Hoe langer het mag duren, hoe kleiner de toeslag.' : 'Hoe langer het mag duren, hoe kouder een nacht mag zijn.' });
+      if (!d.setbackOnCold) kids.push(...limitText(), hours());
       else {
         const typed = { get v() { return d.reheatFactor; }, set v(x) { d.reheatFactor = x; if (d.assumed) delete d.assumed.reheatFactor; } };
         kids.push(
           el('p', { class: 'vf-hint', text: `Na de koudste nacht moet je opwekker het gewone verlies leveren \u00e9n het huis opwarmen. Dat extra vermogen is de opwarmtoeslag${area > 0 && d.reheatFactor > 0 ? `: ${shown(showNumber(Number((d.reheatFactor * area / 1000).toFixed(1))), 'power', 'kW')} voor het hele huis` : ''}. Het telt mee in het warmteverlies, bij elke radiator en vloer en bij de opwekker.` }),
-          numberField(d, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', placeholder: showNumber(REHEAT_HOURS), onChange: did, hint: 'Hoe langer het mag duren, hoe kleiner de toeslag.' }),
+          hours(),
           numberField(typed, 'v', { label: 'Opwarmtoeslag', unit: 'W/m\u00b2', derived: d.assumed?.reheatFactor === true, onChange: did,
             hint: `Grijs volgt uit de graden, de uren en hoe zwaar het huis is. De tabel kent alleen licht en zwaar; middel telt als zwaar, dat is de veilige kant. Bij 2 graden en 2 uur: ${showNumber(reheatFor({ cooledK: 2, light: true }))} licht, ${showNumber(reheatFor({ cooledK: 2 }))} zwaar.` }),
         );

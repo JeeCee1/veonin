@@ -48,6 +48,26 @@ check('it can be broken off', await N.studyNight(house(), pump, { from: 23, warm
 const bins = N.binDays({ mean: [3.2, 2.9, null, 10], max: [6, 5, 4, 15], min: [0, 1, 1, 5] });
 check('days by their mean', bins.length === 2 && bins[0].mean === 3 && bins[0].days === 2 && bins[0].swing === 5, JSON.stringify(bins));
 
+console.log('\ndown to how cold');
+{
+  // 200 W/K: 6000 W at −10. With 1000 W more, at most 6000: 5000 W, so −5.
+  const strong = { cap: () => 20000 };
+  const l = N.limitOf(house(), strong, () => 1000);
+  check('radiators give no more than on the coldest day', l.above === -5 && l.by === 'emitters' && near(l.lossW, 5000, 1e-6), JSON.stringify(l));
+  // 4500 W: less 1000 is 3500 W, 17,5 K: 2,5 °C, so 3.
+  const m = N.limitOf(house(), { cap: () => 4500 }, () => 1000);
+  check('a small machine stops earlier, on whole degrees to the safe side', m.above === 3 && m.by === 'machine', JSON.stringify(m));
+  check('nothing to catch up: every night', N.limitOf(house(), strong, () => 0).above === -10 && N.limitOf(house(), strong, () => 0).by === null);
+  check('far too much: never', N.limitOf(house(), strong, () => 5500).above === null);
+  // 5980 Wh/K over 200 W/K is 30 hours; 6 hours at 0 °C: 20 × (1 − e^−0,2).
+  check('it cools no further than it does by itself', near(N.cooledIn(house(), 6, 0), 20 * (1 - Math.exp(-6 * 200 / 5980)), 1e-9) && N.cooledIn(house(), -1, 0) === 0);
+  const free = await N.studyNight(house(), boiler, { from: 23, warm: 7, year }); const upTo = await N.studyNight(house(), boiler, { from: 23, warm: 7, year, above: () => 0 }); const never = await N.studyNight(house(), boiler, { from: 23, warm: 7, year, above: () => null });
+  check('colder nights go without, so a year saves less', upTo.depths[1].energyKWh > free.depths[1].energyKWh && upTo.depths[1].energyKWh < upTo.plainKWh);
+  check('never: the year is that of not lowering', near(never.depths[2].energyKWh, never.plainKWh, 1e-6) && never.best === 0);
+  const [cold5, , , mild] = upTo.days(2);
+  check('and a day shows it', cold5.night.stays === true && cold5.night.energyKWh === cold5.plain.energyKWh && !mild.night.stays);
+}
+
 console.log('\nbeyond the table');
 const one = N.pumpModel({ chart: { waters: '30', power: '-10: 6\n7: 8', cop: '-10: 3\n7: 5' } }, 6000);
 check('warmer water than the sheet has: a lower COP, and said to be a guess', one.cop(0, 45) < one.cop(0, 30) && one.seen.estimated === true);
@@ -86,6 +106,7 @@ console.log('\nthe choice');
   type(byLabel('Hoeveel graden koeler'), '2');
   check('two degrees, and the heat loss is what it was', q.design.setbackK === 2 && loss() === none, [q.design.setbackK, loss(), none].join());
   check('the table shows what was chosen', /2 °C, jouw keuze/.test(root.textContent));
+  check('it says down to how cold', /Verlaag alleen in nachten die boven -?\d+ °C blijven|Zo ver verlagen past niet|in elke nacht verlagen/.test(root.textContent), root.textContent.slice(-900));
   const tick = () => root.querySelector('#night-on-cold');
   tick().checked = true; tick().dispatchEvent(new window.Event('change'));
   check('on the coldest day as well: more heat is asked', q.design.setbackOnCold === true && loss() > none && byLabel('Opwarmtoeslag') != null);

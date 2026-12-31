@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.226.0
+/* Veonin — js/ventilation.js — v0.235.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -669,7 +669,8 @@ function resolveNL(project, outdoor, refuse) {
 
   const tightness = nlAirtightness(project);
   const floorArea = usable.reduce((s, r) => s + r.area, 0);
-  const infiltration = NL_AIR.infiltrationFactor * tightness.value * floorArea * NL_AIR.systemFactor[system];
+  // `windScale` only comes from wind.js, for a day that is calmer or rougher than the norm's.
+  const infiltration = NL_AIR.infiltrationFactor * tightness.value * floorArea * NL_AIR.systemFactor[system] * (project.design.windScale ?? 1);
   // A cellar wall below ground level leaks nothing.
   const outer = rooms.map((r) => outdoorArea({ ...r, envelope: groundedEnvelope(project, r) }));
   const outerTotal = outer.reduce((s, a) => s + a, 0);
@@ -819,7 +820,7 @@ function resolveDE(project, outdoor, refuse) {
    * already, and the wind then adds less. Balanced and natural give 1.
    */
   const correction = 1 / (1 + (facadeFactor / windFactor) * (imbalance / leak50) ** 2);
-  const wind = leak50 * windFactor * correction;
+  const wind = leak50 * windFactor * correction * (project.design.windScale ?? 1);
   const outside = Math.max(imbalance, 0) + wind;
   const grilleShare = grille50 / leak50;
 

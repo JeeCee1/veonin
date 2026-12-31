@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.233.0
+/* Veonin — js/field-info.js — v0.235.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -314,6 +314,21 @@ export const FIELDS = Object.freeze({
   Stroomprijs: ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
   'Prijs van de warmte': ['Wat je per kWh betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs.'],
   Gasprijs: ['Wat je per m³ gas betaalt, alles bij elkaar.', null, 'Kosten = verbruik × prijs. 1 m³ gas is 9,77 kWh op bovenwaarde.'],
+  Stroomcontract: ['Hoe je leverancier rekent: één prijs, een hoge en een lage, of elk uur een andere.', null, 'De prijs van elk uur telt bij de stroom die de verwarming in dat uur vraagt.'],
+  'Hoge stroomprijs': ['Wat je overdag per kWh betaalt, alles bij elkaar.', null, 'Geldt buiten de uren van de lage prijs.'],
+  'Lage stroomprijs': ['Wat je in de lage uren per kWh betaalt, alles bij elkaar.', null, 'Geldt tussen de twee tijden hieronder, en in het weekend als je dat aanvinkt.'],
+  'Lage prijs vanaf': ['Wanneer de lage prijs begint.', null, 'Staat op je contract.'],
+  'Lage prijs tot': ['Wanneer de lage prijs stopt.', null, 'Staat op je contract.'],
+  'Opslag en belasting': ['Wat er per kWh boven op de beursprijs komt: opslag van je leverancier en energiebelasting, met btw.', null, 'Prijs per uur = beursprijs met btw + dit bedrag.'],
+  Nettarief: ['Wat je netbeheerder rekent voor het vervoer van stroom.', per('ACM, ontwerpbesluit van 8 oktober 2026.', '§ 14a EnWG, Modul 3.'), per('Nu een vast bedrag per jaar, dus het uur maakt niet uit. In het voorstel telt per uur een bedrag bij je stroomprijs.', 'Nu zit het in je stroomprijs. Met Modul 3 komt er in dure uren iets bij en gaat er in goedkope uren iets af.')],
+  'Netz: gewoon tarief': ['Het nettarief per kWh buiten de hoge en lage uren.', '§ 14a EnWG, Modul 3.', 'Dit bedrag zit al in je stroomprijs; de twee andere tellen als verschil hiermee.'],
+  'Netz: hoog tarief': ['Het nettarief per kWh in de drukke uren.', '§ 14a EnWG, Modul 3.', 'Het verschil met het gewone tarief komt bij je stroomprijs.'],
+  'Netz: laag tarief': ['Het nettarief per kWh in de rustige uren.', '§ 14a EnWG, Modul 3.', 'Het verschil met het gewone tarief gaat van je stroomprijs af.'],
+  'Hoog tarief vanaf': ['Wanneer het hoge nettarief begint.', null, 'Staat op het prijsblad van je netbeheerder.'],
+  'Hoog tarief tot': ['Wanneer het hoge nettarief stopt.', null, 'Staat op het prijsblad van je netbeheerder.'],
+  'Laag tarief vanaf': ['Wanneer het lage nettarief begint.', null, 'Staat op het prijsblad van je netbeheerder.'],
+  'Laag tarief tot': ['Wanneer het lage nettarief stopt.', null, 'Staat op het prijsblad van je netbeheerder.'],
+  'Warm water maken om': ['Wanneer de warmtepomp het vat opwarmt. In die tijd verwarmt hij het huis niet.', null, 'Duur = warm water van een dag / vermogen van de warmtepomp. Valt het in de vroege ochtend, dan moet de verwarming eerder aan.'],
   'Laat zien voor': ['Hoeveel graden lager de tabel hieronder laat zien.', null, 'Vooraf ingevuld: wat het voordeligst is, of 3 graden als verlagen niets oplevert.'],
   Postcode: ['De postcode van de woning.', per(null, 'Openbare metingen van weerstations, geteld zoals DIN/TS 12831-1:2020.'), per('Hiermee haalt Veonin het weer bij jou op, bij Open-Meteo.com: voor Nachtverlaging en voor de controle met je verbruik.', 'Het dichtstbijzijnde station geeft de buitentemperatuur en het jaargemiddelde. Voor Nachtverlaging en de controle met je verbruik komt het weer van Open-Meteo.com.')],
   Van: ['Eerste dag van de periode.', null, 'Over deze dagen worden de graaddagen opgeteld.'],
@@ -389,6 +404,11 @@ export const VALUES = Object.freeze({
   '\u2019s Nachts lager': ['Hoeveel graden het binnen \u2019s nachts mag zakken.', null, 'Een huis dat langzaam afkoelt haalt dat soms niet.'],
   Verschil: ['Meer of minder dan zonder verlagen.', null, 'Min is minder verbruik.'],
   Kosten: ['Verbruik maal prijs.', null, 'Alleen verwarming, zonder warm water.'],
+  'Overdag warmer': ['Hoeveel graden het overdag een paar uur warmer wordt dan gewoon.', null, 'De extra warmte gaat later weer uit muren en vloeren.'],
+  Kamer: ['De ruimte.', null, 'Alleen ruimten met een radiator of vloerverwarming.'],
+  Gewenst: ['De temperatuur die je voor deze ruimte hebt ingevuld.', null, 'Per ruimte bij Ruimten.'],
+  Laagste: ['Hoe ver deze ruimte ’s nachts afkoelt.', null, 'Volgt uit het verlies en het vloeroppervlak van de ruimte.'],
+  'Warm om': ['Wanneer deze ruimte weer op temperatuur is, op een halve graad na.', null, 'De warmte van de opwekker is verdeeld naar wat radiator of vloer in elke ruimte geeft.'],
   'Uit om': ['Hoe laat de verwarming uit kan.', null, 'Zo vroeg als kan zonder dat het vóór de nacht te koud wordt.'],
   'Weer aan om': ['Hoe laat de verwarming weer aan moet.', null, 'Zo laat als kan om op tijd warm te zijn.'],
   'Laagste binnen': ['De laagste temperatuur binnen in die nacht.', null, 'Gemiddeld over het hele huis.'],

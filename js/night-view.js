@@ -1,4 +1,4 @@
-/* Veonin — js/night-view.js — v0.234.0
+/* Veonin — js/night-view.js — v0.235.0
  * Cooler at night: what it brings or costs, on the Ontwerp tab.
  *
  * Worked out once the part is on screen, and in pieces, so that a phone stays
@@ -10,9 +10,15 @@
 
 import { solveProject } from './balancing.js';
 import { designTempForPostcode, loadClimateData } from './design-temp.js';
-import { about, card, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip } from './form.js';
+import { about, card, el, numberField, rebuildKeepingFocus, selectField, showNumber } from './form.js';
 import { GENERATOR } from './generator.js';
-import { buildingHeatLoad } from './heatload.js';
+import { buildingHeatLoad, emittersGive } from './heatload.js';
+import { hotWater } from './hot-water.js';
+import { roomNights } from './night-rooms.js';
+import { COUNTRY } from './project.js';
+import { binPrices, CONTRACT, fetchPrices, GRID, pricesOf, tariffLacks } from './tariff.js';
+import { tariffFields, timeField as clockField } from './tariff-fields.js';
+import { crackRatio, lossAt } from './wind.js';
 import { BAND, binDays, boilerModel, cooledIn, HEATING_LIMIT, limitOf, plainModel, pumpModel, SCREED, studyNight, USUAL_SWING } from './night-setback.js';
 import { loopAreaIn } from './project.js';
 import { massOf, withoutText } from './time-constant.js';
@@ -21,7 +27,7 @@ import { shown } from './display-units.js';
 import { CARRIERS, fetchYear } from './usage-check.js';
 import { spreadOf, waterCurve } from './water-curve.js';
 
-const USUAL = Object.freeze({ from: '23:00', warm: '07:00' });
+const USUAL = Object.freeze({ from: '23:00', warm: '07:00', tank: '13:00' });
 const hoursOf = (text) => { const [h, m] = String(text).split(':').map(Number); return h + (m || 0) / 60; };
 const clock = (h) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -53,9 +59,17 @@ export function houseOf(project, chosen = project.design?.buildingMass ?? null) 
   const under = new Set(floors.flatMap((g) => g.rooms));
   const drawn = floors.reduce((s, g) => s + (g.rooms ?? []).reduce((t, id) => t + (loopAreaIn(g, id) ?? 0), 0), 0);
   const floorArea = drawn > 0 ? drawn : rooms.filter((r) => under.has(r.id)).reduce((s, r) => s + r.area, 0);
+  const loss = lossAt(project, loadW, indoor - cold);
+  const lossOn = (outside, wind) => loss(crackRatio(project, { inside: indoor, outside, wind, cold }));
+  const tank = hotWater(project);
+  const list = rooms.map((r) => {
+    const own = load.rooms.find((x) => x.id === r.id)?.load;
+    return { id: r.id, name: r.name ?? r.id, area: r.area, target: r.indoorTemp, floor: under.has(r.id), gives: emittersGive(project, r), lossW: own?.watts == null ? null : own.transmission.watts + own.ventilation.watts };
+  }).filter((r) => r.gives > 0 && r.lossW > 0);
   const { counted, known, guessed, kind: mass, capacityWh } = massOf(project, chosen);
   return {
-    house: { loadW, indoor, cold, capacityWh, floorShare: all > 0 ? loads(floors) / all : floors.length ? 1 : 0, floorWh: SCREED * floorArea, water },
+    house: { loadW, indoor, cold, capacityWh, floorShare: all > 0 ? loads(floors) / all : floors.length ? 1 : 0, floorWh: SCREED * floorArea, water, lossOn },
+    rooms: list, tankHours: tank?.hours > 0 ? Math.min(8, tank.hours) : null,
     area, counted, known, guessed, mass, perM2: capacityWh / area, hours: capacityWh * (indoor - cold) / loadW,
   };
 }
@@ -82,26 +96,47 @@ export function nightLimit(project, got, machine, depth) {
 export function mountNightView(project, root, { onChange = null, fetcher = undefined, rest = () => new Promise((go) => { setTimeout(go, 0); }) } = {}) {
   const night = project.night ?? {};
   const answer = el('div', {});
-  let done = null; let round = 0; let failed = null; let asking = false; let seen = false;
+  let done = null; let round = 0; let failed = null; let asking = false; let seen = false; let noPrices = null; let fetching = false;
+  const powered = () => [GENERATOR.HEAT_PUMP, GENERATOR.ELECTRIC].includes(project.generator?.kind);
   const keep = () => { project.night = night; if (onChange) onChange(); };
 
   async function weather() {
     const until = new Date(Date.now() - 7 * 864e5);
-    const key = `${project.country}|${project.location}|${iso(until).slice(0, 7)}`;
-    if (!project.location || night.weather?.key === key || asking || failed === key) return;
+    const key = `${project.country}|${project.location}|${iso(until).slice(0, 7)}|2`;
+    if (!project.location || asking || failed === key) return;
+    if (night.weather?.key === key) { market(); return; }
     asking = true;
     try {
       const data = await loadClimateData();
       const code = String(project.location).replace(/\s+/g, '').toUpperCase();
       const point = designTempForPostcode(code, project.country, data).temp == null ? null : data.codes[project.country]?.[project.country === 'NL' ? code.slice(0, 4) : code];
       if (!point) throw new Error('postcode');
-      const days = binDays(await fetchYear({ lat: point[0], lon: point[1], from: iso(new Date(until.getTime() - 364 * 864e5)), to: iso(until) }, fetcher));
+      const first = iso(new Date(until.getTime() - 364 * 864e5));
+      const raw = await fetchYear({ lat: point[0], lon: point[1], from: first, to: iso(until) }, fetcher);
+      const days = binDays(raw);
       if (days.reduce((s, b) => s + b.days, 0) < 330) throw new Error('weather gaps');
-      night.weather = { key, days };
+      night.weather = { key, days, first, last: iso(until), means: raw.mean.map((t) => (Number.isFinite(t) ? Math.round(t) : null)) };
       keep();
     } catch { failed = key; }
     asking = false;
     work();
+    market();
+  }
+
+  /** The exchange prices of the same year, only for who pays by the hour. */
+  async function market() {
+    const w = night.weather;
+    if (night.contract !== CONTRACT.HOURLY || !powered() || !w?.first || fetching) return;
+    const key = `${project.country}|${w.first}`;
+    if (night.market?.key === key || noPrices === key) return;
+    fetching = true;
+    try {
+      const got = await fetchPrices({ country: project.country, from: w.first, to: w.last }, fetcher);
+      night.market = { key, source: got.source, ...binPrices(got.prices, w.means, w.first) };
+      keep();
+    } catch { noPrices = key; }
+    fetching = false;
+    draw();
   }
 
   async function work() {
@@ -121,15 +156,22 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const machine = machineOf(project, house.loadW);
     const above = (one) => { const kept = new Map(); return (depth) => { if (!kept.has(depth)) kept.set(depth, nightLimit(project, got, one, depth)?.above); return kept.get(depth); }; };
     const wait = async () => { await rest(); return mine === round; };
-    const study = await studyNight(house, machine, { ...when, above: above(machine) }, wait);
-    const beside = pump && study ? await studyNight(house, boiler, { ...when, above: above(boiler) }, wait) : null;
-    if (mine !== round || !study || (pump && !beside)) return;
-    done = { ...got, when, pump, burns, study, beside, estimated: machine.seen.estimated };
+    if (pump && got.tankHours) when.block = { at: hoursOf(night.tankAt ?? USUAL.tank), hours: got.tankHours };
+    const grid = night.grid ?? GRID.NOW;
+    const pays = (at) => (powered() && !tariffLacks(night, project.country, at).length ? (bin) => pricesOf(night, project.country, bin, at) : undefined);
+    const price = pays(grid);
+    const whole = async (one, extra, warmer) => { const study = await studyNight(house, one, { ...when, above: above(one), ...extra }, wait); if (!study) return null; const raised = warmer ? await study.raises() : []; return raised ? { study, raised } : null; };
+    const main = await whole(machine, { price }, !burns);
+    const beside = pump && main ? await whole(boiler, { block: null }, false) : null;
+    // The grid of today and that of 2029 next to each other.
+    const swap = main && price && when.year && project.country !== COUNTRY.DE ? await whole(machine, { price: pays(grid === GRID.NOW ? GRID.BLOCKS : GRID.NOW) }, true) : null;
+    if (mine !== round || !main || (pump && !beside)) return;
+    done = { ...got, when, pump, burns, machine, study: main.study, raised: main.raised, beside: beside?.study ?? null, priced: price != null, grid, swap, estimated: machine.seen.estimated };
     show();
   }
 
   function show() {
-    const { study, pump, burns, beside, when, house } = done;
+    const { study, raised, pump, burns, beside, when, house, priced, swap, grid } = done;
     const n = (x, d = 0) => showNumber(Number(x.toFixed(d)));
     const unit = burns ? 'm\u00b3' : 'kWh';
     const amount = (kWh) => (burns ? kWh / CARRIERS.gasM3.kWh : kWh);
@@ -140,10 +182,15 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const thing = pump ? 'stroom' : burns ? 'gas' : 'energie';
     const Thing = `${thing[0].toUpperCase()}${thing.slice(1)}`;
     const best = study.depths.find((d) => d.depth === study.best);
+    const euro = (x) => `\u20ac ${n(x)}`;
+    const less = (x) => `${n(Math.abs(x), 1)} % ${x > 0 ? 'meer' : 'minder'} ${thing}`;
+    /** What a day or a year costs, or null while no price is known. */
+    const costs = yearly && (priced || price > 0) ? (d) => (priced ? d.cost : amount(d.energyKWh) * price) : null;
+    const plainYear = { cost: study.plainCost, energyKWh: study.plainKWh };
     const verdict = !best ? 'Niet verlagen is hier het voordeligst.'
-      : `Het voordeligst is ${n(best.depth)} ${best.depth === 1 ? 'graad' : 'graden'} lager: ${n(-change(best), 1)} % minder ${thing}${yearly ? `, ${n(amount(best.plainKWh - best.energyKWh))} ${unit} per jaar` : ''}${yearly && price > 0 ? `, dus \u20ac ${n(amount(best.plainKWh - best.energyKWh) * price)}` : ''}.`;
+      : `Het voordeligst is ${n(best.depth)} ${best.depth === 1 ? 'graad' : 'graden'} lager: ${less(change(best))}${yearly ? `, ${n(Math.abs(amount(best.plainKWh - best.energyKWh)))} ${unit} per jaar` : ''}${costs ? `. Dat scheelt ${euro(costs(plainYear) - costs(best))}` : ''}.`;
     // Deeper that changes nothing: the house does not get there.
-    const flat = study.depths.find((d, i) => i > 0 && study.depths.slice(i).every((x) => x.above === study.depths[i - 1].above && x.above !== null && Math.abs(x.energyKWh - study.depths[i - 1].energyKWh) < 0.001 * d.plainKWh));
+    const flat = study.depths.find((d, i) => i > 0 && study.depths.slice(i).every((x) => x.above === study.depths[i - 1].above && x.above !== null && Math.abs(x.cost - study.depths[i - 1].cost) < 0.001 * d.plainCost));
     const never = study.depths.filter((d) => d.above === null);
     const late = study.depths.filter((d) => d.late != null);
     const chosen = night.show ?? (study.best || 3);
@@ -151,11 +198,55 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const head = (names) => el('thead', {}, [el('tr', {}, names.map((text) => el('th', { text })))]);
     const cells = (list) => el('tr', {}, list.map((text) => el('td', { text })));
     const other = beside?.depths.find((d) => d.depth === beside.best);
+    // Warmer by day, beside the night that goes with it.
+    const warmest = raised.reduce((a, r) => (a == null || r.cost < a.cost ? r : a), null);
+    const lowest = best ?? plainYear;
+    const pays = warmest != null && warmest.cost < Math.min(study.plainCost, best?.cost ?? Infinity) - 0.003 * study.plainCost;
+    const window_ = (r) => `${clock(r.at)} tot ${clock(r.at + r.hours)}`;
+    const degrees = (x) => `${n(x)} ${x === 1 ? 'graad' : 'graden'}`;
+    const together = (r) => (r.depth ? `, samen met \u2019s nachts ${degrees(r.depth)} lager` : ', zonder nachtverlaging');
+    const dayPart = !raised.length ? [] : [
+      el('p', { class: 'vv-sub', text: 'Overdag alvast verwarmen' }),
+      el('p', { class: 'vv-kv', text: pays ? `Het voordeligst is ${degrees(warmest.up)} warmer van ${window_(warmest)}${together(warmest)}: ${costs ? `${euro(lowest.cost - warmest.cost)} per jaar minder dan zonder` : `${less(100 * (warmest.energyKWh / lowest.energyKWh - 1))} dan zonder`}.` : 'Overdag warmer verwarmen levert hier niets op.' }),
+      el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [head(['Overdag warmer', 'Tijd', Thing, ...(costs ? ['Kosten'] : [])]), el('tbody', {}, [
+        cells(['niet', '\u2014', `${n(lowest.energyKWh)} kWh`, ...(costs ? [euro(costs(lowest))] : [])]),
+        ...raised.map((r) => cells([`${n(r.up)} \u00b0C`, window_(r), `${n(r.energyKWh)} kWh`, ...(costs ? [euro(costs(r))] : [])])),
+      ])])]),
+      about(`Het huis bewaart die warmte een paar uur, en verliest ondertussen iets meer. Het loont dus als stroom daarna duurder wordt. ${priced ? 'Veonin probeert de uren v\u00f3\u00f3r de grootste prijsstijgingen, twee, vier of zes uur lang.' : 'Zonder prijzen per uur telt alleen dat het \u2019s middags buiten warmer is.'} Je huis moet het wel mogen: radiatorkranen en kamerthermostaten die dichtgaan, houden de extra warmte tegen.`),
+    ];
+    const both = !swap ? [] : (() => {
+      const sides = (grid === GRID.NOW ? [{ study, raised }, swap] : [swap, { study, raised }]).map((x) => {
+        const night_ = x.study.depths.find((d) => d.depth === x.study.best) ?? null;
+        const plan = [{ depth: 0, up: 0, cost: x.study.plainCost }, night_ && { depth: night_.depth, up: 0, cost: night_.cost }, ...x.raised].filter(Boolean).reduce((a, p) => (p.cost < a.cost - 0.003 * x.study.plainCost ? p : a));
+        return { plan, plain: x.study.plainCost };
+      });
+      const line = (name, of) => cells([name, ...sides.map(of)]);
+      return [
+        el('p', { class: 'vv-sub', text: 'Nettarief nu en vanaf 2029' }),
+        el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [head(['', 'Nu', 'Vanaf 2029']), el('tbody', {}, [
+          line('Dag en nacht gelijk', (x) => euro(x.plain)), line('\u2019s Nachts lager', (x) => (x.plan.depth ? `${n(x.plan.depth)} \u00b0C` : 'niet')),
+          line('Overdag warmer', (x) => (x.plan.up ? `${n(x.plan.up)} \u00b0C, ${window_(x.plan)}` : 'niet')), line('Kosten dan', (x) => euro(x.plan.cost)), line('Voordeel per jaar', (x) => euro(x.plain - x.plan.cost)),
+        ])])]),
+        el('p', { class: 'vf-hint', text: 'Alleen stroom voor verwarmen. In het voorstel wordt het vaste deel van het nettarief lager; dat zit hier niet in, dus vergelijk vooral het voordeel. De bedragen van 2029 zijn een indicatie.' }),
+      ];
+    })();
+    // The coldest of these days on which the house cools at all.
+    const typical = days.find((d) => !d.night.stays && !d.night.late);
+    const nights = typical && done.rooms.length > 1 ? roomNights(house, done.machine, done.rooms, { ...study.whenOf(typical.mean), depth: chosen }, typical.night) : [];
+    const slow = nights.filter((r) => r.ready !== 0);
+    const roomPart = !nights.length ? [] : [
+      el('p', { class: 'vv-sub', text: 'Per ruimte' }),
+      el('p', { class: 'vv-kv', text: slow.length ? `Niet op tijd warm: ${slow.map((r) => r.name).join(', ')}.` : 'Alle ruimten zijn op tijd warm.' }),
+      el('div', { class: 'vf-slide' }, [el('table', { class: 'vv-table vf-table' }, [head(['Kamer', 'Gewenst', 'Laagste', `Om ${clock(when.warm)}`, 'Warm om']), el('tbody', {}, nights.map((r) => cells([
+        r.name, `${n(r.target, 1)} \u00b0C`, `${n(r.low, 1)} \u00b0C`, `${n(r.atWarm, 1)} \u00b0C`, r.ready == null ? 'niet' : r.ready === 0 ? 'op tijd' : clock(when.warm + r.ready),
+      ])))])]),
+      about(`Bij ${n(typical.mean)} \u00b0C buiten en ${degrees(chosen)} lager. Een ruimte met veel verlies en weinig vloeroppervlak koelt het snelst af; een met een krappe radiator is het laatst warm. Warmte die van de ene ruimte naar de andere gaat telt niet mee, dus in het echt liggen ze dichter bij elkaar.`),
+    ];
     answer.replaceChildren(...[
       el('p', { class: 'vv-kv', text: verdict }),
-      el('table', { class: 'vv-table vf-table' }, [head(['\u2019s Nachts lager', yearly ? `${Thing} per jaar` : `${Thing}, deze dagen`, 'Verschil', ...(yearly && price > 0 ? ['Kosten'] : [])]), el('tbody', {}, [
-        cells(['niet', `${n(amount(study.plainKWh))} ${unit}`, '\u2014', ...(yearly && price > 0 ? [`\u20ac ${n(amount(study.plainKWh) * price)}`] : [])]),
-        ...study.depths.map((d) => cells([`${d.depth} \u00b0C${d.depth === project.design.setbackK ? ', jouw keuze' : ''}`, `${n(amount(d.energyKWh))} ${unit}`, `${signed(change(d), 1)} %`, ...(yearly && price > 0 ? [`\u20ac ${n(amount(d.energyKWh) * price)}`] : [])])),
+      el('table', { class: 'vv-table vf-table' }, [head(['\u2019s Nachts lager', yearly ? `${Thing} per jaar` : `${Thing}, deze dagen`, 'Verschil', ...(costs ? ['Kosten'] : [])]), el('tbody', {}, [
+        cells(['niet', `${n(amount(study.plainKWh))} ${unit}`, '\u2014', ...(costs ? [euro(costs(plainYear))] : [])]),
+        ...study.depths.map((d) => cells([`${d.depth} \u00b0C${d.depth === project.design.setbackK ? ', jouw keuze' : ''}`, `${n(amount(d.energyKWh))} ${unit}`, `${signed(change(d), 1)} %`, ...(costs ? [euro(costs(d))] : [])])),
       ])]),
       yearly ? null : el('p', { class: 'vf-hint', text: `Dit zijn losse dagen samen: gemiddeld ${days.map((d) => n(d.mean)).join(', ')} \u00b0C buiten. ${!project.location ? 'Vul op Project je postcode in, dan rekent Veonin een heel jaar met het weer bij jou.' : failed ? 'Het weer van het afgelopen jaar was niet op te halen. Controleer de postcode en je internetverbinding.' : 'Het weer van het afgelopen jaar wordt opgehaald.'}` }),
       best?.above != null && best.above > Math.ceil(house.cold) ? el('p', { class: 'vf-hint', text: `Alleen in nachten die boven ${n(best.above)} \u00b0C blijven. Voor koudere nachten is zonder verlaging gerekend.` }) : null,
@@ -169,12 +260,15 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
         n(mean), ...(x.stays ? ['blijft aan', '\u2014', `${n(amount(plain.energyKWh), 1)} ${unit}`, '\u2014', `${n(x.low, 1)} \u00b0C`] : x.late ? ['\u2014', 'niet op tijd', `${n(amount(plain.energyKWh), 1)} ${unit}`, '\u2014', '\u2014']
           : [clock(when.from - x.off), clock(when.warm - x.on), `${n(amount(plain.energyKWh), 1)} ${unit}`, `${n(amount(x.energyKWh), 1)} ${unit}`, `${n(x.low, 1)} \u00b0C`]),
       ])))])]),
+      ...roomPart,
+      ...dayPart,
+      ...both,
       about(`Binnen gemiddeld ${n(house.indoor, 1)} \u00b0C. \u201cWeer warm\u201d is binnen een halve graad daarvan, en zo ver mag het \u2019s avonds v\u00f3\u00f3r de verlaging ook al zakken: daarom kan de verwarming eerder uit. Aan gaat hij zo laat als kan om op tijd warm te zijn, met het vermogen dat het minst kost.`),
       about(`Buiten is het koudst om 7 uur en het warmst om 15 uur. ${yearly ? 'Hoeveel een dag schommelt komt uit het weer bij jou.' : `Een dag schommelt hier ${USUAL_SWING} graden.`} Boven ${HEATING_LIMIT} \u00b0C is er geen verwarming nodig: mensen en zon doen dan het werk.`),
       about(`Het water volgt de stooklijn van je huis. Voor opwarmen is meer vermogen nodig, dus water dat hoort bij een koudere dag. Op een zachte dag is dat nog steeds koeler dan het water van de koudste dag.${pump && project.generator?.minimumW ? ' Vraagt het huis minder dan het laagste vermogen, dan gaat de warmtepomp aan en uit; dat telt mee.' : ''}`),
       done.estimated ? el('p', { class: 'vf-hint', text: pump ? 'De COP is deels geschat: je tabel bij Vermogen en COP ontbreekt, of loopt niet tot de temperaturen die hier voorkomen.' : 'Het rendement is geschat: 97 % als het water koel terugkomt, aflopend naar 87 % bij 55 \u00b0C.' }) : null,
-      about('Het huis is hier \u00e9\u00e9n geheel; een slaapkamer kan verder afkoelen dan de woonkamer. Zon, wind en een warmtapbeurt in de ochtend zitten er niet in.'),
-      yearly ? el('p', { class: 'vf-hint', text: 'Buitentemperatuur van het afgelopen jaar: Open-Meteo.com (CC BY 4.0).' }) : null,
+      about(`Het huis is hier \u00e9\u00e9n geheel; een slaapkamer kan verder afkoelen dan de woonkamer. Zon zit er niet in. ${when.year?.some((b) => b.wind != null) ? 'De wind van het afgelopen jaar wel: op een stille dag gaat er minder lucht door de kieren dan de norm voor de koudste dag rekent, op een stormdag meer.' : 'De wind is die van de norm.'} ${when.block ? `Tussen ${clock(when.block.at)} en ${clock(when.block.at + when.block.hours)} maakt de warmtepomp warm water; dan verwarmt hij het huis niet.` : pump ? 'Warm water zit er niet in: vul bij Opwekker in met hoeveel personen jullie zijn.' : ''}`),
+      yearly ? el('p', { class: 'vf-hint', text: 'Temperatuur en wind van het afgelopen jaar: Open-Meteo.com (CC BY 4.0).' }) : null,
     ].filter(Boolean));
   }
 
@@ -237,22 +331,17 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     rebuildKeepingFocus(choice, () => choice.replaceChildren(...kids));
   }
 
-  function timeField(key, label, hint) {
-    const input = el('input', { type: 'time', class: `vf-input vf-narrow${night[key] == null ? ' is-derived' : ''}`, value: night[key] ?? USUAL[key], 'aria-label': label });
-    input.addEventListener?.('change', () => { night[key] = input.value || null; keep(); draw(); });
-    return el('div', { class: 'vf-field' }, [withTip(el('label', { text: label }), null, label), el('div', { class: 'vf-control' }, [input]), hint ? el('p', { class: 'vf-hint', text: hint }) : null].filter(Boolean));
-  }
-
   function draw() {
-    const typed = () => { keep(); if (done) show(); };
+    const typed = () => { keep(); if (seen) { work(); weather(); } };
+    const redraw = () => { keep(); draw(); };
     const pump = project.generator?.kind === GENERATOR.HEAT_PUMP;
     const got = massOf(project);
     const perM2 = `${showNumber(Math.round(got.perM2))} Wh per m\u00b2 vloer en per graad`;
     const kinds = { light: 'licht', medium: 'middel', heavy: 'zwaar' };
     root.replaceChildren(card('Nachtverlaging', [
       about('\u2019s Nachts minder verwarmen spaart warmte, maar \u2019s ochtends moet je dat inhalen. Bij een warmtepomp kost dat soms meer stroom dan je hebt bespaard: hij werkt dan met warmer water, op het koudste moment van de dag. Veonin rekent het voor jouw huis uit, van niet verlagen tot vijf graden.'),
-      timeField('from', 'Mag koeler zijn vanaf'),
-      timeField('warm', 'Moet weer warm zijn om'),
+      clockField(night, 'from', USUAL.from, 'Mag koeler zijn vanaf', redraw),
+      clockField(night, 'warm', USUAL.warm, 'Moet weer warm zijn om', redraw),
       got.counted ? el('p', { class: 'vf-hint', text: `Hoe zwaar het huis is, volgt uit de lagen van je constructies: ${perM2}.` })
         : selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht: houten vloeren en wanden' }, { value: 'medium', label: 'Middel: stenen muren, houten vloeren' }, { value: 'heavy', label: 'Zwaar: stenen muren, betonnen vloeren' }], {
           label: 'Hoe zwaar is het huis', emptyLabel: '\u2014 vooraf ingevuld: middel \u2014',
@@ -262,7 +351,10 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
       got.known > 0 && !got.counted ? el('p', { class: 'vf-hint', text: `${showNumber(Math.max(1, Math.min(99, Math.round(100 * got.known))))} % volgt uit de lagen van je constructies, de rest is geschat als ${kinds[got.kind]}. Samen ${perM2}.` }) : null,
       got.waiting ? el('p', { class: 'vf-hint', text: `Je lagen tellen nog niet mee: ${withoutText(got.guessed.filter((w) => w.what === 'storey'))}. Zonder tekening is niet bekend hoeveel binnenmuur er is, dus geldt je keuze.` }) : null,
       got.known > 0 && !got.counted ? about(`Geschat als ${kinds[got.kind]}, want zonder lagen: ${withoutText(got.guessed)}. Zo\u2019n deel telt mee naar zijn aandeel in alle muren, vloeren en daken; binnenmuren en tussenvloeren met twee kanten.`) : null,
-      project.generator?.kind !== GENERATOR.CONDENSING_BOILER ? numberField(night, 'powerPrice', { label: pump ? 'Stroomprijs' : 'Prijs van de warmte', unit: '\u20ac per kWh', onChange: typed }) : numberField(night, 'gasPrice', { label: 'Gasprijs', unit: '\u20ac per m\u00b3', onChange: typed }),
+      pump && hotWater(project)?.hours > 0 ? clockField(night, 'tankAt', USUAL.tank, 'Warm water maken om', redraw, `Dat duurt ongeveer ${showNumber(Number(Math.min(8, hotWater(project).hours).toFixed(1)))} uur. In die tijd verwarmt de warmtepomp het huis niet.`) : null,
+      ...(powered() ? tariffFields(night, project.country, { typed, redraw })
+        : [project.generator?.kind === GENERATOR.CONDENSING_BOILER ? numberField(night, 'gasPrice', { label: 'Gasprijs', unit: '\u20ac per m\u00b3', onChange: typed }) : numberField(night, 'powerPrice', { label: 'Prijs van de warmte', unit: '\u20ac per kWh', onChange: typed })]),
+      powered() && night.contract === CONTRACT.HOURLY && !night.market?.bins ? el('p', { class: 'vf-hint', role: 'status', text: !project.location ? 'Vul op Project je postcode in, dan haalt Veonin de beursprijzen op.' : noPrices || failed ? 'De beursprijzen zijn nu niet op te halen. Controleer je internetverbinding en open deze pagina later opnieuw.' : 'De beursprijzen worden opgehaald.' }) : null,
       answer,
       choice,
     ].filter(Boolean)));

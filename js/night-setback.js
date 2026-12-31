@@ -1,4 +1,4 @@
-/* Veonin — js/night-setback.js — v0.234.0
+/* Veonin — js/night-setback.js — v0.235.0
  * What it brings or costs to let the house cool at night.
  *
  * A day is walked through in steps of ten minutes, over and over until it
@@ -98,15 +98,23 @@ export function boilerModel(generator, loadW, spread) {
   };
 }
 
+/** What a day costs at a price per hour of the clock; null without prices. */
+export const costOf = (byHour, price) => (price == null ? null : byHour.reduce((s, x, h) => s + x * price[h], 0));
+
 /**
  * One house: `loadW` at `cold` outdoors and `indoor` inside, `capacityWh` per K,
  * `floorShare` of the heat through floors with `floorWh` per K, and `water(part)`
- * the supply at a part of that load.
+ * the supply at a part of that load. `lossOn(mean, wind)` is its loss in W/K on a day
+ * with that wind; without it, or without wind, that of the norm.
+ *
+ * `block` { at, hours }: when the tank is filled. `raise` { at, hours, up }: warmer by
+ * day. `price`: 24 prices, by the clock.
  */
-export function dayOf(house, machine, { mean, swing, from, warm, depth, push = 9, off = 0, on = 0 }) {
+export function dayOf(house, machine, { mean, swing, wind = null, from, warm, depth, push = 9, off = 0, on = 0, block = null, raise = null, price = null, trace = false }) {
   const { loadW, indoor, cold, floorShare, water } = house;
-  const H = loadW / (indoor - cold);
-  const gain = H * Math.max(0, indoor - HEATING_LIMIT);
+  const H0 = loadW / (indoor - cold);
+  const H = house.lossOn && wind != null ? house.lossOn(mean, wind) : H0;
+  const gain = H0 * Math.max(0, indoor - HEATING_LIMIT);
   const night = ((warm - from) % 24 + 24) % 24;
   const steady = (out) => Math.max(0, H * (indoor - out) - gain);
   const keep = steady(mean);
@@ -117,38 +125,49 @@ export function dayOf(house, machine, { mean, swing, from, warm, depth, push = 9
   const Cr = Math.max(house.capacityWh - Cf, house.capacityWh / 2);
   let T = indoor; let F = indoor + (K > 0 ? floorShare * keep / K : 0);
   let day = null;
+  const clocks = Array.from({ length: STEPS }, (_, i) => (from + i * STEP_H) % 24);
+  const within = (w) => clocks.map((c) => w != null && w.hours > 0 && ((c - w.at) % 24 + 24) % 24 < w.hours - 1e-9);
+  // While the tank is filled the machine has nothing for the house.
+  const [busy, warmer] = [within(block), within(raise)];
   const outs = Array.from({ length: STEPS }, (_, i) => outdoorAt(from + i * STEP_H, mean, swing));
   const soft = Cr / (floorShare > 0.5 ? 4 : 2);
   for (let round = 0; round < 12; round += 1) {
     const was = T;
     let [heat, energy, low, atWarm, atFrom, run] = [0, 0, T, null, T, 0];
+    const byHour = new Array(24).fill(0);
+    const kept = trace ? { heat: [], temp: [], resting: [] } : null;
     // The day begins at the hour it may be cooler.
     for (let i = 0; i < STEPS; i += 1) {
       const h = i * STEP_H;
       const out = outs[i];
       const resting = depth > 0 && (h < night - on - 1e-9 || h >= 24 - off - 1e-9);
       if (Math.abs(h - night) < STEP_H / 2) atWarm = T;
-      const aim = resting ? indoor - depth : indoor;
+      const aim = resting ? indoor - depth : warmer[i] ? indoor + raise.up : indoor;
       const fromFloor = K * (F - T);
       let P;
       if (resting && T > aim + 0.02) P = 0;
       else P = Math.max(0, H * (aim - out) - gain + (aim - T) * soft + (K > 0 ? (floorShare * H * (aim - out) - fromFloor) * 0.3 : 0));
+      if (busy[i]) P = 0;
       if (P > 0) {
         if (depth > 0 && !resting && T < indoor - 0.1) P = Math.min(P, Math.max(push * keep, 1.05 * steady(out)));
+        // Warmer by day is spread over the hours for it: hard and short asks warmer water.
+        if (warmer[i] && T >= indoor - 0.1) P = Math.min(P, steady(out) + house.capacityWh * raise.up / raise.hours);
         // As much as the machine gives at the water that asks.
         const asks = (p) => { const s = water(p / loadW); const floor = F + (s - indoor) / 2; const rad = s + (T - indoor); return floorShare >= 1 ? floor : floorShare > 0 ? Math.max(floor, rad) : rad; };
         P = Math.min(P, machine.cap(out, asks(P)));
         const real = Math.max(P, machine.least);
-        energy += P / machine.cop(out, asks(real), real / loadW) * STEP_H;
+        const used = P / machine.cop(out, asks(real), real / loadW) * STEP_H;
+        energy += used; byHour[Math.floor(clocks[i] + 1e-6) % 24] += used / 1000;
         run += P / real * STEP_H;
       }
       heat += P * STEP_H;
       T += ((1 - floorShare) * P + fromFloor + gain - H * (T - out)) * STEP_H / Cr;
       if (K > 0) F += (floorShare * P - fromFloor) * STEP_H / Cf;
       if (T < low) low = T;
+      if (kept) { kept.heat.push(P); kept.temp.push(T); kept.resting.push(resting); }
     }
     atFrom = T;
-    day = { heatKWh: heat / 1000, energyKWh: energy / 1000, low, atWarm, atFrom, run };
+    day = { heatKWh: heat / 1000, energyKWh: energy / 1000, low, atWarm, atFrom, run, byHour, cost: costOf(byHour, price) ?? energy / 1000, trace: kept };
     if (round > 1 && Math.abs(T - was) < 0.005) break;
   }
   return day;
@@ -176,11 +195,11 @@ export function bestNight(house, machine, when) {
     let off = 0;
     for (const try_ of [4, 2, 1, 0.5]) {
       const d = start(off + try_);
-      if (d && d.atFrom >= goal && d.energyKWh <= one.energyKWh + 1e-9) { one = d; off += try_; }
+      if (d && d.atFrom >= goal && d.cost <= one.cost + 1e-9) { one = d; off += try_; }
     }
     // So much cooler is what was asked: a way that hardly cools is only taken where the house will not get there.
     const there = one.low <= house.indoor - when.depth + 0.25;
-    const better = best == null || (there !== best.there ? there : there ? one.energyKWh < best.energyKWh : one.low < best.low - 0.05);
+    const better = best == null || (there !== best.there ? there : there ? one.cost < best.cost : one.low < best.low - 0.05);
     if (better) best = { ...one, off, push, there };
   }
   return best ?? { late: true };
@@ -234,30 +253,54 @@ export const SHOWN = Object.freeze([-5, 0, 5, 10]);
 export const USUAL_SWING = 5;
 
 /**
- * Everything the screen shows. `year` is [{ mean, swing, days }] or null. `go`
+ * Everything the screen shows. `year` is [{ mean, swing, wind, days, winter }] or null. `go`
  * is asked between two days, to leave the screen room; false ends it, with null.
  * `above(depth)` is the coldest night on which it is still done, as limitOf says;
  * null for never, undefined for always. Colder nights go without.
- * Returns { depths: [{ depth, energyKWh, plainKWh, late, above }], plainKWh, best, days(depth) }.
+ * `price(bin)`: 24 prices for a day of that bin, or null; then the least energy counts.
+ * Returns { depths: [{ depth, energyKWh, cost, plainKWh, plainCost, late, above }],
+ * plainKWh, plainCost, best, days(depth), raises() }.
  */
-export async function studyNight(house, machine, { from, warm, year = null, above = () => undefined }, go = async () => true) {
-  const swingAt = (mean) => {
-    const near = (year ?? []).filter((b) => Math.abs(b.mean - mean) <= 3);
+export async function studyNight(house, machine, { from, warm, year = null, above = () => undefined, price = () => null, block = null }, go = async () => true) {
+  const nearBy = (mean, of, otherwise) => {
+    const near = (year ?? []).filter((b) => Math.abs(b.mean - mean) <= 3 && of(b) != null);
     const n = near.reduce((s, b) => s + b.days, 0);
-    return n ? near.reduce((s, b) => s + b.swing * b.days, 0) / n : USUAL_SWING;
+    return n ? near.reduce((s, b) => s + of(b) * b.days, 0) / n : otherwise;
   };
-  const at = (mean, depth) => {
-    const when = { mean, swing: swingAt(mean), from, warm };
-    return depth === 0 ? dayOf(house, machine, { ...when, depth: 0 }) : bestNight(house, machine, { ...when, depth });
+  const swingAt = (mean) => nearBy(mean, (b) => b.swing, USUAL_SWING);
+  const windAt = (mean) => nearBy(mean, (b) => b.wind, null);
+  const priceAt = (mean) => {
+    const near = (year ?? []).filter((b) => Math.abs(b.mean - mean) <= 3);
+    const list = near.length ? near : [{ mean, days: 1, winter: 1 }];
+    const n = list.reduce((s, b) => s + b.days, 0);
+    if (price(list[0]) == null) return null;
+    return Array.from({ length: 24 }, (_, h) => list.reduce((s, b) => s + price(b)[h] * b.days, 0) / n);
   };
+  const seen = new Map();
+  const whenOf = (mean) => {
+    if (!seen.has(mean)) seen.set(mean, { mean, swing: swingAt(mean), wind: windAt(mean), price: priceAt(mean), from, warm, block });
+    return seen.get(mean);
+  };
+  const at = (mean, depth) => (depth === 0 ? dayOf(house, machine, { ...whenOf(mean), depth: 0 }) : bestNight(house, machine, { ...whenOf(mean), depth }));
   const shown = SHOWN.filter((x) => x > house.cold);
   const least = Math.max(KNOTS[0], Math.min(house.cold, ...(year ?? []).map((b) => b.mean)));
   // Without the weather of a year the days that are shown stand for it.
   const knots = year ? [least, ...KNOTS.filter((x) => x > least + 0.5)] : shown;
-  const plain = knots.map((x) => [x, at(x, 0).energyKWh]);
-  const weights = year ?? shown.map((mean) => ({ mean, days: 1 }));
-  const sum = (points, limit) => weights.filter((b) => b.mean < HEATING_LIMIT).reduce((s, b) => s + b.days * between(allowed(limit, b.mean, swingAt(b.mean)) ? points : plain, b.mean), 0);
-  const plainKWh = sum(plain);
+  const plain = knots.map((x) => at(x, 0));
+  const weights = (year ?? shown.map((mean) => ({ mean, days: 1, winter: 1 }))).filter((b) => b.mean < HEATING_LIMIT).map((b) => ({ ...b, price: price(b) }));
+  /** The year from the days that were worked out: { energyKWh, cost }. Hour by hour, for each has its price. */
+  const sum = (days, limit) => {
+    let [energyKWh, cost] = [0, 0];
+    for (const b of weights) {
+      const from_ = allowed(limit, b.mean, swingAt(b.mean)) ? days : plain;
+      const used = Array.from({ length: 24 }, (_, h) => between(from_.map((d, i) => [knots[i], d.byHour[h]]), b.mean));
+      const kWh = used.reduce((s, x) => s + x, 0);
+      energyKWh += b.days * kWh; cost += b.days * (costOf(used, b.price) ?? kWh);
+    }
+    return { energyKWh, cost };
+  };
+  const none = sum(plain, undefined);
+  const nights = new Map([[0, plain]]);
   const depths = [];
   for (const depth of DEPTHS) {
     let late = null;
@@ -267,22 +310,80 @@ export async function studyNight(house, machine, { from, warm, year = null, abov
       if (!await go()) return null;
       const d = at(x, depth);
       // Not warm in time on such a day: that day goes without.
-      if (d.late) { if (allowed(limit, x, swingAt(x))) late = Math.max(late ?? -Infinity, x); points.push(plain[i]); } else points.push([x, d.energyKWh]);
+      if (d.late) { if (allowed(limit, x, swingAt(x))) late = Math.max(late ?? -Infinity, x); points.push(plain[i]); } else points.push(d);
     }
-    depths.push({ depth, energyKWh: sum(points, limit), plainKWh, late, above: limit });
+    nights.set(depth, points);
+    depths.push({ depth, ...sum(points, limit), plainKWh: none.energyKWh, plainCost: none.cost, late, above: limit });
   }
   // A deeper night has to be worth it: one in a thousand is no reason.
-  const cheap = depths.reduce((a, b) => (b.energyKWh < a.energyKWh - 0.001 * plainKWh ? b : a));
-  return { depths, plainKWh, best: cheap.energyKWh < plainKWh * 0.995 ? cheap.depth : 0, days: (depth) => shown.map((mean) => { const plainDay = at(mean, 0); return { mean, plain: plainDay, night: allowed(above(depth), mean, swingAt(mean)) ? at(mean, depth) : { ...plainDay, stays: true } }; }) };
+  const cheap = depths.reduce((a, b) => (b.cost < a.cost - 0.001 * none.cost ? b : a));
+  const best = cheap.cost < none.cost * 0.995 ? cheap.depth : 0;
+  const dayFor = (mean, depth, extra = {}) => {
+    const plainDay = at(mean, 0);
+    if (!allowed(above(depth), mean, swingAt(mean))) return { mean, plain: plainDay, night: { ...plainDay, stays: true } };
+    return { mean, plain: plainDay, night: at(mean, depth), ...extra };
+  };
+
+  /** Warmer by day, beside the best night and beside none: [{ up, depth, at, hours, energyKWh, cost }], the cheapest window for each. */
+  async function raises() {
+    const profile = priceAt(5);
+    const out = [];
+    for (const up of RAISES) {
+      let good = null;
+      for (const depth of new Set([best, 0])) {
+        const limit = above(depth);
+        for (const w of windowsFor(profile, { from, warm, depth, block })) {
+          if (!await go()) return null;
+          const days = knots.map((x, i) => {
+            const n = depth && allowed(limit, x, swingAt(x)) ? nights.get(depth)[i] : plain[i];
+            return dayOf(house, machine, { ...whenOf(x), depth: n.push == null ? 0 : depth, push: n.push ?? 9, off: n.off ?? 0, on: n.on ?? 0, raise: { ...w, up } });
+          });
+          const got = sum(days, undefined);
+          if (good == null || got.cost < good.cost) good = { up, depth, ...w, ...got };
+        }
+      }
+      if (good) out.push(good);
+    }
+    return out;
+  }
+  return { depths, plainKWh: none.energyKWh, plainCost: none.cost, best, raises, whenOf, days: (depth) => shown.map((mean) => dayFor(mean, depth)) };
 }
 
-/** Days of a year by their mean temperature: whole degrees, with how far the day swings. */
-export function binDays({ mean, max, min }) {
+/** Degrees warmer by day that are tried. */
+export const RAISES = Object.freeze([1, 2]);
+/**
+ * When to be warmer: { at, hours }. Ending where power gets dearer, for the two
+ * largest steps up; without prices that differ, in the warmest hours. Two, four or
+ * six hours, not in the hours it may be cooler, nor mostly while the tank is filled.
+ */
+export function windowsFor(profile, { from, warm, depth, block = null }) {
+  const mean = (h, n) => Array.from({ length: n }, (_, i) => profile[(h + i + 24) % 24]).reduce((x, y) => x + y, 0) / n;
+  const steps = profile == null ? [] : profile.map((p, h) => ({ h, up: p > profile[(h + 23) % 24] + 0.002 ? mean(h, 4) - mean(h - 4, 4) : 0 }))
+    .filter((x) => x.up > 0.005 && x.h >= 4 && x.h <= 20).sort((a, b) => b.up - a.up).slice(0, 2).map((x) => x.h);
+  const night = ((warm - from) % 24 + 24) % 24;
+  const inNight = (h) => depth > 0 && ((h - from) % 24 + 24) % 24 < night - 1e-9;
+  return (steps.length ? steps : [16]).flatMap((end) => [2, 4, 6].map((hours) => ({ at: ((end - hours) % 24 + 24) % 24, hours })))
+    .filter((w) => block == null || Array.from({ length: w.hours * 2 }, (_, i) => w.at + i / 2).filter((h) => ((h - block.at) % 24 + 24) % 24 < block.hours).length < w.hours)
+    .filter((w) => !inNight(w.at) && !inNight(w.at + w.hours - 0.5));
+}
+
+/**
+ * Days of a year by their mean temperature: whole degrees, with how far the day
+ * swings, the wind (by its square, as that is what pushes) and which part of them
+ * falls from October to March.
+ */
+export function binDays({ mean, max, min, wind = null, time = null }) {
   const bins = new Map();
   mean.forEach((t, i) => {
     if (![t, max?.[i], min?.[i]].every(Number.isFinite)) return;
-    const k = Math.round(t); const b = bins.get(k) ?? { mean: k, swing: 0, days: 0 };
-    b.swing += max[i] - min[i]; b.days += 1; bins.set(k, b);
+    const k = Math.round(t); const b = bins.get(k) ?? { mean: k, swing: 0, days: 0, push: 0, blown: 0, winter: 0 };
+    b.swing += max[i] - min[i]; b.days += 1;
+    if (Number.isFinite(wind?.[i])) { b.push += wind[i] ** 2; b.blown += 1; }
+    if (time?.[i] == null || isWinter(time[i])) b.winter += 1;
+    bins.set(k, b);
   });
-  return [...bins.values()].sort((a, b) => a.mean - b.mean).map((b) => ({ ...b, swing: Number((b.swing / b.days).toFixed(1)) }));
+  return [...bins.values()].sort((a, b) => a.mean - b.mean)
+    .map(({ push, blown, ...b }) => ({ ...b, swing: Number((b.swing / b.days).toFixed(1)), wind: blown ? Number(Math.sqrt(push / blown).toFixed(1)) : null, winter: Number((b.winter / b.days).toFixed(2)) }));
 }
+/** October to March, of a date as 2026-01-31. */
+export const isWinter = (date) => { const m = Number(String(date).slice(5, 7)); return m <= 3 || m >= 10; };

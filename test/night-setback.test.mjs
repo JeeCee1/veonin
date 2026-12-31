@@ -120,5 +120,28 @@ console.log('\nthe choice');
   check('an older project keeps its surcharge, and its mass has one place', now.design.setbackOnCold === true && now.design.buildingMass === 'heavy' && now.night.mass === undefined);
 }
 
+console.log('\nevery machine and contract');
+{
+  const y = [{ mean: 0, swing: 5, days: 60, wind: 6, winter: 1 }, { mean: 6, swing: 6, days: 120, wind: 4, winter: 0.9 }, { mean: 14, swing: 9, days: 150, wind: 3, winter: 0.1 }];
+  const mounted = async (generator, night) => {
+    const q = demoProject(); settleWater(q); q.location = null; q.generator = { ...q.generator, ...generator }; q.night = { weather: { key: 'x', days: y }, ...night };
+    const dom2 = document.createElement('div'); document.body.append(dom2);
+    const v = mountNightView(q, dom2, { rest: async () => {} });
+    await until(() => v.result != null);
+    return { text: dom2.textContent, r: v.result };
+  };
+  const burner = await mounted({ kind: 'condensing-boiler' }, { gasPrice: 1.3 });
+  check('a boiler: gas, no tariffs of power, no warming up by day', /Gasprijs/.test(burner.text) && !/Stroomcontract|Overdag alvast/.test(burner.text) && /Dat scheelt €/.test(burner.text));
+  const pumpy = await mounted({ kind: 'heat-pump', chart, persons: 3 }, { contract: 'two', highPrice: 0.32, lowPrice: 0.25, tankAt: '05:00' });
+  check('a heat pump: day, rooms, tank and both grids', ['Overdag alvast verwarmen', 'Per ruimte', 'Warm water maken om', 'Nettarief nu en vanaf 2029'].every((x) => pumpy.text.includes(x)));
+  check('the tank is in the way of the house', pumpy.r.when.block?.at === 5 && pumpy.r.study.plainCost > 0);
+  const stove = await mounted({ kind: 'electric' }, { powerPrice: 0.3 });
+  check('electric heating has tariffs too', /Stroomcontract/.test(stove.text) && stove.r.priced);
+  const heat = await mounted({ kind: 'district' }, { powerPrice: 0.12 });
+  check('district heat does not', !/Stroomcontract/.test(heat.text) && /Prijs van de warmte/.test(heat.text) && /Dat scheelt €|Niet verlagen/.test(heat.text));
+  const waits = await mounted({ kind: 'heat-pump', chart }, { contract: 'hourly' });
+  check('by the hour without prices: said, and still an answer', /postcode/.test(waits.text) && waits.r.priced === false);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

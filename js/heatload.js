@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.227.0
+/* Veonin — js/heatload.js — v0.235.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -353,7 +353,7 @@ function heatedFloors(project, country, room) {
  * What the emitters of a room give at the design water temperatures, W. Null
  * while that is unknown. A group over more rooms gives each its part by area.
  */
-function emittersGive(project, room) {
+export function emittersGive(project, room) {
   const groups = (project.groups ?? []).filter((g) => (g.rooms ?? []).includes(room.id));
   const floors = groups.filter((g) => g.floorHeating != null);
   const under = floors.map((g) => loopAreaIn(g, room.id));

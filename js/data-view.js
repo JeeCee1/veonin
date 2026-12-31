@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.229.0
+ * Veonin — js/data-view.js — v0.235.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -24,6 +24,8 @@
  */
 
 import { BRIDGES, REHEAT } from './assumed-design.js';
+import { NL_2029, NL_TOP } from './tariff.js';
+import { NORM_WIND } from './wind.js';
 import { roomTypeNl } from './text-nl.js';
 import { RADIATOR_TYPES } from './radiator-type.js';
 import { el, subheading } from './form.js';
@@ -115,6 +117,12 @@ const LINK = Object.freeze({
   airA: ['halmburger.eu: afvoer per ruimte, DIN 1946-6:2019', 'https://www.halmburger.eu/1810-wohnraumlueftung-planung-lueftungsgeraet.html'],
   airB: ['heinze.de: verdeling van de toevoer, DIN 1946-6', 'https://heinze.de/m2/60/65560/pdf/91/15710291px595x842.pdf'],
   infil: ['warmteverliesberekeningen.nl: infiltratie, 0,46', 'https://warmteverliesberekeningen.nl/nieuws-kennis/infiltratie-warmteverlies'],
+  windModel: ['OSTI: Cs en Cw van ASHRAE naast elkaar, tabel 1 en 3', 'https://www.osti.gov/servlets/purl/1820748'],
+  windNorm: ['Vabi: ISSO 51 gaat uit van 5 m/s', 'https://help.vabi.nl/elements/nl/Documents/ventilatie.infiltratie.htm'],
+  acm: ['ACM: uitleg bij het ontwerpbesluit nettarieven', 'https://www.acm.nl/nl/publicaties/uitleg-bij-ontwerp-codebesluit-volume-en-tijdsafhankelijke-tarieven-voor-kleine-aansluitingen'],
+  acmBlocks: ['Netbeheer Nederland aan ACM: blokken en wegingsfactoren', 'https://www.acm.nl/system/files/documents/gewijzigd-voorstel-volume-en-tijdsafhankelijke-tarieven-voor-kleine-aansluitingen.pdf'],
+  acmCents: ['degroenenerds.nl: dezelfde blokken in cent per kWh', 'https://degroenenerds.nl/artikel/tijdsafhankelijke-nettarieven-acm-ontwerpbesluit/'],
+  modul3: ['Bundesnetzagentur: Modul 3', 'https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/Netzentgelt_table.html'],
   oem: ['OpenEnergyMonitor: EN 12831-1 als broncode', 'https://github.com/openenergymonitor/heatlossjs'],
 });
 
@@ -468,6 +476,32 @@ export function dataSections() {
       `${Math.round(step.fraction * 100)} %`,
     ]),
     limit: 'Alleen voor een vloer op grond, boven kruipruimte of buitenlucht. Duitsland rekent met EN 1264-3 in plaats van met deze tabel.',
+  }));
+
+  out.push(section({
+    title: 'Wind bij nachtverlaging',
+    standing: STANDING.PUBLISHED,
+    source: 'Basismodel van ASHRAE voor lucht door kieren; ISSO 51 voor de wind op de koudste dag',
+    links: [LINK.windModel, LINK.windNorm],
+    unfound: 'de wind achter de Duitse windfactor. Daar geldt dezelfde 5 m/s.',
+    columns: ['Grootheid', 'Waarde'],
+    rows: [
+      ['Lucht door kieren', '\u221a(Cs \u00d7 temperatuurverschil + Cw \u00d7 wind\u00b2)'],
+      ['Cs bij 1 / 2 / 3 bouwlagen', '0,000145 / 0,000290 / 0,000435'],
+      ['Cw, huizen aan de overkant', '0,000174 / 0,000231 / 0,000271'],
+      ['Wind op de dag van de norm', `${n(NORM_WIND)} m/s`],
+    ],
+    limit: 'Alleen de verhouding met de koudste dag komt hieruit. Hoe groot de kieren zijn, volgt uit de norm of je meting.',
+  }));
+
+  out.push(section({
+    title: 'Nettarief per tijdsblok',
+    standing: STANDING.ASSUMED,
+    source: 'ACM, ontwerpbesluit van 8 oktober 2026; bedragen met de kosten van 2026',
+    links: [LINK.acm, LINK.acmBlocks, LINK.acmCents, LINK.modul3],
+    columns: ['Uur', 'Oktober tot en met maart', 'April tot en met september'],
+    rows: Array.from({ length: 24 }, (_, h) => h).filter((h) => h === 0 || ['winter', 'summer'].some((k) => NL_2029[k][h] !== NL_2029[k][h - 1])).map((h) => [`vanaf ${h}:00`, ...['winter', 'summer'].map((k) => `${Math.round(100 * NL_TOP * NL_2029[k][h])} cent`)]),
+    limit: 'Nog geen besluit: de ACM verwacht dat begin 2027, en de bedragen eind 2028. Of er btw bij zit, zeggen de bronnen niet. Voor Duitsland vul je de tarieven van je netbeheerder zelf in.',
   }));
 
   return out;

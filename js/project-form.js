@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.226.0
+/* Veonin — js/project-form.js — v0.228.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -546,6 +546,8 @@ function constructionProxy(project) {
 /** When roof, walls, windows and floor were redone. Only the Dutch cracks go by a year. */
 function renovation(project, construction, redraw) {
   if (project.country !== COUNTRY.NL || construction.year == null) return [];
+  // Asked once the house is said to be renovated; a year that stands there already counts, so it stays in sight.
+  if (construction.qualifier !== QUALIFIER.RENOVATED && ['roofYear', 'wallYear', 'windowYear', 'floorYear'].every((k) => construction[k] == null)) return [];
   const { year, renovated, partly, floorCounts } = crackYear(project);
   const measured = tightnessUnit(project) != null;
   const one = (key, label, hint, note = null) => {
@@ -567,7 +569,7 @@ function renovation(project, construction, redraw) {
 
 /** The qualifiers that replace the year rather than refine it. */
 const QUALIFIERS = [
-  { value: QUALIFIER.RENOVATED, label: 'Gerenoveerd, niveau onbekend' },
+  { value: QUALIFIER.RENOVATED, label: 'Gerenoveerd' },
   { value: QUALIFIER.PASSIVHAUS, label: 'Passiefhuis' },
 ];
 
@@ -647,13 +649,13 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
           : 'Hieruit volgen de startwaarden voor de isolatie (knop Startwaarden invullen bij Constructies), de luchtdichtheid en het ventilatiedebiet: 0,7 dm\u00b3/s per m\u00b2 tot en met 1992, daarna 0,9.',
         onChange: redraw,
       }),
-      ...renovation(project, construction, redraw),
       selectField(construction, 'qualifier', QUALIFIERS, {
         label: 'Afwijkend niveau',
         emptyLabel: '— volgt het bouwjaar —',
-        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. ' + (project.country === COUNTRY.NL ? 'Voor de kierlucht tellen de jaren van dak, gevel en ramen hierboven. De ventilatie blijft het bouwjaar volgen, tenzij je het debiet zelf invult.' : 'De ventilatie verandert er niet door.'),
+        hint: 'Voor een huis dat gerenoveerd of extra zuinig gebouwd is: dan zegt het bouwjaar niets meer over de isolatie. De knop Startwaarden invullen bij Ruimten, Constructies vult dan geen U in voor buitenmuur, dak, vloer en raam. Die vul je zelf in, als U of als lagen. ' + (project.country === COUNTRY.NL ? 'Voor de kierlucht tellen de jaren die je na de keuze Gerenoveerd invult. De ventilatie blijft het bouwjaar volgen, tenzij je het debiet zelf invult.' : 'De ventilatie verandert er niet door.'),
         onChange: redraw,
       }),
+      ...renovation(project, construction, redraw),
       ...eraPanel(project),
       field(project.design, 'groundLevel', {
         label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',

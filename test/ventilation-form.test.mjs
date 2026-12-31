@@ -63,6 +63,19 @@ console.log('\nthe Project tab, per country and system');
   check('the derived airtightness stands in the empty box', box.value === '' && box.placeholder === '2,71', box.placeholder);
 }
 
+console.log('\nthe years of a renovation');
+{
+  const asked = (country, construction, design = {}) => {
+    const p = project(country, 'balanced', design); Object.assign(p.construction, construction); mountProjectForm(p, root);
+    return [...root.querySelectorAll('.vf-field')].filter((f) => /gerenoveerd in|vernieuwd in/.test(f.querySelector('label')?.textContent ?? ''));
+  };
+  check('not asked of an ordinary house', asked('NL', {}).length === 0);
+  check('asked once it is renovated', asked('NL', { qualifier: 'renovated' }).length === 4);
+  check('a year that is filled in stays in sight', asked('NL', { roofYear: 2010 }).length === 4);
+  check('Germany does not ask', asked('DE', { qualifier: 'renovated' }).length === 0);
+  check('locked when the airtightness was measured', asked('NL', { qualifier: 'renovated' }, { airtightness: { qv10: 0.6 } }).every((f) => f.querySelector('input').disabled));
+}
+
 console.log('\nthe Ruimten tab, per country, system and room');
 {
   const roomLabels = (country, concept, type, design = {}, ventilation = {}) => {

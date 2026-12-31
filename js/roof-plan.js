@@ -1,4 +1,4 @@
-/* Veonin — js/roof-plan.js — v0.191.0
+/* Veonin — js/roof-plan.js — v0.226.0
  * Which part of the roof sits over which room, from the plan.
  *
  * WHY THIS REPLACES TYPING TWO MEASUREMENTS PER ROOM
@@ -38,6 +38,9 @@ import { areaOfPolygon, areaWithin, clip, polygonOf, shapeArea } from './plan-sh
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { TOLERANCE } from './floor-plan.js';
 import { ROOF_SHAPE, normaliseShape, slopeFromRun } from './roof-geometry.js';
+
+/** Floor under less height than this is no usable floor area in NEN 2580, m. */
+export const USABLE_HEIGHT = 1.5;
 
 /** Overlap of two closed intervals on one axis. Touching is not overlap. */
 export function overlap([a0, a1], [b0, b1]) {
@@ -225,15 +228,21 @@ function facesOf({ axis, eavesA, eavesB, ridge, alongFrom, alongTo, ends, slope,
   const at = (from, to) => from + (to - from) * part;
   const [u0, u1, v0, v1] = [at(eavesA, ridge), at(eavesB, ridge), at(alongFrom, ends[0]), at(alongTo, ends[1])];
   const place = ([u, v]) => (axis === 'x' ? [u, v] : [v, u]);
+  /** The low edge of each plane, up to where someone can stand under it. */
+  const lowPart = knee == null || knee >= USABLE_HEIGHT ? 0 : Math.min(part, (USABLE_HEIGHT - knee) / rise);
+  const lowAt = (from, to) => from + (to - from) * lowPart;
+  const [l0, l1, m0, m1] = [lowAt(eavesA, ridge), lowAt(eavesB, ridge), lowAt(alongFrom, ends[0]), lowAt(alongTo, ends[1])];
   const outline = (list) => list.map(place).filter(([x, y], i, all) => { const [p, q] = all[(i + 1) % all.length]; return Math.hypot(p - x, q - y) > 1e-9; });
   const [o00, o10, o11, o01] = [[eavesA, alongFrom], [eavesB, alongFrom], [eavesB, alongTo], [eavesA, alongTo]];
   const [i00, i10, i11, i01] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  const [k00, k10, k11, k01] = [[l0, m0], [l1, m0], [l1, m1], [l0, m1]];
   const steep = (run) => (Math.atan(rise / run) * 180) / Math.PI;
   const of = (side, pitchDeg, list, away) => ({
     side, pitchDeg, kneeWallHeight: knee, outline: outline(list),
     height: (x, y) => { const [u, v] = axis === 'x' ? [x, y] : [y, x]; return knee == null ? null : knee + Math.tan(rad(pitchDeg)) * away(u, v); },
   });
   return {
+    lows: lowPart > 0 ? [[o00, o01, k01, k00], [o10, o11, k11, k10], [o00, o10, k10, k00], [o01, o11, k11, k01]].map(outline) : null,
     slopes: [
       of('A', slope.pitchDeg, [o00, o01, i01, i00], (u) => u - eavesA), of('B', pitchB, [o10, o11, i11, i10], (u) => eavesB - u),
       of('C', steep(ends[0] - alongFrom), [o00, o10, i10, i00], (u, v) => v - alongFrom), of('D', steep(alongTo - ends[1]), [o01, o11, i11, i01], (u, v) => alongTo - v),
@@ -243,13 +252,20 @@ function facesOf({ axis, eavesA, eavesB, ridge, alongFrom, alongTo, ends, slope,
 }
 
 /** The pieces of a hipped roof over one room. */
-function hippedPieces(planRoom, { slopes, flat }) {
+function hippedPieces(planRoom, { slopes, flat, lows }) {
   const shape = polygonOf(planRoom);
   const over = (outline) => (outline?.length > 2 ? areaOfPolygon(clip(shape, outline)) : 0);
   return [
-    ...slopes.map((f) => ({ kind: 'slope', side: f.side, run: null, alongRidge: null, footprint: over(f.outline), pitchDeg: f.pitchDeg, kneeWallHeight: f.kneeWallHeight })),
+    ...slopes.map((f, i) => ({ kind: 'slope', low: lows ? over(lows[i]) : 0, side: f.side, run: null, alongRidge: null, footprint: over(f.outline), pitchDeg: f.pitchDeg, kneeWallHeight: f.kneeWallHeight })),
     { kind: 'flat', run: null, alongRidge: null, footprint: over(flat), pitchDeg: 0 },
   ].filter((p) => p.footprint > TOLERANCE).map((p) => ({ ...p, area: p.footprint / Math.cos(rad(p.pitchDeg)) }));
+}
+
+/** What of a slope's footprint lies too low to stand in. Without a knee wall height that is not known, and nothing is taken off. */
+function lowUnder(s, under, extent) {
+  if (s.kneeWallHeight == null || s.kneeWallHeight >= USABLE_HEIGHT) return 0;
+  const width = Math.min(Math.abs(s.to - s.from), (USABLE_HEIGHT - s.kneeWallHeight) / Math.tan(rad(s.pitchDeg)));
+  return under(s.side === 'A' ? [s.from, s.from + width] : [s.to - width, s.to], extent);
 }
 
 /**
@@ -319,6 +335,7 @@ export function roofForRoom(planRoom, resolved, { name = null } = {}) {
         area: footprint / Math.cos(rad(s.pitchDeg)),
         pitchDeg: s.pitchDeg,
         kneeWallHeight: s.kneeWallHeight ?? null,
+        low: lowUnder(s, under, extent),
       });
     }
     if (resolved.collar) {

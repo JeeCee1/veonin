@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.210.0
+/* Veonin — js/derived-geometry.js — v0.226.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -280,6 +280,24 @@ export function roofAreas(project) {
   // By hand, where no drawing reaches: the sum of the surfaces entered.
   for (const room of allRooms(project)) {
     if (!out.has(room.id) && (room.roofSurfaces ?? []).length) out.set(room.id, handRoof(project, room).area);
+  }
+  return out;
+}
+
+/**
+ * Per room the floor under a slope where nobody can stand, m². Only where the
+ * roof is drawn; a room that is absent has none that is known.
+ */
+export function lowFloors(project) {
+  const out = new Map();
+  for (const s of project.storeys ?? []) {
+    const kind = normaliseShape(s.roofShape);
+    if (kind == null || kind === ROOF_SHAPE.FLAT || !DERIVABLE_SHAPES.includes(kind)) continue;
+    for (const r of storeyRoofOf(project, s).divided?.perRoom ?? []) {
+      const low = r.pieces.reduce((sum, p) => sum + (p.low ?? 0), 0);
+      if (low > 0) out.set(roomOfPart(r.room), (out.get(roomOfPart(r.room)) ?? 0) + low);
+    }
+    for (const r of roomsOn(project, s)) if (topOf(project, r) === 'ceiling') out.delete(r.id);
   }
   return out;
 }

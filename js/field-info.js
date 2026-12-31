@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.225.0
+/* Veonin — js/field-info.js — v0.226.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -41,9 +41,10 @@ export const FIELDS = Object.freeze({
   Naam: ['Hoe het in de app en in het rapport heet.', NAME, 'Doet niet mee aan de berekening.'],
   Land: ['Het land waar de woning staat.', LOAD, 'Bepaalt welke rekenmethode en welke vaste waarden gelden.'],
   Waarvoor: ['Waar je het rapport voor gebruikt.', 'De formulieren vragen elk hun eigen gegevens.', 'Verandert alleen welke onderdelen in het rapport moeten staan.'],
-  'Dak gerenoveerd in': ['Het jaar waarin bijna het hele dak is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren.'],
-  'Gevel gerenoveerd in': ['Het jaar waarin bijna de hele gevel of spouw is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren.'],
-  'Ramen vernieuwd in': ['Het jaar waarin bijna alle ramen isolerend glas en kierdichting kregen.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Het oudste jaar van dak, gevel en ramen vervangt het bouwjaar bij de schatting van de kieren. Het energielabel neemt het jaar van het dak als de gevel in een ander jaar is gedaan; Veonin neemt de voorzichtige kant.'],
+  'Dak gerenoveerd in': ['Het jaar waarin bijna het hele dak is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Vervangt met de gevel en de ramen het bouwjaar bij de schatting van de kieren. Bij verschillende jaren telt dat van het dak.'],
+  'Gevel gerenoveerd in': ['Het jaar waarin bijna de hele gevel of spouw is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Vervangt met het dak en de ramen het bouwjaar bij de schatting van de kieren. Bij verschillende jaren telt dat van het dak.'],
+  'Ramen vernieuwd in': ['Het jaar waarin bijna alle ramen isolerend glas en kierdichting kregen.', per('ISSO 82.1, renovatiejaar bij het energielabel.', NONE), 'Vervangt met het dak en de gevel het bouwjaar bij de schatting van de kieren. Bij verschillende jaren telt dat van het dak. Heeft de woning geen dak, dan telt het oudste van gevel en ramen.'],
+  'Vloer gerenoveerd in': ['Het jaar waarin de vloer is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel: alleen delen die aan buitenlucht grenzen.', NONE), 'Telt alleen als een flink deel van de vloer boven buitenlucht hangt, zoals boven een doorgang. De isolatie zelf telt via de constructie van de vloer.'],
   'Debiet van het toestel': ['Hoeveel lucht het ventilatietoestel verplaatst op de gewone stand.', per('Leeg: Bouwbesluit, het minimum per ruimte.', 'Leeg: DIN 1946-6, naar vloeroppervlak.'), 'Wordt over de ruimten verdeeld in dezelfde verhouding als de norm.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', null, 'Hier kies je geen ander jaar, omdat een gerenoveerd huis zelden in zijn geheel aan de eisen van één jaar voldoet: het dak is geïsoleerd, de gevel niet. Veonin vult dan geen startwaarden in; je kiest per constructie wat er echt zit.'],

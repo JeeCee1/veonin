@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.225.0
+/* Veonin — js/project-form.js — v0.226.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -536,22 +536,32 @@ function constructionProxy(project) {
     set wallYear(value) { write({ wallYear: value }); },
     get windowYear() { return project.construction?.windowYear ?? null; },
     set windowYear(value) { write({ windowYear: value }); },
+    get floorYear() { return project.construction?.floorYear ?? null; },
+    set floorYear(value) { write({ floorYear: value }); },
     get qualifier() { return project.construction?.qualifier ?? null; },
     set qualifier(value) { write({ qualifier: value || null }); },
   };
 }
 
-/** When roof, walls and windows were redone. Only the Dutch cracks go by a year. */
+/** When roof, walls, windows and floor were redone. Only the Dutch cracks go by a year. */
 function renovation(project, construction, redraw) {
   if (project.country !== COUNTRY.NL || construction.year == null) return [];
-  const { year, renovated, partly } = crackYear(project);
-  const one = (key, label, hint = null, note = null) => numberField(construction, key, { label, step: '1', min: 1800, max: 2100, hint, note, onChange: () => redraw({ keepFocus: true }) });
+  const { year, renovated, partly, floorCounts } = crackYear(project);
+  const measured = tightnessUnit(project) != null;
+  const one = (key, label, hint, note = null) => {
+    const field = numberField(construction, key, { label, step: '1', min: 1800, max: 2100, hint, note, onChange: () => redraw({ keepFocus: true }) });
+    if (measured) field.querySelector?.('input')?.setAttribute('disabled', '');
+    return field;
+  };
+  const all = floorCounts ? 'dak, gevel, ramen en vloer' : 'dak, gevel en ramen';
+  const says = measured ? 'Op slot: je hebt bij Ventilatie een gemeten luchtdichtheid ingevuld, en die gaat voor.'
+    : partly ? `Vul ${all} in, dan tellen de jaren voor de kieren. Tot die tijd telt het bouwjaar.`
+      : renovated ? `De kieren worden geschat als bij een huis uit ${year}.` : null;
   return [
     one('roofYear', 'Dak gerenoveerd in', 'Isolatie op het dak of op de zoldervloer, bijna overal. Laat leeg als het dak nog is zoals gebouwd.'),
     one('wallYear', 'Gevel gerenoveerd in', 'Ook een spouw die later is gevuld telt, als bijna de hele gevel is gedaan.'),
-    one('windowYear', 'Ramen vernieuwd in', 'Bijna alle ramen, met isolerend glas en goede kierdichting bij de ramen die open kunnen.',
-      partly ? 'Vul alle drie de jaren in, dan tellen ze voor de kieren. Tot die tijd telt het bouwjaar.'
-        : renovated ? `De kieren worden geschat als bij een huis uit ${year}, het oudste van de drie.` : null),
+    one('windowYear', 'Ramen vernieuwd in', 'Bijna alle ramen, met isolerend glas en goede kierdichting bij de ramen die open kunnen.'),
+    one('floorYear', 'Vloer gerenoveerd in', floorCounts ? 'Een deel van de vloer hangt boven buitenlucht, dus die telt mee.' : 'Telt niet voor de kieren: een vloer op grond of boven een kruipruimte vangt geen wind. Mag leeg blijven.', says),
   ];
 }
 

@@ -16,7 +16,7 @@
 import { createProject, createRoom, createStorey, COUNTRY, VENTILATION_CONCEPT as SYSTEM } from '../js/project.js';
 import { buildingHeatLoad, simultaneousNL, ADJACENCY } from '../js/heatload.js';
 import {
-  resolveVentilation, nlYearFactor, nlAirtightness, deAirtightness, measuredTightness, crackYear, nlUnitMinimum, nlRequiredFlow, deRoomFlows, deSystemFlow,
+  resolveVentilation, nlYearFactor, nlAirtightness, deAirtightness, measuredTightness, crackYear, usableRooms, nlUnitMinimum, nlRequiredFlow, deRoomFlows, deSystemFlow,
   supplyTemperature, deWindFactor, severalFacades, buildingHeight, envelopeArea, roomSource, FROST,
 } from '../js/ventilation.js';
 import { fillDefaults } from '../js/project-store.js';
@@ -409,6 +409,31 @@ console.log('\nan older project keeps its answers');
   check('by hand', near(old.house.tightness, 2.4 * vol / old.house.envelopeArea, 1e-6), old.house.tightness);
 }
 
+console.log('\nagainst a calculation report made with Vabi 3.12, ISSO 51 of 2024');
+{
+  // Published example of an engineering firm: 0,625 measured, system D, 28 K colder outside than 20 degrees.
+  const p = house('NL', { ventilationConcept: SYSTEM.BALANCED, heatRecovery: true, airtightness: { qv10: 0.625 }, outdoorDesignTemp: -8 }, [room('a', 'living', 45.7, 22, 40), room('b', 'kitchen', 40.75, 22, 40), room('c', 'hall', 11.91, 20, 10)], 2024);
+  const got = resolve(p);
+  for (const [id, watts] of [['a', 520], ['b', 464], ['c', 127]]) check(`room ${id}: ${watts} W through the cracks`, near(at(got, p, id).detail.infWatts, watts, 2), at(got, p, id).detail.infWatts);
+}
+
+console.log('\nfloor under a slope that is too low to stand under');
+{
+  const p = house('NL', { ventilationConcept: SYSTEM.BALANCED, heatRecovery: true, airtightness: { qv10: 1 } }, [room('x', 'bedroom', 80, 20, 40)], 2000);
+  p.storeys = [{ id: 's', name: 'boven', height: 2.6, roofShape: 'gable', roofAxis: 'y', roofRidgeAt: 4, roofKneeWallHeight: 0.5, roofPitchDeg: 45 }];
+  Object.assign(p.rooms[0], { storeyId: 's', planX: 0, planY: 0, planWidth: 8, planLength: 10 });
+  // The ridge lies at 4 of 10 m. A metre of rise takes 1 m on the 45 degree side and 6/4 m on the other: 2,5 x 8.
+  check('a strip on both sides', near(usableRooms(p)[0].area, 60, 1e-6), usableRooms(p)[0].area);
+  p.storeys[0].roofShape = 'hipped';
+  check('and all round under a hipped roof', near(usableRooms(p)[0].area, 6 * 7.5, 1e-6), usableRooms(p)[0].area);
+  p.storeys[0].roofKneeWallHeight = 1.6;
+  check('high enough along the wall takes nothing off', usableRooms(p)[0].area === 80);
+  p.storeys[0].roofKneeWallHeight = null;
+  check('an unknown wall height neither', usableRooms(p)[0].area === 80);
+  p.country = 'DE';
+  check('Germany counts the whole', usableRooms(p)[0].area === 80);
+}
+
 console.log('\na renovated house, and what the unit really moves');
 {
   const rooms = () => [room('woon', 'living', 40, 20, 40), room('slaap', 'bedroom', 20, 20, 20), room('bad', 'bath', 6, 22, 5), room('hal', 'hall', 8, 20, 5)];
@@ -416,7 +441,14 @@ console.log('\na renovated house, and what the unit really moves');
   check('built in 1960 it is 1,4 × 4,3', near(nlAirtightness(old({})).value, 1.4 * 4.3, 1e-9));
   check('and that is said', codes(resolve(old({})).findings).includes('vent.nlOldHouse'));
   const done = { roofYear: 2015, wallYear: 2020, windowYear: 2005 };
-  check('redone, the oldest of the three counts', near(nlAirtightness(old(done)).value, 1.4 * nlYearFactor(2005), 1e-9) && nlAirtightness(old(done)).renovated);
+  check('redone, the roof sets the year', near(nlAirtightness(old(done)).value, 1.4 * nlYearFactor(2015), 1e-9) && nlAirtightness(old(done)).renovated);
+  const flat = old({ wallYear: 2020, windowYear: 2005 }); flat.design.dwellingType = 'apartment';
+  check('without a roof the oldest of walls and windows', crackYear(flat).year === 2005);
+  check('a floor on the ground is not asked for', crackYear(old(done)).floorCounts === false);
+  const hung = old(done); hung.rooms[0].envelope.push({ id: 'v', kind: 'floor', area: 40, uValue: 0.3, adjacency: 'outdoor' });
+  check('a floor over the open air is', crackYear(hung).floorCounts && crackYear(hung).year === 1960, crackYear(hung));
+  hung.construction.floorYear = 2024;
+  check('and once done the roof sets the year again', crackYear(hung).year === 2015);
   check('and nothing is said any more', !codes(resolve(old(done)).findings).includes('vent.nlOldHouse'));
   check('two of the three do not count yet', nlAirtightness(old({ roofYear: 2015, wallYear: 2020 })).year === 1960);
   check('a year before the house was built neither', crackYear(old({ ...done, windowYear: 1950 })).year === 1960);

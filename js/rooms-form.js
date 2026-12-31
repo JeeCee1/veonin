@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.219.0
+/* Veonin — js/rooms-form.js — v0.226.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -43,7 +43,7 @@ import {
   normIndoorTemp, usualIndoorTemp, storeyBase, canonicalRoomType, roomIsInternal, effectiveHeight,
   storeyDepth, storeyOf, ROOM_TYPES_BY_COUNTRY, COUNTRY, VENTILATION_CONCEPT } from './project.js';
 import {
-  AIR_SOURCE, deAirChange, roomSource, usualRole, conceptOf, nlSystem, nlRequiredFlow, deRoomFlows, defaultAirSource,
+  AIR_SOURCE, deAirChange, roomSource, usualRole, conceptOf, nlSystem, nlRequiredFlow, usableRooms, deRoomFlows, defaultAirSource,
   airAsks, airSourceTemperature, asksRoomSystem, needsGrilleFlow,
 } from './ventilation.js';
 import { coveringOf, setCovering } from './floor-heating.js';
@@ -350,7 +350,7 @@ function airFields(project, room, needs, redraw) {
   let withSource;
 
   if (nl) {
-    const norm = nlRequiredFlow(room, project.construction?.year ?? null);
+    const norm = nlRequiredFlow(usableRooms(project).find((r) => r.id === room.id) ?? room, project.construction?.year ?? null);
     const because = norm.flow == null ? 'Nog niet te bepalen: vloeroppervlak of bouwjaar ontbreekt.'
       : norm.basis === 'none' ? 'Voor deze soort ruimte geldt geen eis.'
         : norm.basis === 'fixed' ? `Vaste eis voor deze soort ruimte: ${shown(showNumber(norm.flow), 'air', 'dm\u00b3/s')}.`

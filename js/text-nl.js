@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.225.0
+// Veonin — js/text-nl.js — v0.226.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1184,6 +1184,7 @@ const T = {
   'vent.deEfficiencyAssumed': (p) => `rendement van de WTW aangenomen op ${nf(p.percent)} %; controleer dit bij een ouder toestel`,
   'vent.deBathUncertain': (p) => `badkamer: minimaal ${nf(p.used)} luchtwisseling per uur. Publicaties spreken elkaar tegen; 0,5 komt ook voor`,
   'vent.nlOldHouse': (p) => `de norm schat dit huis door zijn bouwjaar op een lek van ${nf(p.value)} dm\u00b3/s per m\u00b2 vloer. Is het gerenoveerd, dan is dat waarschijnlijk veel te hoog. Vul bij Project, Woning de jaren van dak, gevel en ramen in, of een gemeten luchtdichtheid`,
+  'vent.usableFloor': (p) => `voor de lucht telt ${nf(p.usable)} m\u00b2 van de ${nf(p.whole)} m\u00b2 vloer. Onder het schuine dak telt de strook lager dan 1,5 m niet mee, want de norm rekent per m\u00b2 gebruiksoppervlakte`,
   'vent.unitFlowLow': (p) => `het toestel verplaatst ${nf(p.flow)} m\u00b3/h; de wet vraagt bij dit bouwjaar een capaciteit van ${nf(p.asked)} m\u00b3/h. Gerekend is met het toestel`,
   'vent.tightnessConverted': (p) => `gemeten luchtdichtheid ${nf(p.given)} ${TIGHTNESS_UNIT_NL[p.from]}, omgerekend naar ${nf(p.value)} ${TIGHTNESS_UNIT_NL[p.to]}`,
   'vent.tightnessNeedsSize': (p) => `${{ floor: 'de vloeroppervlakken', volume: 'de vloeroppervlakken en hoogten', envelope: 'de oppervlakken van de schil' }[p.size]}, om de gemeten luchtdichtheid om te rekenen`,

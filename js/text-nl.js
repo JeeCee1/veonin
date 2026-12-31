@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.223.0
+// Veonin — js/text-nl.js — v0.223.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -232,7 +232,7 @@ const T = {
     `met ${p.zones} zones moet de opwekker de heetste bedienen: ${p.highest} \u00b0C. Niet het gemiddelde van ${String(p.mean).replace('.', ',')} \u00b0C \u2014 daarmee wordt geen enkele zone bediend.`,
 
   // the heat generator
-  'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
+  'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${p.persons == null ? 'je gemeten verbruik' : `${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}`}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
     `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW + (p.topUpW ?? 0), 'power', 'W')} warmteverlies${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,

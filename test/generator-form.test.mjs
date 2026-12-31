@@ -107,5 +107,16 @@ check('and back brings the list, with the new value', seen().length === 0 && /^E
 }
 check('an explanation is behind the i, not on the page', !/ventilatiedebiet: 0,7/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /ventilatiedebiet: 0,7/.test(field('Bouwjaar').textContent)));
 
+{
+  const field = (name) => [...root.querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent.startsWith(name));
+  const draw = (measured) => { p.country = 'NL'; p.generator = { ...p.generator, kind: 'heat-pump', persons: 4, tankL: 200, dhwYearKWh: measured }; mountGeneratorForm(p, root, { report }); };
+  const two = () => ['Aantal personen', 'Warm water per persoon'].map(field);
+  draw(null);
+  check('without a measured figure persons and use are open', two().every((f) => f && !f.querySelector('input').disabled));
+  draw(2500);
+  check('with one they are locked, and say why', two().every((f) => f?.querySelector('input').disabled && f.textContent.includes('Niet nodig, je hebt een gemeten waarde.')));
+  check('what was typed is kept, and the tank stays open', p.generator.persons === 4 && field('Aantal personen').querySelector('input').value === '4' && !field('Inhoud van het vat').querySelector('input').disabled);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

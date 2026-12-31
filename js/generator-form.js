@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.219.0
+/* Veonin — js/generator-form.js — v0.223.1
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -97,17 +97,20 @@ function hotWaterPart(project, { number, asked }) {
   const pump = project.generator?.kind === GENERATOR.HEAT_PUMP;
   const year = hotWaterYear(project);
   const { cop } = hotWaterCop(project);
+  // What was measured goes first. What was typed stays there, and counts again without it.
+  const spare = year?.measured ? 'Niet nodig, je hebt een gemeten waarde.' : null;
+  const locked = (field) => { if (spare) field.querySelector?.('input')?.setAttribute('disabled', ''); return field; };
   return fieldset('Warm water', [
     about(pump ? 'Alleen als deze warmtepomp ook het water voor douche en kraan maakt. Hij vult een vat en doet dat om de beurt met de verwarming.' : 'Voor de vergelijking met je verbruik, bij Ontwerp: wat naar douche en kraan ging, verwarmde het huis niet.'),
-    number(part(project, 'dhwYearKWh'), 'v', { label: 'Gemeten warmte voor warm water', unit: 'kWh/jaar', min: 0, placeholder: year == null || year.measured ? null : n(year.yearKWh, 0), hint: 'Veel warmtepompen en ketels tonen dit in het menu of de app. Neem de geleverde warmte, niet de stroom. Vul je hem in, dan gaat hij voor alles hieronder. Grijs volgt uit het aantal personen.' }),
-    number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0 }),
+    number(part(project, 'dhwYearKWh'), 'v', { label: 'Gemeten warmte voor warm water', unit: 'kWh/jaar', min: 0, placeholder: year == null || year.measured ? null : n(year.yearKWh, 0), hint: 'Veel warmtepompen en ketels tonen dit in het menu of de app. Neem de geleverde warmte, niet de stroom. Vul je hem in, dan zijn het aantal personen en het gebruik per persoon niet meer nodig. De andere velden tellen nog wel mee. Grijs volgt uit het aantal personen.' }),
+    locked(number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0, note: spare })),
     number(part(project, 'tankL'), 'v', { label: 'Inhoud van het vat', unit: 'liter', min: 0 }),
     pump && year ? number(part(project, 'dhwCop'), 'v', { label: 'SCOP voor warm water', min: 0, placeholder: cop == null ? null : n(cop, 1), hint: `Alleen voor de vergelijking met je stroomverbruik. De COP is het rendement op één moment; de SCOP is het gemiddelde over een jaar, en die is hier nodig. Hij is lager dan bij verwarmen, omdat het water warmer moet.${cop == null ? '' : ' Grijs is de COP uit je tabel bij de temperatuur van het vat en 10 °C buiten, als benadering.'}` }) : null,
     w ? number(part(project, 'tankTemp'), 'v', { label: 'Temperatuur van het vat', unit: '°C', placeholder: showNumber(TANK_TEMP) }) : null,
-    year && !year.measured ? number({
+    year ? locked(number({
       get v() { const k = project.generator?.useKWh; return k == null ? null : Number(litresOf(k).toFixed(0)); },
       set v(x) { project.generator = { ...project.generator, useKWh: x == null ? null : Number(heatOf(x).toFixed(4)) }; },
-    }, 'v', { label: 'Warm water per persoon', unit: 'liter/dag', min: 0, placeholder: String(Math.round(litresOf(per))), hint: `Water van ${TAP_C} °C, zoals het uit de douche komt. Dit is ${n(project.generator?.useKWh ?? per, 2)} kWh per persoon per dag. Een douche van 8 minuten is ongeveer 60 liter.` }) : null,
+    }, 'v', { label: 'Warm water per persoon', unit: 'liter/dag', min: 0, placeholder: String(Math.round(litresOf(per))), hint: `Water van ${TAP_C} °C, zoals het uit de douche komt. Dit is ${n(project.generator?.useKWh ?? per, 2)} kWh per persoon per dag. Een douche van 8 minuten is ongeveer 60 liter.`, note: spare })) : null,
     w ? number(part(project, 'standingKWh'), 'v', { label: 'Stilstandverlies van het vat', unit: 'kWh/dag', min: 0, placeholder: showNumber(STANDING_KWH), hint: 'Wat het vat verliest als niemand water gebruikt. Staat op het energielabel van het vat, soms in watt: 60 W is 1,4 kWh per dag.' }) : null,
     w == null ? null : el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, [
       row('Warmte per dag, met stilstand van het vat', `${n(w.dailyKWh)} kWh`),

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.223.0
+/* Veonin — js/report.js — v0.223.1
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -476,7 +476,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       ...(optional.generator.minimumFlow?.findings ?? []),
       ...(optional.generator.cycling?.findings ?? []),
       ...(optional.generator.supply?.findings ?? []),
-      ...(water?.enough === false ? [{ code: 'gen.tankSmall', severity: SEVERITY.NOT_RECOMMENDED, params: { have: water.tankL, want: Math.round(water.leastL / 5) * 5, persons: water.persons, temp: water.tankTemp } }] : []),
+      ...(water?.enough === false ? [{ code: 'gen.tankSmall', severity: SEVERITY.NOT_RECOMMENDED, params: { have: water.tankL, want: Math.round(water.leastL / 5) * 5, persons: water.measured ? null : water.persons, temp: water.tankTemp } }] : []),
     ];
   }
 

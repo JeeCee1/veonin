@@ -76,6 +76,24 @@ console.log('\nthe years of a renovation');
   check('locked when the airtightness was measured', asked('NL', { qualifier: 'renovated' }, { airtightness: { qv10: 0.6 } }).every((f) => f.querySelector('input').disabled));
 }
 
+console.log('\nstarting values leave alone what is there');
+{
+  const p = project('NL', 'balanced', {}, 1990);
+  p.constructions = [{ id: 'DA1', name: 'Dak', kind: 'roof', u: 0.47, provenance: 'generic', fromEra: 'y1988to1992' }];
+  const open = () => { mountRoomsForm(p, root).show({ group: 'constructions' }); return [...root.querySelectorAll('button')].find((b) => b.textContent === 'Startwaarden invullen'); };
+  p.construction.glass = 'hr';
+  const before = JSON.stringify(p.constructions[0]);
+  mountProjectForm(p, root);
+  const year = [...root.querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent === 'Bouwjaar').querySelector('input');
+  year.value = '2018'; year.dispatchEvent(new window.Event('input')); year.dispatchEvent(new window.Event('change'));
+  check('another year changes no construction', p.construction.year === 2018 && JSON.stringify(p.constructions[0]) === before, p.construction.year);
+  check('the kind of glass is not asked at Project', !labels('Woning').includes('Soort glas'));
+  const press = open();
+  if (press) press.click();
+  check('nor does the button', press != null && JSON.stringify(p.constructions[0]) === before && p.constructions.length === 4, p.constructions.length);
+  check('the glass is asked beside the button', [...root.querySelectorAll('label')].some((l) => l.textContent === 'Soort glas'));
+}
+
 console.log('\nthe Ruimten tab, per country, system and room');
 {
   const roomLabels = (country, concept, type, design = {}, ventilation = {}) => {

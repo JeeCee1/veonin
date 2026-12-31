@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.229.0
+/* Veonin — js/rooms-form.js — v0.230.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -499,6 +499,11 @@ function normTempOffer(project, room, redraw) {
 
 let lastReport = '';
 
+const GLASS = [
+  { value: 'single', label: 'Enkel glas' }, { value: 'double', label: 'Gewoon dubbel glas' }, { value: 'hr', label: 'HR' },
+  { value: 'hrPlus', label: 'HR+' }, { value: 'hrPlusPlus', label: 'HR++' }, { value: 'triple', label: 'Drievoudig (HR+++)' },
+];
+
 /**
  * Starting values for the constructions, from the years on the Project tab.
  *
@@ -533,7 +538,12 @@ function periodStarter(project, redraw) {
     redraw();
   });
   report.textContent = lastReport;
-  return el('span', { class: 'vf-starter' }, [apply, el('span', { class: 'vf-hint', text: start == null ? why : startText(start) }), report]);
+  // Asked here, where it is used; only a Dutch house with a year has starting values.
+  const glass = project.country === COUNTRY.NL && year != null ? selectField({ get v() { return project.construction.glass ?? null; }, set v(x) { project.construction.glass = x || null; } }, 'v', GLASS, {
+    label: 'Soort glas', emptyLabel: '\u2014 niet gekozen \u2014', onChange: () => redraw(),
+    hint: 'Voor de startwaarde van de ramen. Bij isolerend glas staat de soort vaak op de strip tussen de ruiten. Weet je alleen dat het HR is, kies dan HR.',
+  }) : null;
+  return el('span', { class: 'vf-starter' }, [glass, apply, el('span', { class: 'vf-hint', text: start == null ? why : startText(start) }), report]);
 }
 
 /**

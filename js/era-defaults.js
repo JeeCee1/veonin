@@ -1,4 +1,4 @@
-/* Veonin — js/era-defaults.js — v0.229.0
+/* Veonin — js/era-defaults.js — v0.230.0
  * Starting insulation values from the construction period.
  *
  * WHAT THIS IS FOR
@@ -148,14 +148,4 @@ export function startingValues(construction, era) {
   if (glass != null) said({ id: 'AF1', name: 'Beglazing', kind: 'window' }, glass, { fromEra: c.glass ?? String(era) });
   else missing.push('Beglazing');
   return { constructions, missing, parts };
-}
-
-/** Keep the starting values that nobody changed in step with the years and the glass. */
-export function followYears(project, era) {
-  const now = startingValues(project.construction, era).constructions;
-  for (const c of project.constructions ?? []) {
-    if (c.fromEra == null || c.provenance !== PROVENANCE.GENERIC || c.layers?.length) continue;
-    const value = now.find((x) => x.kind === c.kind);
-    if (value) Object.assign(c, { u: value.u, fromEra: value.fromEra });
-  }
 }

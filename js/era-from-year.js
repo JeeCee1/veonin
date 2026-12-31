@@ -1,5 +1,5 @@
 /**
- * Veonin — js/era-from-year.js — v0.229.0
+ * Veonin — js/era-from-year.js — v0.230.0
  *
  * One building year, two tables, no second dropdown.
  *
@@ -197,12 +197,9 @@ export function startText({ parts, constructions, missing }) {
   const glass = constructions.find((c) => c.kind === 'window');
   const lines = parts.map((p) => `${p.name} ${p.renovated ? `gerenoveerd in ${p.year}` : `uit ${p.year}`}: Rc ${n(p.rc)}`);
   if (glass) lines.push(`Beglazing: U ${n(glass.u)}`);
-  const open = missing.map((m) => (m === 'Beglazing' ? 'Beglazing: kies bij Project het soort glas' : `${m}: geen waarde bekend voor dit bouwjaar`));
+  const open = missing.map((m) => (m === 'Beglazing' ? 'Beglazing: kies hierboven het soort glas' : `${m}: geen waarde bekend voor dit bouwjaar`));
   return `${[...lines, ...open].join('. ')}.`;
 }
-/** The building period startingValues takes, for followYears. */
-export const eraOf = (project) => (project.construction?.year == null ? null : bandFor(project.construction.year, ERA_FABRIC));
-
 /** A fabric key as a readable period, from its own key. */
 export function fabricLabel(key) {
   const r = bandRange(key);

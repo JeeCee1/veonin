@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.205.0
+/* Veonin — js/form.js — v0.227.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -50,6 +50,9 @@ export function explain(node, what) {
 
 /** Beside the name of a room or group whose shortfall a heater of its own fills. */
 export const extraTag = (on) => (on ? el('span', {}, [' ', el('span', { class: 'vd-binding is-quiet', text: 'extra verwarming' })]) : null);
+
+/** Beside the name of a room that stays colder than asked on the design day. */
+export const reachTag = (temp) => (temp == null ? null : el('span', {}, [' ', el('span', { class: 'vd-binding is-quiet', text: `haalt ${showNumber(Number(temp.toFixed(1)))} \u00b0C` })]));
 
 /** "" and whitespace are EMPTY, which is null. "0" is zero, which is not. */
 export function parseNumber(raw) {

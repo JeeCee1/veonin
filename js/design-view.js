@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.215.0
+/* Veonin — js/design-view.js — v0.227.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -19,7 +19,7 @@
  */
 
 import { copAt } from './part-load.js';
-import { buildingHeatLoad } from './heatload.js';
+import { buildingHeatLoad, roomsReach } from './heatload.js';
 import { shown } from './display-units.js';
 import { t } from './text-nl.js';
 import { explain, extraTag, showNumber, withTip } from './form.js';
@@ -136,6 +136,16 @@ function groupTable(study) {
         }),
       ]);
     })),
+  ]);
+}
+
+/** The rooms that stay colder than asked, and how warm they do get. */
+function reachList(rooms) {
+  if (!rooms.length) return null;
+  const temp = (x) => `${showNumber(Number(x.toFixed(1)))} \u00b0C`;
+  return el('div', {}, [
+    el('p', { class: 'vv-sub', text: 'Wat deze ruimten w\u00e9l halen op de koudste dag' }),
+    ...rooms.map((r) => el('p', { class: 'vv-kv', text: `${r.room}: ongeveer ${temp(r.reached)} in plaats van ${temp(r.asked)}` })),
   ]);
 }
 
@@ -257,7 +267,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
     taking.textContent = told(got);
     output.replaceChildren(...[
       over ? el('p', { class: 'vf-hint vf-warn', text: `Het huis vraagt ${showNumber(design.supplyDesign)} \u00b0C, en de opwekker kan hooguit ${showNumber(design.maxSupply)} \u00b0C.` }) : null,
-      ...(got == null ? [] : [headline(got, typed()), sliding(groupTable(got)), tableLegend(got)]),
+      ...(got == null ? [] : [headline(got, typed()), sliding(groupTable(got)), reachList(roomsReach(withChanges(project, { design: { supplyDesign: at, returnDesign: at - spread } }))), tableLegend(got)]),
     ].filter(Boolean));
     curve.replaceChildren(...curveKids(waterCurve(project), project));
     return got;

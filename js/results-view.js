@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.215.0
+/* Veonin — js/results-view.js — v0.227.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -32,7 +32,7 @@
  */
 
 import { shown } from './display-units.js';
-import { explain, extraTag } from './form.js';
+import { explain, extraTag, reachTag } from './form.js';
 import { LAYER_NL, signed } from './norm-basis.js';
 import { byWhatStops, groupFindings } from './finding-groups.js';
 import { t, refusalWord, SEVERITY_LABEL } from './text-nl.js';
@@ -299,6 +299,7 @@ function roomDetail(report, room, columns) {
   const together = simultaneityLine(room.simultaneity);
   if (together) kids.push(el('p', { class: 'vn-hint', text: together }));
   if (room.topUp > 0) kids.push(el('p', { class: 'vn-hint', text: `Extra verwarming, buiten de opwekker om: ${shown(num(room.topUp), 'power', 'W')}. De radiatoren en vloer geven alles wat ze bij deze watertemperatuur kunnen, ${shown(num(room.emitterWatts), 'power', 'W')}.` }));
+  if (room.reached != null) kids.push(el('p', { class: 'vn-hint', text: `Op de koudste dag haalt deze ruimte ongeveer ${num(room.reached, 1)} °C in plaats van ${num(room.asked, 1)} °C. De radiatoren en vloer geven bij deze watertemperatuur te weinig. Een koelere kamer verliest minder en een radiator geeft er meer; bij deze temperatuur is dat in evenwicht. Warmte door een open deur telt niet mee, dus in het echt is het vaak iets warmer.` }));
   if (room.floorDown > 0) {
     kids.push(el('p', { class: 'vn-hint', text: `Via de vloer verdwijnt ${shown(num(room.floorDown), 'power', 'W')} naar beneden. Dat komt uit de buizen in de vloer.`
       + `${room.floorFraction == null ? '' : ` Gerekend is met ${num(room.floorFraction * 100)} % van wat de ruimte verder nodig heeft; dat percentage volgt uit de isolatie van de vloer.`}`
@@ -360,6 +361,7 @@ function heatLoadSection(report) {
       }, ['+']),
       label,
       extraTag(r.extraHeating),
+      reachTag(r.reached),
       band ? el('span', { class: `vr-dot is-${band === 'unclassified' ? 'not-recommended' : band}`, title: BAND_LABEL[band], text: '●' }) : null,
     ]);
     const row = el('tr', { class: 'vr-room' }, [

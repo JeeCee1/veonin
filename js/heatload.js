@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.196.0
+/* Veonin — js/heatload.js — v0.227.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -575,6 +575,51 @@ export function buildingHeatLoad(project) {
         ? [{ code: 'heat.neighbourTempAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: DE_NEIGHBOUR_DWELLING_TEMP } }] : [])],
     unheatedSpaces: spaceTemps,
   };
+}
+
+/**
+ * How warm a room gets on the design day when its emitters fall short:
+ * [{ id, room, asked, reached }], only for the rooms that miss it.
+ *
+ * A cooler room loses less, and its radiator gives more. Where the two meet is
+ * the temperature it reaches. Only this room is let go; the others are taken
+ * to be at theirs. The loss is asked of the full calculation at each step, so
+ * ground, air and neighbours follow it in both countries. A room with extra
+ * heating is left out: that heater fills the gap.
+ */
+export function roomsReach(project, load = buildingHeatLoad(project)) {
+  const outdoor = project.design?.outdoorDesignTemp;
+  if (load.blocked?.length || outdoor == null) return [];
+  const out = [];
+  for (const room of project.rooms ?? []) {
+    const own = load.rooms.find((r) => r.id === room.id)?.load;
+    // Without an emitter there is nothing to balance: it drifts with the house.
+    if (room.topUp === true || own?.emitterWatts == null || !(project.groups ?? []).some((g) => (g.rooms ?? []).includes(room.id))) continue;
+    /** What it is short at this temperature, W; null when that cannot be told. */
+    const gap = (temp, known = null) => {
+      const trial = { ...room, indoorTemp: temp };
+      const changed = { ...project, rooms: project.rooms.map((r) => (r === room ? trial : r)) };
+      const asks = known ?? buildingHeatLoad(changed).rooms.find((r) => r.id === room.id)?.load.emitterWatts;
+      const gives = emittersGive(changed, trial);
+      return asks == null || gives == null ? null : asks - gives;
+    };
+    let [high, over] = [room.indoorTemp, gap(room.indoorTemp, own.emitterWatts)];
+    if (!(over >= 1)) continue;
+    let [low, under] = [outdoor, null];
+    let temp = Math.max(outdoor, high - 5);
+    let good = true;
+    for (let i = 0; i < 12; i += 1) {
+      const g = gap(temp);
+      if (g == null) { good = false; break; }
+      if (Math.abs(g) < 1) break;
+      if (g > 0) [high, over] = [temp, g]; else [low, under] = [temp, g];
+      const next = under == null ? Math.max(outdoor, temp - 5) : low + (high - low) * (-under / (over - under));
+      if (Math.abs(next - temp) < 0.01) break;
+      temp = next;
+    }
+    if (good && room.indoorTemp - temp >= 0.05) out.push({ id: room.id, room: room.name ?? room.id, asked: room.indoorTemp, reached: temp });
+  }
+  return out;
 }
 
 /** The same finding once, however many rooms reported it. */

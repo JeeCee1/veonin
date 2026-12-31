@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.223.1
+/* Veonin — js/report.js — v0.227.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -25,7 +25,7 @@ import { separates, SEPARATION, separationCheck, withSeparation } from './separa
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
 import { COUNTRY, DELIVERABLE, effectiveCoveringR, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
-import { buildingHeatLoad } from './heatload.js';
+import { buildingHeatLoad, roomsReach } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, ltvOf, controllerParameters } from './heating-curve.js';
 import { MEAN_BASIS } from './emitter.js';
@@ -272,6 +272,7 @@ function withLeak(load) {
 export function buildReport(project, { now = new Date(), refreshedAt = null, library = null, curveRange = { from: -15, to: 20, step: 1 } } = {}) {
   const missing = missingInputs(project);
   const load = buildingHeatLoad(project);
+  const reach = new Map(roomsReach(project, load).map((r) => [r.id, r.reached]));
   const solved = solveProject(project);
   const currency = dataCurrency(solved.snapshot, { library, refreshedAt, now });
 
@@ -655,6 +656,9 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       rooms: load.rooms.map((r, i) => ({
         room: r.room,
         extraHeating: project.rooms?.[i]?.topUp === true,
+        /** How warm it gets when radiators and floor fall short; null when they do not. */
+        reached: reach.get(r.id) ?? null,
+        asked: project.rooms?.[i]?.indoorTemp ?? null,
         watts: r.load.lossWatts ?? r.load.watts,
         /** What radiators and floor give the room, and what a floor sends down. */
         emitterWatts: r.load.emitterWatts ?? null,

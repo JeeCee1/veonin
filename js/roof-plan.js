@@ -1,4 +1,4 @@
-/* Veonin — js/roof-plan.js — v0.226.0
+/* Veonin — js/roof-plan.js — v0.231.0
  * Which part of the roof sits over which room, from the plan.
  *
  * WHY THIS REPLACES TYPING TWO MEASUREMENTS PER ROOM
@@ -37,7 +37,7 @@
 import { areaOfPolygon, areaWithin, clip, polygonOf, shapeArea } from './plan-shape.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { TOLERANCE } from './floor-plan.js';
-import { ROOF_SHAPE, normaliseShape, slopeFromRun } from './roof-geometry.js';
+import { FACED_SHAPES, ROOF_SHAPE, normaliseShape, slopeFromRun } from './roof-geometry.js';
 
 /** Floor under less height than this is no usable floor area in NEN 2580, m. */
 export const USABLE_HEIGHT = 1.5;
@@ -66,6 +66,7 @@ export function resolveStoreyRoof({
   alongFrom = null, alongTo = null, ridgeFrom = null, ridgeTo = null,
   kneeWallHeight = null, kneeWallHeightB = null, ridgeHeight = null,
   pitchDeg = null, rafterLength = null, collarHeight = null,
+  hipHeight = null, breakHeight = null, breakRun = null,
 } = {}) {
   const kind = normaliseShape(shape);
   const findings = [];
@@ -85,11 +86,12 @@ export function resolveStoreyRoof({
   }
   // A hipped roof has the two slopes of a gable, and two more across its ends.
   const hipped = kind === ROOF_SHAPE.HIPPED;
-  const gable = kind === ROOF_SHAPE.GABLE || hipped;
+  const [halfHipped, mansard, faced] = [kind === ROOF_SHAPE.HALF_HIPPED, kind === ROOF_SHAPE.MANSARD, FACED_SHAPES.includes(kind)];
+  const gable = kind === ROOF_SHAPE.GABLE || faced;
   if (!gable && kind !== ROOF_SHAPE.MONOPITCH) {
     return { roof: null, findings: [{ code: 'roof.shapeNotDerivable', severity: SEVERITY.NOT_PERMITTED, params: { shape: kind } }] };
   }
-  for (const [name, v] of [['eavesA', eavesA], ['eavesB', eavesB], ...(hipped ? [['alongFrom', alongFrom], ['alongTo', alongTo]] : [])]) {
+  for (const [name, v] of [['eavesA', eavesA], ['eavesB', eavesB], ...(faced ? [['alongFrom', alongFrom], ['alongTo', alongTo]] : [])]) {
     if (v == null || !Number.isFinite(v)) {
       findings.push({ code: 'roofplan.needEaves', severity: SEVERITY.NOT_PERMITTED, params: { name } });
     }
@@ -114,6 +116,7 @@ export function resolveStoreyRoof({
 
   const runA = ridge - eavesA;
   const runB = gable ? eavesB - ridge : null;
+  if (mansard) return mansardRoof({ kind, axis, eavesA, eavesB, ridge, alongFrom, alongTo, kneeWallHeight, ridgeHeight, pitchDeg, rafterLength, collarHeight, breakHeight, breakRun });
 
   // Slope A carries whatever the user gave about the angle.
   const a = slopeFromRun({ run: runA, kneeWallHeight, ridgeHeight, pitchDeg, rafterLength });
@@ -160,6 +163,24 @@ export function resolveStoreyRoof({
       roof: null,
       findings: [...findings, { code: 'roofplan.ridgeEndsDoNotFit', severity: SEVERITY.NOT_PERMITTED, params: { from: ends[0], to: ends[1], alongFrom, alongTo } }],
     };
+  }
+
+  if (halfHipped) {
+    const refuse = (code, params = {}) => ({ roof: null, findings: [...findings, { code, severity: SEVERITY.NOT_PERMITTED, params }] });
+    const [knee, top] = [a.slope.kneeWallHeight ?? null, a.slope.ridgeHeight ?? null];
+    if (hipHeight == null) return refuse('roofplan.needHipHeight');
+    if (knee == null || top == null) return refuse('roofplan.needKneeWall');
+    if (hipHeight - knee <= TOLERANCE || top - hipHeight <= TOLERANCE) return refuse('roofplan.hipHeightDoesNotFit', { height: hipHeight, knee, top });
+    // Unless its ends were measured the ridge stops where an end as steep as the sides reaches it.
+    const back = (top - hipHeight) / Math.tan(rad(a.slope.pitchDeg));
+    const [from, to] = [ridgeFrom ?? alongFrom + back, ridgeTo ?? alongTo - back];
+    if (from - alongFrom <= TOLERANCE || alongTo - to <= TOLERANCE || to - from < -TOLERANCE) return refuse('roofplan.ridgeEndsDoNotFit', { from, to, alongFrom, alongTo });
+    if (collarHeight != null && (collarHeight <= knee || collarHeight >= top)) return refuse(collarHeight <= knee ? 'roof.collarBelowKneeWall' : 'roof.collarAboveRidge', { collarHeight, kneeWallHeight: knee, ridgeHeight: top });
+    const kneeB = slopes[1].kneeWallHeight ?? knee;
+    return facedRoof({ kind, axis, slopes, findings, eavesA, eavesB, alongFrom, alongTo, collarHeight, planes: [
+      plane('A', knee, (top - knee) / runA, (u) => u - eavesA), plane('B', kneeB, (top - kneeB) / runB, (u) => eavesB - u),
+      plane('C', hipHeight, (top - hipHeight) / (from - alongFrom), (u, v) => v - alongFrom), plane('D', hipHeight, (top - hipHeight) / (alongTo - to), (u, v) => alongTo - v),
+    ] });
   }
 
   // A collar ceiling cuts the top off each slope, at the run where the clear
@@ -213,6 +234,76 @@ export function resolveStoreyRoof({
     findings,
     basis: [{ provenance: PROVENANCE.COMPUTED, inputs: ['plattegrond', 'nok en goten', slopes[0].source] }],
   };
+}
+
+/** One plane: as high as `start` where `away` is 0, and rising `steep` for each metre of it. */
+const plane = (side, start, steep, away) => ({ side, steep, at: (u, v) => start + steep * away(u, v) });
+
+/** What of a convex outline has `f` at least 0; f is straight along every line. */
+function keep(list, f) {
+  return list.flatMap((p, i) => {
+    const n = list[(i + 1) % list.length];
+    const [d, e] = [f(p), f(n)];
+    const cross = () => [p[0] + (d / (d - e)) * (n[0] - p[0]), p[1] + (d / (d - e)) * (n[1] - p[1])];
+    if (d >= 0) return e >= 0 || d === 0 ? [p] : [p, cross()];
+    return e > 0 ? [cross()] : [];
+  });
+}
+
+/**
+ * A roof that is everywhere as high as the lowest of its planes: a half-hip and
+ * a mansard are both that. Each plane covers the part of the plan where it is
+ * the lowest one, and what the collar cuts off is flat.
+ */
+function facedRoof({ kind, axis, slopes, findings, eavesA, eavesB, alongFrom, alongTo, collarHeight, planes }) {
+  const whole = [[eavesA, alongFrom], [eavesB, alongFrom], [eavesB, alongTo], [eavesA, alongTo]];
+  const place = ([u, v]) => (axis === 'x' ? [u, v] : [v, u]);
+  const top = collarHeight ?? Infinity;
+  const under = (p, height) => {
+    let list = planes.reduce((l, q) => (q === p ? l : keep(l, ([u, v]) => q.at(u, v) - p.at(u, v))), whole);
+    if (Number.isFinite(height)) list = keep(list, ([u, v]) => height - p.at(u, v));
+    return list.map(place);
+  };
+  const knee = Math.min(...planes.slice(0, 2).map((p, i) => p.at(i ? eavesB : eavesA, alongFrom)));
+  return {
+    roof: {
+      kind, axis, flat: false, slopes, collar: null, span: [eavesA, eavesB], extent: [alongFrom, alongTo], collarHeight: collarHeight ?? null,
+      faces: {
+        slopes: planes.map((p) => ({ side: p.side, pitchDeg: (Math.atan(p.steep) * 180) / Math.PI, kneeWallHeight: knee, outline: under(p, top),
+          height: (x, y) => { const [u, v] = axis === 'x' ? [x, y] : [y, x]; return p.at(u, v); } })),
+        lows: planes.map((p) => under(p, Math.min(top, USABLE_HEIGHT))),
+        flat: collarHeight == null ? null : planes.reduce((l, p) => keep(l, ([u, v]) => p.at(u, v) - collarHeight), whole).map(place),
+      },
+    },
+    findings,
+    basis: [{ provenance: PROVENANCE.COMPUTED, inputs: ['plattegrond', 'nok en goten', 'hoogten'] }],
+  };
+}
+
+/**
+ * A mansard: steep from the gutter to the bend, and from there less steep to the
+ * ridge. The bend lies equally high and equally far in on both sides. The angle
+ * and the rafter that were typed are those of the upper part.
+ */
+function mansardRoof({ kind, axis, eavesA, eavesB, ridge, alongFrom, alongTo, kneeWallHeight, ridgeHeight, pitchDeg, rafterLength, collarHeight, breakHeight, breakRun }) {
+  const refuse = (code, params = {}) => ({ roof: null, findings: [{ code, severity: SEVERITY.NOT_PERMITTED, params }] });
+  if (kneeWallHeight == null) return refuse('roofplan.needKneeWall');
+  if (breakHeight == null || breakRun == null) return refuse('roofplan.needBend');
+  const [upA, upB] = [ridge - eavesA - breakRun, eavesB - ridge - breakRun];
+  if (!(breakRun > TOLERANCE) || !(breakHeight - kneeWallHeight > TOLERANCE) || Math.min(upA, upB) <= TOLERANCE) return refuse('roofplan.bendDoesNotFit', { height: breakHeight, run: breakRun, knee: kneeWallHeight });
+  const upper = slopeFromRun({ run: upA, kneeWallHeight: breakHeight, ridgeHeight, pitchDeg, rafterLength });
+  if (upper.slope == null) return { roof: null, findings: upper.findings };
+  const top = upper.slope.ridgeHeight;
+  const steep = (breakHeight - kneeWallHeight) / breakRun;
+  const [flatA, flatB] = [(top - breakHeight) / upA, (top - breakHeight) / upB];
+  if (steep <= Math.max(flatA, flatB)) return refuse('roofplan.bendWrongWay');
+  if (collarHeight != null && (collarHeight <= kneeWallHeight || collarHeight >= top)) return refuse(collarHeight <= kneeWallHeight ? 'roof.collarBelowKneeWall' : 'roof.collarAboveRidge', { collarHeight, kneeWallHeight, ridgeHeight: top });
+  const deg = (x) => (Math.atan(x) * 180) / Math.PI;
+  const slopes = [{ from: eavesA, to: ridge, side: 'A', ...upper.slope, pitchDeg: deg(flatA) }, { from: ridge, to: eavesB, side: 'B', ...upper.slope, run: upB, pitchDeg: deg(flatB) }];
+  return facedRoof({ kind, axis, slopes, findings: upper.findings, eavesA, eavesB, alongFrom, alongTo, collarHeight, planes: [
+    plane('A', kneeWallHeight, steep, (u) => u - eavesA), plane('B', kneeWallHeight, steep, (u) => eavesB - u),
+    plane('E', breakHeight - flatA * breakRun, flatA, (u) => u - eavesA), plane('F', breakHeight - flatB * breakRun, flatB, (u) => eavesB - u),
+  ] });
 }
 
 /**

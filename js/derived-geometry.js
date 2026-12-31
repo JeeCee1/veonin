@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.226.0
+/* Veonin — js/derived-geometry.js — v0.231.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -25,7 +25,7 @@ import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from '
 import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
 import { buildFor, followBuild } from './build-up.js';
 import { derivePlanEnvelope } from './plan-envelope.js';
-import { DERIVABLE_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
+import { DERIVABLE_SHAPES, FACED_SHAPES, PLAN_SHAPES, ROOF_SHAPE, normaliseShape, roofAreaFromFootprint } from './roof-geometry.js';
 import { footprintOfSpace } from './unheated.js';
 import { thicknessOf } from './materials.js';
 import { basementWallU, equivalentThickness, groundSlabForStorey, RSE, RSI_FLOOR, SOIL } from './ground.js';
@@ -195,7 +195,7 @@ export function topOverrides(project, storey, room, exposure = roofExposure(proj
 
 /** How far the rooms of a storey reach along its ridge: the ends of a hipped roof until someone says otherwise. */
 export function roofReach(s, plan) {
-  if (normaliseShape(s.roofShape) !== ROOF_SHAPE.HIPPED || !plan.length) return null;
+  if (!FACED_SHAPES.includes(normaliseShape(s.roofShape)) || !plan.length) return null;
   const [at, size] = (s.roofAxis ?? 'y') === 'x' ? ['y', 'height'] : ['x', 'width'];
   return [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))];
 }
@@ -227,6 +227,7 @@ export function storeyRoofOf(project, s) {
     kneeWallHeight: s.roofKneeWallHeight, kneeWallHeightB: s.roofKneeWallHeightB,
     ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,
     rafterLength: s.roofRafterLength, collarHeight: s.roofCollarHeight,
+    hipHeight: s.roofHipHeight, breakHeight: s.roofBreakHeight, breakRun: s.roofBreakRun,
   });
   const divided = resolved.roof != null && plan.length ? storeyRoofTotal(plan, resolved.roof) : null;
   return { resolved, plan, divided };
@@ -241,7 +242,7 @@ export function roofAreas(project) {
   const out = new Map();
   for (const s of project.storeys ?? []) {
     const kind = normaliseShape(s.roofShape);
-    if (kind == null || !DERIVABLE_SHAPES.includes(kind)) continue;
+    if (kind == null || !PLAN_SHAPES.includes(kind)) continue;
     const { plan, divided } = storeyRoofOf(project, s);
     if (kind === ROOF_SHAPE.FLAT) {
       // A flat roof covers whatever the storey above leaves open. While that
@@ -292,7 +293,7 @@ export function lowFloors(project) {
   const out = new Map();
   for (const s of project.storeys ?? []) {
     const kind = normaliseShape(s.roofShape);
-    if (kind == null || kind === ROOF_SHAPE.FLAT || !DERIVABLE_SHAPES.includes(kind)) continue;
+    if (kind == null || kind === ROOF_SHAPE.FLAT || !PLAN_SHAPES.includes(kind)) continue;
     for (const r of storeyRoofOf(project, s).divided?.perRoom ?? []) {
       const low = r.pieces.reduce((sum, p) => sum + (p.low ?? 0), 0);
       if (low > 0) out.set(roomOfPart(r.room), (out.get(roomOfPart(r.room)) ?? 0) + low);

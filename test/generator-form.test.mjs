@@ -74,7 +74,7 @@ const seen = () => [...root.querySelectorAll('.vn-screen')].filter((x) => !x.has
 const press = (name) => root.querySelector(`.vn-row[data-row="${name}"]`).click();
 const back = () => [...root.querySelectorAll('.vn-back')].find((b) => !b.closest('[hidden]')).click();
 mountProjectForm(p, root);
-check('six parts', Object.keys(rows()).join('|') === 'Woning|Klimaat en grond|Toeslagen en onverwarmde ruimten|Ventilatie|Temperatuur per soort ruimte|Systeem en inregelen|Leidingen', Object.keys(rows()).join('|'));
+check('every part', Object.keys(rows()).join('|') === 'Woning|Klimaat en grond|Nachtverlaging|Toeslagen en onverwarmde ruimten|Ventilatie|Temperatuur per soort ruimte|Systeem en inregelen|Leidingen', Object.keys(rows()).join('|'));
 check('water is no longer asked here', !field('Aanvoer ontwerp') && !field('Wat zit ertussen'));
 check('a complete part says what is in it', rows()['Systeem en inregelen'] === 'Tweepijps, Geen \u2014 constant debiet' && seen().length === 0, rows()['Systeem en inregelen']);
 const q = createProject({ name: 'y', country: 'NL' }); mountProjectForm(q, root);

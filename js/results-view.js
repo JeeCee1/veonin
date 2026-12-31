@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.227.0
+/* Veonin — js/results-view.js — v0.231.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -33,6 +33,7 @@
 
 import { shown } from './display-units.js';
 import { explain, extraTag, reachTag } from './form.js';
+import { amountOf, listText } from './material-list.js';
 import { LAYER_NL, signed } from './norm-basis.js';
 import { byWhatStops, groupFindings } from './finding-groups.js';
 import { t, refusalWord, SEVERITY_LABEL } from './text-nl.js';
@@ -396,6 +397,12 @@ function heatLoadSection(report) {
     el('p', { class: 'vn-hint vr-screen-only', text: 'Tik op + voor de elementen van een ruimte.' }),
     wide(table),
   ];
+  if (hl.fromUsage) {
+    const u = hl.fromUsage;
+    const day = (iso) => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+    kids.push(explain(el('p', { class: 'vv-kv', text: `Uit je verbruik: ${shown(num(u.low / 1000, 1), 'power', 'kW')} tot ${shown(num(u.high / 1000, 1), 'power', 'kW')} bij ${num(u.outdoor, 1)} °C buiten, met alle ruimten warm.` }), 'Uit je verbruik'));
+    kids.push(el('p', { class: 'vn-hint', text: `Dat is wat je huis van ${day(u.from)} tot ${day(u.to)} echt vroeg. ${hl.watts / 1000 > u.high / 1000 ? 'De norm rekent voorzichtiger, vooral met kieren op de koudste dag. ' : ''}Wat er daarna is veranderd, zoals isolatie of een WTW, zit er niet in.` }));
+  }
   const airTotal = houseAirTotal(hl);
   if (airTotal) kids.push(airTotal);
   const together = simultaneityLine(hl.simultaneity);
@@ -497,6 +504,30 @@ function networkSection(report) {
       + `${pump.flow == null ? '' : ` bij ${shown(num(pump.flow * 1000), 'water', 'l/h')}`}, maatgevend ${pump.indexCircuit}` })),
     ...net.findings.map((f) => findingNode({ ...f, where: 'network' }, { showWhere: false })),
   ], 'vr-strangschema');
+}
+
+/** What is in the project, counted; to take along or to put in a spreadsheet. */
+function materialSection(report) {
+  const parts = report.materials ?? [];
+  if (!parts.length) return null;
+  const told = el('span', { class: 'vn-hint', role: 'status', 'aria-live': 'polite', text: '' });
+  const copy = el('button', { type: 'button', class: 'vf-button', text: 'Kopi\u00ebren voor een spreadsheet' });
+  copy.addEventListener?.('click', async () => {
+    try { await navigator.clipboard.writeText(listText(parts)); told.textContent = 'Gekopieerd. Plak het in Excel, Numbers of Google Sheets.'; } catch { told.textContent = 'Kopi\u00ebren lukte niet in deze browser.'; }
+  });
+  const missing = parts.reduce((n, p) => n + p.missing.length, 0);
+  return section('Materiaallijst', [
+    el('p', { class: 'vn-hint', text: 'Alles wat in dit project is ingevuld, dus ook wat er al ligt. Zonder snijverlies en zonder bevestiging. Leidingen zijn aanvoer en retour samen; bochten staan er alleen in als je ze hebt ingevuld.' }),
+    el('div', { class: 'vf-rowbar vr-screen-only' }, [copy, told]),
+    ...parts.flatMap((p) => [
+      el('h3', { class: 'vv-sub', text: p.title }),
+      p.rows.length ? wide(el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, p.rows.map((r) => el('tr', {}, [
+        el('td', { class: 'vf-wrap' }, [r.name, r.extra ? el('span', { class: 'vb-under', text: r.extra }) : null]),
+        el('td', { class: 'vr-amount', text: `${num(amountOf(r), r.unit === 'm²' ? 1 : 0)} ${r.unit === 'stuks' && r.amount === 1 ? 'stuk' : r.unit}` }),
+      ])))])) : null,
+      ...p.missing.map((text) => el('p', { class: 'vn-hint vf-warn', text: `${text.charAt(0).toUpperCase()}${text.slice(1)}.` })),
+    ]),
+  ].filter(Boolean), 'vr-materiaal', missing ? `${missing} ${missing === 1 ? 'aandachtspunt' : 'aandachtspunten'}` : null);
 }
 
 function curveSection(report) {
@@ -609,6 +640,7 @@ export function mountResultsView(report, root, { lead = null } = {}) {
     ['comparison', comparisonSection(report)],
     ['balancing', balancingSection(report)],
     ['network', networkSection(report)],
+    ['materials', materialSection(report)],
     ['curve', curveSection(report)],
     ['data', dataSection(report)],
     ['findings', findingsSection(report)],

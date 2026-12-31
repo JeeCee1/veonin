@@ -1,4 +1,4 @@
-/* Veonin — js/bulk-fields.js — v0.214.0
+/* Veonin — js/bulk-fields.js — v0.231.0
  * Which fields of a room, a storey and a group can be the same for several:
  * all that their own page has, but for a name, a drawing and rows of a table.
  *
@@ -23,7 +23,7 @@ import { PIPE_SYSTEMS } from './pipes.js';
 import { planAreaOf } from './project.js';
 import { INSIDE } from './radiator-foil.js';
 import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, setKind, setType, useFromList } from './radiator-kind.js';
-import { DERIVABLE_SHAPES, normaliseShape, ROOF_SHAPE } from './roof-geometry.js';
+import { DERIVABLE_SHAPES, normaliseShape, PLAN_SHAPES, ROOF_SHAPE } from './roof-geometry.js';
 import { footprintOfSpace } from './unheated.js';
 import { fittings } from './valve-library.js';
 import { hasValve, settingOrder, xpChoices, xpFrom } from './valves.js';
@@ -155,7 +155,7 @@ export function storeyFields(project, { floorOver, ceilingOn, covering, shapes }
   });
   const roofed = (s, v) => chosen(v, 'topKind', s.topKind ?? (s.roofShape ? 'roof' : null)) === 'roof' || (v.roofShape != null && v.roofShape !== RESET);
   const shapeOf = (s, v) => (roofed(s, v) ? chosen(v, 'roofShape', normaliseShape(s.roofShape)) : null);
-  const sloped = (s, v) => { const x = shapeOf(s, v); return x != null && x !== ROOF_SHAPE.FLAT && DERIVABLE_SHAPES.includes(x); };
+  const sloped = (s, v) => { const x = shapeOf(s, v); return x != null && x !== ROOF_SHAPE.FLAT && PLAN_SHAPES.includes(x); };
   const slope = (key, label, unit) => number(PARTS, key, label, unit, { applies: sloped, ...plain(key) });
   return [
     number('Verdieping', 'height', 'Verdiepingshoogte', 'm', plain('height')),
@@ -165,7 +165,9 @@ export function storeyFields(project, { floorOver, ceilingOn, covering, shapes }
     select(PARTS, 'roofAxis', 'Nokrichting', [{ value: 'y', label: 'Nok langs x' }, { value: 'x', label: 'Nok langs y' }], { applies: sloped, ...plain('roofAxis') }),
     slope('roofPitchDeg', 'Hellingshoek', '\u00b0'), slope('roofKneeWallHeight', 'Kniewandhoogte', 'm'), slope('roofRidgeHeight', 'Nokhoogte', 'm'),
     slope('roofRafterLength', 'Spantlengte', 'm'), slope('roofCollarHeight', 'Hanenbalkhoogte', 'm'),
-    number(PARTS, 'roofMeasuredArea', 'Gemeten dakoppervlak', 'm\u00b2', { applies: (s, v) => { const x = shapeOf(s, v); return x != null && !DERIVABLE_SHAPES.includes(x); }, ...plain('roofMeasuredArea') }),
+    number(PARTS, 'roofHipHeight', 'Hoogte van het wolfseind', 'm', { applies: (s, v) => shapeOf(s, v) === ROOF_SHAPE.HALF_HIPPED, ...plain('roofHipHeight') }),
+    number(PARTS, 'roofBreakHeight', 'Hoogte van de knik', 'm', { applies: (s, v) => shapeOf(s, v) === ROOF_SHAPE.MANSARD, ...plain('roofBreakHeight') }),
+    number(PARTS, 'roofBreakRun', 'Afstand van goot tot knik', 'm', { applies: (s, v) => shapeOf(s, v) === ROOF_SHAPE.MANSARD, ...plain('roofBreakRun') }),
     select(PARTS, 'floorOver', 'Onder de vloer', floorOver, { reset: 'de plattegrond', ...plain('floorOver') }),
     select(PARTS, 'covering', 'Vloerbedekking', covering, { get: (s) => coveringOf(s) ?? null, set: (s, v) => setCovering(s, v) }),
     ...builds,

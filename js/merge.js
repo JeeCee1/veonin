@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.225.0
+/* Veonin — js/merge.js — v0.231.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -35,13 +35,13 @@ export const TOGETHER = Object.freeze({
     ventilation: ['design/ventilationConcept', 'design/heatRecovery', 'design/recoveryEfficiency', 'design/frostProtection', 'design/unitFlow', 'design/facadeVents'],
     separation: ['design/separationKind', 'design/hydraulicSeparation', 'design/sourceFlowLph'],
     pump: ['design/pumpMode', 'design/pumpSetHead'],
-    reheat: ['design/setbackK', 'design/reheatHours', 'design/reheatFactor'],
+    reheat: ['design/setbackK', 'design/setbackOnCold', 'design/reheatHours', 'design/reheatFactor'],
     machine: ['generator/kind', 'generator/ratedW', 'generator/minimumW', 'generator/minFlowM3PerHour', 'generator/chart'],
     tank: ['generator/tankL', 'generator/tankTemp'],
   }),
   storey: Object.freeze({
     roof: ['roofShape', 'roofAxis', 'roofEavesA', 'roofEavesB', 'roofRidgeAt', 'roofAlongFrom', 'roofAlongTo', 'roofRidgeFrom', 'roofRidgeTo', 'roofKneeWallHeight', 'roofKneeWallHeightB',
-      'roofRidgeHeight', 'roofPitchDeg', 'roofRafterLength', 'roofCollarHeight', 'roofMeasuredArea'],
+      'roofRidgeHeight', 'roofPitchDeg', 'roofRafterLength', 'roofCollarHeight', 'roofMeasuredArea', 'roofHipHeight', 'roofBreakHeight', 'roofBreakRun'],
   }),
   room: Object.freeze({
     shape: ['storeyId', 'planX', 'planY', 'planWidth', 'planLength', 'planCorners', 'planParts'],

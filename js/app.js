@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.222.0
+/* Veonin — js/app.js — v0.231.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -33,7 +33,7 @@ import { groupFindings } from './finding-groups.js';
 import { openRemarks, openTargets } from './blocking-fields.js';
 import { leadNode, leadTo } from './lead-to-field.js';
 import { loadClimateData } from './design-temp.js';
-import { mountProjectForm } from './project-form.js';
+import { mountProjectForm, nightSays } from './project-form.js';
 import { mountRoomsForm, ROOM_GROUPS } from './rooms-form.js';
 import { collect, lightUp, mountSearch, namesOn } from './search.js';
 import { mountSchemaForm } from './schema-form.js';
@@ -434,7 +434,7 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function tabs() {
   return [
-    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed }) },
+    { id: 'project', label: 'Project', render: (panel) => mountProjectForm(project, panel, { onChange: changed, onNight: () => { shell.select('ontwerp'); const at = shell.panel('ontwerp'); closeScreens(at); openName(at, 'Nachtverlaging'); } }) },
     { id: 'ruimten', label: 'Ruimten', render: (panel) => { forms.ruimten = mountRoomsForm(project, panel, { onChange: changed }); } },
     { id: 'schema', label: 'Schema', render: (panel) => {
       const [scheme, between, loops, balance] = [1, 2, 3, 4].map(() => document.createElement('div'));
@@ -460,14 +460,14 @@ function tabs() {
       const [design, night, usage] = [1, 2, 3].map(() => document.createElement('div'));
       const page = sections(pageOf('ontwerp'), [
         { node: design, title: 'Aanvoer en retour', value: () => (project.design?.supplyDesign == null || project.design?.returnDesign == null ? null : `${showNumber(project.design.supplyDesign)} / ${showNumber(project.design.returnDesign)} °C`) },
-        { node: night, title: 'Nachtverlaging', value: 'baten en kosten' },
+        { node: night, title: 'Nachtverlaging', value: () => nightSays(project) },
         { node: usage, title: 'Klopt het met je verbruik?', value: project.usage?.amount == null ? 'niet ingevuld' : 'ingevuld' },
       ]);
       panel.replaceChildren(page.node);
       // Typing changes a trial; only adopting it changes the project.
       mountDesignView(project, design, { onChange: (_, which) => { if (which === project) { changed(); page.look(); } } });
       page.look();
-      mountNightView(project, night, { onChange: changed });
+      mountNightView(project, night, { onChange: () => { changed(); page.look(); } });
       mountUsageView(project, usage, { onChange: changed });
     } },
     { id: 'rapport', label: 'Rapport', printable: true, render: (panel) => mountResultsView(currentReport(), panel, { lead: (g) => leadNode(project, g, toField) }) },

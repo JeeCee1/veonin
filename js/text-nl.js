@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.229.0
+// Veonin — js/text-nl.js — v0.231.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1429,7 +1429,13 @@ const T = {
   'roofplan.eavesNotApart': (p) =>
     `de twee goten liggen op ${nf(p.eavesA)} en ${nf(p.eavesB)}, dus op dezelfde plaats of omgekeerd. Daartussen past geen dak`,
   'roofplan.needRidge': () =>
-    'bij een zadeldak of schilddak hoort de plaats van de nok op de plattegrond. Bij een lessenaarsdak is die niet nodig: daar valt de hoge zijde samen met de tweede goot',
+    'bij dit dak hoort de plaats van de nok op de plattegrond. Bij een lessenaarsdak is die niet nodig: daar valt de hoge zijde samen met de tweede goot',
+  'roofplan.needHipHeight': () => 'vul in hoe hoog de kopgevel is voordat het schuine stuk begint: de hoogte van het wolfseind',
+  'roofplan.needKneeWall': () => 'voor deze dakvorm is de kniewandhoogte nodig. Loopt het dak tot op de vloer, vul dan 0 in',
+  'roofplan.hipHeightDoesNotFit': (p) => `het wolfseind op ${nf(p.height)} m moet tussen de kniewand van ${nf(p.knee)} m en de nok van ${nf(p.top)} m liggen. Begint het bij de goot, kies dan Schilddak`,
+  'roofplan.needBend': () => 'vul in hoe hoog de knik zit en hoe ver hij van de goot ligt',
+  'roofplan.bendDoesNotFit': (p) => `een knik op ${nf(p.height)} m hoogte en ${nf(p.run)} m van de goot past niet. Hij moet hoger liggen dan de kniewand van ${nf(p.knee)} m, en tussen de goot en de nok`,
+  'roofplan.bendWrongWay': () => 'onder de knik is dit dak niet steiler dan erboven. Bij een mansardedak is het onderste deel het steilst; kijk de hoogte van de knik en de nokhoogte na',
   'roofplan.ridgeEndsDoNotFit': (p) =>
     `de nok zou van ${nf(p.from)} tot ${nf(p.to)} lopen. Dat past niet tussen de derde en vierde goot op ${nf(p.alongFrom)} en ${nf(p.alongTo)}. Kijk die na, en het begin en einde van de nok`,
   'roofplan.ridgeOutsideEaves': (p) =>

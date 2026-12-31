@@ -1,4 +1,4 @@
-/* Veonin — js/night-setback.js — v0.215.0
+/* Veonin — js/night-setback.js — v0.231.0
  * What it brings or costs to let the house cool at night.
  *
  * A day is walked through in steps of ten minutes, over and over until it
@@ -36,8 +36,6 @@ const STEPS = 24 * 6;
 export const HEATING_LIMIT = 16;
 /** So much below the wanted temperature still counts as warm, K. */
 export const BAND = 0.5;
-/** Active mass, Wh/(m²·K) of floor: EN ISO 13790, table 12, light, medium and heavy. */
-export const MASS = Object.freeze({ light: 31, medium: 46, heavy: 72 });
 /** 65 mm of screed at 2000 kg/m³ and 1 kJ/kgK, Wh/(m²·K). */
 export const SCREED = 36;
 export const DEPTHS = Object.freeze([1, 2, 3, 4, 5]);

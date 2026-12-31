@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.230.0
+/* Veonin — js/field-info.js — v0.231.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -56,9 +56,8 @@ export const FIELDS = Object.freeze({
   Grondwaterfactor: ['Grondwater dicht onder de vloer voert warmte af.', 'EN 12831-1:2017, formule 8: 1,00 of 1,15.', 'Vermenigvuldigt het verlies naar de grond.'],
   'Buiten op de koudste dag': ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
   'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018).', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
-  'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Bepaalt met de opwarmtijd en de bouwmassa de opwarmtoeslag.'],
+  'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Telt alleen mee in het warmteverlies als je ook op de koudste dagen verlaagt.'],
   'Weer warm binnen': ['Binnen hoeveel uur het huis ’s ochtends weer warm moet zijn.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Korter opwarmen geeft een hogere toeslag. Leeg rekent met 2 uur.'],
-  Bouwmassa: ['Of het huis veel steen en beton heeft of vooral hout.', per('ISSO 51 onderscheidt licht en zwaar.', 'DIN EN 12831 Beiblatt 1 onderscheidt licht en zwaar.'), 'Steen en beton nemen meer warmte op, dus een zwaar huis vraagt een hogere opwarmtoeslag. Leeg rekent met zwaar.'],
   Opwarmtoeslag: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Toeslag × vloeroppervlak, per ruimte.'],
   'Onverwarmde ruimte': ['De temperatuur van een ruimte zonder verwarming, zoals een garage.', 'EN 12831-1.', 'Verlies = oppervlak × U × (binnen − deze temperatuur).'],
   'Koudebruggentoeslag ΔU': ['Extra verlies op plekken waar de isolatie onderbroken is.', per('ISSO 51.', 'EN 12831-1 met DIN 4108 Beiblatt 2.'), 'Wordt opgeteld bij de U-waarde van elk vlak naar buiten.'],
@@ -115,16 +114,18 @@ export const FIELDS = Object.freeze({
   'Eerste goot': ['Waar het schuine dak aan de ene kant begint, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
   'Tweede goot': ['Waar het dak aan de andere kant eindigt, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
   Nok: ['De hoogste lijn van het dak, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
-  'Derde goot': ['Bij een schilddak: waar het schuine dak aan de eerste kopse kant begint, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
-  'Vierde goot': ['Bij een schilddak: waar het dak aan de andere kopse kant eindigt, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
-  'Begin van de nok': ['Bij een schilddak: waar de nok begint. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
-  'Einde van de nok': ['Bij een schilddak: waar de nok eindigt. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
+  'Derde goot': ['Bij een schilddak of wolfsdak: waar het schuine dak aan de eerste kopse kant begint, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
+  'Vierde goot': ['Bij een schilddak of wolfsdak: waar het dak aan de andere kopse kant eindigt, als afstand vanaf 0 op de plattegrond.', DRAWN, ROOF],
+  'Begin van de nok': ['Bij een schilddak of wolfsdak: waar de nok begint. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
+  'Einde van de nok': ['Bij een schilddak of wolfsdak: waar de nok eindigt. Leeg: de kopse kanten zijn even steil als de zijkanten.', DRAWN, ROOF],
   Kniewandhoogte: ['Hoogte van de rechte muur waar het schuine dak begint.', DRAWN, ROOF],
   Nokhoogte: ['Hoogte van de nok, vanaf de vloer van deze verdieping.', DRAWN, ROOF],
   Hellingshoek: ['Hoe steil het dak is.', 'EN ISO 6946: de hoek bepaalt ook de overgang van lucht naar dak.', 'Schuine lengte = lengte over de vloer / cos(hoek).'],
   Spantlengte: ['Lengte van een schuine balk, van kniewand tot nok.', DRAWN, ROOF],
   Hanenbalkhoogte: ['De hanenbalk is de liggende balk tussen de twee schuine kanten. Dit is de hoogte van het vlakke plafond daaraan, vanaf de vloer.', DRAWN, 'Alles daarboven telt niet mee als dakvlak van de ruimte.'],
-  'Gemeten dakoppervlak': ['Het dakvlak zoals je het zelf gemeten hebt.', DRAWN, 'Vervangt het berekende dakvlak.'],
+  'Hoogte van het wolfseind': ['Bij een wolfsdak: hoe hoog de kopgevel is voordat het schuine stuk begint, vanaf de vloer.', DRAWN, 'De kopse kant is even steil als de zijkanten, tenzij je het begin en einde van de nok invult.'],
+  'Hoogte van de knik': ['Bij een mansardedak: hoe hoog de knik zit, vanaf de vloer.', DRAWN, ROOF],
+  'Afstand van goot tot knik': ['Bij een mansardedak: hoe ver de knik van de goot ligt, over de vloer gemeten. Aan beide kanten even ver.', DRAWN, ROOF],
   Vlak: ['Welk soort vlak dit is.', DRAWN, ROOF],
   Oppervlak: ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Leeg volgt uit de maten.'],
   'Diepte over de vloer': ['Hoe ver het schuine vlak over de vloer reikt.', DRAWN, 'Schuine lengte = deze maat / cos(hoek).'],
@@ -345,6 +346,7 @@ export const VALUES = Object.freeze({
   // Heat loss
   Transmissie: ['Warmte die door muren, ramen, dak en vloer gaat.', LOAD, 'Som van oppervlak × (U + ΔU) × f × (binnen − buiten), plus wat er uit de buizen van vloerverwarming naar beneden lekt.'],
   Lucht: ['Warmte om binnenkomende lucht op te warmen: ventilatie en kieren.', LOAD, AIR],
+  'Uit je verbruik': ['Het vermogen op de koudste dag volgens je meterstand, naast dat van de norm.', NONE, 'Warmte voor verwarmen / graaddagen × verschil tussen binnen en buiten. Waren er ruimten koud, dan omgerekend naar alle ruimten warm.'],
   Opwarm: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Opwarmtoeslag × vloeroppervlak.'],
   Totaal: ['Alles wat deze ruimte aan warmte verliest, ook via een verwarmde vloer.', LOAD, per('Wat niet tegelijk optreedt wordt als wortel van de kwadraten opgeteld.', 'Alles opgeteld.')],
   Oppervlak: ['Grootte van het vlak.', 'Uit de tekening of zelf ingevuld.', 'Breedte × hoogte, min de ramen en deuren.'],

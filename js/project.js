@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.225.0
+/* Veonin — js/project.js — v0.231.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -361,7 +361,8 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       assumed: null,
       setbackK: null,            // how far the house cools in a setback, K; null reads as none
       reheatHours: null,         // hours to be warm again; null reads as 2
-      buildingMass: null,        // 'light', or null for heavy
+      setbackOnCold: null,       // true: on the coldest day as well, which asks power to catch up
+      buildingMass: null,        // 'light', 'medium' or 'heavy'; null follows the layers, else medium
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room
       pumpMode: null,            // null means take the recommendation — see pump.js
       pumpSetHead: null,         // Pa; null means set at the design head
@@ -612,6 +613,10 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     /** Of a hipped roof: where its ridge begins and ends; null slopes the ends as steeply as the sides. */
     roofRidgeFrom: null,
     roofRidgeTo: null,
+    /** Of a half-hip: how high the end wall is before it slopes. Of a mansard: how high the bend is and how far in from the gutter. */
+    roofHipHeight: null,
+    roofBreakHeight: null,
+    roofBreakRun: null,
     roofKneeWallHeight: roof?.kneeWallHeight ?? null,
     roofKneeWallHeightB: roof?.kneeWallHeightB ?? null,
     roofRidgeHeight: roof?.ridgeHeight ?? null,

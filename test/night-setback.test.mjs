@@ -70,5 +70,34 @@ check('with a year and a price there are kWh and euros', /per jaar/.test(root.te
 const field = root.querySelector('input[type=time]'); field.value = '22:00'; field.dispatchEvent(new window.Event('change'));
 check('the hours can be changed', p.night.from === '22:00');
 
+console.log('\nthe choice');
+{
+  const q = demoProject(); settleWater(q); q.generator = { ...q.generator, kind: 'heat-pump', chart }; q.location = null;
+  const { fillAssumed } = await import('../js/assumed-design.js');
+  const { buildingHeatLoad } = await import('../js/heatload.js');
+  q.design.reheatFactor = null; fillAssumed(q);
+  const loss = () => buildingHeatLoad(q).watts;
+  const none = loss();
+  const v = mountNightView(q, root, { rest: async () => {} });
+  await until(() => v.result != null);
+  const byLabel = (text) => [...root.querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent.startsWith(text))?.querySelector('input');
+  check('no surcharge is asked while nothing was chosen', byLabel('Opwarmtoeslag') == null && root.querySelector('#night-on-cold') == null);
+  const type = (field, x) => { field.value = x; field.dispatchEvent(new window.Event('input')); field.dispatchEvent(new window.Event('change')); };
+  type(byLabel('Hoeveel graden koeler'), '2');
+  check('two degrees, and the heat loss is what it was', q.design.setbackK === 2 && loss() === none, [q.design.setbackK, loss(), none].join());
+  check('the table shows what was chosen', /2 °C, jouw keuze/.test(root.textContent));
+  const tick = () => root.querySelector('#night-on-cold');
+  tick().checked = true; tick().dispatchEvent(new window.Event('change'));
+  check('on the coldest day as well: more heat is asked', q.design.setbackOnCold === true && loss() > none && byLabel('Opwarmtoeslag') != null);
+  tick().checked = false; tick().dispatchEvent(new window.Event('change'));
+  check('and off again it is gone', loss() === none);
+}
+{
+  const { migrate } = await import('../js/project-store.js'); const { SCHEMA } = await import('../js/project.js');
+  const old = demoProject(); delete old.design.setbackOnCold; old.design.setbackK = 3; old.night = { mass: 'heavy' };
+  const now = migrate({ id: 'x', schema: SCHEMA, project: old }).project;
+  check('an older project keeps its surcharge, and its mass has one place', now.design.setbackOnCold === true && now.design.buildingMass === 'heavy' && now.night.mass === undefined);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

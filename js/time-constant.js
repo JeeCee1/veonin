@@ -1,4 +1,4 @@
-/* Veonin — js/time-constant.js — v0.206.0
+/* Veonin — js/time-constant.js — v0.231.0
  * How slowly a house cools, and what ISSO 51 takes off the cold for it.
  *
  *   time constant [h] = stored heat [Wh/K] / loss through the outside [W/K]
@@ -35,6 +35,25 @@ import { resolveUnheatedSpaces } from './unheated.js';
 
 export const CORRECTION = Object.freeze({ perHour: 0.016, off: 0.8, least: 0, most: 4 });
 export const correctionFor = (hours) => Math.min(CORRECTION.most, Math.max(CORRECTION.least, CORRECTION.perHour * hours - CORRECTION.off));
+
+/** Active mass, Wh/(m²·K) of floor: EN ISO 13790, table 12, light, medium and heavy. */
+export const MASS = Object.freeze({ light: 31, medium: 46, heavy: 72 });
+
+/**
+ * How much heat the house holds, in one answer for everything that asks:
+ * what was chosen, else the layers when every wall and floor has them, else
+ * medium. `light` is what the table of the warm-up surcharge wants to know; it
+ * has no medium, and the heavy half is the higher one, so medium goes with heavy.
+ */
+export function massOf(project, chosen = project.design?.buildingMass ?? null) {
+  const area = (project.rooms ?? []).reduce((s, r) => s + (r.area > 0 && r.indoorTemp != null ? r.area : 0), 0);
+  const built = chosen == null && area > 0 ? timeConstant(project) : null;
+  const counted = built != null && built.hours != null && built.without.length === 0 && built.storedWhPerK > 0;
+  const kind = chosen ?? 'medium';
+  const capacityWh = counted ? built.storedWhPerK : MASS[kind] * area;
+  const perM2 = area > 0 ? capacityWh / area : MASS[kind];
+  return { counted, kind, capacityWh, perM2, light: counted ? perM2 < (MASS.light + MASS.medium) / 2 : kind === 'light' };
+}
 
 const OUTSIDE = new Set([ADJACENCY.OUTDOOR, ADJACENCY.GROUND, ADJACENCY.UNHEATED, ADJACENCY.CUSTOM]);
 const INNER = new Set([ADJACENCY.HEATED_NEIGHBOUR, ADJACENCY.SAME_TEMPERATURE]);

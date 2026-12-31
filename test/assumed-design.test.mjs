@@ -47,7 +47,14 @@ check('0 is an answer', d.thermalBridgeSurcharge === 0 && !d.assumed.thermalBrid
 typedDesign(p, 'outdoorDesignTemp'); d.outdoorDesignTemp = null; fillAssumed(p, null);
 check('an emptied box follows again', d.outdoorDesignTemp === -10 && d.assumed.outdoorDesignTemp);
 d.setbackK = 2; fillAssumed(p, null);
+check('a setback alone asks nothing: not on the coldest day', d.reheatFactor === 0);
+d.setbackOnCold = true; fillAssumed(p, null);
 check('a setback moves the surcharge', d.reheatFactor === 22);
+d.buildingMass = 'medium'; fillAssumed(p, null);
+check('medium counts as heavy', d.reheatFactor === 22);
+d.buildingMass = 'light'; fillAssumed(p, null);
+check('light asks less', d.reheatFactor > 0 && d.reheatFactor < 22, d.reheatFactor);
+d.buildingMass = null; fillAssumed(p, null);
 const old = createProject({ name: 'y', country: 'NL' }); old.design.outdoorDesignTemp = -7; old.design.thermalBridgeSurcharge = 0.03;
 fillAssumed(old, null);
 check('an existing project keeps its figures', old.design.outdoorDesignTemp === -7 && old.design.thermalBridgeSurcharge === 0.03);

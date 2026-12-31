@@ -1,4 +1,4 @@
-/* Veonin — js/roof-geometry.js — v0.208.0
+/* Veonin — js/roof-geometry.js — v0.231.0
  * Rooms under a pitched roof: knee wall, slope, collar ceiling, and dormers.
  *
  * WHY THIS EXISTS SEPARATELY FROM THE FLOOR PLAN
@@ -256,10 +256,8 @@ export function slopedRoomWithDormers(room, dormers = []) {
  * models of one thing is the failure class that the country tables already
  * produced once, and once was enough.
  *
- * Three shapes have an area that follows from a footprint and an angle. The
- * other three do not, and are not guessed: a hip, a half-hip and a mansard
- * each need a measured area, marked as measured, exactly as the hips and
- * valleys above are.
+ * A half-hip and a mansard do not follow from a footprint and one angle. On a
+ * plan they do follow from a second height, see roof-plan.js.
  */
 export const ROOF_SHAPE = Object.freeze({
   FLAT: 'flat',
@@ -274,6 +272,11 @@ export const ROOF_SHAPE = Object.freeze({
 export const DERIVABLE_SHAPES = Object.freeze([
   ROOF_SHAPE.FLAT, ROOF_SHAPE.GABLE, ROOF_SHAPE.MONOPITCH, ROOF_SHAPE.HIPPED,
 ]);
+
+/** Shapes that follow from the plan and a few heights: every one. */
+export const PLAN_SHAPES = Object.freeze([...DERIVABLE_SHAPES, ROOF_SHAPE.HALF_HIPPED, ROOF_SHAPE.MANSARD]);
+/** Those that are worked out plane by plane, so that need their ends as well. */
+export const FACED_SHAPES = Object.freeze([ROOF_SHAPE.HIPPED, ROOF_SHAPE.HALF_HIPPED, ROOF_SHAPE.MANSARD]);
 
 /**
  * Before the catalogue there were two values, and `pitched` divided the

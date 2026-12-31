@@ -1,4 +1,4 @@
-/* Veonin — js/assumed-design.js — v0.207.0
+/* Veonin — js/assumed-design.js — v0.231.0
  * Fills the project fields that follow from something else, and keeps them
  * following until someone types a figure of his own.
  *
@@ -23,7 +23,7 @@
 import { COUNTRY, TOPOLOGY, VENTILATION_CONCEPT } from './project.js';
 import { DWELLING_POSITION, DWELLING_TYPE } from './ventilation.js';
 import { designTempForPostcode } from './design-temp.js';
-import { timeConstant } from './time-constant.js';
+import { timeConstant, massOf } from './time-constant.js';
 
 /** W/m² floor: rows hours to warm up, columns degrees cooled; light and heavy. */
 export const REHEAT = Object.freeze({
@@ -119,7 +119,9 @@ export function derivedDesign(project, data = undefined) {
     annualMeanTemp: nl ? NL_GROUND_MEAN : near?.annualMean ?? (code ? null : DE_ANNUAL_MEAN),
     groundFactor: GROUND_SWING,
     groundwaterFactor: GROUNDWATER_SAFE,
-    reheatFactor: reheatFor({ cooledK: d.setbackK ?? null, hours: d.reheatHours ?? null, light: d.buildingMass === 'light' }),
+    reheatFactor: 
+      // Only a house that may cool on the coldest day as well has anything to catch up then.
+      d.setbackOnCold === true && d.setbackK > 0 ? reheatFor({ cooledK: d.setbackK, hours: d.reheatHours ?? null, light: massOf(project).light }) : 0,
     // Halfway between indoors and outdoors: a factor of 0,5.
     unheatedTemp: now == null ? null : Math.round((20 + now) / 2 * 10) / 10,
     thermalBridgeSurcharge: BRIDGES,

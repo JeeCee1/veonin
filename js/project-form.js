@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.230.0
+/* Veonin — js/project-form.js — v0.231.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -29,7 +29,7 @@ import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, startFor } from './era-from-year.js';
 import { PROVENANCE } from './valves.js';
 import { timeConstant } from './time-constant.js';
-import { fillAssumed, typedDesign, reheatFor, NL_BASE_TEMP, REHEAT_HOURS, windowOf } from './assumed-design.js';
+import { fillAssumed, typedDesign, NL_BASE_TEMP, windowOf } from './assumed-design.js';
 import { openFields } from './blocking-fields.js';
 import { missingInputs } from './project.js';
 import {
@@ -575,7 +575,14 @@ const QUALIFIERS = [
 
 /** What is open per project. */
 const OPEN = new WeakMap();
-export function mountProjectForm(project, root, { onChange = null } = {}) {
+/** What was chosen for the night, in a few words. */
+export function nightSays(project) {
+  const d = project.design;
+  if (!(d.setbackK > 0)) return 'geen nachtverlaging';
+  return `${showNumber(d.setbackK)} ${d.setbackK === 1 ? 'graad' : 'graden'} koeler, ${d.setbackOnCold ? 'ook op de koudste dagen' : 'niet op de koudste dagen'}`;
+}
+
+export function mountProjectForm(project, root, { onChange = null, onNight = null } = {}) {
   if (!project) throw new Error('mountProjectForm: geen project');
   if (!root) throw new Error('mountProjectForm: geen doelelement');
 
@@ -735,31 +742,12 @@ export function mountProjectForm(project, root, { onChange = null } = {}) {
         },
       }),
     ]),
-    part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return [d.reheatFactor > 0 ? `opwarmen na de nacht ${showNumber(d.reheatFactor)} W/m²` : d.setbackK > 0 ? `nachtverlaging ${showNumber(d.setbackK)} K` : 'geen nachtverlaging', d.thermalBridgeSurcharge == null ? null : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`].filter(Boolean).join(', '); }, [
-      field(project.design, 'setbackK', {
-        label: 'Hoeveel graden koeler \u2019s nachts', unit: 'K', placeholder: '0',
-        hint: 'Nachtverlaging. Leeg of 0: dag en nacht dezelfde temperatuur, dan is er geen opwarmtoeslag.',
-      }),
-      ...(project.design.setbackK > 0 ? [
-        field(project.design, 'reheatHours', { label: 'Weer warm binnen', unit: 'uur', hint: 'Nodig voor de opwarmtoeslag.', placeholder: showNumber(REHEAT_HOURS) }),
-        selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht \u2014 houten vloeren en binnenwanden' }], {
-          label: 'Bouwmassa', hint: 'Nodig voor de opwarmtoeslag, en alleen daarvoor.', emptyLabel: 'Zwaar \u2014 beton of steen', onChange: redraw,
-        }),
-      ] : []),
-      design('reheatFactor', {
-        needed: needs.has('project:reheatFactor') && 'project:reheatFactor',
-        label: 'Opwarmtoeslag', unit: 'W/m²',
-        hint: 'Grijs volgt uit de nachtverlaging hierboven.',
-        tip: {
-          title: 'Opwarmtoeslag',
-          body: 'Extra vermogen om het huis na een koelere nacht op tijd weer warm te krijgen. Het komt van de opwekker, via de radiatoren en de vloer: die moeten dus allemaal zoveel groter zijn.',
-          source: project.country === COUNTRY.DE
-            ? 'DIN EN 12831 Beiblatt 1, tabel 10b, uit een vakboek. Dat is de vorige uitgave.'
-            : 'ISSO 51:2017, uit TVVL Magazine 3 (2018).',
-          range: `Nul bij continu stoken. Bij 2 graden koeler en 2 uur opwarmen ${showNumber(reheatFor({ cooledK: 2, light: true }))} W/m² in een licht en ${showNumber(reheatFor({ cooledK: 2 }))} W/m² in een zwaar gebouw.`,
-          consequence: 'Veonin telt het op bij elke ruimte, bij elke groep en bij het vermogen dat de opwekker moet leveren. Zonder nachtverlaging is het nul; bij een warmtepomp is dat meestal ook zuiniger.',
-        },
-      }),
+    part('Nachtverlaging', () => nightSays(project), [
+      about('\u2019s Nachts minder verwarmen spaart soms, en kost soms juist meer. Dat hangt af van je huis en je warmtepomp. Veonin rekent het uit bij Ontwerp; daar kies je ook of je het doet.'),
+      el('p', { class: 'vf-hint', text: `Nu: ${nightSays(project)}.` }),
+      onNight ? el('div', { class: 'vf-rowbar' }, [button('Naar Ontwerp, Nachtverlaging', () => onNight())]) : el('p', { class: 'vf-hint', text: 'Je vindt het bij Ontwerp, Nachtverlaging.' }),
+    ]),
+    part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return d.thermalBridgeSurcharge == null ? '' : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`; }, [
       design('unheatedTemp', {
         label: 'Onverwarmde ruimte', unit: '°C',
         hint: 'Geldt voor elke kruipruimte, garage of zolder die je niet apart beschrijft. Grijs is een schatting: halverwege binnen en buiten. Per ruimte aan te passen: voeg de ruimte toe bij Ruimten en zet Verwarmd op nee, dan rekent Veonin haar eigen temperatuur uit of vul je die daar in.',

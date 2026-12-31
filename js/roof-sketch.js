@@ -1,4 +1,4 @@
-/* Veonin — js/roof-sketch.js — v0.191.0
+/* Veonin — js/roof-sketch.js — v0.231.0
  * What the shapes and the measures of a roof are called, drawn.
  *
  * The pictures are not to scale and read nothing from the project. A measure
@@ -123,7 +123,7 @@ function section(shape, axis) {
 function endsSketch(axis) {
   const [x0, x1, y0, y1, r0, r1, mid, line] = [52, 292, 10, 96, 98, 246, 53, 122];
   const place = (name, x, tx, anchor) => term(name, [dot(x, line), s('path', { d: `M${x} ${name.includes('nok') ? mid : y1} V${line - 4}`, class: 'vh-measure is-dashed' })], tx, line + 18, { anchor, lines: name.includes('nok') ? name.split(/ (?=de nok)/) : [name] });
-  return s('svg', { viewBox: '0 0 340 164', class: 'vh-section-sketch', role: 'img', 'aria-label': 'Het schilddak van boven, met de namen van de maten' }, [
+  return s('svg', { viewBox: '0 0 340 164', class: 'vh-section-sketch', role: 'img', 'aria-label': 'De kopse kanten van boven, met de namen van de maten' }, [
     face([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'vh-roof'),
     s('path', { d: `M${x0} ${y0} L${r0} ${mid} L${x0} ${y1} M${x1} ${y0} L${r1} ${mid} L${x1} ${y1}`, class: 'vh-arrow' }),
     s('path', { d: `M${r0} ${mid} H${r1}`, class: 'vh-ridge' }),

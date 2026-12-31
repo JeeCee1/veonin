@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.222.0
+/* Veonin — js/project-store.js — v0.231.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -175,6 +175,14 @@ export function fromStorable(record, valveLibrary = []) {
  * obvious to go, and so a record from a NEWER app version is refused rather
  * than read with fields missing.
  */
+/** Until v0.231.0 every setback asked its surcharge, and the mass was asked twice. */
+function settleNight(project, was) {
+  const d = project.design;
+  if (d == null) return;
+  if (was.setbackOnCold === undefined && (was.setbackK > 0 || (was.reheatFactor > 0 && !was.assumed?.reheatFactor))) d.setbackOnCold = true;
+  if (project.night?.mass != null) { d.buildingMass ??= project.night.mass; delete project.night.mass; }
+}
+
 export function migrate(record) {
   const schema = record.schema ?? record.project?.schema ?? null;
   if (schema == null) {
@@ -194,7 +202,10 @@ export function migrate(record) {
     };
   }
   // Additive fields are filled from the constructors rather than refused.
+  // Looked at first: filling in writes in the same record.
+  const was = { ...record.project?.design };
   const { project, added } = fillDefaults({ ...record.project, id: record.id, savedAt: record.savedAt });
+  settleNight(project, was);
   return {
     project,
     findings: added.length

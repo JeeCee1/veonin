@@ -57,5 +57,34 @@ check('along the ridge', near(wall(SIDE.NORTH, 3, 0, 10), 3 * 2.5 * 2 + 4 * 4));
 check('a slanted wall over the hip', near(slantArea({ from: [0, 0], to: [3, 3], length: Math.hypot(3, 3), height: 2.6, roof }), Math.hypot(3, 3) * 2.5));
 check('beside the roof it has its full height', near(wall(SIDE.WEST, 12, 0, 6), 6 * 2.6));
 
+console.log('\na half-hip: the end wall goes up to 2,5 m, and slopes from there');
+const HALF = { ...HIP, shape: 'halfHipped', hipHeight: 2.5 };
+const half = resolveStoreyRoof(HALF).roof;
+const halfOf = storeyRoofTotal([all], half);
+const at = Object.fromEntries(halfOf.perRoom[0].pieces.map((p) => [p.side, p]));
+check('every plane at 45 degrees: 60 √2 again', near(halfOf.total.area, 60 * Math.SQRT2) && near(halfOf.total.footprint, 60), JSON.stringify(halfOf.total));
+// 1,5 m of rise is 1,5 m in, over 3 m of end wall: a triangle of 2,25 m².
+check('the ends are triangles of 2,25', near(at.C.footprint, 2.25) && near(at.D.footprint, 2.25));
+check('the end wall is a gable without its tip', near(wall(SIDE.WEST, 0, 0, 6, half), 6 + 9 - 2.25), wall(SIDE.WEST, 0, 0, 6, half));
+check('and in the middle a whole gable', near(wall(SIDE.WEST, 5, 0, 6, half), 15));
+check('too low to stand: half a metre along both gutters', near(at.A.low, 5) && near(at.B.low, 5) && near(at.C.low, 0));
+check('two rooms share it', near(storeyRoofTotal([{ id: 'l', x: 0, y: 0, width: 4, height: 6 }, { id: 'r', x: 4, y: 0, width: 6, height: 6 }], half).total.area, halfOf.total.area));
+const said = (o, base = HALF) => resolveStoreyRoof({ ...base, ...o }).findings.map((f) => f.code);
+check('it asks for that height', said({ hipHeight: null }).includes('roofplan.needHipHeight'));
+check('which lies between knee wall and ridge', said({ hipHeight: 1 }).includes('roofplan.hipHeightDoesNotFit') && said({ hipHeight: 4 }).includes('roofplan.hipHeightDoesNotFit'));
+
+console.log('\na mansard: 2 m up over 1 m, then 1 m over 2');
+const MAN = { ...HIP, shape: 'mansard', pitchDeg: null, kneeWallHeight: 0, breakHeight: 2, breakRun: 1, ridgeHeight: 3 };
+const man = resolveStoreyRoof(MAN).roof;
+const manOf = storeyRoofTotal([all], man);
+check('four strips of √5 by 10', near(manOf.total.area, 40 * Math.sqrt(5)) && near(manOf.total.footprint, 60), JSON.stringify(manOf.total));
+check('the end wall follows the bend', near(wall(SIDE.WEST, 0, 0, 6, man), 2 * 1 + 2 * 2 * 2.5), wall(SIDE.WEST, 0, 0, 6, man));
+check('0,75 m on both sides is too low', near(manOf.perRoom[0].pieces.reduce((s, p) => s + p.low, 0), 15));
+const cut = storeyRoofTotal([all], resolveStoreyRoof({ ...MAN, collarHeight: 2.5 }).roof);
+check('a flat ceiling at 2,5 m is 2 m wide', near(cut.perRoom[0].pieces.find((p) => p.kind === 'flat').area, 20) && near(cut.total.footprint, 60));
+check('turned a quarter it is as large', near(storeyRoofTotal([{ id: 'a', x: 0, y: 0, width: 6, height: 10 }], resolveStoreyRoof({ ...MAN, axis: 'x' }).roof).total.area, 40 * Math.sqrt(5)));
+check('it asks for the bend', said({ breakRun: null }, MAN).includes('roofplan.needBend'));
+check('a bend the wrong way is said', said({ breakHeight: 0.4 }, MAN).includes('roofplan.bendWrongWay'));
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

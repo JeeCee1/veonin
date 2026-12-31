@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.230.0
+/* Veonin — js/rooms-form.js — v0.231.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -70,7 +70,7 @@ import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated
 import { SOIL } from './ground.js';
 import { layersPanel } from './layers-form.js';
 import { floorRestsOn, planConstruction, planElements, planWalls, SIDE_NAME, takePlanWalls, giveBackWalls, wallComparison } from './plan-envelope.js';
-import { ROOF_SHAPE, DERIVABLE_SHAPES, normaliseShape, slopeFromRun } from './roof-geometry.js';
+import { ROOF_SHAPE, DERIVABLE_SHAPES, PLAN_SHAPES, normaliseShape, slopeFromRun } from './roof-geometry.js';
 
 import { ADJACENCY, DE_NEIGHBOUR_DWELLING_TEMP, NL_NEIGHBOUR_DWELLING_TEMP } from './heatload.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
@@ -773,7 +773,7 @@ function storeyRoofPanel(project, s, redraw) {
     label: 'Dakvorm', says: ROOFS.find(([value]) => value === shape)?.[2] ?? null, onChange: () => redraw(),
   }));
   const kind = shape;
-  if (kind != null && kind !== ROOF_SHAPE.FLAT && DERIVABLE_SHAPES.includes(kind)) {
+  if (kind != null && kind !== ROOF_SHAPE.FLAT && PLAN_SHAPES.includes(kind)) {
     kids.push(pictureField(s, 'roofAxis', [
       { value: 'y', label: 'nok langs x', picture: ridgePicture('y') }, { value: 'x', label: 'nok langs y', picture: ridgePicture('x') },
     ], { label: 'Nokrichting', says: 'Van boven gezien, met x en y als op de plattegrond.', onChange: () => redraw() }));
@@ -784,27 +784,35 @@ function storeyRoofPanel(project, s, redraw) {
     if (lies?.along != null) kids.push(el('p', { class: 'vf-hint', text: `Lengte langs de nok: ${grey(lies.along)} m. Die volgt uit de ruimten op de plattegrond en hoef je niet in te vullen.` }));
     // Two of the measures say the slope; what the others come to stands in grey.
     const run = lies == null ? null : (kind === ROOF_SHAPE.MONOPITCH ? lies.b : lies.ridge) - lies.a;
-    const of = slopeFromRun({ run, kneeWallHeight: s.roofKneeWallHeight, ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg, rafterLength: s.roofRafterLength }).slope;
+    const [mansard, half] = [kind === ROOF_SHAPE.MANSARD, kind === ROOF_SHAPE.HALF_HIPPED];
+    // Above the bend a mansard is a roof of its own, standing on it.
+    const of = slopeFromRun({ run: mansard ? (run == null || s.roofBreakRun == null ? null : run - s.roofBreakRun) : run, kneeWallHeight: mansard ? s.roofBreakHeight : s.roofKneeWallHeight, ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg, rafterLength: s.roofRafterLength }).slope;
     measures.push(numberField(s, 'roofEavesA', { label: 'Eerste goot', unit: 'm', placeholder: grey(lies?.a), onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofEavesB', { label: 'Tweede goot', unit: 'm', placeholder: grey(lies?.b), onChange: () => redraw({ keepFocus: true }) }));
     if (kind !== ROOF_SHAPE.MONOPITCH) {
       measures.push(numberField(s, 'roofRidgeAt', { label: 'Nok', unit: 'm', placeholder: grey(lies?.ridge), onChange: () => redraw({ keepFocus: true }) }));
     }
-    measures.push(about('Van de vier maten hieronder zijn er twee genoeg: de hellingshoek, de spantlengte, of kniewandhoogte en nokhoogte samen. Wat daaruit volgt staat in grijs. Wat je er daarnaast bij zet wordt gecontroleerd, niet gemiddeld. Alle hoogten zijn vanaf de vloer van deze verdieping.'));
-    measures.push(numberField(s, 'roofKneeWallHeight', { label: 'Kniewandhoogte', unit: 'm', placeholder: grey(of?.kneeWallHeight), needed: openFields(project).has(`storey:${s.id}:roofKneeWallHeight`) && `storey:${s.id}:roofKneeWallHeight`, onChange: () => redraw({ keepFocus: true }) }));
+    measures.push(about(mansard ? 'Onder de knik volgt de helling uit de kniewandhoogte en de knik. Boven de knik is één maat genoeg: nokhoogte, hellingshoek of spantlengte. Alle hoogten zijn vanaf de vloer van deze verdieping.' : 'Van de vier maten hieronder zijn er twee genoeg: de hellingshoek, de spantlengte, of kniewandhoogte en nokhoogte samen. Wat daaruit volgt staat in grijs. Wat je er daarnaast bij zet wordt gecontroleerd, niet gemiddeld. Alle hoogten zijn vanaf de vloer van deze verdieping.'));
+    measures.push(numberField(s, 'roofKneeWallHeight', { label: 'Kniewandhoogte', unit: 'm', placeholder: mansard ? null : grey(of?.kneeWallHeight), needed: ((mansard || half) && s.roofKneeWallHeight == null && of?.kneeWallHeight == null) ||  openFields(project).has(`storey:${s.id}:roofKneeWallHeight`) && `storey:${s.id}:roofKneeWallHeight`, onChange: () => redraw({ keepFocus: true }) }));
+    if (mansard) {
+      measures.push(numberField(s, 'roofBreakHeight', { label: 'Hoogte van de knik', unit: 'm', needed: s.roofBreakHeight == null, onChange: () => redraw({ keepFocus: true }) }));
+      measures.push(numberField(s, 'roofBreakRun', { label: 'Afstand van goot tot knik', unit: 'm', needed: s.roofBreakRun == null, hint: 'Over de vloer gemeten, aan beide kanten even ver.', onChange: () => redraw({ keepFocus: true }) }));
+    }
     measures.push(numberField(s, 'roofRidgeHeight', { label: 'Nokhoogte', unit: 'm', placeholder: grey(of?.ridgeHeight), onChange: () => redraw({ keepFocus: true }) }));
-    measures.push(numberField(s, 'roofPitchDeg', { label: 'Hellingshoek', unit: '°', placeholder: grey(of?.pitchDeg), onChange: () => redraw({ keepFocus: true }) }));
+    measures.push(numberField(s, 'roofPitchDeg', { label: 'Hellingshoek', unit: '°', placeholder: grey(of?.pitchDeg), note: mansard ? 'Van het deel boven de knik.' : null, onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofRafterLength', { label: 'Spantlengte', unit: 'm', placeholder: grey(of?.rafterLength), onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofCollarHeight', { label: 'Hanenbalkhoogte', unit: 'm', onChange: () => redraw({ keepFocus: true }) }));
     const ends = [];
-    if (kind === ROOF_SHAPE.HIPPED) {
+    if (kind === ROOF_SHAPE.HIPPED || half) {
       const own = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
       const reach = roofReach(s, own);
       const [from, to] = [s.roofAlongFrom ?? reach?.[0] ?? null, s.roofAlongTo ?? reach?.[1] ?? null];
       const place = (key, label, grey) => numberField(s, key, { label, unit: 'm', placeholder: grey == null ? null : showNumber(Number(grey.toFixed(2))), onChange: () => redraw({ keepFocus: true }) });
+      const back = !half ? run : of?.ridgeHeight == null || s.roofHipHeight == null ? null : (of.ridgeHeight - s.roofHipHeight) / Math.tan((of.pitchDeg * Math.PI) / 180);
+      if (half) ends.push(numberField(s, 'roofHipHeight', { label: 'Hoogte van het wolfseind', unit: 'm', needed: s.roofHipHeight == null, hint: 'Hoe hoog de kopgevel is voordat het schuine stuk begint, vanaf de vloer van deze verdieping.', onChange: () => redraw({ keepFocus: true }) }));
       ends.push(
         place('roofAlongFrom', 'Derde goot', reach?.[0]), place('roofAlongTo', 'Vierde goot', reach?.[1]),
-        place('roofRidgeFrom', 'Begin van de nok', run == null || from == null ? null : from + run), place('roofRidgeTo', 'Einde van de nok', run == null || to == null ? null : to - run),
+        place('roofRidgeFrom', 'Begin van de nok', back == null || from == null ? null : from + back), place('roofRidgeTo', 'Einde van de nok', back == null || to == null ? null : to - back),
         el('p', { class: 'vf-hint', text: 'Grijs: de goten volgen uit de ruimten op de plattegrond, en de kopse kanten zijn even steil als de zijkanten.' }),
       );
     }
@@ -830,9 +838,6 @@ function storeyRoofPanel(project, s, redraw) {
         }
       }
     }
-  } else if (kind != null && !DERIVABLE_SHAPES.includes(kind)) {
-    kids.push(el('p', { class: 'vf-hint', text: t('roof.shapeNotDerivable', { shape: kind }) }));
-    kids.push(numberField(s, 'roofMeasuredArea', { label: 'Gemeten dakoppervlak', unit: 'm²', onChange: () => redraw({ keepFocus: true }) }));
   }
   kids.push(about('De nok en de goten zijn plaatsen op de plattegrond, in hetzelfde stelsel als de ruimten. Welke ruimte onder welke schuinte ligt volgt uit de doorsnijding. Het dakvlak komt vanzelf in de schil van elke ruimte en staat bij Ruimten op deze verdieping, onder Dak m².'));
   return fieldset('Dak of plafond', kids.filter(Boolean));

@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.227.0
+/* Veonin — js/report.js — v0.231.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -25,6 +25,8 @@ import { separates, SEPARATION, separationCheck, withSeparation } from './separa
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
 import { COUNTRY, DELIVERABLE, effectiveCoveringR, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
+import { materialList } from './material-list.js';
+import { usageCheck } from './usage-check.js';
 import { buildingHeatLoad, roomsReach } from './heatload.js';
 import { solveProject } from './balancing.js';
 import { curve, ltvCheck, ltvOf, controllerParameters } from './heating-curve.js';
@@ -273,6 +275,17 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   const missing = missingInputs(project);
   const load = buildingHeatLoad(project);
   const reach = new Map(roomsReach(project, load).map((r) => [r.id, r.reached]));
+  /** What the meter says the whole house asks on the coldest day, W; null without a usage that belongs to this place and period. */
+  const fromUsage = (() => {
+    const { usage } = project;
+    if (!(usage?.amount > 0) || usage.weather?.key !== `${project.country}|${project.location}|${usage.from}|${usage.to}`) return null;
+    const got = usageCheck(project, usage, usage.weather, load);
+    if (got.low == null) return null;
+    const cold = Object.keys(usage.cold ?? {}).length > 0;
+    // Rooms were cold then, and what they would have asked is not known: nothing to set beside the norm.
+    if (cold && got.all == null) return null;
+    return { ...(got.all ?? { low: got.low, high: got.high }), from: usage.from, to: usage.to, outdoor: got.outdoor };
+  })();
   const solved = solveProject(project);
   const currency = dataCurrency(solved.snapshot, { library, refreshedAt, now });
 
@@ -646,12 +659,14 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       code: 'report.noConformityClaim',
     },
     dataCurrency: currency,
+    materials: materialList(project),
     heatLoad: {
       /** Everything that leaves the house, also through a heated floor. */
       watts: load.lossWatts ?? load.watts,
       /** Of that what the source gives: less what other heaters do. */
       generatorWatts: load.generatorWatts ?? null,
       floorExtra: load.floorExtra ?? 0,
+      fromUsage,
       topUp: load.topUp ?? 0,
       rooms: load.rooms.map((r, i) => ({
         room: r.room,

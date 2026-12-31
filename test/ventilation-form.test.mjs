@@ -71,7 +71,7 @@ console.log('\nthe years of a renovation');
   };
   check('not asked of an ordinary house', asked('NL', {}).length === 0);
   check('asked once it is renovated', asked('NL', { qualifier: 'renovated' }).length === 4);
-  check('a year that is filled in stays in sight', asked('NL', { roofYear: 2010 }).length === 4);
+  check('a year does not bring them back, nor does a passive house', asked('NL', { roofYear: 2010 }).length === 0 && asked('NL', { roofYear: 2010, qualifier: 'passivhaus' }).length === 0);
   check('Germany does not ask', asked('DE', { qualifier: 'renovated' }).length === 0);
   check('locked when the airtightness was measured', asked('NL', { qualifier: 'renovated' }, { airtightness: { qv10: 0.6 } }).every((f) => f.querySelector('input').disabled));
 }

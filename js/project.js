@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.231.0
+/* Veonin — js/project.js — v0.236.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -458,7 +458,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
      * `{ year, qualifier }` — qualifier is 'renovated' or 'passivhaus' when
      * the year does not describe the building, and then it wins.
      */
-    construction: null,          // { year, qualifier, roofYear, wallYear, windowYear } — see era-from-year.js and crackYear in ventilation.js
+    construction: null,          // { year, qualifier, roofYear, wallYear, windowYear, floorYear, glass, byLevel } — see era-from-year.js and crackYear in ventilation.js
 
     generator: null,             // see generator.js
     pressureMaintenance: null,   // see pressure-maintenance.js

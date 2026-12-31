@@ -1,5 +1,5 @@
 /**
- * Veonin — js/era-from-year.js — v0.230.0
+ * Veonin — js/era-from-year.js — v0.236.0
  *
  * One building year, two tables, no second dropdown.
  *
@@ -53,7 +53,7 @@
 
 import { SEVERITY } from './valves.js';
 import { SPECIFIC_LOAD, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
-import { ERA_FABRIC, ERA_FABRIC_COUNTRY, startingValues } from './era-defaults.js';
+import { ERA_FABRIC, ERA_FABRIC_COUNTRY, PASSIVE, passiveValues, startingValues } from './era-defaults.js';
 
 /** Qualifiers that override the year for the rule of thumb. */
 export const QUALIFIER = Object.freeze({
@@ -186,14 +186,16 @@ export function erasForYear(year, { qualifier = null, country = null } = {}) {
  */
 export function startFor(project) {
   const c = project.construction ?? {};
-  if (project.country !== ERA_FABRIC_COUNTRY || c.year == null || c.qualifier === QUALIFIER.PASSIVHAUS) return null;
+  if (c.qualifier === QUALIFIER.PASSIVHAUS) return passiveValues();
+  if (project.country !== ERA_FABRIC_COUNTRY || c.year == null) return null;
   if (c.qualifier === QUALIFIER.RENOVATED && [c.roofYear, c.wallYear, c.floorYear, c.windowYear, c.glass].every((x) => x == null)) return null;
   const got = startingValues(c, bandFor(c.year, ERA_FABRIC));
   return got.constructions.length ? got : null;
 }
 /** The same in a sentence: what is taken for each part, and what is still to be said. */
-export function startText({ parts, constructions, missing }) {
+export function startText({ parts, constructions, missing, passive = false }) {
   const n = (x) => String(x).replace('.', ',');
+  if (passive) return `Buitenmuur, Dak en Vloer: U ${n(PASSIVE.opaque)}. Beglazing: U ${n(PASSIVE.window)}. Meer mag een passiefhuis niet hebben; staat er een andere U in je papieren, vul die dan in.`;
   const glass = constructions.find((c) => c.kind === 'window');
   const lines = parts.map((p) => `${p.name} ${p.renovated ? `gerenoveerd in ${p.year}` : `uit ${p.year}`}: Rc ${n(p.rc)}`);
   if (glass) lines.push(`Beglazing: U ${n(glass.u)}`);

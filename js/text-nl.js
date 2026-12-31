@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.231.0
+// Veonin — js/text-nl.js — v0.236.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1168,6 +1168,7 @@ const T = {
   'vent.nlSecondHand': () => 'ventilatie NL: toevoertemperaturen en systeem E komen uit het ISSO-erratum van 1 september 2023; de factoren voor systeem, woningtype en ligging komen uit tweede hand, en het debiet per ruimte uit het Bouwbesluit',
   'vent.nlInfiltrationByFloor': (p) => `infiltratie: ${shown(nf(p.total), 'air', 'dm\u00b3/s')} voor de hele woning, verdeeld naar vloeroppervlak zoals ISSO 51 het doet. Daardoor krijgt ook een inpandige ruimte een deel. Per ruimte staat erbij wat een verdeling naar buitenoppervlak zou geven`,
   'vent.nlFactor046': (p) => `omrekening van luchtdichtheid naar infiltratie met factor ${nf(p.factor)}: bevestigd door publicaties en rapporten, niet in de norm zelf gelezen`,
+  'vent.passiveTightness': (p) => `kieren zoals een passiefhuis ze hoogstens mag hebben: ${nf(p.n50)} luchtwisseling per uur bij 50 Pa. Een meting gaat voor`,
   'vent.nlTightnessDerived': (p) => `luchtdichtheid ${nf(p.value)} dm\u00b3/s per m\u00b2 bij 10 Pa, afgeleid uit ${p.renovated ? 'renovatiejaar' : 'bouwjaar'} ${p.year}, woningtype en ligging en dus niet gemeten. De formule voor het bouwjaar komt uit ISSO 53`,
   'vent.nlFrostUnknown': (p) => `de vorstbeveiliging van de WTW is niet ingevuld; gerekend als onbalans, met toevoerlucht van ${nf(p.temp)} \u00b0C op de ontwerpdag`,
   'vent.heightUnknown': (p) => `de gebouwhoogte is niet bekend omdat verdiepingen of hun hoogten ontbreken; gerekend als tot ${nf(p.limit)} m`,

@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.231.0
+/* Veonin — js/results-view.js — v0.236.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -249,7 +249,7 @@ function houseAirLines(hl) {
   if (!a) return [];
   if (a.country === 'NL') {
     return [`Lucht, hele woning: systeem ${a.system}, luchtdichtheid ${num(a.tightness, 2)} dm³/s per m² vloer bij 10 Pa `
-      + `(${a.tightnessSource === 'measured' ? 'gemeten' : 'afgeleid'}), infiltratie ${shown(num(a.infiltration, 1), 'air', 'dm\u00b3/s')} over ${num(a.outerArea, 1)} m² buitenoppervlak`
+      + `(${a.tightnessSource === 'measured' ? 'gemeten' : a.tightnessSource === 'passive' ? 'eis voor een passiefhuis' : 'afgeleid'}), infiltratie ${shown(num(a.infiltration, 1), 'air', 'dm\u00b3/s')} over ${num(a.outerArea, 1)} m² buitenoppervlak`
       + `${a.supplyTemp != null ? `, toevoer uit de WTW ${num(a.supplyTemp, 1)} °C` : ''}.`];
   }
   return [

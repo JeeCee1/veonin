@@ -440,9 +440,17 @@ console.log('\na renovated house, and what the unit really moves');
   const old = (extra) => { const p = house('NL', { ventilationConcept: SYSTEM.BALANCED, heatRecovery: true, dwellingType: 'pitched', dwellingPosition: 'detached' }, rooms(), 1960); Object.assign(p.construction, extra); return p; };
   check('built in 1960 it is 1,4 × 4,3', near(nlAirtightness(old({})).value, 1.4 * 4.3, 1e-9));
   check('and that is said', codes(resolve(old({})).findings).includes('vent.nlOldHouse'));
-  const done = { roofYear: 2015, wallYear: 2020, windowYear: 2005 };
+  const done = { qualifier: 'renovated', roofYear: 2015, wallYear: 2020, windowYear: 2005 };
+  check('years count only for a house that is said to be renovated', near(nlAirtightness(old({ ...done, qualifier: null })).value, 1.4 * 4.3, 1e-9));
+  {
+    const p = old({ qualifier: 'passivhaus' }); p.rooms.forEach((r) => { r.height = 2.5; });
+    // 0,6 × 2,5 m³/h per m² at 50 Pa, back to dm³/s at 10 Pa.
+    check('a passive house: the cracks it may have', near(nlAirtightness(p).value, 0.6 * 2.5 / 3.6 / 5 ** 0.67, 1e-3) && codes(resolve(p).findings).includes('vent.passiveTightness'), nlAirtightness(p));
+    p.design.airtightness = { qv10: 0.4 };
+    check('a measurement goes first', nlAirtightness(p).value === 0.4);
+  }
   check('redone, the roof sets the year', near(nlAirtightness(old(done)).value, 1.4 * nlYearFactor(2015), 1e-9) && nlAirtightness(old(done)).renovated);
-  const flat = old({ wallYear: 2020, windowYear: 2005 }); flat.design.dwellingType = 'apartment';
+  const flat = old({ qualifier: 'renovated', wallYear: 2020, windowYear: 2005 }); flat.design.dwellingType = 'apartment';
   check('without a roof the oldest of walls and windows', crackYear(flat).year === 2005);
   check('a floor on the ground is not asked for', crackYear(old(done)).floorCounts === false);
   const hung = old(done); hung.rooms[0].envelope.push({ id: 'v', kind: 'floor', area: 40, uValue: 0.3, adjacency: 'outdoor' });
@@ -450,7 +458,7 @@ console.log('\na renovated house, and what the unit really moves');
   hung.construction.floorYear = 2024;
   check('and once done the roof sets the year again', crackYear(hung).year === 2015);
   check('and nothing is said any more', !codes(resolve(old(done)).findings).includes('vent.nlOldHouse'));
-  check('two of the three do not count yet', nlAirtightness(old({ roofYear: 2015, wallYear: 2020 })).year === 1960);
+  check('two of the three do not count yet', nlAirtightness(old({ qualifier: 'renovated', roofYear: 2015, wallYear: 2020 })).year === 1960);
   check('a year before the house was built neither', crackYear(old({ ...done, windowYear: 1950 })).year === 1960);
   check('the ventilation keeps the building year', near(at(resolve(old(done)), old(done), 'woon').detail.flow, 28, 1e-9));
   // Supply 0,7 × 40 and 0,7 × 20 is 42 dm³/s, or 151,2 m³/h.

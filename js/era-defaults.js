@@ -1,4 +1,4 @@
-/* Veonin — js/era-defaults.js — v0.230.0
+/* Veonin — js/era-defaults.js — v0.236.0
  * Starting insulation values from the construction period.
  *
  * WHAT THIS IS FOR
@@ -111,11 +111,30 @@ const LABEL_CAP = LABEL_RC.findIndex((r) => r[0] === 1992);
 /** Whole windows, glass and frame together, by the glass; frame of wood or plastic. ISSO 82.1, table 8.14. W/m²K. */
 export const GLASS_U = Object.freeze({ single: 5.1, double: 2.9, hr: 2.3, hrPlus: 2.0, hrPlusPlus: 1.8, triple: 1.4 });
 
+/**
+ * The most a passive house may have, whatever its year: air changes an hour at
+ * 50 Pa, and W/m²K. The first is asked for the certificate; the U-values are the
+ * guide values for this climate. What was built is often better.
+ */
+export const PASSIVE = Object.freeze({ n50: 0.6, opaque: 0.15, window: 0.8 });
+
+/** The years parts were redone. They count for a house that is said to be renovated, and for no other. */
+export function redoneIn(construction) {
+  const c = construction?.qualifier === 'renovated' ? construction : {};
+  return { roofYear: c.roofYear ?? null, wallYear: c.wallYear ?? null, windowYear: c.windowYear ?? null, floorYear: c.floorYear ?? null };
+}
+
 const PARTS = Object.freeze([
   { kind: 'wall', id: 'AW1', name: 'Buitenmuur', at: 1, year: 'wallYear' },
   { kind: 'roof', id: 'DA1', name: 'Dak', at: 2, year: 'roofYear' },
   { kind: 'floor', id: 'VL1', name: 'Vloer', at: 3, year: 'floorYear' },
 ]);
+
+/** The same for a passive house: the most each part may have. */
+export function passiveValues() {
+  const made = (part, u) => ({ id: part.id, name: part.name, kind: part.kind, u, provenance: PROVENANCE.GENERIC, fromEra: 'passivhaus' });
+  return { constructions: [...PARTS.map((p) => made(p, PASSIVE.opaque)), made({ id: 'AF1', name: 'Beglazing', kind: 'window' }, PASSIVE.window)], missing: [], parts: [], passive: true };
+}
 
 /**
  * The starting value of every part of a Dutch house, each from its own year.
@@ -130,7 +149,7 @@ const PARTS = Object.freeze([
  * { constructions, missing: [names], parts: [{ name, rc, year, renovated }] }.
  */
 export function startingValues(construction, era) {
-  const c = construction ?? {};
+  const c = { ...construction, ...redoneIn(construction) };
   const fabric = ERA_FABRIC[String(era)] ?? null;
   const constructions = []; const missing = []; const parts = [];
   const said = (part, u, more) => constructions.push({ id: part.id, name: part.name, kind: part.kind, u: Number(u.toFixed(2)), provenance: PROVENANCE.GENERIC, ...more });

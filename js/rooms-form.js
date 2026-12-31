@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.231.0
+/* Veonin — js/rooms-form.js — v0.236.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -539,7 +539,7 @@ function periodStarter(project, redraw) {
   });
   report.textContent = lastReport;
   // Asked here, where it is used; only a Dutch house with a year has starting values.
-  const glass = project.country === COUNTRY.NL && year != null ? selectField({ get v() { return project.construction.glass ?? null; }, set v(x) { project.construction.glass = x || null; } }, 'v', GLASS, {
+  const glass = project.country === COUNTRY.NL && year != null && !start?.passive ? selectField({ get v() { return project.construction.glass ?? null; }, set v(x) { project.construction.glass = x || null; } }, 'v', GLASS, {
     label: 'Soort glas', emptyLabel: '\u2014 niet gekozen \u2014', onChange: () => redraw(),
     hint: 'Voor de startwaarde van de ramen. Bij isolerend glas staat de soort vaak op de strip tussen de ruiten. Weet je alleen dat het HR is, kies dan HR.',
   }) : null;

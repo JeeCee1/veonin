@@ -117,6 +117,12 @@ console.log('\nschema gate');
 {
   const { record } = toStorable(projectWithValve());
   check('the current schema passes', migrate(record).project != null);
+  {
+    const old = (construction) => migrate(structuredClone({ ...record, project: { ...record.project, country: 'NL', construction } })).project.construction;
+    check('a house with years of renovation was renovated, so it says so', old({ year: 1960, roofYear: 2015 }).qualifier === 'renovated');
+    check('but not once the level was chosen here', old({ year: 1960, roofYear: 2015, byLevel: true }).qualifier === undefined && old({ year: 1960, roofYear: 2015, qualifier: 'passivhaus' }).qualifier === 'passivhaus');
+    check('without years nothing changes', old({ year: 1960 }).qualifier === undefined);
+  }
   check('the schema stamped is the model\'s', record.schema === SCHEMA);
 
   check('a record from a newer app version is refused rather than read short',

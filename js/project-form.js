@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.233.0
+/* Veonin — js/project-form.js — v0.236.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -125,7 +125,7 @@ function leakNote(project, derived) {
   const guessed = tightnessUnit(project) == null;
   const fans = load.rooms.some((r) => r.load.ventilation?.detail?.summed);
   return [
-    el('p', { class: 'vf-hint', text: `Door kieren verliest dit huis op de koudste dag ${w(leak)}${guessed && derived.value != null ? '. Dat is een schatting uit bouwjaar en woningtype; meten is nauwkeuriger' : ''}.` }),
+    el('p', { class: 'vf-hint', text: `Door kieren verliest dit huis op de koudste dag ${w(leak)}${guessed && derived.value != null ? `. Dat is een schatting uit ${derived.source === 'passive' ? 'de eis voor een passiefhuis' : 'bouwjaar en woningtype'}; meten is nauwkeuriger` : ''}.` }),
     about(fans
       ? 'Een ventilator haalt zijn eigen lucht binnen, en daarnaast blaast de wind nog steeds door de kieren. Daarom telt de norm beide op. Warmteterugwinning haalt alleen warmte uit de lucht van de ventilator. In een lek huis kan systeem D daardoor hoger uitkomen dan A; in een dicht huis juist lager. Een voorbeeld staat bij Hulp.'
       : 'Zonder ventilator komt alle lucht op eigen kracht binnen, door kieren of door roosters. Komt er al veel door kieren, dan is dat meteen verse lucht en hoeft het rooster minder te doen. Daarom telt de norm per ruimte alleen het grootste van de twee. Een voorbeeld staat bij Hulp.'),
@@ -266,6 +266,7 @@ function ventilationFields(project, { air, needs, redraw }) {
         placeholder: derived.value == null ? null : showNumber(Number(derived.value.toFixed(2))),
         hint: derived.value == null
           ? 'Alleen invullen na een blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
+          : derived.source === 'passive' ? 'Leeg is het hoogste dat een passiefhuis mag hebben: 0,6 luchtwisseling per uur bij 50 Pa. Een meting gaat voor.'
           : `Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
             + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor ${derived.renovated ? 'renovatiejaar' : 'bouwjaar'} ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))} dm\u00b3/s per m\u00b2 vloer. Een meting gaat voor.`,
       }),
@@ -275,7 +276,7 @@ function ventilationFields(project, { air, needs, redraw }) {
     const facades = severalFacades(project);
     fields.push(
       selectField(air, 'cls', TIGHTNESS_CLASSES, {
-        label: 'Luchtdichtheidsklasse', emptyLabel: '\u2014 niet gekozen: gerekend met C, niet getest \u2014', onChange: redraw,
+        label: 'Luchtdichtheidsklasse', emptyLabel: project.construction?.qualifier === QUALIFIER.PASSIVHAUS ? '\u2014 niet gekozen: gerekend als passiefhuis \u2014' : '\u2014 niet gekozen: gerekend met C, niet getest \u2014', onChange: redraw,
         hint: 'Tussen haakjes het lek in m\u00b3/h per m\u00b2 schil bij 50 Pa.',
         tip: {
           title: 'Luchtdichtheid van de schil',
@@ -519,7 +520,7 @@ const yearsOf = (project) => { const all = climateWindows(); return (all.find((w
 /** Construction era lives on project.construction, which may not exist yet. */
 function constructionProxy(project) {
   const write = (patch) => {
-    const next = { ...(project.construction ?? {}), ...patch, provenance: PROVENANCE.MANUAL };
+    const next = { ...(project.construction ?? {}), ...patch, provenance: PROVENANCE.MANUAL, byLevel: true };
     project.construction = next.year == null && next.qualifier == null ? null : next;
   };
   return {
@@ -541,8 +542,8 @@ function constructionProxy(project) {
 /** When roof, walls, windows and floor were redone. Only the Dutch cracks go by a year. */
 function renovation(project, construction, redraw) {
   if (project.country !== COUNTRY.NL || construction.year == null) return [];
-  // Asked once the house is said to be renovated; a year that stands there already counts, so it stays in sight.
-  if (construction.qualifier !== QUALIFIER.RENOVATED && ['roofYear', 'wallYear', 'windowYear', 'floorYear'].every((k) => construction[k] == null)) return [];
+  // Only for a house that is said to be renovated: for another the years do not count either (redoneIn). They are kept.
+  if (construction.qualifier !== QUALIFIER.RENOVATED) return [];
   const { year, renovated, partly, floorCounts } = crackYear(project);
   const measured = tightnessUnit(project) != null;
   const one = (key, label, hint, note = null) => {
@@ -852,6 +853,9 @@ function eraPanel(project) {
   const qualifier = project.construction?.qualifier ?? null;
   if (year == null && qualifier == null) return [];
   const start = startFor(project);
+  if (start?.passive) {
+    return [el('p', { class: 'vf-hint', text: 'Zonder meting rekent Veonin met de kieren die een passiefhuis hoogstens mag hebben: 0,6 luchtwisseling per uur bij 50 Pa. Bij Ruimten, Constructies vult de knop Startwaarden invullen de isolatie in: U 0,15 voor muur, dak en vloer, en 0,8 voor ramen. Constructies die er al staan, blijven zoals ze zijn.' })];
+  }
   if (start != null) {
     return [el('p', { class: 'vf-hint', text: 'Bij Ruimten, Constructies vult de knop Startwaarden invullen de isolatie in, elk deel uit zijn eigen jaar. Dat zijn aannamen; wat er al staat blijft zoals het is.' })];
   }

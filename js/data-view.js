@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.235.0
+ * Veonin — js/data-view.js — v0.236.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -37,7 +37,7 @@ import { ROUGHNESS_MM, PIPE_SYSTEMS } from './pipes.js';
 import { MAX_LENGTH_BY_SIZE_M, MAX_CIRCUIT_LENGTH_M, DEFAULT_LEAD_M } from './floor-circuits.js';
 import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from './booster.js';
 import { fabricLabel } from './era-from-year.js';
-import { ERA_FABRIC, GLASS_U, LABEL_RC, SURFACE_R } from './era-defaults.js';
+import { ERA_FABRIC, GLASS_U, LABEL_RC, SURFACE_R, PASSIVE } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
 import { HIGH_TEMP_C, LAYERS, POOR_U } from './air-layers.js';
@@ -123,6 +123,8 @@ const LINK = Object.freeze({
   acmBlocks: ['Netbeheer Nederland aan ACM: blokken en wegingsfactoren', 'https://www.acm.nl/system/files/documents/gewijzigd-voorstel-volume-en-tijdsafhankelijke-tarieven-voor-kleine-aansluitingen.pdf'],
   acmCents: ['degroenenerds.nl: dezelfde blokken in cent per kWh', 'https://degroenenerds.nl/artikel/tijdsafhankelijke-nettarieven-acm-ontwerpbesluit/'],
   modul3: ['Bundesnetzagentur: Modul 3', 'https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/Netzentgelt_table.html'],
+  passive: ['Passive House Institute: eisen', 'https://passivehouse.com/02_informations/02_passive-house-requirements/02_passive-house-requirements.htm'],
+  passiveU: ['Passivhaus Primer: U-waarden als richtlijn', 'https://northtawtontowncouncil.gov.uk/wp-content/uploads/2025/09/Appendix-5.3.6.3-KN4430_Passivhaus_Primer_WEB.pdf'],
   oem: ['OpenEnergyMonitor: EN 12831-1 als broncode', 'https://github.com/openenergymonitor/heatlossjs'],
 });
 
@@ -390,6 +392,16 @@ export function dataSections() {
     columns: ['Vanaf', 'Gevel', 'Dak', 'Vloer'],
     rows: LABEL_RC.map((r) => [...r]),
     limit: 'Is een deel later geïsoleerd en is de dikte niet bekend, dan geldt de periode vóór die van de renovatie, met Rc 2,5 als hoogste. Nooit lager dan wat bij het bouwjaar hoort. Weet je de dikte, vul dan de lagen in.',
+  }));
+
+  out.push(section({
+    title: 'Passiefhuis',
+    standing: STANDING.PUBLISHED,
+    source: 'Passive House Institute; de U-waarden zijn richtwaarden voor dit klimaat',
+    links: [LINK.passive, LINK.passiveU],
+    columns: ['Wat', 'Hoogstens'],
+    rows: [['Kieren bij 50 Pa', `${String(PASSIVE.n50).replace('.', ',')} luchtwisseling per uur`], ['Muur, dak en vloer', `U ${String(PASSIVE.opaque).replace('.', ',')} W/m\u00b2K`], ['Ramen, glas en kozijn samen', `U ${String(PASSIVE.window).replace('.', ',')} W/m\u00b2K`]],
+    limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
   }));
 
   out.push(section({

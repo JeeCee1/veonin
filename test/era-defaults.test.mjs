@@ -66,15 +66,15 @@ console.log('\neach part from the year it was renovated in');
   const rc = (got, name) => got.parts.find((p) => p.name === name)?.rc ?? null;
   const plain = of({ year: 1955 }, null);
   check('before the table: nothing, and said by name', plain.constructions.length === 0 && plain.missing.join() === 'Buitenmuur,Dak,Vloer,Beglazing');
-  const some = of({ year: 1970, roofYear: 1994, wallYear: 2023 }, 'y1965to1975');
+  const some = of({ year: 1970, qualifier: 'renovated', roofYear: 1994, wallYear: 2023 }, 'y1965to1975');
   check('the class before that of the renovation', rc(some, 'Dak') === 2.0, rc(some, 'Dak'));
   check('and never more than 2,5', rc(some, 'Buitenmuur') === 2.5);
   check('a part without a year is as it was built', rc(some, 'Vloer') === 0.17 && some.parts.find((p) => p.name === 'Vloer').renovated === false);
-  check('a renovation makes nothing worse', rc(of({ year: 1995, roofYear: 2005 }, 'y1992to2003'), 'Dak') === ERA_FABRIC.y1992to2003.roof);
-  check('a year before the building year is none', rc(of({ year: 1970, roofYear: 1960 }, 'y1965to1975'), 'Dak') === 0.86);
-  check('on the boundary the new class starts', rc(of({ year: 1955, wallYear: 1992 }, null), 'Buitenmuur') === 2.0 && rc(of({ year: 1955, wallYear: 1991 }, null), 'Buitenmuur') === 1.3);
+  check('a renovation makes nothing worse', rc(of({ year: 1995, qualifier: 'renovated', roofYear: 2005 }, 'y1992to2003'), 'Dak') === ERA_FABRIC.y1992to2003.roof);
+  check('a year before the building year is none', rc(of({ year: 1970, qualifier: 'renovated', roofYear: 1960 }, 'y1965to1975'), 'Dak') === 0.86);
+  check('on the boundary the new class starts', rc(of({ year: 1955, qualifier: 'renovated', wallYear: 1992 }, null), 'Buitenmuur') === 2.0 && rc(of({ year: 1955, qualifier: 'renovated', wallYear: 1991 }, null), 'Buitenmuur') === 1.3);
   check('windows by their glass', u(of({ year: 1955, glass: 'hrPlusPlus' }, null), 'window') === 1.8);
-  check('new windows of unknown glass: not the old figure', of({ year: 2013, windowYear: 2020 }, 'y2012to2015').missing.includes('Beglazing'));
+  check('new windows of unknown glass: not the old figure', of({ year: 2013, qualifier: 'renovated', windowYear: 2020 }, 'y2012to2015').missing.includes('Beglazing'));
 }
 
 console.log('\nthe project, and what was filled in already');
@@ -83,7 +83,10 @@ console.log('\nthe project, and what was filled in already');
   check('renovated without a year says nothing', startFor(p) === null);
   p.construction.roofYear = 2010;
   check('with one it does', startFor(p).constructions.map((c) => c.kind).join() === 'roof' && startText(startFor(p)).startsWith('Dak gerenoveerd in 2010: Rc 2.'));
-  check('not in Germany, nor for a passive house', startFor({ ...p, country: 'DE' }) === null && startFor({ ...p, construction: { ...p.construction, qualifier: 'passivhaus' } }) === null);
+  check('not in Germany', startFor({ ...p, country: 'DE' }) === null);
+  check('a year without the level says nothing', !startFor({ ...p, construction: { ...p.construction, year: 1970, qualifier: null } }).parts.some((x) => x.renovated));
+  const best = startFor({ ...p, country: 'DE', construction: { qualifier: 'passivhaus' } });
+  check('a passive house: what it may have at most, in both countries', best.constructions.map((c) => c.u).join() === '0.15,0.15,0.15,0.8' && startText(best).includes('U 0,15'));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

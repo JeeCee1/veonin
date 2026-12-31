@@ -1,4 +1,4 @@
-/* Veonin — js/ventilation.js — v0.235.0
+/* Veonin — js/ventilation.js — v0.236.0
  * The air loss of every room, resolved for the whole house at once.
  *
  * WHY THE HOUSE COMES FIRST
@@ -31,6 +31,7 @@
  */
 
 import { groundedEnvelope, kindOf, lowFloors } from './derived-geometry.js';
+import { PASSIVE, redoneIn } from './era-defaults.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import {
   effectiveHeight,
@@ -202,8 +203,8 @@ function floorInTheWind(project) {
  * it has to be done but does not set the year.
  */
 export function crackYear(project) {
-  const c = project.construction ?? {};
-  const built = c.year ?? null;
+  const c = redoneIn(project.construction);
+  const built = project.construction?.year ?? null;
   const floorCounts = floorInTheWind(project);
   const roofless = project.design?.dwellingType === DWELLING_TYPE.APARTMENT && c.roofYear == null;
   const each = [...(roofless ? [] : [c.roofYear]), c.wallYear, c.windowYear, ...(floorCounts ? [c.floorYear] : [])];
@@ -213,11 +214,20 @@ export function crackYear(project) {
   return { year: c.roofYear ?? Math.min(c.wallYear, c.windowYear), renovated: true, partly: false, floorCounts };
 }
 
+/** The cracks a passive house may have at most, in the unit of a country; null for another house, or without its sizes. */
+function passiveTightness(project, want) {
+  if (project.construction?.qualifier !== 'passivhaus') return null;
+  const m = measuredTightness({ ...project, design: { ...project.design, airtightness: { n50: PASSIVE.n50 } } }, want);
+  return m.value == null ? null : { value: m.value, source: 'passive', findings: [] };
+}
+
 /** The airtightness at 10 Pa, dm³/s per m² floor: measured, or derived. */
 export function nlAirtightness(project) {
   const d = project.design ?? {};
   const measured = measuredTightness(project, 'qv10');
   if (measured != null) return converted(measured, 'qv10');
+  const passive = passiveTightness(project, 'qv10');
+  if (passive != null) return passive;
   const { year, renovated } = crackYear(project);
   const base = NL_AIR.base[d.dwellingType] ?? null;
   const position = NL_AIR.position[d.dwellingPosition] ?? null;
@@ -349,6 +359,8 @@ export function deAirtightness(project) {
     if (measured == null) return { value: null, cls, source: null, findings: [need('vent.permeabilityUnknown', 'qEnv50')] };
     return { ...converted(measured, 'qEnv50'), cls, provenance: a.provenance ?? PROVENANCE.MANUAL };
   }
+  const passive = cls == null ? passiveTightness(project, 'qEnv50') : null;
+  if (passive != null) return { ...passive, cls: null, provenance: PROVENANCE.GENERIC };
   const used = cls ?? DE_AIR.defaultClass;
   return { value: DE_AIR.tightness[used], cls: used, source: cls == null ? 'assumed' : 'chosen', provenance: PROVENANCE.GENERIC, findings: [] };
 }
@@ -746,6 +758,7 @@ function resolveNL(project, outdoor, refuse) {
     info('vent.nlInfiltrationByFloor', { total: Number(infiltration.toFixed(1)) }),
     info('vent.nlFactor046', { factor: NL_AIR.infiltrationFactor }),
   ];
+  if (tightness.source === 'passive') notes.push(info('vent.passiveTightness', { n50: PASSIVE.n50 }));
   if (tightness.source === 'derived') {
     notes.push(info('vent.nlTightnessDerived', { value: Number(tightness.value.toFixed(2)), year: tightness.year, renovated: tightness.renovated }));
     if (!tightness.renovated && tightness.yearFactor > 1.6) notes.push(info('vent.nlOldHouse', { value: Number(tightness.value.toFixed(1)) }));
@@ -884,6 +897,7 @@ function resolveDE(project, outdoor, refuse) {
   });
 
   const notes = [info(DE_AIR.source.noteCode)];
+  if (tightness.source === 'passive') notes.push(info('vent.passiveTightness', { n50: PASSIVE.n50 }));
   if (tightness.source === 'assumed') notes.push(info('vent.deTightnessAssumed', { value: tightness.value }));
   notes.push(...conversionNote(tightness, 'qEnv50'));
   if (facades.source === 'assumed') notes.push(info('vent.deFacadesAssumed'));

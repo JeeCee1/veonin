@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.231.0
+/* Veonin — js/project-store.js — v0.236.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -183,6 +183,14 @@ function settleNight(project, was) {
   if (project.night?.mass != null) { d.buildingMass ??= project.night.mass; delete project.night.mass; }
 }
 
+/** Until v0.236.0 a year of renovation counted whatever the level said. A house that has one was renovated, so say so. */
+function settleLevel(project) {
+  const c = project.construction;
+  if (c == null || c.byLevel) return;
+  if (project.country === 'NL' && c.qualifier == null && ['roofYear', 'wallYear', 'windowYear', 'floorYear'].some((k) => c[k] != null)) c.qualifier = 'renovated';
+  c.byLevel = true;
+}
+
 export function migrate(record) {
   const schema = record.schema ?? record.project?.schema ?? null;
   if (schema == null) {
@@ -206,6 +214,7 @@ export function migrate(record) {
   const was = { ...record.project?.design };
   const { project, added } = fillDefaults({ ...record.project, id: record.id, savedAt: record.savedAt });
   settleNight(project, was);
+  settleLevel(project);
   return {
     project,
     findings: added.length

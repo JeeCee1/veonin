@@ -35,7 +35,7 @@ root.querySelector('[data-project="1"]').parentElement.querySelector('.vp-file-i
 const wait = () => new Promise((r) => { setTimeout(r, 20); });
 const press = (text) => [...root.querySelectorAll('button')].find((n) => n.textContent === text || n.querySelector('.vn-row-name')?.textContent === text).click();
 await wait();
-check('behind a project stands all that can be done with it', ['Map', 'Dupliceren', 'Eerdere versies', 'Opslaan als bestand', 'Archiveren', 'Verwijderen'].every((w) => [...root.querySelectorAll('.vn-row-name')].some((n) => n.textContent === w)));
+check('behind a project stands all that can be done with it', ['Map', 'Dupliceren', 'Eerdere versies', 'Exporteren', 'Archiveren', 'Verwijderen'].every((w) => [...root.querySelectorAll('.vn-row-name')].some((n) => n.textContent === w)));
 press('Dupliceren'); await wait();
 check('a copy of that one', did.includes('copy 1'));
 root.querySelector('[data-project="2"]').parentElement.querySelector('.vp-file-in').click(); await wait();

@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.232.0
+/* Veonin — js/app.js — v0.253.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -28,7 +28,7 @@ import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
 import { icon } from './icons.js';
 import { closeScreens, sections } from './sections.js';
-import { showNumber } from './form.js';
+import { button, card, el, showNumber } from './form.js';
 import { groupFindings } from './finding-groups.js';
 import { openRemarks, openTargets } from './blocking-fields.js';
 import { leadNode, leadTo } from './lead-to-field.js';
@@ -55,7 +55,7 @@ import { mountBarLoss, mountStatusStrip } from './status-strip.js';
 import { mountProjectBar } from './project-bar.js';
 import { createAutosaver } from './persistence.js';
 import { saveProjectWithHistory, fileProject, listProjects, shelve, loadProject, deleteProjectWithHistory, everyProject, fromStorable, nameFor, separateNames } from './project-store.js';
-import { mountProjectsPage } from './projects-page.js';
+import { fileBox, mountProjectsPage } from './projects-page.js';
 import { sweepPictures } from './plan-library.js';
 import { applyConstructions, createProject, fieldKey } from './project.js';
 import { demoProject } from './demo-project.js';
@@ -488,6 +488,7 @@ function tabs() {
     { id: 'projecten', label: 'Projecten', render: (panel) => { forms.projecten = mountProjectsPage(panel, {
       list: listProjects, openId: () => projectId, library: valves, foot: projectFoot,
       flush: async () => { if (autosaver.pending) await autosaver.flush(project); },
+      onLists: () => { attachValves(project); shell.refresh('schema'); refreshStrip(); sync?.round(); },
       onOpen: async (id) => { await bar?.open(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
       // A version brought back or a file taken in: what is stored gives way at the next save.
       onLoad: async (next, id) => { setProject(next, id); await bar?.refresh(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
@@ -529,12 +530,16 @@ function tabs() {
       id: 'importeren',
       label: 'Importeren',
       render: (panel) => {
-        const [plan, sheet, printout] = [1, 2, 3].map(() => document.createElement('div'));
+        const [plan, sheet, printout, ours] = [1, 2, 3, 4].map(() => document.createElement('div'));
         panel.replaceChildren(sections(pageOf('importeren'), [
           { node: plan, title: 'Plattegrond', value: 'PDF of foto' },
           { node: sheet, title: 'Datablad', value: 'warmtepomp, radiator, ventiel, verdeler, fitting' },
           { node: printout, title: 'DanBasic-project', value: 'PDF-afdruk' },
+          { node: ours, title: 'Veonin-bestand', value: 'project of eigen lijsten' },
         ]).node);
+        // The page of the projects does the work, and tells there what became of it.
+        const box = fileBox(async (chosen) => { if (!chosen) return; shell.select('projecten'); await forms.projecten.ready; await forms.projecten.fromFile(chosen); });
+        ours.replaceChildren(card('Veonin-bestand', [el('p', { class: 'vf-hint', text: 'Een bestand dat je met Exporteren hebt gemaakt, bij Projecten. Een project komt erbij of wordt bijgewerkt; wat hier staat gaat nooit verloren.' }), button('Bestand kiezen', () => box.click()), box]));
         // Another valve may be what an opened project was missing.
         mountDatasheetView(sheet, {
           onPump: (chart) => { project.generator = { ...project.generator, kind: 'heat-pump', chart }; changed(); shell.refresh('opwekker'); },

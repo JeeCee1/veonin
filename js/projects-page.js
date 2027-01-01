@@ -1,4 +1,4 @@
-/* Veonin — js/projects-page.js — v0.222.0
+/* Veonin — js/projects-page.js — v0.253.0
  * All projects on a page of their own: to search in, by folder, with an archive.
  *
  * A folder is a name on the project and nothing besides, so it goes along to
@@ -18,6 +18,7 @@ import { editedText } from './device.js';
 import { about, addButton, button, card, el } from './form.js';
 import { icon } from './icons.js';
 import { handOver, projectFile, takeIn } from './project-file.js';
+import { libraryFile, ownRecords, takeRecords, tally, toldOf, unpackLibrary } from './library-file.js';
 import { listVersions, restoreVersion } from './project-store.js';
 import { rowList } from './sections.js';
 import { t } from './text-nl.js';
@@ -50,13 +51,22 @@ export function shelves(projects, search = '') {
   ].filter((s) => s.projects.length);
 }
 
+/** An unseen file box for what Veonin itself wrote; `click()` opens it. */
+export function fileBox(onFile) {
+  const input = el('input', { type: 'file', accept: '.json,application/json', class: 'vp-file', 'aria-label': 'Bestand van Veonin' });
+  input.style.display = 'none';
+  input.addEventListener?.('change', async () => { const chosen = input.files?.[0]; await onFile(chosen); input.value = ''; });
+  return input;
+}
+
 /**
  * `list()` gives the projects, `openId()` which one is open; `onOpen(id)`,
  * `onNew()`, `onDuplicate(id)`, `onRename(id, name)`, `onDelete(id)` and
  * `onFile(id, { folder, archived })` do what they say. `onLoad(project, id)`
- * gets a version or a file to work in, `flush()` writes what still waits.
+ * gets a version or a file to work in, `onLists()` says your own lists changed,
+ * `flush()` writes what still waits.
  */
-export function mountProjectsPage(root, { list, openId = () => null, onOpen = null, onNew = null, onFile = null, onDuplicate = null, onRename = null, onDelete = null, onLoad = null, flush = null, library = [], foot = null } = {}) {
+export function mountProjectsPage(root, { list, openId = () => null, onOpen = null, onNew = null, onFile = null, onDuplicate = null, onRename = null, onDelete = null, onLoad = null, flush = null, library = [], onLists = null, foot = null } = {}) {
   let projects = [];
   let search = '';
   /** The project of which everything is in view, and which part of it: 'folder', 'versions' or 'delete'. */
@@ -71,7 +81,7 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
 
   async function reload() {
     try { projects = await list(); } catch { projects = []; }
-    draw();
+    draw(); await count();
   }
   const file = async (p, change) => { held = null; part = null; await onFile?.(p.id, change); await reload(); };
 
@@ -114,31 +124,54 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
       say(how === 'shared'
         ? 'Kies \u201eBewaar in Bestanden\u201d en dan iCloud Drive om er op je andere apparaten bij te kunnen. Staat het er al, vervang het dan.'
         : `${made.file.name} staat bij je downloads. Zet het in iCloud Drive om er op je andere apparaten bij te kunnen.`);
-    } catch (err) { say(`Opslaan als bestand lukte niet: ${err.message}`); }
+    } catch (err) { say(`Exporteren lukte niet: ${err.message}`); }
   }
+  async function listsToFile() {
+    try {
+      const made = await libraryFile();
+      const how = await handOver(made);
+      if (how === 'stopped') return;
+      say(how === 'shared' ? 'Je eigen lijsten zijn doorgegeven.' : `${made.name} staat bij je downloads.`);
+    } catch (err) { say(`Exporteren lukte niet: ${err.message}`); }
+  }
+  /** A project or your own lists: the file tells which. */
   async function fromFile(chosen) {
     if (!chosen) return;
     try {
       await flush?.();
-      const got = await takeIn(await chosen.text(), library);
-      if (got.done == null) { say(got.findings?.length ? got.findings.map((f) => t(f.code, f.params ?? {})).join(' ') : 'Dit is geen projectbestand van Veonin. Er is niets veranderd.'); return; }
+      const text = await chosen.text();
+      const lists = unpackLibrary(text);
+      if (lists) { const got = await takeRecords(lists); if (got.added.length || got.updated.length) onLists?.(); await count(); say(toldOf(got)); return; }
+      const got = await takeIn(text, library);
+      if (got.done == null) { say(got.findings?.length ? got.findings.map((f) => t(f.code, f.params ?? {})).join(' ') : 'Dit is geen bestand van Veonin. Er is niets veranderd. Een PDF lees je in bij Importeren.'); return; }
       const missing = (got.findings ?? []).filter((f) => f.code === 'store.valveNotInLibrary').map((f) => t(f.code, f.params ?? {}));
       notice = [{
         new: 'Project geopend.', same: 'Dit project was hier al gelijk.', replace: 'Project bijgewerkt uit het bestand. Wat hier stond staat bij Eerdere versies.',
         older: 'Dit bestand is ouder dan wat hier staat. Het staat er nu naast, met \u201e(uit bestand)\u201d in de naam.',
         both: 'Dit project is hier \u00e9n in het bestand gewijzigd. Beide zijn bewaard: die uit het bestand heet \u201e(uit bestand)\u201d.',
-      }[got.done], ...missing].join(' ');
+      }[got.done], got.valves?.added.length || got.valves?.updated.length ? toldOf({ ...got.valves, same: [], refused: [] }) : null, ...missing].filter(Boolean).join(' ');
       await onLoad?.(got.project, got.id);
       await reload();
-    } catch (err) { say(`Openen lukte niet: ${err.message}`); }
+    } catch (err) { say(`Importeren lukte niet: ${err.message}`); }
   }
-  function opener() {
-    const input = el('input', { type: 'file', accept: '.json,application/json', class: 'vp-file', 'aria-label': 'Bestand openen' });
-    input.style.display = 'none';
-    input.addEventListener?.('change', () => fromFile(input.files?.[0]));
-    const press = el('button', { type: 'button', class: 'vf-button vf-add', title: 'Bestand openen' }, [icon('folder'), el('span', { class: 'vn-unseen', text: 'Bestand openen' })]);
-    press.addEventListener?.('click', () => input.click());
-    return [press, input];
+  /** Import and export, by name: an icon alone did not tell. */
+  let own = []; let choosing = false;
+  const count = async () => { own = await ownRecords().catch(() => []); drawPorts(); };
+  const ports = el('div', {});
+  const input = fileBox((chosen) => fromFile(chosen));
+  function drawPorts() {
+    const here = projects.find((p) => p.id === openId());
+    ports.replaceChildren(...[
+      el('div', { class: 'vf-rowbar' }, [
+        button('Importeren', () => input.click()),
+        button('Exporteren', () => { choosing = !choosing; drawPorts(); }),
+      ]),
+      choosing ? rowList([
+        here ? { title: 'Dit project', value: here.name ?? 'Naamloos project', onOpen: () => toFile(here) } : null,
+        own.length ? { title: 'Mijn eigen lijsten', value: tally(own), onOpen: () => listsToFile() } : null,
+      ].filter(Boolean)) : null,
+      choosing ? el('p', { class: 'vf-hint', text: `${own.length ? '' : 'Je hebt nog geen eigen lijsten met ventielen, pompen of warmtepompen. '}Een ander project exporteer je met de drie streepjes erachter. In de bestanden staan ook tabellen van fabrikanten, dus deel ze niet openbaar.` }) : null,
+    ].filter(Boolean));
   }
 
   function versionList(p) {
@@ -166,7 +199,7 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
         { title: 'Map', value: p.folder ?? 'geen', onOpen: turn('folder') },
         onDuplicate ? { title: 'Dupliceren', value: 'om te proberen', onOpen: async () => { await onDuplicate(p.id); held = null; await reload(); } } : null,
         { title: 'Eerdere versies', value: String(versions.length), onOpen: turn('versions') },
-        { title: 'Opslaan als bestand', onOpen: () => toFile(p) },
+        { title: 'Exporteren', value: 'als bestand', onOpen: () => toFile(p) },
         { title: p.archived ? 'Uit het archief halen' : 'Archiveren', onOpen: () => file(p, { archived: !p.archived }) },
         onDelete && projects.length > 1 ? { title: 'Verwijderen', key: 'delete', onOpen: turn('delete') } : null,
       ].filter(Boolean)),
@@ -216,13 +249,14 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
   const box = el('input', { type: 'search', class: 'vf-input vp-search', placeholder: 'Zoek op naam of map', 'aria-label': 'Zoek een project' });
   box.addEventListener?.('input', () => { search = box.value; draw(); });
   root.replaceChildren(card('Projecten', [
-    about('Tik op een project om het te openen. Achter de drie streepjes staat wat je ermee kunt: een andere naam, een map (bijvoorbeeld per klant), een kopie om te proberen, eerdere versies, een bestand, het archief en verwijderen. Een map maak je door een naam te typen, en hij verdwijnt als er niets meer in zit. Alles gaat mee naar je andere apparaten.'),
-    el('div', { class: 'vf-rowbar' }, [box, onNew ? addButton('file', 'Nieuw project', () => onNew()) : null, ...opener()].filter(Boolean)),
+    about('Tik op een project om het te openen. Achter de drie streepjes staat wat je ermee kunt: een andere naam, een map (bijvoorbeeld per klant), een kopie om te proberen, eerdere versies, exporteren als bestand, het archief en verwijderen. Een map maak je door een naam te typen, en hij verdwijnt als er niets meer in zit. Alles gaat mee naar je andere apparaten.'),
+    el('div', { class: 'vf-rowbar' }, [box, onNew ? addButton('file', 'Nieuw project', () => onNew()) : null].filter(Boolean)),
+    ports, input,
     said,
     shelf,
     foot,
   ].filter(Boolean)));
   foot?.removeAttribute?.('hidden');
   draw();
-  return { reload, ready: reload() };
+  return { reload, fromFile, ready: reload() };
 }

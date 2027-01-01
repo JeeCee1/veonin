@@ -1,9 +1,10 @@
-/* Veonin — js/project-file.js — v0.180.0
+/* Veonin — js/project-file.js — v0.253.0
  * A project as one file: to keep, and to take to another device.
  *
  * Everything lives in this browser, so another device sees nothing of it and a
  * cleared browser takes it all along. The file holds what is stored, with the
- * floor plan pictures in it.
+ * floor plan pictures in it, and the valves its groups use: without their tables
+ * another device cannot calculate with them.
  *
  * OPENING NEVER LOSES WORK. Of each project this device remembers what it last
  * put in or took out of a file. Nothing changed here since: the file replaces
@@ -16,6 +17,7 @@
 import { get, put } from './storage.js';
 import { fromStorable, HISTORY_STORE, nameFor, STORE } from './project-store.js';
 import { filesOf, getPicture, putPicture } from './plan-library.js';
+import { takeRecords, valvesOf } from './library-file.js';
 import { APP_VERSION } from './version.js';
 
 export const FORMAT = 'veonin-project';
@@ -38,15 +40,15 @@ export function whatToDo(here, incoming, last) {
   return mine === last ? 'replace' : 'both';
 }
 
-export const pack = (record, pictures = {}) => JSON.stringify({ format: FORMAT, app: APP_VERSION, record, pictures });
+export const pack = (record, pictures = {}, valves = []) => JSON.stringify({ format: FORMAT, app: APP_VERSION, record, pictures, valves });
 
-/** { record, pictures }, or null when this is not a project of ours. */
+/** { record, pictures, valves }, or null when this is not a project of ours. */
 export function unpack(text) {
   let file = null;
   try { file = JSON.parse(text); } catch { return null; }
   const { record } = file ?? {};
   if (file?.format !== FORMAT || typeof record?.id !== 'string' || record.project == null || typeof record.project !== 'object') return null;
-  return { record, pictures: file.pictures ?? {} };
+  return { record, pictures: file.pictures ?? {}, valves: Array.isArray(file.valves) ? file.valves : [] };
 }
 
 /** A name that every system takes. The same one each time, so it can replace the last. */
@@ -77,7 +79,7 @@ export async function projectFile(id) {
     const blob = await getPicture(id);
     if (blob) pictures[id] = await toText(blob);
   }
-  return { file: new File([pack(record, pictures)], fileName(record.project.name), { type: 'application/json' }), done: () => remember(id, record) };
+  return { file: new File([pack(record, pictures, await valvesOf(record))], fileName(record.project.name), { type: 'application/json' }), done: () => remember(id, record) };
 }
 
 /** Hand it over: the share sheet on a phone or tablet, a download elsewhere. */
@@ -101,6 +103,8 @@ export async function takeIn(text, library = []) {
   // Refused before anything is written, when it comes from a newer version.
   const tried = fromStorable(structuredClone(record), library);
   if (tried.project == null) return { done: null, findings: tried.findings };
+  // Into the lists first: `library` is the same array, so the project finds them below.
+  const valves = await takeRecords(read.valves);
   const here = await get(STORE, record.id);
   const done = whatToDo(here, record, lastOf(record.id));
   for (const [id, data] of Object.entries(read.pictures)) {
@@ -115,5 +119,5 @@ export async function takeIn(text, library = []) {
   if (done === 'replace') await put(HISTORY_STORE, { id: `${here.id}@${here.savedAt}`, projectId: here.id, savedAt: here.savedAt, record: here });
   if (done !== 'same') await put(STORE, record);
   remember(record.id, record);
-  return { done, id: record.id, ...fromStorable(await get(STORE, record.id), library) };
+  return { done, id: record.id, valves, ...fromStorable(await get(STORE, record.id), library) };
 }

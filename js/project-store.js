@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.237.0
+/* Veonin — js/project-store.js — v0.251.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -193,6 +193,18 @@ function settleLevel(project) {
   c.byLevel = true;
 }
 
+/**
+ * Until v0.251.0 the flow of the source's own pump was asked, where the most it
+ * can move was meant. It becomes that most, to be checked: what was typed may
+ * have been the ordinary flow, and then the most is higher.
+ */
+function settleFlow(project) {
+  const was = project.design?.sourceFlowLph ?? null;
+  if (project.design) delete project.design.sourceFlowLph;
+  if (was == null || project.generator?.maxFlowM3PerHour != null) return;
+  project.generator = { ...project.generator, maxFlowM3PerHour: was / 1000, maxFlowCheck: true };
+}
+
 export function migrate(record) {
   const schema = record.schema ?? record.project?.schema ?? null;
   if (schema == null) {
@@ -217,6 +229,7 @@ export function migrate(record) {
   const { project, added } = fillDefaults({ ...record.project, id: record.id, savedAt: record.savedAt });
   settleNight(project, was);
   settleLevel(project);
+  settleFlow(project);
   return {
     project,
     findings: added.length

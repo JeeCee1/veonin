@@ -67,8 +67,16 @@ p.generator.minFlowM3PerHour = flow * 0.75 / 1000;
 check('enough at full load, too little at half', codes().includes('gen.belowMinimumFlowAtPartLoad'));
 p.design.separationKind = 'bypass';
 check('a bypass valve keeps it up', !codes().some((c) => c.startsWith('gen.belowMinimum')));
-p.design.separationKind = 'header'; p.design.sourceFlowLph = flow * 0.5;
-check('behind a header its own flow counts', codes().includes('gen.belowMinimumFlowAtDesign'));
+check('what to set it to, when it can', codes().includes('gen.setFlow'));
+p.design.separationKind = null; type('Maximaal debiet', String(Math.round(flow * 0.5)));
+check('more than it can move is said', codes().includes('gen.aboveMaximumFlow') && !codes().includes('gen.setFlow'));
+p.design.separationKind = 'header';
+check('behind a header that is return water in the supply', codes().includes('sep.supplyDiluted') && !codes().includes('gen.aboveMaximumFlow'));
+type('Maximaal debiet', ''); type('Minimaal debiet', String(Math.round(flow * 1.5)));
+check('and more than they ask goes back warm', codes().includes('sep.returnRaised') && !codes().includes('gen.belowMinimumFlowAtDesign') && codes().includes('gen.setFlow'));
+type('Minimaal debiet', '');
+check('without either nothing can be checked', codes().includes('sep.sourceFlowUnknown'));
+type('Minimaal debiet', '100');
 mountGeneratorForm(p, root, { report });
 check('and what follows stands under the fields', /Wat daaruit volgt/.test(root.textContent) && /minstens/.test(root.textContent));
 

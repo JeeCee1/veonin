@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.250.0
+/* Veonin — js/generator-form.js — v0.251.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -15,6 +15,7 @@ import { explain, button, el, fieldset, numberField, rebuildKeepingFocus, select
 import { sections } from './sections.js';
 import { GENERATOR, MILD_DAY_C, mildDayLoad } from './generator.js';
 import { hotWater, hotWaterCop, hotWaterYear, TANK_TEMP, USE_KWH, heatOf, litresOf, STANDING_KWH, TAP_C } from './hot-water.js';
+import { limitsOf } from './flow-limits.js';
 import { heatPumpPart } from './heatpump-view.js';
 import { leastOf } from './part-load.js';
 import { ratedGenerator } from './heatpump-table.js';
@@ -22,7 +23,7 @@ import { separates } from './separation.js';
 import { SEVERITY } from './valves.js';
 
 const KINDS = Object.values(GENERATOR).map((value) => ({ value, label: SOURCE_NL[value] }));
-const BLANK = { kind: null, ratedW: null, minimumW: null, minFlowM3PerHour: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null, dhwYearKWh: null, dhwCop: null };
+const BLANK = { kind: null, ratedW: null, minimumW: null, minFlowM3PerHour: null, maxFlowM3PerHour: null, maxFlowCheck: null, persons: null, tankL: null, tankTemp: null, useKWh: null, bufferL: null, chart: null, dhwYearKWh: null, dhwCop: null };
 
 /** One field of the generator, which exists as long as something is filled in. */
 export const generatorPart = (project, key, factor = 1) => ({
@@ -57,6 +58,18 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
     const fromTable = rated?.ratedFrom ? rated.ratedW : null;
     const number = (target, key, options) => numberField(target, key, { ...options, onChange: () => redraw() });
 
+    /** Both as limits: what really flows is an outcome and stands below. */
+    const flowFields = () => {
+      const { minFrom, maxFrom, min, max } = limitsOf(project, separates(design.separationKind) === true, now?.pump?.designHead > 0 ? { flow: now.pump.designFlow, headKPa: now.pump.designHead / 1000 } : null);
+      const grey = (from, x) => (from == null || from === 'typed' ? null : showNumber(Math.round(x * 1000)));
+      const said = (from) => (from === 'sheet' ? 'Grijs komt van het gegevensblad.' : from === 'graph' ? 'Grijs volgt uit de pompgrafiek bij Schema: zoveel haalt hij op de hoogste stand.' : null);
+      const maxPart = part(project, 'maxFlowM3PerHour', 1 / 1000);
+      return [
+        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', placeholder: grey(minFrom, min), note: said(minFrom) }),
+        number({ get v() { return maxPart.v; }, set v(x) { maxPart.v = x; part(project, 'maxFlowCheck').v = null; } }, 'v', { label: 'Maximaal debiet', unit: 'l/h', placeholder: grey(maxFrom, max),
+          note: project.generator?.maxFlowCheck ? 'Dit was het debiet van de primaire pomp. Kijk na of het ook het meeste is wat hij kan.' : said(maxFrom) }),
+      ];
+    };
     const remarks = groupFindings(Object.values(now?.findings ?? {}).flat().filter((f) => ['generator', 'separation', 'zoning'].includes(f.where)));
     const watts = project.generator?.ratedW ?? fromTable;
     const least = pump && project.generator?.minimumW == null ? leastOf(project.generator?.chart) : null;
@@ -71,9 +84,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', placeholder: least == null ? null : showNumber(least / 1000) }),
         number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C' }),
         explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${shown(showNumber(Number((mild / 1000).toFixed(2))), 'power', 'kW')}, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
-        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h' }),
-        separates(design.separationKind) ? number(design, 'sourceFlowLph', { label: 'Debiet van de primaire pomp', unit: 'l/h',
-          }) : null,
+        ...flowFields(),
       ]) },
       pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
       project.generator?.kind ? { node: hotWaterPart(project, { number, asked }), value: project.generator.dhwYearKWh != null ? 'gemeten' : project.generator.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,

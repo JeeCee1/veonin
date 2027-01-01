@@ -84,9 +84,10 @@ grips[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', b
 check('in the drawing itself, without a list beside it', root.querySelectorAll('.vs-schema').length === 1 && !root.querySelector('.vn-list'));
 check('and stay as they were put', siblingsOf(q, null).map((x) => x.id).join() === 'z,y,x', siblingsOf(q, null).map((x) => x.id).join());
 
-q.design.separationKind = 'header'; q.design.sourceFlowLph = 900;
+q.design.separationKind = 'header'; q.generator = { ...q.generator, minFlowM3PerHour: 0.9 };
 const parted = withSeparation(q, solveProject(q).network.rows);
-check('an open header stands between the source and the groups', parted[1].kind === 'separation' && parted[1].two && parted[0].flow === 0.9 && parted[2].depth === 1);
+check('an open header stands between the source and the groups', parted[1].kind === 'separation' && parted[1].two && parted[0].flow === null && parted[2].depth === 1);
+check('and the source keeps its least flow when the groups ask less', withSeparation(q, [{ kind: 'generator', flow: 0.5 }])[0].flow === 0.9 && withSeparation(q, [{ kind: 'generator', flow: 1.1 }])[0].flow === 1.1);
 mountSchemaForm(q, root);
 check('with a pump on both sides', root.querySelectorAll('.vs-pump').length === 2 && root.textContent.includes('Open verdeler') && root.textContent.includes('secundaire pomp'));
 q.design.separationKind = 'bypass';

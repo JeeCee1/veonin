@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.250.0
+/* Veonin — js/datasheet-view.js — v0.251.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -50,7 +50,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     const got = await readPumpSheet(file, { read, diagrams });
     notice = got.note;
     found = { tables: [], notes: [], file: file.name, pumps: got.tables, pumpDrawn: got.drawn };
-    form = { ...blank(), kind: KIND.HEAT_PUMP, ...(got.figures ? { waters: got.figures.waters, power: got.figures.power, cop: got.figures.cop } : {}) };
+    form = { ...blank(), kind: KIND.HEAT_PUMP, ...(got.figures ? { waters: got.figures.waters, power: got.figures.power, cop: got.figures.cop } : {}), flowMin: got.limits?.min ?? null, flowMax: got.limits?.max ?? null };
     draw();
   }
 
@@ -207,7 +207,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
   }
 
   function pumpPart(redraw) {
-    const chart = () => ({ name: form.name, waters: form.waters, power: form.power, cop: form.cop, input: form.input ?? null });
+    const chart = () => ({ name: form.name, waters: form.waters, power: form.power, cop: form.cop, input: form.input ?? null, flowMin: form.flowMin ?? null, flowMax: form.flowMax ?? null });
     const now = readChart(chart());
     const keep = async (use) => {
       const { name, ...figures } = chart();

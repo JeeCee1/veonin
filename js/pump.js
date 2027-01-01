@@ -1,4 +1,4 @@
-/* Veonin — js/pump.js — v0.223.0
+/* Veonin — js/pump.js — v0.251.0
  * Choosing and setting the circulator.
  *
  * The sizing arithmetic is the easy part: the design flow is the sum of the
@@ -123,8 +123,11 @@ export function surplusAtPartLoad({ mode, setHead, designFlow, designHead }, loa
  * Proportional pressure falls to half when little water runs, and below that
  * least they stop holding their flow. Then constant pressure is the answer, and
  * the surplus does no harm: a limiter takes it up by itself.
+ *
+ * `floorOnly`: nothing but floor circuits hang on the pump. They close one by
+ * one, and the others must then keep their flow; makers give constant pressure.
  */
-export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5, limiterDp = 0 }) {
+export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5, limiterDp = 0, floorOnly = false }) {
   const findings = [];
   if (topology == null) {
     return { mode: null, findings: [{ code: 'group.topologyUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
@@ -141,6 +144,14 @@ export function recommendMode({ topology, designFlow, designHead, atLoadFraction
     return {
       mode: CONTROL_MODE.CONSTANT_PRESSURE,
       findings: [{ code: 'pump.limiterWantsConstant', severity: SEVERITY.INFORMATIONAL, params: { half: Number(toKPa(designHead / 2).toFixed(1)), least: Number(toKPa(limiterDp).toFixed(1)) } }],
+      basis: [{ provenance: PROVENANCE.GENERIC, inputs: ['control-mode guidance'] }],
+    };
+  }
+
+  if (floorOnly) {
+    return {
+      mode: CONTROL_MODE.CONSTANT_PRESSURE,
+      findings: [{ code: 'pump.floorWantsConstant', severity: SEVERITY.INFORMATIONAL, params: {} }],
       basis: [{ provenance: PROVENANCE.GENERIC, inputs: ['control-mode guidance'] }],
     };
   }

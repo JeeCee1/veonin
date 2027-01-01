@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.249.0
+/* Veonin — js/merge.js — v0.251.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -33,11 +33,11 @@ export const TOGETHER = Object.freeze({
     water: ['design/supplyDesign', 'design/spread', 'design/returnDesign'],
     outdoor: ['design/outdoorDesignTemp', 'design/climateWindow', 'design/slowHouse'],
     ventilation: ['design/ventilationConcept', 'design/heatRecovery', 'design/recoveryEfficiency', 'design/frostProtection', 'design/unitFlow', 'design/facadeVents'],
-    separation: ['design/separationKind', 'design/hydraulicSeparation', 'design/sourceFlowLph'],
+    separation: ['design/separationKind', 'design/hydraulicSeparation'],
     ground: ['design/groundLevel', 'design/groundFloorAbove', 'design/groundFloorId'],
     pump: ['design/pumpMode', 'design/pumpSetHead'],
     reheat: ['design/setbackK', 'design/setbackOnCold', 'design/reheatFactor'],
-    machine: ['generator/kind', 'generator/ratedW', 'generator/minimumW', 'generator/minFlowM3PerHour', 'generator/chart'],
+    machine: ['generator/kind', 'generator/ratedW', 'generator/minimumW', 'generator/minFlowM3PerHour', 'generator/maxFlowM3PerHour', 'generator/maxFlowCheck', 'generator/chart'],
     tank: ['generator/tankL', 'generator/tankTemp'],
   }),
   storey: Object.freeze({

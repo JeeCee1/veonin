@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.249.0
+/* Veonin — js/project.js — v0.251.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -282,8 +282,6 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       groundFloorId: null,       // a storey, or ALL_BELOW; null goes by the names
       /** What separates the source from the circuits, see SEPARATION in separation.js. */
       separationKind: null,
-      /** Flow on the source's side of that separation, l/h. */
-      sourceFlowLph: null,
       bathAirChange: null,       // DE: 1/h, 1,0 or 0,5; null reads as 1,0
       heatRecovery: null,        // true or false, asked for a balanced system
       recoveryEfficiency: null,  // %, of the heat recovery unit

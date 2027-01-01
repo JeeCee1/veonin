@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.248.0
+/* Veonin — js/report.js — v0.251.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -38,11 +38,13 @@ import { canMeetCoolingLoad } from './cooling.js';
 import { chainLoss } from './components.js';
 import { partyWallPairs } from './plan-to-rooms.js';
 import { storeyInterface } from './storeys.js';
-import { toMWS } from './hydraulics.js';
+import { toKPa, toMWS } from './hydraulics.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
 import { erasForYear } from './era-from-year.js';
 import { pumpData, recommendMode } from './pump.js';
+import { floorOnly } from './pump-advice.js';
+import { flowAdvice, limitsOf, sourceFlow } from './flow-limits.js';
 import { capacityCheck, cyclesAbove, GENERATOR, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
@@ -399,7 +401,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   if (solved.head != null) {
     const designFlow = solved.mainFlow ?? solved.groups.reduce((t, g) => t + (g.flow ?? 0), 0);
     const recommended = recommendMode({ topology: project.design.topology, designFlow, designHead: solved.head,
-      limiterDp: Math.max(0, ...solved.groups.filter((g) => g.domain === solved.mainDomain).map((g) => g.limiterDp ?? 0)) });
+      limiterDp: Math.max(0, ...solved.groups.filter((g) => g.domain === solved.mainDomain).map((g) => g.limiterDp ?? 0)), floorOnly: floorOnly(project, solved.groups.filter((g) => g.domain === solved.mainDomain)) });
     optional.pump = {
       ...pumpData({
         designFlow,
@@ -431,12 +433,15 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       findings: solved.networkFindings ?? [],
     };
   }
-  if (separates(project.design.separationKind)) {
+  const between = separates(project.design.separationKind) === true;
+  const limits = limitsOf(project, between, solved.head > 0 ? { flow: solved.mainFlow ?? solved.network?.flow ?? null, headKPa: toKPa(solved.head) } : null);
+  if (between) {
     const flow = solved.network?.flow ?? null;
+    const own = sourceFlow(limits, flow).flow;
     optional.separation = {
       kind: project.design.separationKind,
       ...separationCheck({
-        kind: project.design.separationKind, sourceFlow: project.design.sourceFlowLph ?? null,
+        kind: project.design.separationKind, known: limits.min != null || limits.max != null, sourceFlow: own == null ? null : own * 1000,
         circuitFlow: flow == null ? null : flow * 1000, supply: project.design.supplyDesign, ret: project.design.returnDesign,
       }),
     };
@@ -464,19 +469,18 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const coldest = curveSection.points?.find?.((pt) => pt.outdoorTemp === project.design.outdoorDesignTemp);
     // With a separation the source has a flow of its own, whatever the valves
     // do; a bypass keeps it up when they close. Without either it follows them.
-    const apart = separates(project.design.separationKind) === true;
-    const own = project.design.sourceFlowLph;
     const through = solved.network?.flow ?? null;
-    const flows = apart ? (own == null ? null : [{ flow: own / 1000 }]) : through == null ? solved.groups : [{ flow: through }];
-    const steady = apart || project.design.separationKind === SEPARATION.BYPASS;
+    const flows = between ? null : through == null ? solved.groups : [{ flow: through }];
+    const steady = project.design.separationKind === SEPARATION.BYPASS;
     const smallest = mildDayLoad({ designLoadW: load.generatorWatts, outdoorDesignTemp: project.design.outdoorDesignTemp });
     const buffered = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(project.design.separationKind);
     const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
       capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, topUpW: load.topUp ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
-      minimumFlow: g.minFlowM3PerHour != null && flows?.some((x) => x.flow != null)
-        ? minimumFlowCheck({ minFlowM3PerHour: g.minFlowM3PerHour, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
+      flow: { limits, findings: flowAdvice({ limits, asked: through, apart: between }) },
+      minimumFlow: limits.min != null && flows?.some((x) => x.flow != null)
+        ? minimumFlowCheck({ minFlowM3PerHour: limits.min, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
         : null,
       cycling: g.ratedW != null && g.modulationMin != null && smallest != null
         ? cyclingCheck({ ...g, minimumLoadW: smallest, haveL: buffered ? g.bufferL ?? null : null })
@@ -494,6 +498,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
       ...(optional.generator.cyclesAbove?.findings ?? []),
       ...(optional.generator.capacity?.findings ?? []),
       ...(optional.generator.minimumFlow?.findings ?? []),
+      ...optional.generator.flow.findings,
       ...(optional.generator.cycling?.findings ?? []),
       ...(optional.generator.supply?.findings ?? []),
       ...(water?.enough === false ? [{ code: 'gen.tankSmall', severity: SEVERITY.NOT_RECOMMENDED, params: { have: water.tankL, want: Math.round(water.leastL / 5) * 5, persons: water.measured ? null : water.persons, temp: water.tankTemp } }] : []),

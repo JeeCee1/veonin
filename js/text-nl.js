@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.248.0
+// Veonin — js/text-nl.js — v0.251.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -185,6 +185,9 @@ const T = {
   'pump.setHeadMissing': () => 'de ingestelde opvoerhoogte van de pomp is niet opgegeven',
   'pump.onePipeWantsConstant': () =>
     'bij een eenpijpssysteem ligt het debiet vast en is constante druk de passende regelstand; de afweging die bij tweepijps speelt, speelt hier niet',
+  'pump.floorWantsConstant': () => 'aan deze pomp hangt alleen vloerverwarming. Sluit een kring, dan houden de andere bij constante druk hun water. Fabrikanten geven voor vloerverwarming ook constante druk op',
+  'pump.radiatorsWantProportional': () => 'gaan er radiatorknoppen dicht, dan zakt de druk mee. Dat scheelt stroom en geruis',
+  'pump.sourceWantsFixed': () => 'de groepen hebben hun eigen pomp, dus deze hoeft alleen een vaste hoeveelheid water rond te pompen',
   'pump.limiterWantsConstant': (p) => `zet de pomp op constante druk. Bij proportionele druk zakt hij tot ${shown(String(p.half).replace('.', ','), 'pressure', 'kPa')} als er weinig water stroomt, en de automatische begrenzers hebben altijd minstens ${shown(String(p.least).replace('.', ','), 'pressure', 'kPa')} nodig om hun debiet vast te houden. Wat er bij constante druk over is vangen ze zelf op`,
   'pump.proportionalPreferred': (p) =>
     `bij ${p.loadPercent} % belasting laat constante druk ${shown(String(p.constantKPa).replace('.', ','), 'pressure', 'kPa')} op de ventielen staan (${p.constantShare} % van alles wat de pomp levert) en proportionele druk ${shown(String(p.proportionalKPa).replace('.', ','), 'pressure', 'kPa')} (${p.proportionalShare} %). Het leidingnet vraagt bij half debiet maar een kwart van de ontwerpdruk; de rest moeten de regelventielen wegsmoren, en dat is precies waar hun autoriteit instort. Voor een tweepijpssysteem met thermostaatventielen is proportionele druk de juiste stand.`,
@@ -246,9 +249,11 @@ const T = {
   'gen.minFlowUnknown': () => 'het minimumdebiet van de opwekker is niet bekend',
   'gen.noSolvedFlows': () => 'er zijn nog geen doorgerekende groepsdebieten om tegen te leggen',
   'gen.belowMinimumFlowAtDesign': (p) =>
-    `het ontwerpdebiet van alle groepen samen is ${shown(String(p.designFlow).replace('.', ','), 'water', 'm\u00b3/h')} en de opwekker vraagt minstens ${String(p.minFlow).replace('.', ',')}. Daar is met regelen niets aan te doen: er is een bypass, een open verdeler of een buffer nodig.`,
+    `de groepen vragen samen ${shown(nf(Math.round(p.designFlow * 1000)), 'water', 'l/h')} en door de opwekker moet minstens ${shown(nf(Math.round(p.minFlow * 1000)), 'water', 'l/h')} stromen. Daar is met regelen niets aan te doen: er is een overstortventiel, een open verdeler of een buffer nodig`,
   'gen.belowMinimumFlowAtPartLoad': (p) =>
-    `bij ontwerplast stroomt er ${shown(String(p.designFlow).replace('.', ','), 'water', 'm\u00b3/h')}, maar bij ${p.loadPercent} % last nog ${String(p.partFlow).replace('.', ',')} en de opwekker vraagt ${String(p.minFlow).replace('.', ',')}. Onder ongeveer ${p.atPercent} % last komt het debiet eronder en beveiligt de opwekker zichzelf \u2014 wat de bewoner merkt als: de verwarming doet het niet.`,
+    `op de koudste dag stroomt er ${shown(nf(Math.round(p.designFlow * 1000)), 'water', 'l/h')}, maar als de helft van de groepen dicht is nog ${shown(nf(Math.round(p.partFlow * 1000)), 'water', 'l/h')}. De opwekker vraagt minstens ${shown(nf(Math.round(p.minFlow * 1000)), 'water', 'l/h')}. Zijn er zoveel groepen dicht dat minder dan ongeveer ${nf(p.atPercent)} % van het water stroomt, dan slaat hij af met een storing en wordt het huis niet warm`,
+  'gen.aboveMaximumFlow': (p) => `de groepen vragen ${shown(nf(Math.round(p.asked)), 'water', 'l/h')} en door de opwekker kan hooguit ${shown(nf(Math.round(p.max)), 'water', 'l/h')}. Ze krijgen dus maar ${nf(p.percent)} % van hun water. De radiatoren en vloeren geven dan minder warmte. Neem een groter verschil tussen aanvoer en retour, dan is er minder water nodig`,
+  'gen.setFlow': (p) => `stel de pomp van de opwekker in op minstens ${shown(nf(p.set), 'water', 'l/h')}${p.set * 0.98 > p.asked ? `. Minder mag hij niet; de groepen vragen ${shown(nf(Math.round(p.asked)), 'water', 'l/h')}` : ', dat is wat de groepen samen vragen'}. Veel hoger heeft geen zin: dat water komt warm terug en kost rendement en stroom`,
   'gen.cyclingInputsMissing': () => 'vermogen of minimale warmtebehoefte ontbreekt',
   'gen.modulationUnknown': () =>
     'het modulatiebereik van de opwekker is niet bekend; dat wordt hier niet aangenomen, want een ruim bereik is precies wat vaak ontbreekt',
@@ -926,9 +931,9 @@ const T = {
 
   // hydraulic separation
   'sep.twoPumps': () => 'met een hydraulische scheiding heeft elke kant een eigen pomp. De berekende opvoerhoogte is die van de pomp ná de scheiding; de pomp van de opwekker heeft alleen zijn eigen kring',
-  'sep.sourceFlowUnknown': () => 'het debiet van de primaire pomp is niet ingevuld, dus of er retourwater bij de aanvoer komt is niet na te gaan. Vul het in bij Opwekker',
-  'sep.supplyDiluted': (p) => `de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')} en de opwekker levert ${shown(nf(p.source), 'water', 'l/h')}. Het verschil komt uit de retour: na de scheiding is de aanvoer geen ${nf(p.supply)} maar ${nf(p.mixed)} °C, en daar zijn de radiatoren niet op gekozen`,
-  'sep.returnRaised': (p) => `de opwekker levert ${shown(nf(p.source), 'water', 'l/h')} en de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')}. Het overschot gaat ongebruikt terug: de retour naar de opwekker is ${nf(p.back)} °C in plaats van ${nf(p.ret)} °C`,
+  'sep.sourceFlowUnknown': () => 'het minimale en het maximale debiet van de opwekker zijn niet ingevuld, dus of hij genoeg water levert voor de groepen is niet na te gaan. Vul ze in bij Opwekker',
+  'sep.supplyDiluted': (p) => `de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')} en de opwekker levert ${shown(nf(p.source), 'water', 'l/h')}. Het verschil komt uit de retour: na de scheiding is de aanvoer geen ${nf(p.supply)} maar ${nf(p.mixed)} °C, en daar zijn de radiatoren en vloeren niet op gekozen. Ze geven dan minder warmte`,
+  'sep.returnRaised': (p) => `door de opwekker stroomt minstens ${shown(nf(p.source), 'water', 'l/h')}, en de groepen vragen ${shown(nf(p.circuits), 'water', 'l/h')}. Het overschot gaat warm terug: de retour naar de opwekker is ${nf(p.back)} °C in plaats van ${nf(p.ret)} °C. Het huis wordt gewoon warm, maar een warmtepomp haalt dan een lagere COP en slaat eerder af, en de pomp gebruikt meer stroom`,
 
   // distributors and the tree
   'dist.parentMissing': (p) => `${p.name} hangt aan verdeler ${p.parentId}, die niet bestaat`,

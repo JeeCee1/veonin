@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.250.0
+/* Veonin — js/field-info.js — v0.251.0
  * What every field and every calculated figure is. A field says three things:
  * what it is, where you find it, and its effect: what the figure is for, and
  * what goes wrong when it is not right. A calculated figure has its calculation
@@ -220,7 +220,7 @@ export const FIELDS = Object.freeze({
   'Pomp uit mijn lijst': ['Een pomp die je eerder hebt ingelezen.', LIST, 'Zijn grafiek komt hieronder te staan.'],
   'Datablad van de pomp': ['De pdf van de fabrikant, of een foto van de grafiek.', 'Op de website van de fabrikant. Een foto van de grafiek mag ook.', 'Veonin volgt de getekende lijn of neemt de tabel over. Bij een plaatje tik je de lijn aan.'],
   'Naam van de pomp': ['Hoe hij in je lijst staat.', 'Uit de kop van de bladzijde; pas hem gerust aan.', 'Alleen om hem terug te vinden.'],
-  'Stand of lijn': ['Welke lijn uit de grafiek telt.', 'De bovenste is het meeste wat hij kan. Bij een regelbare pomp houd je die aan.', 'Met deze lijn controleert Veonin of de pomp genoeg levert.'],
+  'Stand of lijn': ['Welke lijn uit de grafiek telt.', 'Laat hem leeg, dan neemt Veonin de laagste stand die genoeg is. Staat je pomp op een andere stand, kies die dan.', 'Met deze lijn controleert Veonin of de pomp genoeg levert. Te laag: de verste groep wordt niet warm. Te hoog: meer stroom en soms geruis.'],
   'Punten van deze lijn': ['Hoeveel druk de pomp levert bij elk debiet.', 'Lees ze af in de grafiek.', 'Tussen twee punten trekt Veonin een rechte lijn. Voorbij het laatste punt zegt hij niets.'],
   'Watertemperatuur van deze lijn': ['Bij welke aanvoer deze lijn hoort.', 'Staat bij de lijn in de grafiek.', 'Hoe warmer het water, hoe minder de warmtepomp levert.'],
   'Punt 1': ['Wat de assen bij dit punt aangeven.', AXIS, AXIS_WRONG],
@@ -231,9 +231,9 @@ export const FIELDS = Object.freeze({
   'COP per buitentemperatuur': ['Hoeveel warmte je krijgt voor één deel stroom.', 'In de tabel van het gegevensblad.', 'Bepaalt hoeveel stroom het kost.', 'EN 14511.'],
   'Naam van de warmtepomp': ['Hoe hij in je lijst heet.', 'Merk en type.', 'Nodig om hem in je lijst te bewaren, voor al je projecten.'],
   'Laagste vermogen': ['Hoe ver de opwekker kan terugregelen.', 'Op het gegevensblad, als minimaal vermogen. Grijs volgt uit de deellast.', 'Bepaalt vanaf welke buitentemperatuur hij pendelt. Te laag ingevuld: je denkt dat hij rustig doorloopt, maar hij gaat aan en uit.'],
-  'Minimaal debiet': ['Hoeveel water er minstens door de opwekker moet stromen.', SHEET, 'Alleen een controle: Veonin waarschuwt als er minder water stroomt. Dan slaat de warmtepomp af.'],
+  'Minimaal debiet': ['Hoeveel water er minstens door de opwekker moet stromen.', 'Op het gegevensblad, als minimale waterstroom. 1 l/min is 60 l/h. Grijs komt uit de pdf bij Vermogen en COP.', 'Alleen een controle. Stroomt er minder, dan slaat de warmtepomp af met een storing. Vraagt het huis minder dan dit, dan gaat de rest warm terug.'],
+  'Maximaal debiet': ['Hoeveel water er hooguit door de opwekker kan.', 'Op het gegevensblad. Staat het er niet, lees dan bij Schema de pompgrafiek in: grijs volgt daaruit. Neem niet het nominale debiet, want dat is het gewone.', 'Alleen een controle. Vragen de groepen meer, dan krijgen ze te weinig of te koel water. Hoeveel er echt stroomt is een uitkomst. Stroomt er te veel, dan wordt het huis wel warm, maar komt het water te warm terug: een lagere COP, eerder pendelen, meer stroom voor de pomp en soms geruis.'],
   'Wat zit ertussen': ['Of de opwekker en de groepen elk hun eigen waterstroom hebben.', 'Kijk bij het toestel: een vat met vier aansluitingen of een dikke verticale buis scheidt. Een vat met twee aansluitingen niet.', 'Met scheiding heeft elke kant een eigen pomp. Vragen de groepen meer water dan de opwekker geeft, dan komt er retourwater bij en is de aanvoer koeler.'],
-  'Debiet van de primaire pomp': ['Hoeveel water de pomp aan de kant van de opwekker rondpompt.', 'Op het gegevensblad, als nominaal debiet, of lees het af op het toestel.', 'Veonin vergelijkt het met wat de groepen vragen. Te weinig: er komt retourwater bij en de aanvoer wordt koeler. Te veel: er loopt warm water ongebruikt terug.'],
   'Inhoud van het buffervat': ['Hoeveel liter water het vat bevat.', 'Op het typeplaatje van het vat.', 'Veonin controleert of het genoeg is om pendelen te voorkomen.'],
 
   Spreiding: ['Hoeveel graden het water afkoelt tussen aanvoer en retour.', 'Zelf te kiezen, of volgt uit aanvoer en retour.', 'Kleiner betekent meer water door de leidingen.', 'EN 442 meet radiatoren bij 10 graden verschil.'],

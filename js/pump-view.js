@@ -1,4 +1,4 @@
-/* Veonin — js/pump-view.js — v0.250.0
+/* Veonin — js/pump-view.js — v0.251.0
  * The circulators of a house, and whether each can do its work.
  *
  * On Schema they are a list; behind each a screen with what the pipes ask, and
@@ -17,6 +17,9 @@ import { pasteField } from './paste.js';
 import { loadPdfJs } from './pdf-import.js';
 import { GENERATOR } from './pipe-network.js';
 import { against, pointsText, pumpCurvesIn, readPoints } from './pump-curve.js';
+import { limitsOf, sourceFlow } from './flow-limits.js';
+import { adviseLine, modeFor, modeOfLine } from './pump-advice.js';
+import { CONTROL_MODE } from './pump.js';
 import { screen } from './sections.js';
 import { separates } from './separation.js';
 import { t } from './text-nl.js';
@@ -35,18 +38,24 @@ export function pumpsOf(project, solved) {
   const split = separates(project.design?.separationKind);
   const out = (solved.domains ?? []).filter((d) => d.head != null).map((d) => ({
     key: d.id, name: d.id === GENERATOR ? (split ? 'Secundaire pomp, na de scheiding' : 'Hoofdpomp') : `Pomp ${d.name}`,
-    flow: d.flow ?? null, headKPa: toKPa(d.head), index: d.indexCircuit, left: d.left ?? 0,
+    flow: d.flow ?? null, headKPa: toKPa(d.head), index: d.indexCircuit, left: d.left ?? 0, ...modeFor(project, solved, d.id),
   }));
-  // What lies between the machine and the vessel is not described, so only its flow is known.
-  if (split) out.unshift({ key: PRIMARY, name: 'Primaire pomp', flow: project.design.sourceFlowLph == null ? null : project.design.sourceFlowLph / 1000, headKPa: null, index: null, left: 0 });
+  // What lies between the machine and the vessel is not described, so only its flow is known: what
+  // the groups ask, unless the machine cannot do with so little or so much.
+  if (split) out.unshift({ key: PRIMARY, name: 'Primaire pomp', flow: sourceFlow(limitsOf(project, true), solved.network?.flow ?? null).flow, headKPa: null, index: null, left: 0, ...modeFor(project, solved, PRIMARY) });
   return out;
 }
-const lineOf = (kept) => kept?.curves?.[kept.line ?? 0] ?? kept?.curves?.[0] ?? null;
+const drawable = (kept) => (kept?.curves ?? []).every((c) => c.points?.length > 1);
+/** Which line suits this house, for a pump that has several. */
+const adviceOf = (kept, p) => (kept?.curves?.length > 1 && drawable(kept) && p.flow > 0 ? adviseLine({ curves: kept.curves, flow: p.flow, headKPa: p.headKPa, mode: p.mode }) : null);
+/** The line that counts: chosen, else the advised one, else the strongest. */
+const lineOf = (kept, p) => kept?.curves?.[kept.line ?? adviceOf(kept, p)?.index ?? 0] ?? kept?.curves?.[0] ?? null;
+const MODE_NL = Object.freeze({ [CONTROL_MODE.CONSTANT_PRESSURE]: 'constante druk', [CONTROL_MODE.PROPORTIONAL_PRESSURE]: 'proportionele druk', [CONTROL_MODE.CONSTANT_SPEED]: 'vast toerental' });
 
 /** One pump of the list: what it must do, and whether the chosen one can. */
 function pumpRow(project, p, onOpen) {
   const kept = project.pumps?.[p.key] ?? null;
-  const line = lineOf(kept);
+  const line = lineOf(kept, p);
   const got = line ? against({ points: line.points, flow: p.flow, headKPa: p.headKPa }) : null;
   const under = [p.index ? `maatgevend ${p.index}` : null, kept?.name ?? null].filter(Boolean).join(' \u00b7 ');
   const bad = got?.findings.length > 0;
@@ -87,6 +96,32 @@ export function pumpGraph({ curves, line = 0, flow = null, headKPa = null }) {
   return out;
 }
 
+/** Every stand of this pump against the house. */
+function standsTable(advice, p, kept) {
+  const runs = advice.rows.some((r) => r.runs != null);
+  const at = kept.line ?? advice.index;
+  return el('table', { class: 'vv-table vf-table' }, [
+    el('thead', {}, [el('tr', {}, ['Stand', `Druk bij ${lph(p.flow)}`, runs ? 'Stroomt dan' : null, p.headKPa == null ? null : 'Genoeg'].filter(Boolean).map((text) => el('th', { text })))]),
+    el('tbody', {}, advice.rows.map((r) => el('tr', { class: r.index === at ? 'is-on' : null }, [
+      el('td', { class: 'vf-wrap', text: r.name }), el('td', { text: r.have == null ? 'haalt hij niet' : kPa(r.have) }),
+      runs ? el('td', { text: r.runs == null ? '\u2014' : lph(r.runs) }) : null,
+      p.headKPa == null ? null : el('td', { class: r.enough ? null : 'vf-warn', text: r.enough ? 'ja' : 'nee' }),
+    ].filter(Boolean)))),
+  ]);
+}
+/** Which one to take and why, in sentences. */
+function adviceText(advice, p, kept) {
+  const name = (i) => kept.curves[i].name;
+  if (p.headKPa == null) return ['Welke stand genoeg is hangt af van de leiding tussen de opwekker en de scheiding, en die kent Veonin niet. Neem de laagste stand waarbij het toestel het debiet hierboven aanwijst.'];
+  if (advice.index == null) return ['Geen enkele stand is genoeg voor dit huis.'];
+  const out = [`Neem ${name(advice.index)}: de laagste stand die genoeg druk heeft.${p.left ? ' Dat kan nog een hogere worden, want niet alle leidingen zijn ingevuld.' : ''}`];
+  if (advice.below != null) out.push(`Kun je de pomp traploos instellen, dan zit je tussen ${name(advice.below)} en ${name(advice.index)}.`);
+  const used = kept.line ?? advice.index;
+  const more = advice.rows[used]?.runs;
+  if (more != null && more > p.flow * 1.05) out.push(`Op ${name(used)} stroomt er ${lph(more)} in plaats van ${lph(p.flow)}. Dat is te veel water: de retour wordt warmer, de pomp gebruikt meer stroom en je kunt het water horen. Het huis wordt wel warm. Terugregelen gaat met de ventielen${used === advice.index ? '' : ` of door ${name(advice.index)} te kiezen`}.`);
+  return out;
+}
+
 const FLOW_UNITS = [['m³/h', 1], ['l/h', 0.001], ['l/min', 0.06], ['l/s', 3.6]];
 const HEAD_UNITS = [['m', 9.80665], ['kPa', 1], ['mbar', 0.1], ['bar', 100]];
 /** What a tapped pump graph asks beside its two known points. */
@@ -108,7 +143,7 @@ const tapSpec = () => {
   };
 };
 
-async function readSheet(file, onPage) {
+export async function readSheet(file, onPage) {
   const lib = await loadPdfJs();
   const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   try { return await pumpCurvesIn(doc, lib.OPS, { onPage }); } finally { doc.destroy?.(); }
@@ -121,13 +156,16 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
   /** Kept for the other projects and devices too, under the same record while it is corrected. */
   const save = async () => { const k = kept(); if (k?.id && k.name?.trim() && k.curves.length) await keepPump({ id: k.id, name: k.name.trim(), curves: k.curves, from: k.from ?? null, picture: state.picture ?? pumps.find((x) => x.id === k.id)?.picture ?? null }); };
   const now = kept();
-  const line = lineOf(now);
+  const line = lineOf(now, p);
+  const advice = adviceOf(now, p);
+  // A pump with nothing but stands has no mode to choose.
+  const stepped = now?.curves?.length > 1 && now.curves.every((c) => modeOfLine(c.name) === CONTROL_MODE.CONSTANT_SPEED) && p.mode !== CONTROL_MODE.CONSTANT_SPEED;
 
   async function take(i) {
     const got = state.found[i];
     state.at = i; state.picture = null;
     const from = `${state.file.name} ${got.page} ${state.found.filter((x, k) => k < i && x.page === got.page).length + 1}`;
-    write({ id: pumpId(from), from: `${state.file.name}, pagina ${got.page}`, name: got.title ?? state.file.name.replace(/\.pdf$/i, ''), curves: got.curves.map((c, k) => ({ name: c.name ?? `lijn ${k + 1}`, points: c.points })), line: 0 });
+    write({ id: pumpId(from), from: `${state.file.name}, pagina ${got.page}`, name: got.title ?? state.file.name.replace(/\.pdf$/i, ''), curves: got.curves.map((c, k) => ({ name: c.name ?? `lijn ${k + 1}`, points: c.points })), line: null });
     redraw();
     state.picture = await picture(state.file, got.page, got.box ?? null).catch(() => null);
     await save(); redraw();
@@ -150,7 +188,7 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
   }
   function tapFile(file, note) {
     state.note = note; state.tap = true; state.graph = el('div', {});
-    const own = { id: pumpId(`${file.name} ${p.key} getikt`), from: file.name, name: file.name.replace(/\.[a-z]+$/i, ''), curves: [], line: 0 };
+    const own = { id: pumpId(`${file.name} ${p.key} getikt`), from: file.name, name: file.name.replace(/\.[a-z]+$/i, ''), curves: [], line: null };
     mountGraph(state.graph, {
       spec: tapSpec(), file,
       onPicture: (canvas) => { state.picture = smallPicture(canvas); },
@@ -174,7 +212,7 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
     area.addEventListener?.('input', () => {
       state.typed = { line: line.name, text: area.value };
       const read1 = readPoints(area.value);
-      if (!read1.problem && read1.points.length) { const k = kept(); write({ ...k, curves: k.curves.map((c) => (c === lineOf(k) ? { ...c, points: read1.points } : c)) }); save(); }
+      if (!read1.problem && read1.points.length) { const k = kept(); write({ ...k, curves: k.curves.map((c) => (c === lineOf(k, p) ? { ...c, points: read1.points } : c)) }); save(); }
       redraw();
     });
     return el('div', { class: 'vf-field' }, [withTip(el('label', { for: 'vf-pump-points', text: 'Punten van deze lijn' }), null, 'Punten van deze lijn'), area,
@@ -190,13 +228,15 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
   if (got?.findings.length) say.push(...got.findings.map((f) => remark(f.severity, `${cap(t(f.code, f.params))}.`)));
   else if (got?.have != null && p.left) say.push(hint(`Bij ${lph(p.flow)} levert de pomp ${kPa(got.have)}. Of dat genoeg is blijkt als alle leidingen zijn ingevuld.`));
   else if (got?.have != null) say.push(hint(p.headKPa == null ? `Bij ${lph(p.flow)} houdt deze pomp ${kPa(got.have)} over voor de leidingen en de warmtewisselaar.` : `Genoeg: bij ${lph(p.flow)} levert de pomp ${kPa(got.have)}, en de leidingen vragen ${kPa(p.headKPa)}.`));
-  if (!p.left && got?.runs != null && got.runs > p.flow * 1.05) say.push(hint(`Zonder regeling komt hij op deze lijn uit op ${lph(got.runs)}. Een regelbare pomp zet je lager, zo dicht mogelijk boven ${kPa(p.headKPa)}.`));
+  if (!advice && !p.left && got?.runs != null && got.runs > p.flow * 1.05) say.push(hint(`Zonder regeling komt hij op deze lijn uit op ${lph(got.runs)}. Een regelbare pomp zet je lager, zo dicht mogelijk boven ${kPa(p.headKPa)}.`));
 
   return screen(card(p.name, [
     about('Een pomp levert minder druk naarmate er meer water stroomt. De grafiek in het datablad laat dat zien. Veonin zoekt op bij hoeveel water jouw huis zit, en kijkt of de pomp dan nog genoeg druk heeft voor de zwaarste leiding.'),
     el('div', { class: 'vn-list' }, [
-      ['Debiet', p.key === PRIMARY && p.flow == null ? 'vul in bij Opwekker' : p.flow == null ? '\u2014' : lph(p.flow)],
+      ['Debiet', p.flow == null ? '\u2014' : lph(p.flow), p.key === PRIMARY ? 'zoveel als de groepen samen vragen, binnen wat de opwekker kan' : null],
       p.headKPa == null ? null : ['Nodige druk', kPa(p.headKPa), p.index ? `voor ${p.index}, de zwaarste leiding` : null],
+      p.mode == null ? null : ['Aanbevolen regeling', stepped ? 'Vaste stand' : cap(MODE_NL[p.mode]), stepped ? `deze pomp heeft alleen vaste standen; een pomp met regeling zou je op ${MODE_NL[p.mode]} zetten` : p.why ? t(p.why.code, p.why.params) : null],
+      stepped || p.headKPa == null || p.mode == null || p.mode === CONTROL_MODE.CONSTANT_SPEED ? null : ['Instellen op', `${showNumber(Math.ceil(p.headKPa / 9.80665 * 10 - 1e-6) / 10)} m`, 'op een pomp staat de druk meestal in meters'],
     ].filter(Boolean).map(([name, value, under]) => el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, [name, under ? el('span', { class: 'vb-under', text: under }) : null].filter(Boolean)), el('span', { class: 'vb-litres', text: value })]))),
     p.left ? hint(`${p.left} ${p.left === 1 ? 'groep telt' : 'groepen tellen'} nog niet mee, omdat de leiding ernaartoe nog niet helemaal is ingevuld. De nodige druk kan dus hoger worden.`, true) : null,
     pumps.length ? selectField({ get v() { return pumps.some((x) => x.id === now?.id) ? now.id : null; }, set v(id) { const m = pumps.find((x) => x.id === id); Object.assign(state, { found: [], picture: null, typed: null, note: null, tap: false }); write(m ? { id: m.id, from: m.from, name: m.name, curves: structuredClone(m.curves), line: 0 } : null); } }, 'v',
@@ -208,8 +248,10 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
       state.found.map((x, i) => ({ value: String(i), label: `${x.title ?? 'Grafiek'}, pagina ${x.page}` })), { label: `${state.found.length} grafieken gevonden`, hint: 'Een catalogus heeft een grafiek per type. Kies die van jouw pomp.' }) : null,
     state.tap ? state.graph : null,
     now ? textField(now, 'name', { label: 'Naam van de pomp', onChange: () => { save(); redraw(); } }) : null,
-    now?.curves.length > 1 ? selectField({ get v() { return String(now.line ?? 0); }, set v(i) { state.typed = null; write({ ...now, line: Number(i ?? 0) }); } }, 'v',
-      now.curves.map((c, i) => ({ value: String(i), label: c.name })), { label: 'Stand of lijn', onChange: redraw }) : null,
+    now?.curves.length > 1 ? selectField({ get v() { return now.line == null ? null : String(now.line); }, set v(i) { state.typed = null; write({ ...now, line: i == null ? null : Number(i) }); } }, 'v',
+      now.curves.map((c, i) => ({ value: String(i), label: c.name })), { label: 'Stand of lijn', emptyLabel: advice?.index == null ? `${now.curves[0].name} (de sterkste)` : `${now.curves[advice.index].name} (aanbevolen)`, onChange: redraw }) : null,
+    advice ? standsTable(advice, p, now) : null,
+    ...(advice ? adviceText(advice, p, now).map((x) => hint(x)) : []),
     line?.points.length > 1 ? pumpGraph({ curves: now.curves.filter((c) => c.points.length > 1), line: now.curves.filter((c) => c.points.length > 1).indexOf(line), flow: p.flow, headKPa: p.headKPa }) : null,
     line?.points.length > 1 && p.flow > 0 ? hint(p.headKPa == null ? 'De stippellijn is het debiet van jouw huis.' : 'De stip is jouw huis, de stippellijn is wat de leidingen vragen.') : null,
     ...say,

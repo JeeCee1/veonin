@@ -1,4 +1,4 @@
-/* Veonin — js/separation-form.js — v0.250.0
+/* Veonin — js/separation-form.js — v0.251.0
  * What sits between the generator and the groups: nothing, an open header, a
  * buffer. It is a part of the pipe scheme, so it stands on that tab.
  *
@@ -10,6 +10,7 @@ import { shown } from './display-units.js';
 import { about, card, el, numberField, rebuildKeepingFocus, remark, selectField, showNumber } from './form.js';
 import { t } from './text-nl.js';
 import { generatorPart } from './generator-form.js';
+import { limitsOf, sourceFlow } from './flow-limits.js';
 import { separates, SEPARATION, separationCheck } from './separation.js';
 
 const BETWEEN = Object.freeze([
@@ -23,16 +24,18 @@ export const separationSays = (project) => BETWEEN.find((x) => x.value === proje
 
 export function mountSeparationForm(project, root, { onChange = null } = {}) {
   const redraw = () => { if (onChange) onChange(project); rebuildKeepingFocus(root, draw); };
-  /** Both circuits, with what each pump moves: one is typed on Opwekker, the other follows from the groups. */
+  /** Both circuits, with what each pump moves: both follow from the groups, the first within what the source can. */
   function pumps() {
     const { design } = project;
     const net = solveProject(project);
     const flow = net.network?.flow ?? null;
     const lph = (x) => shown(showNumber(Math.round(x)), 'water', 'l/h');
-    const got = separationCheck({ kind: design.separationKind, sourceFlow: design.sourceFlowLph ?? null, circuitFlow: flow == null ? null : flow * 1000, supply: design.supplyDesign, ret: design.returnDesign });
+    const limits = limitsOf(project, true);
+    const own = sourceFlow(limits, flow).flow;
+    const got = separationCheck({ kind: design.separationKind, known: limits.min != null || limits.max != null, sourceFlow: own == null ? null : own * 1000, circuitFlow: flow == null ? null : flow * 1000, supply: design.supplyDesign, ret: design.returnDesign });
     return [
       el('div', { class: 'vn-list' }, [
-        ['Primaire pomp', 'Tussen de opwekker en dit onderdeel. Bij een warmtepomp zit hij meestal in het toestel.', design.sourceFlowLph == null ? 'vul in bij Opwekker' : lph(design.sourceFlowLph)],
+        ['Primaire pomp', 'Tussen de opwekker en dit onderdeel. Bij een warmtepomp zit hij meestal in het toestel.', own == null ? 'volgt uit de groepen' : lph(own * 1000)],
         ['Secundaire pomp', 'Van dit onderdeel naar de groepen en terug. Die is hier altijd nodig.', flow == null ? 'volgt uit de groepen' : lph(flow * 1000)],
       ].map(([name, text, value]) => el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, [name, el('span', { class: 'vb-under', text })]), el('span', { class: 'vb-litres', text: value })]))),
       ...got.findings.filter((f) => ['sep.supplyDiluted', 'sep.returnRaised'].includes(f.code)).map((f) => remark(f.severity, `${t(f.code, f.params)}.`)),

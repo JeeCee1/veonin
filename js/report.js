@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.245.0
+/* Veonin — js/report.js — v0.248.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -43,7 +43,7 @@ import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
 import { erasForYear } from './era-from-year.js';
 import { pumpData, recommendMode } from './pump.js';
-import { capacityCheck, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
+import { capacityCheck, cyclesAbove, GENERATOR, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { hotWater } from './hot-water.js';
@@ -485,7 +485,13 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
         ? supplyTemperatureCheck({ maxSupplyC: g.maxSupplyC, requiredSupplyC: coldest.supply, atOutdoorC: coldest.outdoorTemp })
         : null,
     };
+    if (g.kind === GENERATOR.HEAT_PUMP && g.ratedW != null && g.modulationMin != null) {
+      const floorW = g.ratedW * g.modulationMin;
+      const from = cyclesAbove({ designLoadW: load.generatorWatts, outdoorDesignTemp: project.design.outdoorDesignTemp, floorW });
+      if (from) optional.generator.cyclesAbove = { ...from, findings: [{ code: from.always ? 'gen.cyclesAlways' : 'gen.cyclesAbove', severity: SEVERITY.INFORMATIONAL, params: { temp: Math.round(from.temp), floorW: Math.round(floorW) } }] };
+    }
     optional.generator.findings = [
+      ...(optional.generator.cyclesAbove?.findings ?? []),
       ...(optional.generator.capacity?.findings ?? []),
       ...(optional.generator.minimumFlow?.findings ?? []),
       ...(optional.generator.cycling?.findings ?? []),

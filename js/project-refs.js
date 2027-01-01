@@ -1,4 +1,4 @@
-/* Veonin — js/project-refs.js — v0.211.0
+/* Veonin — js/project-refs.js — v0.248.0
  * Everything in a project that points at another part of it, in one place.
  *
  * Merging two versions needs it twice: to give a part another id with all that
@@ -9,6 +9,8 @@
 
 const roomsOf = (p) => [...(p.rooms ?? []), ...(p.unheatedSpaces ?? [])];
 const field = (holder, key) => ({ get id() { return holder[key]; }, set: (v) => { holder[key] = v; } });
+/** What a surface had before the passive house; quiet, for it is only kept to go back to. */
+const was = (x) => (x?.wasBuild ? [{ ...field(x.wasBuild, 'construction'), quiet: true }] : []);
 /** A list of ids: null takes one out. */
 const inList = (holder, key) => (holder[key] ?? []).map((id) => ({
   id, set: (v) => { holder[key] = v == null ? holder[key].filter((x) => x !== id) : holder[key].map((x) => (x === id ? v : x)); },
@@ -28,8 +30,8 @@ export function* references(p) {
     yield* say('storey', room, [field(room, 'storeyId')]);
     yield* say('group', room, inList(room, 'servedBy').map((r) => ({ ...r, quiet: true })));
     if (room.ventilation?.airRooms) yield* say('room', room, inList(room.ventilation, 'airRooms').map((r) => ({ ...r, quiet: true })));
-    for (const e of [...(room.envelope ?? []), ...(room.wallsWas?.envelope ?? [])]) { yield* say('construction', room, [field(e, 'construction')]); yield* say('room', room, [field(e, 'unheatedSpace'), field(e, 'besideRoom')]); }
-    for (const c of Object.values(room.planChoices ?? {})) { yield* say('construction', room, [field(c, 'construction')]); yield* say('room', room, [{ id: c.unheatedSpace, set: (v) => { c.unheatedSpace = v; if (v == null) c.adjacency = null; } }]); }
+    for (const e of [...(room.envelope ?? []), ...(room.wallsWas?.envelope ?? [])]) { yield* say('construction', room, [field(e, 'construction'), ...was(e)]); yield* say('room', room, [field(e, 'unheatedSpace'), field(e, 'besideRoom')]); }
+    for (const c of Object.values(room.planChoices ?? {})) { yield* say('construction', room, [field(c, 'construction'), ...was(c)]); yield* say('room', room, [{ id: c.unheatedSpace, set: (v) => { c.unheatedSpace = v; if (v == null) c.adjacency = null; } }]); }
     for (const set of [room.loops, room.loopsWas]) {
       if (!set) continue;
       yield* say('group', room, Object.keys(set.groups ?? {}).map((k) => ({ id: set.groups[k], quiet: true, set: (v) => { if (v == null) delete set.groups[k]; else set.groups[k] = v; } })));
@@ -54,6 +56,8 @@ export function* references(p) {
   }
   for (const s of p.storeys ?? []) for (const key of ['roofConstruction', 'outerWall', 'innerWall', 'window', 'outerDoor', 'innerDoor', 'floorConstruction', 'ceilingConstruction']) yield* say('construction', s, [field(s, key)]);
   for (const [key, id] of Object.entries(p.build ?? {})) if (id !== 'none') yield* say('construction', p, [field(p.build, key)]);
+  for (const key of Object.keys(p.construction?.before?.build ?? {})) yield* say('construction', p, [{ ...field(p.construction.before.build, key), quiet: true }].filter((r) => r.id !== 'none'));
+  for (const s of Object.values(p.construction?.before?.storeys ?? {})) yield* say('construction', p, Object.keys(s).map((key) => ({ ...field(s, key), quiet: true })));
   const source = p.design?.sourcePlace;
   if (source) yield* say('storey', p, [{ id: source.storeyId, set: (v) => { if (v == null) p.design.sourcePlace = null; else source.storeyId = v; } }]);
   for (const plan of p.plans ?? []) {

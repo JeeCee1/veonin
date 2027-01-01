@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.247.0
+// Veonin — js/text-nl.js — v0.248.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -253,7 +253,9 @@ const T = {
   'gen.modulationUnknown': () =>
     'het modulatiebereik van de opwekker is niet bekend; dat wordt hier niet aangenomen, want een ruim bereik is precies wat vaak ontbreekt',
   'gen.modulatesLowEnough': (p) =>
-    `de opwekker gaat terug tot ${shown(p.floorW, 'power', 'W')} en de kleinste warmtevraag is ${shown(p.minimumLoadW, 'power', 'W')}, dus hij hoeft niet te pendelen`,
+    `de opwekker gaat terug tot ${shown(p.floorW, 'power', 'W')} en je huis vraagt op een dag van ${nf(p.temp)} \u00b0C nog ${shown(p.minimumLoadW, 'power', 'W')}, dus tot die temperatuur hoeft hij niet te pendelen`,
+  'gen.cyclesAbove': (p) => `de warmtepomp pendelt boven ongeveer ${nf(p.temp)} \u00b0C buiten: dan vraagt je huis minder dan de ${shown(p.floorW, 'power', 'W')} die hij minstens levert, en gaat hij aan en uit. Zon en warmte van mensen en apparaten tellen hier niet mee; daardoor begint het in werkelijkheid eerder`,
+  'gen.cyclesAlways': (p) => `de warmtepomp pendelt altijd, ook op de koudste dag: je huis vraagt dan nog minder dan de ${shown(p.floorW, 'power', 'W')} die hij minstens levert`,
   'gen.needsBuffer': (p) =>
     `de opwekker gaat niet verder terug dan ${shown(p.floorW, 'power', 'W')} en de kleinste warmtevraag is ${shown(p.minimumLoadW, 'power', 'W')}. Om een draaibeurt van ${p.minutes} minuten te halen bij ${p.hysteresisK} K schakelverschil is ongeveer ${p.bufferL} liter buffer nodig \u2014 leidinginhoud telt daarin mee.`,
   'gen.bufferEnough': (p) =>
@@ -1083,7 +1085,7 @@ const T = {
   // building year -> the two period tables
   'year.missing': () => 'het bouwjaar is nog niet ingevuld',
   'year.implausible': (p) => `${nf(p.year)} is geen plausibel bouwjaar`,
-  'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekend afwijkend niveau`,
+  'year.unknownQualifier': (p) => `\u201c${p.qualifier}\u201d is geen bekende keuze bij Hoe is het gebouwd`,
   'year.qualifierWins': (p) => (p.qualifier === 'renovated' && p.country === 'NL')
     ? 'Vul bij Project per gerenoveerd deel het jaar in. Daaruit volgen de startwaarden voor de isolatie. Een deel zonder jaar telt als nog zoals gebouwd.' :
     `${p.qualifier === 'renovated' ? 'Gerenoveerd' : 'Passiefhuis'} gaat voor het bouwjaar ${nf(p.year)}. Voor de vuistregel wordt dat niveau gebruikt; startwaarden voor de constructies vult Veonin niet in, want wat een renovatie heeft gedaan is niet uit een jaartal af te leiden`,
@@ -1177,7 +1179,7 @@ const T = {
   'vent.deFacadesAssumed': () => 'aangenomen dat de woning meer dan \u00e9\u00e9n buitengevel heeft',
   'vent.deEfficiencyAssumed': (p) => `rendement van de WTW aangenomen op ${nf(p.percent)} %; controleer dit bij een ouder toestel`,
   'vent.deBathUncertain': (p) => `badkamer: minimaal ${nf(p.used)} luchtwisseling per uur. Publicaties spreken elkaar tegen; 0,5 komt ook voor`,
-  'vent.nlOldHouse': (p) => `de norm schat dit huis door zijn bouwjaar op een lek van ${nf(p.value)} dm\u00b3/s per m\u00b2 vloer. Is het gerenoveerd, dan is dat waarschijnlijk veel te hoog. Kies bij Project, Woning, Afwijkend niveau voor Gerenoveerd en vul de jaren van dak, gevel en ramen in, of vul bij Ventilatie een gemeten luchtdichtheid in`,
+  'vent.nlOldHouse': (p) => `de norm schat dit huis door zijn bouwjaar op een lek van ${nf(p.value)} dm\u00b3/s per m\u00b2 vloer. Is het gerenoveerd, dan is dat waarschijnlijk veel te hoog. Kies bij Project, Woning, Hoe is het gebouwd voor Later gerenoveerd en vul de jaren van dak, gevel en ramen in, of vul bij Ventilatie een gemeten luchtdichtheid in`,
   'vent.usableFloor': (p) => `voor de lucht telt ${nf(p.usable)} m\u00b2 van de ${nf(p.whole)} m\u00b2 vloer. Onder het schuine dak telt de strook lager dan 1,5 m niet mee, want de norm rekent per m\u00b2 gebruiksoppervlakte`,
   'vent.unitFlowLow': (p) => `het toestel verplaatst ${nf(p.flow)} m\u00b3/h; de wet vraagt bij dit bouwjaar een capaciteit van ${nf(p.asked)} m\u00b3/h. Gerekend is met het toestel`,
   'vent.tightnessConverted': (p) => `gemeten luchtdichtheid ${nf(p.given)} ${TIGHTNESS_UNIT_NL[p.from]}, omgerekend naar ${nf(p.value)} ${TIGHTNESS_UNIT_NL[p.to]}`,

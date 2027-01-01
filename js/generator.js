@@ -1,4 +1,4 @@
-/* Veonin — js/generator.js — v0.195.0
+/* Veonin — js/generator.js — v0.248.0
  * Fitting the heat generator to the system that was just balanced.
  *
  * Balancing and generator selection are usually done by different people at
@@ -42,6 +42,17 @@ export const MILD_DAY_C = 10;
 export function mildDayLoad({ designLoadW, outdoorDesignTemp, indoorTemp = 20 }) {
   if (designLoadW == null || outdoorDesignTemp == null || outdoorDesignTemp >= MILD_DAY_C) return null;
   return designLoadW * (indoorTemp - MILD_DAY_C) / (indoorTemp - outdoorDesignTemp);
+}
+
+/**
+ * Above which outdoor temperature a source goes on and off: there the house
+ * asks less than the least it can give. The same straight line as the mild day,
+ * so without the sun and what people and devices give; those bring it forward.
+ */
+export function cyclesAbove({ designLoadW, outdoorDesignTemp, floorW, indoorTemp = 20 }) {
+  if (!(designLoadW > 0) || outdoorDesignTemp == null || !(floorW > 0)) return null;
+  const temp = indoorTemp - (indoorTemp - outdoorDesignTemp) * floorW / designLoadW;
+  return { temp, always: temp <= outdoorDesignTemp };
 }
 
 /** Minimum run time a start should achieve, in hours. */
@@ -163,7 +174,7 @@ export function cyclingCheck({
       findings: [{
         code: 'gen.modulatesLowEnough',
         severity: SEVERITY.INFORMATIONAL,
-        params: { minimumLoadW: Math.round(minimumLoadW) },
+        params: { floorW: Math.round(floorW), minimumLoadW: Math.round(minimumLoadW), temp: MILD_DAY_C },
       }],
     };
   }

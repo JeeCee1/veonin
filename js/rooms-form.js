@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.247.0
+/* Veonin — js/rooms-form.js — v0.248.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -74,6 +74,7 @@ import { layersPanel } from './layers-form.js';
 import { floorRestsOn, planConstruction, planElements, planWalls, SIDE_NAME, takePlanWalls, giveBackWalls, wallComparison } from './plan-envelope.js';
 import { ROOF_SHAPE, DERIVABLE_SHAPES, PLAN_SHAPES, normaliseShape, slopeFromRun } from './roof-geometry.js';
 
+import { usePassive } from './passive-house.js';
 import { ADJACENCY, neighbourDwellingTemp } from './heatload.js';
 import { PROVENANCE, SEVERITY } from './valves.js';
 import { erasForYear, startFor, startText } from './era-from-year.js';
@@ -570,6 +571,7 @@ function periodStarter(project, redraw) {
 
   const apply = button('Startwaarden invullen', () => {
     if (start == null) { report.textContent = why; return; }
+    if (start.passive) { usePassive(project); lastReport = 'De waarden van een passiefhuis zijn gekozen bij Het huis.'; redraw(); return; }
     const added = [];
     const skipped = [];
     for (const c of start.constructions) {

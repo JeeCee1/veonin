@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.247.0
+/* Veonin — js/field-info.js — v0.248.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -47,7 +47,7 @@ export const FIELDS = Object.freeze({
   'Vloer gerenoveerd in': ['Het jaar waarin de vloer is geïsoleerd.', per('ISSO 82.1, renovatiejaar bij het energielabel: alleen delen die aan buitenlucht grenzen.', NONE), 'Geeft de startwaarde voor de isolatie van de vloer. Voor de kieren telt het jaar alleen als een flink deel van de vloer boven buitenlucht hangt, zoals boven een doorgang.'],
   'Debiet van het toestel': ['Hoeveel lucht het ventilatietoestel verplaatst op de gewone stand.', per('Leeg: Bouwbesluit, het minimum per ruimte.', 'Leeg: DIN 1946-6, naar vloeroppervlak.'), 'Wordt over de ruimten verdeeld in dezelfde verhouding als de norm.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
-  'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', per('ISSO 82.1 voor gerenoveerde delen.', NONE), 'Kies je Gerenoveerd, dan vraagt Veonin per deel het jaar. Dak, gevel en vloer krijgen daaruit een eigen startwaarde. Een deel zonder jaar telt als nog zoals gebouwd. Bij Passiefhuis rekent Veonin met de eisen daarvoor: hoogstens 0,6 luchtwisseling per uur door kieren bij 50 Pa, U 0,15 voor muur, dak en vloer en 0,8 voor ramen.'],
+  'Hoe is het gebouwd': ['Of je huis past bij zijn bouwjaar, later is gerenoveerd, of als passiefhuis is gebouwd.', per('ISSO 82.1 voor gerenoveerde delen.', NONE), 'Kies je Later gerenoveerd, dan vraagt Veonin per deel het jaar. Dak, gevel en vloer krijgen daaruit een eigen startwaarde. Bij Als passiefhuis gebouwd rekent Veonin met de kieren daarvan: hoogstens 0,6 luchtwisseling per uur bij 50 Pa. In een nieuw project komen ook isolatie, ramen en ventilatie vanzelf; heb je al constructies, dan vraagt Veonin het eerst.'],
   'U opgeven van': ['Of je de U van het hele raam kent, of die van glas en kozijn apart.', 'EN ISO 10077-1.', 'Apart rekent Veonin het hele raam uit, met de rand van het glas erbij.'],
   'U van het glas': ['Hoeveel warmte er per m² glas en per graad doorheen gaat, zonder kozijn. Vaak Ug genoemd.', 'EN 673.', 'Telt voor het deel van het raam dat glas is.'],
   'Kozijn van': ['Waar het kozijn van gemaakt is.', per('NTA 8800, in ISSO 82.1 tabel 8.8; de rand uit EN ISO 10077-1.', 'EN ISO 10077-1.'), per('Bepaalt de grijze U van het kozijn en het verlies langs de rand van het glas.', 'Bepaalt het verlies langs de rand van het glas.')],

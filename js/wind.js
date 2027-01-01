@@ -1,4 +1,4 @@
-/* Veonin — js/wind.js — v0.235.0
+/* Veonin — js/wind.js — v0.248.0
  * What the wind of a day does to the air through the cracks.
  *
  * The norm has one figure for the coldest day, with a wind of 5 m/s. On another
@@ -26,7 +26,7 @@ const storeysOf = (project) => Math.min(3, Math.max(1, (project.storeys ?? []).l
 /** Crack air of a day against that of the norm. */
 export function crackRatio(project, { inside, outside, wind, cold }) {
   const i = storeysOf(project);
-  const cw = (CW[project.design?.shielding] ?? CW.moderate)[i];
+  const cw = (CW[project.design?.shieldingSituation] ?? CW.moderate)[i];
   const pull = (dT, v) => Math.sqrt(CS[i] * Math.max(0, dT) + cw * v * v);
   return pull(inside - outside, wind) / pull(inside - cold, NORM_WIND);
 }

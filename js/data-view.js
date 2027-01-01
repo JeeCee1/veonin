@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.247.0
+ * Veonin — js/data-view.js — v0.248.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -464,7 +464,7 @@ export function dataSections() {
     links: [LINK.passive, LINK.passiveU],
     columns: ['Wat', 'Hoogstens'],
     rows: [['Kieren bij 50 Pa', `${String(PASSIVE.n50).replace('.', ',')} luchtwisseling per uur`], ['Muur, dak en vloer', `U ${String(PASSIVE.opaque).replace('.', ',')} W/m\u00b2K`], ['Ramen, glas en kozijn samen', `U ${String(PASSIVE.window).replace('.', ',')} W/m\u00b2K`]],
-    limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
+    limit: 'Geldt als bij Project is gekozen: Als passiefhuis gebouwd. Een meting of eigen waarde gaat voor.',
   }));
 
   const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', stalton: 'Ploegsteert, UGent', woodwool: 'Wikipedia', iwu: 'IWU, teruggerekend', reed: 'Rietdekkers', foil: 'Klimapedia', bubble: 'verkoper' };

@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.227.0
+/* Veonin — js/form.js — v0.244.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -471,8 +471,11 @@ export function selectField(target, key, options, { label, hint = null, note = n
   const id = nextId(key);
   const select = el('select', { id, class: `vf-input${derived ? ' is-derived' : ''}`, 'data-focus-key': `${key}|${label ?? ''}` });
   const all = [{ value: '', label: emptyLabel }, ...options];
+  // Options that name a group stand under its heading.
+  let group = null;
   for (const option of all) {
-    select.appendChild(el('option', { value: option.value, text: option.label }));
+    if (option.group !== (group?.name ?? undefined)) { group = option.group == null ? null : { name: option.group, node: el('optgroup', { label: option.group }) }; if (group) select.appendChild(group.node); }
+    (group?.node ?? select).appendChild(el('option', { value: option.value, text: option.label }));
   }
   // Assigned rather than set as an attribute on the option: see the note in
   // rooms-form's construction column, where the attribute route left a

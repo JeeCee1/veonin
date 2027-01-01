@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.242.1
+ * Veonin — js/data-view.js — v0.244.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -81,6 +81,11 @@ const LINK = Object.freeze({
   shellNl: ['EnergieVademecum, hoofdstuk 5: bouwkundige elementen', 'https://klimapedia.nl/wp-content/uploads/2014/07/H5-Bouwkundige-elementen-woningschil.pdf'],
   iwu: ['IWU: Deutsche Wohngebäudetypologie (2015)', 'https://www.iwu.de/fileadmin/publikationen/gebaeudebestand/episcope/2015_IWU_LogaEtAl_Deutsche-Wohngeb%C3%A4udetypologie.pdf'],
   iwuOld: ['IWU: 31 Musterhäuser, opbouw en U per bouwdeel (2003)', 'https://www.iwu.de/fileadmin/publikationen/gebaeudebestand/2003_IWU_BornEtAl_Energieeinsparung-f%C3%BCr-31-Musterh%C3%A4user-der-Geb%C3%A4udetypologie.pdf'],
+  woodwool: ['Wikipedia: Holzwolle-Leichtbauplatte', 'https://de.wikipedia.org/wiki/Holzwolle-Leichtbauplatte'],
+  oldNl: ['Platform31: systeemwoningen 1950–1975', 'http://volksbuurtverkenner.nl/wp-content/uploads/2025/01/BC_Documentatie_systeemwoningen-1395931244.pdf'],
+  manta: ['betonrotkaart.nl: Manta- en Kwaaitaalvloeren', 'https://betonrotkaart.nl/mantavloer'],
+  nehobo: ['NEN: position paper NeHoBo-vloeren', 'https://www.nen.nl/media/PDFjes/Position_paper_NeHoBo_vloeren_2018-05.pdf'],
+  optimus: ['Optimus: Handbuch zur Bestimmung von Außenbauteilen', 'https://www.hydraulischer-abgleich.de/fileadmin/user_upload/file/Optimus_Bauteilhandbuch.pdf'],
   stalton: ['Ploegsteert: Staltonvloer, gemeten door UGent', 'https://www.ploegsteert.com/media/yf3hanka/tf_stalton_nl_.pdf'],
   din4108: ['DIN 4108-4:2017-03, in het Niedersächsisches Ministerialblatt', 'https://www.niedersachsen.de/download/140014/Nds._MBl._Nr._3_2019_vom_24.01.2019_AB_6.pdf'],
   iso10456: ['BR 443: Conventions for U-value calculations', 'https://www.cibse.org/media/wzrjrf3l/conventions-for-u-value-calculations.pdf'],
@@ -433,7 +438,7 @@ export function dataSections() {
     limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
   }));
 
-  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', stalton: 'Ploegsteert, UGent', reed: 'Rietdekkers', foil: 'Klimapedia' };
+  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', stalton: 'Ploegsteert, UGent', woodwool: 'Wikipedia', iwu: 'IWU, teruggerekend', reed: 'Rietdekkers', foil: 'Klimapedia' };
   const nl = (x) => String(x).replace('.', ',');
   const lambdas = (land) => Object.values(MATERIALS).filter((m) => m.country === land).flatMap((m) => Object.entries(m.types).map(([key, q]) => [
     FAMILY_NL[m.family].replace(/ \(.*/, ''), MATERIAL_TYPE_NL[key], q.dry == null ? 'zelf invullen' : q.wet > q.dry ? `${nl(q.dry)} droog / ${nl(q.wet)}` : nl(q.dry), WHERE[q.source],
@@ -442,7 +447,7 @@ export function dataSections() {
     title: 'Materialen in de lagen',
     standing: STANDING.PUBLISHED,
     source: 'Per materiaal in de laatste kolom',
-    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.fillDe, LINK.fillDe2, LINK.straw, LINK.stalton, LINK.reedNl, LINK.reedDe, LINK.foil],
+    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.fillDe, LINK.fillDe2, LINK.straw, LINK.woodwool, LINK.stalton, LINK.reedNl, LINK.reedDe, LINK.foil],
     columns: ['Materiaal', 'Soort', '\u03bb (W/mK)', 'Bron'],
     rows: [...lambdas('NL').map(([a, ...x]) => [`NL: ${a}`, ...x]), ...lambdas('DE').map(([a, ...x]) => [`DE: ${a}`, ...x])],
     limit: 'Alleen wat grijs staat. De waarde van je eigen product gaat voor. Voor de NeHoBo-vloer is geen eigen waarde gevonden; er is gerekend met een gemeten vloer van hetzelfde soort. Voor een Duits rieten dak is geen openbare rekenwaarde gevonden, dus die vraagt Veonin.',
@@ -452,7 +457,7 @@ export function dataSections() {
     title: 'Kant-en-klare opbouwen',
     standing: STANDING.PUBLISHED,
     source: 'Welke opbouwen gangbaar zijn: EnergieVademecum voor Nederland, IWU voor Duitsland',
-    links: [LINK.shellNl, LINK.iwu, LINK.iwuOld],
+    links: [LINK.shellNl, LINK.oldNl, LINK.nehobo, LINK.manta, LINK.iwu, LINK.iwuOld, LINK.optimus],
     columns: ['Wat', 'Hoe'],
     rows: [['De diktes in grijs', 'Gewone maten, door Veonin gekozen; geen waarde van jouw huis'], ['Vakwerk', '25 % hout, door Veonin gekozen'], ['Broodjes- en ribcassettevloer', 'Zonder de betonnen ribben door de isolatie; de Rd van de leverancier gaat voor']],
     limit: 'Meet of zoek de dikte op, vooral van de isolatie. Die bepaalt bijna de hele U.',

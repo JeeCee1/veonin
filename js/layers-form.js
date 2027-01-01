@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.242.1
+/* Veonin — js/layers-form.js — v0.244.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -12,8 +12,8 @@ import { button, el, fieldset, numberField, parseNumber, selectField, showNumber
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
 import { compareTypedU, layerResistance, resistanceName, surfaceResistance } from './construction-layers.js';
-import { COVERS, foilCore, foilMm, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
-import { COVER_NL, FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
+import { COVERS, foilCore, foilMm, groupOf, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
+import { COVER_NL, FAMILY_NL, MATERIAL_TYPE_NL, PRESET_GROUP_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
 
 const SOURCE = {
@@ -25,6 +25,8 @@ const SOURCE = {
   guide: 'een richtwaarde, want een norm geeft hem niet; zie Gegevens',
   filled: 'opgaven van isolatiebedrijven; zie Gegevens',
   filledDe: 'opgaven van Duitse isolatiebedrijven, de voorzichtige kant; zie Gegevens',
+  woodwool: 'een richtwaarde voor houtwolplaten; zie Gegevens',
+  iwu: 'teruggerekend uit een U van IWU; zie Gegevens',
   stalton: 'een laboratoriummeting aan een vergelijkbare vloer van holle baksteen; zie Gegevens',
   straw: 'Passipedia, rekenwaarde voor strobalen',
   reed: 'Vakfederatie Rietdekkers, gemeten; de hoge kant genomen',
@@ -227,7 +229,7 @@ export function layersPanel(project, construction, { change, close }) {
   };
   const kids = [
     // Only what belongs to its kind; with no kind yet all of them, and choosing one says the kind.
-    selectField(pick, 'key', presetsFor(country, construction.kind).map((k) => ({ value: k, label: construction.kind == null ? `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` : PRESET_NL[k] })), {
+    selectField(pick, 'key', presetsFor(country, construction.kind).map((k) => ({ value: k, label: construction.kind == null ? `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` : PRESET_NL[k], ...(construction.kind == null ? {} : { group: PRESET_GROUP_NL[groupOf(k)] }) })), {
       emptyLabel: layers.length ? 'Eigen opbouw' : 'Kies een opbouw, of vul zelf een U in',
       label: 'Wat is het', onChange: change, hint: 'De lagen staan dan klaar, van binnen naar buiten, met een gewone dikte in grijs. Vul de echte dikte in als je die weet, vooral van de isolatie. Behang en voegen hoeven er niet bij: samen minder dan 0,01. Per laag is R genoeg, of dikte en \u03bb.',
     }),

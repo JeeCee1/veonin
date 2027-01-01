@@ -1,4 +1,4 @@
-/* Veonin — js/materials.js — v0.242.1
+/* Veonin — js/materials.js — v0.244.0
  * Conductivities per country, and the build-ups they are used in.
  *
  * SOMEONE KNOWS WHAT A WALL IS MADE OF AND HOW THICK IT IS, NOT WHAT IT
@@ -67,6 +67,8 @@ export const MATERIALS = Object.freeze({
   nlClay: kind('NL', 'clay', 'din', HEAT.stone, 'nlClay1800', { nlClay1400: [1400, 0.59], nlClay1800: [1800, 0.91] }),
   // 14 cm of a like floor of hollow clay measured at 0,13 m²K/W without its plaster; the weight is a guess.
   nlClayFloor: kind('NL', 'clayFloor', 'stalton', HEAT.stone, 'nlClayFloorHollow', { nlClayFloorHollow: [1350, 1.08] }),
+  nlStone: kind('NL', 'stone', 'iso', HEAT.stone, 'nlStoneSoft', { nlStoneSoft: [1800, 1.1], nlStoneHard: [2200, 1.7], nlStoneSand: [2600, 2.3] }),
+  nlWoodWool: kind('NL', 'woodWool', 'woodwool', HEAT.wood, 'nlWoodWoolBoard', { nlWoodWoolBoard: [400, 0.093] }),
   nlGypsum: kind('NL', 'gypsum', 'din', HEAT.stone, 'nlGypsum900', { nlGypsum900: [900, 0.41], nlGypsum1200: [1200, 0.58] }),
   nlLoose: kind('NL', 'loose', 'din', HEAT.stone, 'nlLooseSand', { nlLooseSand: [1800, 0.70], nlLoosePumice: [1000, 0.19] }),
   nlScreed: kind('NL', 'screed', 'din', HEAT.stone, 'nlScreedCement', { nlScreedCement: [2000, 1.4], nlScreedAnhydrite: [2100, 1.2] }),
@@ -82,6 +84,10 @@ export const MATERIALS = Object.freeze({
   deConcrete: kind('DE', 'concrete', 'iso', HEAT.stone, 'deConcreteReinforced', { deConcreteReinforced: [2300, 2.3], deConcreteHeavy: [2400, 2.5], deConcretePlain: [2400, 2.0] }),
   dePlaster: kind('DE', 'plaster', 'din', HEAT.stone, 'dePlasterGypsum', { dePlasterGypsum: [1200, 0.51], dePlasterGypsumSand: [1400, 0.70], dePlasterLime: [1800, 1.0], dePlasterLight: [1000, 0.38] }),
   deBoard: kind('DE', 'board', 'din', HEAT.stone, 'deBoardGypsum', { deBoardGypsum: [800, 0.25], deBoardFibre: [1150, 0.32, undefined, 'guide'] }),
+  deStone: kind('DE', 'stone', 'iso', HEAT.stone, 'deStoneSand', { deStoneSoft: [1800, 1.1], deStoneHard: [2200, 1.7], deStoneSand: [2600, 2.3], deStoneGranite: [2700, 2.8] }),
+  deWoodWool: kind('DE', 'woodWool', 'woodwool', HEAT.wood, 'deWoodWoolBoard', { deWoodWoolBoard: [400, 0.093] }),
+  // Worked back from the U of 2,08 that IWU gives with mastic asphalt, for 18 cm.
+  deClayFloor: kind('DE', 'clayFloor', 'iwu', HEAT.stone, 'deClayFloorHollow', { deClayFloorHollow: [1350, 0.75] }),
   deGypsum: kind('DE', 'gypsum', 'din', HEAT.stone, 'deGypsum900', { deGypsum900: [900, 0.41], deGypsum1200: [1200, 0.58] }),
   deLoose: kind('DE', 'loose', 'din', HEAT.stone, 'deLooseSand', { deLooseSand: [1800, 0.70], deLoosePumice: [1000, 0.19] }),
   deScreed: kind('DE', 'screed', 'din', HEAT.stone, 'deScreedCement', { deScreedCement: [2000, 1.4], deScreedAnhydrite: [2100, 1.2], deScreedAsphalt: [2300, 0.90] }),
@@ -242,6 +248,9 @@ const SLAB = ['concrete', 200];
 const RAFTERED = ['wool', 140, null, RAFTERS_PCT];
 const RENDER = { NL: ['plaster', 15, 'nlPlasterCement'], DE: ['plaster', 20, 'dePlasterLime'] };
 const CEMENT = 'render';
+/** Plaster on reed mats or laths, before there was board. */
+const OLD_CEILING = ['plaster', 20, { NL: 'nlPlasterLime', DE: 'dePlasterLime' }];
+const CLAY_BETWEEN = { NL: 'nlClay1400', DE: 'deClay1400' };
 const DECK = ['wood', 18];
 const GAP = ['air', 25];
 const RAFTERS_BARE = ['air', 100];
@@ -264,22 +273,45 @@ export const PRESETS = Object.freeze({
   cavityInside: preset('wall', BOTH, SKIM, BOARD, ['wool', 45, null, STUDS_PCT], INNER_LEAF, ['air', 60], LEAF),
   cavityInsulated: preset('wall', BOTH, INNER, LIME, ['wool', 100], ['air', 40], LEAF),
   cavityBoard: preset('wall', BOTH, INNER, LIME, ['pu', 100, PIR], ['air', 40], LEAF),
+  cavityLimeOpen: preset('wall', BOTH, INNER, LIME, ['air', 60], LEAF),
+  cavityConcreteOpen: preset('wall', ['NL'], INNER, ['concrete', 160], ['air', 60], LEAF),
+  cavityConcrete: preset('wall', BOTH, INNER, ['concrete', 160], ['wool', 100], ['air', 40], LEAF),
   cavityAerated: preset('wall', ['NL'], INNER, ['aerated', 150], ['wool', 120], ['air', 40], LEAF),
   solidBrick: preset('wall', ['NL'], INNER, SOLID),
+  solidHalf: preset('wall', ['NL'], INNER, ['brick', 100]),
+  solidStone: preset('wall', BOTH, INNER, ['stone', 500]),
+  solidLight: preset('wall', ['NL'], INNER, ['concrete', 250, 'nlConcreteLight1600'], [CEMENT]),
+  solidPanel: preset('wall', ['NL'], INNER, ['woodWool', 25], ['air', 50], ['concrete', 40]),
+  solidLime: preset('wall', ['DE'], INNER, ['sandLime', 240], [CEMENT]),
+  solidGrid: preset('wall', ['DE'], INNER, ['brick', 300, 'deBrick1200'], [CEMENT]),
+  solidChip: preset('wall', ['DE'], INNER, ['woodWool', 35], ['concrete', 130], ['woodWool', 35], [CEMENT]),
   solidRendered: preset('wall', ['DE'], INNER, ['brick', 365], [CEMENT]),
   solidInside: preset('wall', BOTH, SKIM, BOARD, ['wool', 70, null, STUDS_PCT], SOLID),
   solidOutside: preset('wall', BOTH, INNER, SOLID, ['eps', 120], [CEMENT]),
   solidClad: preset('wall', BOTH, INNER, SOLID, ['wool', 120, null, RAFTERS_PCT]),
   hollowRendered: preset('wall', ['DE'], INNER, ['hollow', 300], [CEMENT]),
   lightRendered: preset('wall', ['DE'], INNER, ['brick', 365, 'deBrickLight800'], [CEMENT]),
-  halfTimbered: preset('wall', ['DE'], ['plaster', 15, 'dePlasterLime'], ['clay', 140, 'deClay1400', FRAMED_PCT], [CEMENT]),
+  halfTimbered: preset('wall', BOTH, OLD_CEILING, ['clay', 140, CLAY_BETWEEN, FRAMED_PCT], [CEMENT]),
+  halfTimberedBrick: preset('wall', BOTH, OLD_CEILING, ['brick', { NL: 100, DE: 115 }, null, FRAMED_PCT]),
   outsideInsulated: preset('wall', BOTH, INNER, LIME, ['eps', 120], [CEMENT]),
-  aeratedRendered: preset('wall', ['DE'], INNER, ['aerated', 365], [CEMENT]),
+  aeratedRendered: preset('wall', BOTH, INNER, ['aerated', { NL: 300, DE: 365 }], [CEMENT]),
   timberBrick: preset('wall', ['NL'], SKIM, BOARD, ['wool', 140, null, STUDS_PCT], ['wood', 12, 'nlWoodPly'], ['air', 40], LEAF),
   timberClad: preset('wall', BOTH, SKIM, BOARD, ['wood', 12, OSB], ['wool', 140, null, STUDS_PCT]),
+  timberMass: preset('wall', BOTH, SKIM, BOARD, ['wood', 100], ['natural', 160]),
+  timberLog: preset('wall', BOTH, ['wood', 70]),
+  timberInfill: preset('wall', BOTH, ['wood', 6, { NL: 'nlWoodPly', DE: 'deWoodOsb' }], ['eps', 30], ['wood', 6, { NL: 'nlWoodPly', DE: 'deWoodOsb' }]),
   timberRendered: preset('wall', ['DE'], SKIM, BOARD, ['wood', 15, 'deWoodOsb'], ['wool', 160, null, STUDS_PCT], ['natural', 60], [CEMENT]),
+  cellarConcrete: preset('wall', BOTH, ['concrete', 250]),
+  cellarBrick: preset('wall', BOTH, INNER, ['brick', { NL: 210, DE: 365 }]),
+  cellarOutside: preset('wall', BOTH, ['concrete', 250], ['xps', 100]),
+  cellarInside: preset('wall', BOTH, SKIM, BOARD, ['wool', 70, null, STUDS_PCT], ['concrete', 250]),
   insideWool: preset('wall', BOTH, SKIM, BOARD, ['wool', 45], BOARD, SKIM),
   insideTimber: preset('wall', BOTH, SKIM, BOARD, ['wool', 70, null, STUDS_PCT], BOARD, SKIM),
+  insideStuds: preset('wall', BOTH, SKIM, BOARD, ['air', 70], BOARD, SKIM),
+  insidePlanks: preset('wall', BOTH, DECK, ['air', 50], DECK),
+  insideConcrete: preset('wall', BOTH, INNER, ['concrete', 180], INNER),
+  insideHollow: preset('wall', ['DE'], INNER, ['hollow', 115], INNER),
+  insideClay: preset('wall', BOTH, OLD_CEILING, ['clay', 120, CLAY_BETWEEN, FRAMED_PCT], OLD_CEILING),
   insideBrick: preset('wall', BOTH, INNER, ['brick', { NL: 100, DE: 115 }], INNER),
   insideLime: preset('wall', BOTH, INNER, ['sandLime', { NL: 100, DE: 115 }], INNER),
   insideAerated: preset('wall', BOTH, INNER, ['aerated', 100], INNER),
@@ -288,22 +320,38 @@ export const PRESETS = Object.freeze({
   roofRafters: preset('roof', BOTH, SKIM, BOARD, RAFTERED, ['wood', 18]),
   roofBare: preset('roof', BOTH, ['wood', 18]),
   roofBoard: preset('roof', BOTH, SKIM, BOARD, RAFTERS_BARE, DECK),
+  roofPlaster: preset('roof', BOTH, OLD_CEILING, RAFTERS_BARE),
+  roofWoodWool: preset('roof', BOTH, INNER, ['woodWool', 35], RAFTERS_BARE, DECK),
+  roofPumice: preset('roof', ['DE'], INNER, ['hollow', 100], ['air', 50], DECK),
+  roofConcrete: preset('roof', ['DE'], INNER, ['concrete', 180], ['wool', 200, null, RAFTERS_PCT]),
   roofRaftersUnder: preset('roof', BOTH, SKIM, BOARD, ['wool', 50, null, RAFTERS_PCT], RAFTERED, DECK),
   roofOnTop: preset('roof', BOTH, DECK, ['pu', 140, PIR]),
   roofPanel: preset('roof', ['NL'], ['wood', 11, 'nlWoodChip'], ['wool', 200, null, RAFTERS_PCT], ['wood', 11, 'nlWoodChip']),
   roofFoilUnder: preset('roof', BOTH, SKIM, BOARD, GAP, FOIL, RAFTERS_BARE, DECK),
   roofFoilWool: preset('roof', BOTH, SKIM, BOARD, GAP, FOIL, RAFTERED, DECK),
   roofFoilTop: preset('roof', BOTH, SKIM, BOARD, RAFTERS_BARE, DECK, FOIL),
+  roofReedOpen: preset('roof', ['NL'], SKIM, BOARD, RAFTERS_BARE, ['reed', 280, 'nlReedOpen']),
   roofReed: preset('roof', ['NL'], SKIM, BOARD, RAFTERS_BARE, DECK, ['reed', 280, 'nlReedClosed']),
   roofFlatTimber: preset('roof', BOTH, SKIM, BOARD, ['air', 100], ['wood', 18], ['pu', 80], ['bitumen', 5]),
   roofFlatConcrete: preset('roof', BOTH, SLAB, ['eps', 100], ['bitumen', 5]),
   roofFlatBetween: preset('roof', BOTH, SKIM, BOARD, RAFTERED, DECK, ['bitumen', 5]),
   roofFlatTimberBare: preset('roof', BOTH, SKIM, BOARD, RAFTERS_BARE, DECK, ['bitumen', 5]),
+  roofFlatAerated: preset('roof', BOTH, INNER, ['aerated', 200], ['bitumen', 5]),
+  roofFlatAeratedTop: preset('roof', BOTH, INNER, ['aerated', 200], ['pu', 80], ['bitumen', 5]),
+  roofFlatWoodWool: preset('roof', BOTH, ['woodWool', 75], ['bitumen', 5]),
+  roofFlatSteel: preset('roof', BOTH, ['pu', 100], ['bitumen', 5]),
   roofFlatConcreteBare: preset('roof', BOTH, INNER, SLAB, ['bitumen', 5]),
   roofInverted: preset('roof', BOTH, SLAB, ['bitumen', 5], ['xps', 120]),
   floorConcrete: preset('floor', BOTH, ['screed', 50], SLAB),
   floorConcreteInsulated: preset('floor', BOTH, ['screed', 50], ['eps', 80], SLAB),
   floorInsulatedBelow: preset('floor', BOTH, ['screed', 50], SLAB, ['eps', 80]),
+  floorVaulted: preset('floor', ['NL'], ['screed', 50], ['concrete', 60]),
+  floorVaultedBelow: preset('floor', ['NL'], ['screed', 50], ['concrete', 60], ['eps', 80]),
+  floorCombiConcrete: preset('floor', ['NL'], ['screed', 50], ['concrete', 170, 'nlConcreteLight1600']),
+  floorTiles: preset('floor', BOTH, ['brick', 30]),
+  floorClay: preset('floor', ['DE'], ['screed', 40], ['clayFloor', 180]),
+  floorPumice: preset('floor', ['DE'], ['wood', 24], ['loose', 70, 'deLoosePumice'], ['concrete', 120]),
+  floorImpact: preset('floor', ['DE'], ['screed', 40], ['eps', 30], ['concrete', 150]),
   floorCombi: preset('floor', ['NL'], ['screed', 50], ['concrete', 50], ['eps', 150]),
   floorNehobo: preset('floor', ['NL'], ['screed', 50], ['clayFloor', 140]),
   floorNehoboBelow: preset('floor', ['NL'], ['screed', 50], ['clayFloor', 140], ['eps', 80]),
@@ -316,6 +364,9 @@ export const PRESETS = Object.freeze({
   floorTimberBoard: preset('floor', BOTH, ['wood', 22], ['air', 200], BOARD, SKIM),
   floorTimberSprayed: preset('floor', ['NL'], ['wood', 22], ['pu', 100, 'nlPuSprayed', RAFTERS_PCT]),
   floorTimberFoil: preset('floor', BOTH, ['wood', 22], ['air', 150], FOIL),
+  floorTimberStraw: preset('floor', ['DE'], ['wood', 24], ['clay', 120, 'deClay1000', STUDS_PCT], OLD_CEILING),
+  floorTimberPlaster: preset('floor', BOTH, ['wood', 22], ['air', 200], OLD_CEILING),
+  floorTimberMass: preset('floor', BOTH, ['screed', 50], ['wool', 30], ['wood', 140]),
   floorTimberClay: preset('floor', ['DE'], ['wood', 24], ['clay', 80, 'deClay1400', STUDS_PCT], ['air', 100], ['wood', 20], ['plaster', 15, 'dePlasterLime']),
   ceilingBoard: preset('ceiling', BOTH, SKIM, BOARD),
   ceilingTimber: preset('ceiling', BOTH, SKIM, BOARD, RAFTERED, ['wood', 18]),
@@ -323,6 +374,10 @@ export const PRESETS = Object.freeze({
   ceilingTimberTop: preset('ceiling', BOTH, SKIM, BOARD, ['air', 150], DECK, ['wool', 160]),
   ceilingBlown: preset('ceiling', BOTH, SKIM, BOARD, ['natural', 200, CELLULOSE, RAFTERS_PCT], DECK),
   ceilingFoil: preset('ceiling', BOTH, SKIM, BOARD, GAP, FOIL, ['air', 150], DECK),
+  ceilingTimberPlaster: preset('ceiling', BOTH, OLD_CEILING, ['air', 150], DECK),
+  ceilingTimberStraw: preset('ceiling', ['DE'], OLD_CEILING, ['clay', 120, 'deClay1000', STUDS_PCT], ['wood', 24]),
+  ceilingWoodWool: preset('ceiling', BOTH, INNER, ['woodWool', 25], ['air', 150], DECK),
+  ceilingClayFloor: preset('ceiling', BOTH, INNER, ['clayFloor', { NL: 140, DE: 180 }]),
   ceilingTimberClay: preset('ceiling', ['DE'], ['plaster', 15, 'dePlasterLime'], ['wood', 20], ['air', 100], ['clay', 80, 'deClay1400', STUDS_PCT], ['wood', 24]),
   ceilingConcrete: preset('ceiling', BOTH, INNER, SLAB, ['eps', 100]),
   ceilingConcreteBare: preset('ceiling', BOTH, INNER, SLAB, ['screed', 50]),
@@ -346,9 +401,9 @@ export const staysDry = (construction) => isInside(construction) || construction
  */
 export const COVERS = Object.freeze({ roof: ['vented', 'sheet', 'ballast', 'green', 'reed'], wall: ['vented'] });
 const USUAL_COVER = Object.freeze({
-  ...Object.fromEntries(['roofRafters', 'roofBare', 'roofBoard', 'roofRaftersUnder', 'roofOnTop', 'roofPanel', 'roofFoilUnder', 'roofFoilWool', 'roofFoilTop', 'solidClad', 'timberClad'].map((k) => [k, 'vented'])),
-  ...Object.fromEntries(['roofFlatTimber', 'roofFlatConcrete', 'roofFlatBetween', 'roofFlatTimberBare', 'roofFlatConcreteBare'].map((k) => [k, 'sheet'])),
-  roofReed: 'reed', roofInverted: 'ballast',
+  ...Object.fromEntries(['roofRafters', 'roofBare', 'roofBoard', 'roofRaftersUnder', 'roofOnTop', 'roofPanel', 'roofFoilUnder', 'roofFoilWool', 'roofFoilTop', 'roofPlaster', 'roofWoodWool', 'roofPumice', 'roofConcrete', 'solidClad', 'timberClad', 'timberMass'].map((k) => [k, 'vented'])),
+  ...Object.fromEntries(['roofFlatTimber', 'roofFlatConcrete', 'roofFlatBetween', 'roofFlatTimberBare', 'roofFlatConcreteBare', 'roofFlatAerated', 'roofFlatAeratedTop', 'roofFlatWoodWool', 'roofFlatSteel'].map((k) => [k, 'sheet'])),
+  roofReed: 'reed', roofReedOpen: 'reed', roofInverted: 'ballast',
 });
 export const usualCover = (presetKey) => USUAL_COVER[presetKey] ?? null;
 /** 5 mm of bitumen; shingles, EPDM and pvc come to no more. */
@@ -391,9 +446,16 @@ const materialIn = (family, land) => (family === 'air' ? 'air' : `${land.toLower
 /** Ready layers of a country: [{ material, type, thicknessMm }]. Chosen with its thickness, so that is no guess. */
 export const singlesFor = (country) => { const land = country === 'DE' ? 'DE' : 'NL'; return SINGLES.filter(([family]) => MATERIALS[materialIn(family, land)]).map(([family, mm, type]) => ({ material: materialIn(family, land), type: inLand(type, land), ...(family === 'foil' ? { thicknessMm: null, usualMm: mm } : { thicknessMm: inLand(mm, land) }) })); };
 
+/** Under which heading a build-up stands in the list, in the order they are shown. */
+const GROUPS = [['cavity', /^cavity/], ['solid', /^(solid|hollow|light|outside|aerated)/], ['timber', /^(timber|halfTimbered)/], ['cellar', /^cellar/], ['inside', /^inside/],
+  ['roofFlat', /^(roofFlat|roofInverted)/], ['roofPitched', /^roof/], ['floorTimber', /^floorTimber/], ['floorStone', /^floor/], ['ceilingTimber', /^ceiling(Timber|Blown|Foil|WoodWool|Board)/], ['ceilingStone', /^ceiling/], ['door', /./]];
+export const groupOf = (presetKey) => GROUPS.find(([, re]) => re.test(presetKey))[0];
+const SHOWN = ['cavity', 'solid', 'timber', 'cellar', 'inside', 'roofPitched', 'roofFlat', 'floorStone', 'floorTimber', 'ceilingTimber', 'ceilingStone', 'door'];
+
 /** The build-ups of a kind of element; all of them while the kind is not known. */
 export const presetsFor = (country, element) => Object.keys(PRESETS)
-  .filter((k) => PRESETS[k].countries.includes(country === 'DE' ? 'DE' : 'NL') && (element == null || PRESETS[k].kind === element));
+  .filter((k) => PRESETS[k].countries.includes(country === 'DE' ? 'DE' : 'NL') && (element == null || PRESETS[k].kind === element))
+  .sort((a, b) => SHOWN.indexOf(groupOf(a)) - SHOWN.indexOf(groupOf(b)));
 
 /** A new layer of a material. */
 export const newLayer = (material = null, more = {}) => ({ material, type: null, thicknessMm: null, lambda: null, ...more });

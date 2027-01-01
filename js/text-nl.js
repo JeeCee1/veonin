@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.242.1
+// Veonin — js/text-nl.js — v0.244.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1577,7 +1577,7 @@ export const roomTypeNl = (t) => ROOM_TYPE_NL[t] ?? String(t ?? '');
 /** What a material is called, by its family in materials.js. */
 export const FAMILY_NL = {
   brick: 'Baksteen', sandLime: 'Kalkzandsteen', concrete: 'Beton', aerated: 'Cellenbeton', hollow: 'Holle blokken, lichtbeton', plaster: 'Pleister', board: 'Gipsplaat',
-  clayFloor: 'Holle baksteenvloer (NeHoBo)', gypsum: 'Gipsblokken', loose: 'Zand of andere losse vulling', screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie', fill: 'Ingeblazen of ingespoten (spouwvulling)', foil: 'Meerlaagse folie (reflecterend)', reed: 'Riet',
+  stone: 'Natuursteen', woodWool: 'Houtwolcementplaat (Heraklith)', clayFloor: 'Holle baksteenvloer (NeHoBo, Stahlstein)', gypsum: 'Gipsblokken', loose: 'Zand of andere losse vulling', screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie', fill: 'Ingeblazen of ingespoten (spouwvulling)', foil: 'Meerlaagse folie (reflecterend)', reed: 'Riet',
   wood: 'Hout en plaat (OSB, multiplex, spaanplaat)', clay: 'Leem', bitumen: 'Dakdichting (bitumen, EPDM, pvc)', air: 'Luchtspouw', own: 'Ander materiaal',
 };
 
@@ -1593,7 +1593,8 @@ export const MATERIAL_TYPE_NL = {
   nlFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', nlFoilMulti: 'Dik, met vulling, 30 tot 40 mm', deFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', deFoilMulti: 'Dik, met vulling, 30 tot 40 mm',
   deFillBeads: 'EPS-parels, wit', deFillBeadsGrey: 'EPS-parels, grijs (WLS 033 of 035)', deFillWool: 'Wolvlokken (glas- of steenwol)', deFillPerlite: 'Perliet', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
   nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex, ook watervast verlijmd en betonplex', nlWoodUnder: 'Underlayment', nlWoodOsb: 'OSB', nlWoodChip: 'Spaanplaat', nlWoodMdf: 'MDF', nlWoodCement: 'Cementgebonden plaat', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
-  nlBoardGypsum: 'Gipsplaat', nlBoardFibre: 'Gipsvezelplaat', deBoardFibre: 'Gipsvezelplaat', nlClay1400: '1400 kg/m³', nlClay1800: '1800 kg/m³, leemstuc', nlClayFloorHollow: 'Holle baksteen met druklaag', nlGypsum900: '900 kg/m³, gewoon', nlGypsum1200: '1200 kg/m³, zwaar', deGypsum900: '900 kg/m³', deGypsum1200: '1200 kg/m³', nlLooseSand: 'Zand of grind, droog', nlLoosePumice: 'Puimsteen', deLooseSand: 'Zand of grind, droog', deLoosePumice: 'Bims (puimsteen)', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
+  nlBoardGypsum: 'Gipsplaat', nlBoardFibre: 'Gipsvezelplaat', deBoardFibre: 'Gipsvezelplaat', nlClay1400: '1400 kg/m³', nlClay1800: '1800 kg/m³, leemstuc', nlStoneSoft: 'Mergel of andere zachte kalksteen', nlStoneHard: 'Harde kalksteen', nlStoneSand: 'Zandsteen', deStoneSoft: 'Zachte kalksteen', deStoneHard: 'Harde kalksteen', deStoneSand: 'Zandsteen', deStoneGranite: 'Graniet of veldkeien',
+  nlWoodWoolBoard: 'Houtwolcementplaat', deWoodWoolBoard: 'Holzwolle-Leichtbauplatte', deClayFloorHollow: 'Stahlstein- of Hohlsteindecke', nlClayFloorHollow: 'Holle baksteen met druklaag', nlGypsum900: '900 kg/m³, gewoon', nlGypsum1200: '1200 kg/m³, zwaar', deGypsum900: '900 kg/m³', deGypsum1200: '1200 kg/m³', nlLooseSand: 'Zand of grind, droog', nlLoosePumice: 'Slak of puimsteen', deLooseSand: 'Zand of grind, droog', deLoosePumice: 'Slak of puimsteen (Schlacke, Bims)', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
   deBrickLight800: 'Leichthochlochziegel, 800 kg/m³', deBrickLight1000: 'Leichthochlochziegel, 1000 kg/m³', deBrick1200: 'Hochlochziegel, 1200 kg/m³', deBrick1400: 'Hochlochziegel, 1400 kg/m³',
   deBrick1600: 'Vollziegel, 1600 kg/m³', deBrick1800: 'Vollziegel, 1800 kg/m³', deBrick2000: 'Vollziegel, 2000 kg/m³', deClinker1800: 'Klinker, 1800 kg/m³', deClinker2000: 'Klinker, 2000 kg/m³', deClinker2200: 'Klinker, 2200 kg/m³',
   deSandLime1200: '1200 kg/m³', deSandLime1400: '1400 kg/m³', deSandLime1600: '1600 kg/m³', deSandLime1800: '1800 kg/m³', deSandLime2000: '2000 kg/m³',
@@ -1617,12 +1618,29 @@ export const COVER_NL = {
 /** What makes the heat, by its key in generator.js. */
 export const SOURCE_NL = { 'heat-pump': 'Warmtepomp', 'condensing-boiler': 'HR-ketel', district: 'Stadsverwarming', electric: 'Elektrisch' };
 
+/** Their headings in the list. */
+export const PRESET_GROUP_NL = {
+  cavity: 'Spouwmuren', solid: 'Massieve muren', timber: 'Hout en vakwerk', cellar: 'Kelderwanden', inside: 'Binnen', roofPitched: 'Schuine daken', roofFlat: 'Platte daken',
+  floorStone: 'Steen en beton', floorTimber: 'Hout', ceilingTimber: 'Hout en gips', ceilingStone: 'Steen en beton', door: 'Deuren',
+};
+
 /** The ready-made build-ups of materials.js. */
 export const PRESET_NL = {
   cavityOpen: 'Spouwmuur, ongeïsoleerd', cavityFilled: 'Spouwmuur, later gevuld met parels of vlokken', cavityLimeFilled: 'Spouwmuur van kalkzandsteen en baksteen, later gevuld', cavityInside: 'Spouwmuur met voorzetwand',
   cavityInsulated: 'Spouwmuur, minerale wol en luchtspouw', cavityBoard: 'Spouwmuur, PIR-platen en luchtspouw', cavityAerated: 'Spouwmuur met cellenbeton binnen', solidBrick: 'Massieve muur van baksteen',
   solidRendered: 'Massieve muur, gepleisterd (einschalig, verputzt)', solidInside: 'Massieve muur met voorzetwand', solidOutside: 'Massieve muur, isolatie buitenop met pleister', solidClad: 'Massieve muur, isolatie buitenop met planken of platen',
-  hollowRendered: 'Holle blokken van lichtbeton, gepleisterd (Hohlblock, Bims)', lightRendered: 'Poreuze baksteen, gepleisterd (Hochlochziegel)', halfTimbered: 'Vakwerk met leem (Fachwerk)',
+  hollowRendered: 'Holle blokken van lichtbeton, gepleisterd (Hohlblock, Bims)', lightRendered: 'Poreuze baksteen, gepleisterd (Hochlochziegel)', halfTimbered: 'Vakwerk met leem (Fachwerk)', halfTimberedBrick: 'Vakwerk met baksteen (Fachwerk)',
+  cavityLimeOpen: 'Spouwmuur van kalkzandsteen en baksteen, ongeïsoleerd', cavityConcreteOpen: 'Spouwmuur met beton binnen, ongeïsoleerd', cavityConcrete: 'Spouwmuur met beton binnen, wol en luchtspouw',
+  solidHalf: 'Halfsteens muur', solidStone: 'Muur van natuursteen', solidLight: 'Lichtbeton, gepleisterd (korrelbeton)', solidPanel: 'Betonplaten op stijlen, houtwolcement binnen (Airey)', solidLime: 'Kalkzandsteen, gepleisterd (Kalksandstein)',
+  solidGrid: 'Holle baksteen van 30 cm, gepleisterd (Gitterziegel)', solidChip: 'Houtspaanblokken met beton gevuld (Holzspanstein)', timberMass: 'Massief hout met isolatie en planken (CLT)', timberLog: 'Blokhut', timberInfill: 'Paneel in een pui, met schuim',
+  cellarConcrete: 'Kelderwand van beton', cellarBrick: 'Kelderwand van baksteen', cellarOutside: 'Kelderwand van beton, isolatie buitenop', cellarInside: 'Kelderwand van beton met voorzetwand',
+  insideStuds: 'Binnenwand: gips, lucht, gips', insidePlanks: 'Binnenwand van planken', insideConcrete: 'Binnenmuur van beton', insideHollow: 'Binnenmuur van holle blokken (Bims)', insideClay: 'Binnenmuur van vakwerk met leem',
+  roofPlaster: 'Schuin dak met oud stucplafond, zonder beschot', roofWoodWool: 'Schuin dak, houtwolcementplaat onder de spanten (Heraklith)', roofPumice: 'Schuin dak, bimsstenen tussen de spanten', roofConcrete: 'Schuin dak van beton, isolatie erop (Sargdeckel)',
+  roofReedOpen: 'Rieten dak op latten', roofFlatAerated: 'Plat dak van cellenbeton', roofFlatAeratedTop: 'Plat dak van cellenbeton, isolatie erop', roofFlatWoodWool: 'Plat dak van houtwolcementplaten', roofFlatSteel: 'Plat dak van staalplaat, isolatie erop',
+  floorVaulted: 'Kwaaitaal- of Mantavloer, zonder isolatie', floorVaultedBelow: 'Kwaaitaal- of Mantavloer, isolatie eronder', floorCombiConcrete: 'Broodjesvloer met broodjes van lichtbeton', floorTiles: 'Tegels of plavuizen op zand',
+  floorClay: 'Holle baksteenvloer (Stahlsteindecke)', floorPumice: 'Betonvloer met slak en planken (Schlackenschüttung)', floorImpact: 'Betonvloer, 3 cm isolatie onder de dekvloer (Trittschall)', floorTimberStraw: 'Houten vloer met stroleem (Strohlehmwickel)',
+  floorTimberPlaster: 'Houten vloer met oud stucplafond eronder', floorTimberMass: 'Massief houten vloer met dekvloer (CLT)', ceilingTimberPlaster: 'Houten zoldervloer met oud stucplafond', ceilingTimberStraw: 'Houten zoldervloer met stroleem (Strohlehmwickel)',
+  ceilingWoodWool: 'Houten zoldervloer, houtwolcementplaat eronder', ceilingClayFloor: 'Plafond van holle baksteen (NeHoBo, Stahlstein)',
   outsideInsulated: 'Kalkzandsteen, isolatie buitenop met pleister (WDVS)', aeratedRendered: 'Cellenbeton, gepleisterd (Porenbeton)',
   timberBrick: 'Houtskelet met baksteen', timberClad: 'Houtskelet met planken of platen', timberRendered: 'Houtskelet, gepleisterd (Holzrahmenbau)',
   roofRafters: 'Schuin dak, isolatie tussen de spanten', roofBare: 'Schuin dak, alleen dakbeschot', roofBoard: 'Schuin dak met gipsplaat, zonder isolatie', roofRaftersUnder: 'Schuin dak, isolatie tussen en onder de spanten',

@@ -1,4 +1,4 @@
-/* Veonin — js/merge.js — v0.239.0
+/* Veonin — js/merge.js — v0.245.0
  * Two versions of a project made into one, by what both were when last equal.
  *
  *   changed on one side          that change
@@ -55,7 +55,7 @@ export const TOGETHER = Object.freeze({
   }),
   distributor: Object.freeze({}),
   construction: Object.freeze({
-    build: ['kind', 'u', 'layers', 'cover', 'glazed', 'provenance', 'floorR', 'soilIncluded', 'wallThicknessM'],
+    build: ['kind', 'u', 'layers', 'cover', 'glazed', 'ready', 'provenance', 'floorR', 'soilIncluded', 'wallThicknessM'],
   }),
   plan: Object.freeze({}),
 });

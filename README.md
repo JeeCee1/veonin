@@ -34,6 +34,9 @@ commit is distribution — and valve data from manufacturer sites is licensed fo
 non-commercial use only. The app ships empty of brand data; the user loads their own
 library into IndexedDB on first run, and it stays in their browser.
 
+One exception, asked for by the owner: `js/ready-u.js` names roof windows by make and type,
+each with the single U its maker publishes, and where that was read.
+
 ## Layout
 
 ```

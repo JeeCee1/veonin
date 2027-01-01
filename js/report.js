@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.231.0
+/* Veonin — js/report.js — v0.245.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -24,7 +24,7 @@ import { leastOf } from './part-load.js';
 import { separates, SEPARATION, separationCheck, withSeparation } from './separation.js';
 import { projectWindowAge } from './design-temp.js';
 import { SEVERITY, PROVENANCE, fingerprint } from './valves.js';
-import { COUNTRY, DELIVERABLE, effectiveCoveringR, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
+import { COUNTRY, DELIVERABLE, effectiveCoveringR, floorMaxOf, hasExtra, loopAreaIn, missingInputs, supplyFor } from './project.js';
 import { materialList } from './material-list.js';
 import { usageCheck } from './usage-check.js';
 import { buildingHeatLoad, roomsReach } from './heatload.js';
@@ -518,6 +518,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
           ret: supplyFor(project, g).ret,
           ...g.floorHeating,
           coveringR: effectiveCoveringR(project, g),
+          surfaceMaxC: floorMaxOf(project, g),
         });
         return { group: g.name ?? g.id, ...got, findings: got.findings.filter((f) => room?.topUp !== true || !['floor.loadExceedsSurfaceLimit', 'floor.buildUpBelowRequired'].includes(f.code)).map((f) => ({ ...f, params: { ...f.params, room: room?.name ?? room?.id } })) };
       }),

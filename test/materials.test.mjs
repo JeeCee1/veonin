@@ -41,12 +41,12 @@ check('wider than the table', airResistance(500, 'down') === 0.23);
 console.log('\na Dutch cavity wall');
 {
   const c = make('cavityOpen', 'NL', [null, 100, null, 100]);
-  const r = (inner) => 0.13 + 0.010 / 0.50 + 0.100 / inner + 0.18 + 0.100 / 1.21 + 0.04;
-  check('inner leaf dry, outer leaf not', near(1 / constructionU(c).u, r(0.90)));
+  const r = (inner) => 0.13 + 0.010 / 0.50 + 0.100 / inner + 0.18 + 0.100 / 1.27 + 0.04;
+  check('inner leaf dry, outer leaf not', near(1 / constructionU(c).u, r(0.76)));
   check('it is an assumption', constructionU(c).provenance === PROVENANCE.GENERIC);
-  check('a solid wall takes the rain', usualLambda(layersOf('solidBrick', 'NL'), 1) === 1.21);
+  check('a solid wall takes the rain', usualLambda(layersOf('solidBrick', 'NL'), 1) === 1.27);
   c.layers[1].type = 'nlBrickRed';
-  check('another sort counts', near(1 / constructionU(c).u, r(0.64)));
+  check('another sort counts', near(1 / constructionU(c).u, r(0.54)));
   c.layers[1].lambda = 0.5;
   check('and what is typed goes before that', near(1 / constructionU(c).u, r(0.5)));
   check('its thickness', near(thicknessOf(c), 0.27) && near(thicknessOf(make('cavityOpen', 'NL', [])), 0.27));

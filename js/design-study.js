@@ -1,4 +1,4 @@
-/* Veonin — js/design-study.js — v0.207.0
+/* Veonin — js/design-study.js — v0.245.0
  * What supply temperature does this house need, and what is holding it up?
  *
  * This is the question a low-temperature retrofit actually turns on, and it
@@ -31,7 +31,7 @@ import { buildingHeatLoad } from './heatload.js';
 import { outputAt, requiredSupply } from './emitter.js';
 import { designOverTemperature, floorLimit, specificOutput } from './floor-heating.js';
 import { needSupply } from './water-curve.js';
-import { effectiveCoveringR, loopAreaIn, roomShares, shareOf, supplyFor, temperatureLevels } from './project.js';
+import { effectiveCoveringR, floorMaxOf, loopAreaIn, roomShares, shareOf, supplyFor, temperatureLevels } from './project.js';
 
 /** The design spread, from the project, or null when it cannot be known. */
 export function designSpread(project) {
@@ -50,7 +50,7 @@ function floorRow(project, g, { who, rooms, roomTemp, load, designSupply, useSpr
   const beside = (r) => project.groups.filter((x) => x.floorHeating != null && x.rooms.includes(r.id)).length;
   const area = rooms.reduce((sum, r) => { const a = loopAreaIn(g, r.id) ?? (r.area == null ? null : r.area / beside(r)); return sum == null || a == null ? null : sum + a; }, 0);
   const { kh = null } = specificOutput({ supply: roomTemp + 20, ret: roomTemp + 15, indoorTemp: roomTemp, kh: fh.kh, spacingM: fh.spacingM, coveringR: effectiveCoveringR(project, g) });
-  const limit = floorLimit({ zone: fh.zone, indoorTemp: roomTemp, edge: fh.edge ?? null, surfaceMaxC: fh.surfaceMaxC ?? null }).wattsPerM2;
+  const limit = floorLimit({ zone: fh.zone, indoorTemp: roomTemp, edge: fh.edge ?? null, surfaceMaxC: floorMaxOf(project, g) }).wattsPerM2;
   const row = {
     id: g.id, group: who, rooms: rooms.map((r) => r.name ?? r.id), roomTemp, load, nominal: null, exponent: null, emitter: null,
     unknown: !(area > 0) || kh == null || limit == null,

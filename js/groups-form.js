@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.223.0
+/* Veonin — js/groups-form.js — v0.245.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -26,7 +26,7 @@ import { freshId } from './ids.js';
 import { el, extraTag, neededBox, numberField, textField, selectField, fieldset, parseNumber, showNumber, button, layerList, rebuildKeepingFocus, about, remark, subheading, addButton, dropButton } from './form.js';
 import { rowList, screen, sections } from './sections.js';
 import { reorder } from './drag-order.js';
-import { createGroup, BALANCING_METHOD, effectiveCoveringR, effectiveMethod, hasExtra, loopAreaIn, TOPOLOGY, supplyFor } from './project.js';
+import { createGroup, BALANCING_METHOD, effectiveCoveringR, effectiveMethod, floorMaxOf, hasExtra, loopAreaIn, TOPOLOGY, supplyFor } from './project.js';
 import { openFields } from './blocking-fields.js';
 import { MEAN_BASIS } from './emitter.js';
 import { groupPipeComplete } from './pipe-network.js';
@@ -545,7 +545,7 @@ function floorHeatingPanel(project, group, redraw) {
       indoorTemp: rooms.some((r) => r.indoorTemp == null) ? null : Math.max(...rooms.map((r) => r.indoorTemp)),
       supply: supplyFor(project, group).supply ?? null,
       ret: supplyFor(project, group).ret ?? null,
-      kh: fh.kh, spacingM: fh.spacingM, coveringR: effectiveCoveringR(project, group), edge: fh.edge ?? null, surfaceMaxC: fh.surfaceMaxC ?? null,
+      kh: fh.kh, spacingM: fh.spacingM, coveringR: effectiveCoveringR(project, group), edge: fh.edge ?? null, surfaceMaxC: floorMaxOf(project, group),
     });
     for (const f of carry.findings ?? []) {
       lines.push(remark(f.severity, t(f.code, f.params)));
@@ -561,8 +561,8 @@ function floorHeatingPanel(project, group, redraw) {
       onChange: () => redraw(),
     }),
     numberField(fh, 'surfaceMaxC', {
-      label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(SURFACE_MAX_C[fh.zone] ?? SURFACE_MAX_C.occupied),
-      hint: 'Grijs volgt uit de zone. Vul een lagere waarde in als jouw vloer minder mag hebben; bij hout staat dat op het gegevensblad.',
+      label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(floorMaxOf(project, { ...group, floorHeating: { ...fh, surfaceMaxC: null } }) ?? SURFACE_MAX_C[fh.zone] ?? SURFACE_MAX_C.occupied),
+      hint: 'Grijs volgt de ruimte, de verdieping of het project, en anders de zone. Vul een lagere waarde in als jouw vloer minder mag hebben; bij hout staat dat op het gegevensblad.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     // The model keeps metres because every formula downstream is in SI; the

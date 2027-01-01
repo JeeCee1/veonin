@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.244.0
+// Veonin — js/text-nl.js — v0.245.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1577,20 +1577,20 @@ export const roomTypeNl = (t) => ROOM_TYPE_NL[t] ?? String(t ?? '');
 /** What a material is called, by its family in materials.js. */
 export const FAMILY_NL = {
   brick: 'Baksteen', sandLime: 'Kalkzandsteen', concrete: 'Beton', aerated: 'Cellenbeton', hollow: 'Holle blokken, lichtbeton', plaster: 'Pleister', board: 'Gipsplaat',
-  stone: 'Natuursteen', woodWool: 'Houtwolcementplaat (Heraklith)', clayFloor: 'Holle baksteenvloer (NeHoBo, Stahlstein)', gypsum: 'Gipsblokken', loose: 'Zand of andere losse vulling', screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie', fill: 'Ingeblazen of ingespoten (spouwvulling)', foil: 'Meerlaagse folie (reflecterend)', reed: 'Riet',
+  stone: 'Natuursteen', woodWool: 'Houtwolcementplaat (Heraklith)', clayFloor: 'Holle baksteenvloer (NeHoBo, Stahlstein)', gypsum: 'Gipsblokken', loose: 'Zand of andere losse vulling', screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie', fill: 'Ingeblazen of ingespoten (spouwvulling)', foil: 'Isolatiefolie met aluminium', bubble: 'Noppenfolie zonder aluminium', glass: 'Cellenglas', reed: 'Riet',
   wood: 'Hout en plaat (OSB, multiplex, spaanplaat)', clay: 'Leem', bitumen: 'Dakdichting (bitumen, EPDM, pvc)', air: 'Luchtspouw', own: 'Ander materiaal',
 };
 
 /** The sorts of a material, by their key in materials.js. */
 export const MATERIAL_TYPE_NL = {
-  nlBrickRed: 'Rood of boerengrauw, zachter', nlBrickHard: 'Gevelklinker of hardgrauw', nlBrickPoriso: 'Poriso (snelbouwsteen)', nlSandLimeOrdinary: 'Kalkzandsteen',
+  nlBrickRed: 'Rood of boerengrauw, zachter', nlBrickHard: 'Gevelklinker of hardgrauw', nlBrickPoriso: 'Poriso (snelbouwsteen)', nlSandLimeOrdinary: 'Gewoon, 1750 kg/m³',
   nlConcreteReinforced: 'Gewapend grindbeton', nlConcreteLight1900: 'Lichtbeton, 1900 kg/m³', nlConcreteLight1600: 'Lichtbeton, 1600 kg/m³',
   nlAerated400: '400 kg/m³', nlAerated600: '600 kg/m³', nlAerated800: '800 kg/m³', nlPlasterGypsum: 'Gips', nlPlasterLime: 'Kalk', nlPlasterCement: 'Cement',
   nlWool40: 'Oudere platen of dekens', nlWool35: 'Gewone platen of dekens', nlWool30: 'Betere platen', nlEps40: 'Witte platen, licht of oud', nlEps35: 'Witte platen, zwaarder', nlEps30: 'Grijze platen',
-  nlXps36: 'Oudere platen', nlXps27: 'Beter', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
+  nlXps36: 'Oudere platen', nlXps27: 'Beter', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR- of PIR-plaat, onbekend', nlPir: 'PIR-plaat, nieuw', nlResol: 'Resolplaat',
   nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk', nlHemp: 'Hennep', nlSheep: 'Schapenwol', nlStraw: 'Strobalen',
-  nlFillBeads: 'EPS-parels, wit', nlFillBeadsGrey: 'EPS-parels, grijs', nlFillWool: 'Wolvlokken (glas- of steenwol)', nlFillFoam: 'Schuim, in de spouw gegoten', nlFillOpen: 'PUR met open cellen, gespoten',
-  nlFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', nlFoilMulti: 'Dik, met vulling, 30 tot 40 mm', deFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', deFoilMulti: 'Dik, met vulling, 30 tot 40 mm',
+  nlFillBeads: 'EPS-parels, wit', nlFillBeadsGrey: 'EPS-parels, grijs', nlFillWool: 'Wolvlokken (glas- of steenwol)', nlGlassFoam: 'Cellenglas', nlSandLimeHeavy: 'Zwaarder, 1850 kg/m³', nlSandLimeExtra: 'Extra zwaar, 2200 kg/m³', nlLooseClay: 'Kleikorrels', nlLooseShells: 'Schelpen', nlFillUf: 'UF-schuim, uit de jaren 70 en 80', nlFillPerlite: 'Perliet', nlFillFoam: 'PUR-schuim, in de spouw gegoten', nlFillOpen: 'PUR met open cellen, gespoten',
+  nlFoilThin: 'Dun, meerdere alulagen, ongeveer 10 mm', nlFoilBubble: 'Noppenfolie met aluminium, ongeveer 5 mm', deFoilBubble: 'Noppenfolie met aluminium, ongeveer 5 mm', nlBubblePlain: 'Noppenfolie', deBubblePlain: 'Luftpolsterfolie', nlFoilMulti: 'Dik, met vulling, 30 tot 40 mm', deFoilThin: 'Dun, meerdere alulagen, ongeveer 10 mm', deFoilMulti: 'Dik, met vulling, 30 tot 40 mm',
   deFillBeads: 'EPS-parels, wit', deFillBeadsGrey: 'EPS-parels, grijs (WLS 033 of 035)', deFillWool: 'Wolvlokken (glas- of steenwol)', deFillPerlite: 'Perliet', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
   nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex, ook watervast verlijmd en betonplex', nlWoodUnder: 'Underlayment', nlWoodOsb: 'OSB', nlWoodChip: 'Spaanplaat', nlWoodMdf: 'MDF', nlWoodCement: 'Cementgebonden plaat', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
   nlBoardGypsum: 'Gipsplaat', nlBoardFibre: 'Gipsvezelplaat', deBoardFibre: 'Gipsvezelplaat', nlClay1400: '1400 kg/m³', nlClay1800: '1800 kg/m³, leemstuc', nlStoneSoft: 'Mergel of andere zachte kalksteen', nlStoneHard: 'Harde kalksteen', nlStoneSand: 'Zandsteen', deStoneSoft: 'Zachte kalksteen', deStoneHard: 'Harde kalksteen', deStoneSand: 'Zandsteen', deStoneGranite: 'Graniet of veldkeien',

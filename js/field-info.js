@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.239.0
+/* Veonin — js/field-info.js — v0.245.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -157,6 +157,8 @@ export const FIELDS = Object.freeze({
   'Plafond onder een onverwarmde ruimte': ['Het plafond naar een ruimte die niet verwarmd is, zoals een zolder. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   'Dak': ['Waaruit het dak is opgebouwd. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   Vloer: ['Waaruit de vloer van deze verdieping bestaat. Leeg volgt het huis.', LAMBDA, SUM_R],
+  'Welk raam': ['Een gewoon raam, dakraam of lichtkoepel met zijn U erbij.', per('NTA 8800, bijlage I; bij een merk de opgave voor dat type.', 'Bekanntmachung voor bestaande huizen; bij een merk de opgave voor dat type.'), 'Vult de U van het hele raam in, met kozijn.'],
+  'Welke deur': ['Een gewone deur met zijn U erbij.', per('NTA 8800, bijlage I.', 'Bekanntmachung voor bestaande huizen.'), 'Vult de U van de hele deur in, met kozijn.'],
   'U-waarde van': ['Hoeveel warmte er per m² en per graad doorheen gaat. Lager is beter.', 'EN ISO 6946; ramen EN ISO 10077.', 'Staat op het gegevensblad, of volgt uit de lagen bij Constructies.'],
   Laag: ['Naam van deze laag.', NAME, 'Doet niet mee aan de berekening.'],
   Dikte: ['Hoe dik deze laag is.', LAMBDA, SUM_R],
@@ -247,7 +249,7 @@ export const FIELDS = Object.freeze({
   'Luchtdebiet per unit': ['Hoeveel lucht één ventilator verplaatst.', NONE, 'Zet een grens aan de warmte: 0,34 × m³ per uur × temperatuurverschil.'],
   'Randzone langs de buitenmuur': ['Hoe breed de strook langs de buitenmuur is waar de buizen dichter bij elkaar liggen.', 'EN 1264: hoogstens 1 meter breed, en de vloer mag er 35 °C worden in plaats van 29 °C.', 'Het is dezelfde kring. Meer buis in de strook geeft daar meer warmte.'],
   'Legafstand in de randzone': ['De afstand tussen twee buizen in de strook langs de buitenmuur.', FLOOR, 'Vloeroppervlak van de strook / legafstand = lengte van de buis in de strook.'],
-  'Hoogste vloertemperatuur': ['Hoe warm het oppervlak van deze vloer mag worden. Bepaalt hoeveel de vloer hooguit kan geven.', `${FLOOR} 29 °C waar je loopt, 33 in de badkamer, 35 in de randzone.`, 'Afgifte = 8,92 × (vloer − ruimte) tot de macht 1,1. Bij 20 °C binnen: 100 W/m² bij 29 °C, 76 W/m² bij 27 °C.'],
+  'Hoogste vloertemperatuur': ['Hoe warm het oppervlak van deze vloer mag worden. Bepaalt hoeveel de vloer hooguit kan geven.', `${FLOOR} 29 °C waar je loopt, 33 in de badkamer, 35 in de randzone.`, 'Groep, dan ruimte, verdieping, project, en anders de norm. De badkamer volgt alleen de groep of de ruimte. Afgifte = 8,92 × (vloer − ruimte) tot de macht 1,1. Bij 20 °C binnen: 100 W/m² bij 29 °C, 76 W/m² bij 27 °C.'],
   Zone: ['Of je op dit stuk vloer loopt of dat het langs de buitenmuur ligt.', `${FLOOR} Hoogstens 9 graden warmer dan de ruimte in de woonzone, 15 in de randzone en 9 in de badkamer.`, 'Afgifte = 8,92 × (vloer − ruimte) tot de macht 1,1.'],
   Vloerbedekking: ['Wat er op de vloer ligt.', FLOOR, 'R = dikte / λ. Een hogere R vraagt warmer water.'],
   'Warmtedoorgang kh': ['Hoeveel warmte de vloer geeft per graad tussen water en ruimte.', FLOOR, 'Watt per m² = kh × temperatuurverschil. Leeg volgt uit legafstand en vloerbedekking.'],

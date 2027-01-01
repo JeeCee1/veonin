@@ -28,7 +28,7 @@ console.log('\ncovering');
   check('gravel and sedum count for nothing', ['ballast', 'green'].every((cover) => near(constructionU(make('roof', [wood], { cover })).u, 1 / (bare + 0.04))));
   check('cladding with air behind it', near(constructionU(make('wall', [wood], { cover: 'vented' })).u, 1 / (0.13 + 0.018 / 0.13 + 0.13)));
   check('a floor has none', outerOf(make('floor', [wood], { cover: 'vented' })).sheltered === false);
-  check('brick behind cladding stays dry', near(resolveLayers(make('wall', [{ material: 'nlBrick', type: null, thicknessMm: 210, lambda: null }], { cover: 'vented' }))[0].lambda, 0.90));
+  check('brick behind cladding stays dry', near(resolveLayers(make('wall', [{ material: 'nlBrick', type: null, thicknessMm: 210, lambda: null }], { cover: 'vented' }))[0].lambda, 0.76));
   check('every one has a name', Object.entries(COVERS).every(([k, list]) => list.every((c) => COVER_NL[k][c])) && usualCover('roofBare') === 'vented');
   const c = make('roof', layersOf('roofBare', 'NL'));
   setCover(c, 'reed', 'NL');

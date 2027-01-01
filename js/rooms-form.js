@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.243.0
+/* Veonin — js/rooms-form.js — v0.245.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -46,12 +46,13 @@ import {
   AIR_SOURCE, deAirChange, roomSource, usualRole, conceptOf, nlSystem, nlRequiredFlow, usableRooms, deRoomFlows, defaultAirSource,
   airAsks, airSourceTemperature, asksRoomSystem, needsGrilleFlow,
 } from './ventilation.js';
-import { coveringOf, setCovering } from './floor-heating.js';
+import { coveringOf, setCovering, SURFACE_MAX_C } from './floor-heating.js';
 import { COVERINGS, roomCoveringFields } from './covering-form.js';
 import { clashCutout, planCutout } from './plan-cutout.js';
 import { pictureField, ridgePicture, roofPicture, roofSection, slopeSketch } from './roof-sketch.js';
 import { putPart } from './plan-edges.js';
 import { dragOrder, grip, reorder } from './drag-order.js';
+import { chooseReady, readyFor, readyOf } from './ready-u.js';
 import { FRAME_U, USUAL_WINDOW, windowByParts } from './window-u.js';
 import { renamePart } from './project-refs.js';
 import { originOf } from './import-origin.js';
@@ -249,12 +250,19 @@ function glazedFields(project, c, redraw) {
   ];
 }
 
+/** Where the U of a chosen type comes from. */
+const READY_SAYS = {
+  nta: 'Volgens NTA 8800:2026 voor bestaande huizen, als je de echte waarde niet kent.', bek: 'Duitse vaste waarde voor bestaande huizen, als je de echte waarde niet kent.', din: 'Volgens DIN 4108-4. De opstand telt hierin niet mee.',
+  make: 'Zoals opgegeven voor dit type. Het typeplaatje gaat voor.', shop: 'Wat gewoon is volgens verkopers.', vademecum: 'Volgens EnergieVademecum.',
+};
+
 /** One construction on a screen of its own: all there is to it. */
 function constructionScreen(project, c, redraw) {
   const list = project.constructions;
   const go = (to) => { if (to == null) OPENED.delete(project); else OPENED.set(project, to); redraw(); };
   const layered = c.layers?.length > 0 && constructionU(c).derived === true && constructionU(c).u != null;
   const used = usesOf(project, c);
+  const glass = c.kind === 'window';
   const inOrder = byKind(list).flatMap(([, x]) => x);
   const on = inOrder[inOrder.indexOf(c) + 1] ?? null;
   return screen([
@@ -271,16 +279,21 @@ function constructionScreen(project, c, redraw) {
       },
     }, 'v', { label: 'Code', hint: 'Kort, en voor elke constructie anders. Staat bij de vlakken in de tabel en in het rapport.', onChange: () => redraw() }),
     selectField(c, 'kind', KINDS, { label: 'Soort', onChange: () => redraw() }),
-    c.kind === 'window' ? selectField({ get v() { return c.glazed?.on ? 'parts' : null; }, set v(x) { c.glazed = { ...c.glazed, on: x === 'parts' }; } }, 'v', [{ value: 'parts', label: 'Glas en kozijn apart' }], {
+    c.kind === 'window' || c.kind === 'door' ? selectField({ get v() { return readyOf(c) ? c.ready : null; }, set v(x) { chooseReady(c, x); } }, 'v', readyFor(project.country, c.kind), {
+      label: glass ? 'Welk raam' : 'Welke deur', emptyLabel: c.u != null || c.layers?.length || c.glazed?.on ? 'Eigen waarde' : 'Kies, of vul zelf een U in', onChange: () => redraw(),
+      note: readyOf(c) ? `${readyOf(c).group}. ${READY_SAYS[readyOf(c).source]}` : null,
+      hint: c.kind === 'window' ? 'U van het hele raam, met kozijn. Bij een dakraam staan type en glas op het plaatje bovenin het raam, dat je ziet als het openstaat. Staat de U er zelf op, vul die dan hieronder in.' : 'U van de hele deur, met kozijn.',
+    }) : null,
+    c.kind === 'window' && !readyOf(c) ? selectField({ get v() { return c.glazed?.on ? 'parts' : null; }, set v(x) { c.glazed = { ...c.glazed, on: x === 'parts' }; } }, 'v', [{ value: 'parts', label: 'Glas en kozijn apart' }], {
       label: 'U opgeven van', emptyLabel: 'Het hele raam', onChange: () => redraw(),
     }) : null,
     ...(c.kind === 'window' && c.glazed?.on ? glazedFields(project, c, redraw) : []),
     // From its layers it changes there.
-    layered || (c.kind === 'window' && c.glazed?.on) ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
+    layered || (c.kind === 'window' && c.glazed?.on) ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.ready = null; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
       label: 'U', unit: 'W/m\u00b2K', derived: c.provenance === PROVENANCE.GENERIC, onChange: () => redraw({ keepFocus: true }),
       hint: c.kind === 'window' ? 'Van het hele raam, met kozijn. Heb je alleen de U van het glas, kies dan hierboven Glas en kozijn apart.' : 'Weet je hem niet, vul dan hieronder de lagen in.',
     }),
-    c.kind === 'window' ? null : layersPanel(project, c, { change: () => redraw(), close: null }),
+    c.kind === 'window' || readyOf(c) ? null : layersPanel(project, c, { change: () => redraw(), close: null }),
     el('p', { class: 'vf-hint', text: used ? `Gebruikt bij ${used} ${used === 1 ? 'vlak' : 'vlakken'}. Een wijziging hier geldt voor allemaal.` : 'Nog nergens gebruikt.' }),
     el('div', { class: 'vf-rowbar' }, [
       button('Kopie maken', () => {
@@ -964,8 +977,19 @@ function floorPanel(project, storey, redraw) {
       label: 'Vloerbedekking', onChange: redraw,
       hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee; per ruimte kun je iets anders kiezen.',
     }),
+    floorMaxField(project, storey, project.design?.floorMaxC ?? null, 'het project', redraw),
     ...groundFields(project, storey, redraw),
   ].filter(Boolean));
+}
+/** Whether the circuits of a room are set as those of a bathroom. */
+const wetFloor = (project, room) => (project.groups ?? []).some((g) => g.rooms.includes(room.id) && g.floorHeating?.zone === 'bathroom');
+/** Of a storey or a room, where there is a heated floor to warm. */
+function floorMaxField(project, holder, above, from, redraw, usual = SURFACE_MAX_C.occupied) {
+  if (!(project.groups ?? []).some((g) => g.floorHeating != null)) return null;
+  return numberField(holder, 'floorMaxC', {
+    label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(above ?? usual), onChange: () => redraw({ keepFocus: true }),
+    hint: `Alleen invullen als deze vloer iets anders mag, bijvoorbeeld hout. Leeg volgt ${from}.`,
+  });
 }
 const floorSays = (project, storey) => (storey.floorOver != null ? FLOOR_ON_NL[storey.floorOver] : roomsOn(project, storey).some((r) => (r.envelope ?? []).some((e) => e.derived === 'plan' && e.key === 'floor')) ? FLOOR_ON_NL[floorRestsOn(project, storey)] ?? null : null);
 
@@ -1831,7 +1855,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
           },
         }),
         normTempOffer(project, room, redraw),
-        ...roomCoveringFields(room, storeyOf(project, room), { needed: needs.has(`room:${room.id}:coveringR`) && `room:${room.id}:coveringR`, redraw })]),
+        ...roomCoveringFields(room, storeyOf(project, room), { needed: needs.has(`room:${room.id}:coveringR`) && `room:${room.id}:coveringR`, redraw }),
+        floorMaxField(project, room, wetFloor(project, room) ? null : storeyOf(project, room)?.floorMaxC ?? project.design?.floorMaxC ?? null, wetFloor(project, room) ? 'de norm voor een badkamer' : 'de verdieping', redraw, wetFloor(project, room) ? SURFACE_MAX_C.bathroom : SURFACE_MAX_C.occupied)].filter(Boolean)),
       ],
       plan: () => [
         numberField(room, 'area', { label: 'Vloeroppervlak', unit: 'm²',

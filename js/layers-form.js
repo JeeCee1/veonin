@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.244.0
+/* Veonin — js/layers-form.js — v0.245.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -18,7 +18,8 @@ import { PROVENANCE } from './valves.js';
 
 const SOURCE = {
   ev: 'EnergieVademecum 2015, bijlage 3. Dat zijn richtwaarden',
-  nta: 'NTA 8800:2026, bijlage E, voor bestaande huizen',
+  nta: 'NTA 8800:2026, bijlage E (versie ter consultatie)',
+  bubble: 'de opgave van een verkoper van noppenfolie; zie Gegevens',
   din: 'DIN 4108-4, uitgave maart 2017. Er is een nieuwere, uit november 2020',
   iso: 'EN ISO 10456',
   air: 'EN ISO 6946 voor luchtlagen',
@@ -221,6 +222,7 @@ export function layersPanel(project, construction, { change, close }) {
     get key() { const k = construction.preset; return k != null && (construction.kind == null || PRESETS[k]?.kind === construction.kind) ? k : null; },
     set key(v) {
       construction.preset = v;
+      if (v) construction.ready = null;
       if (!v) return;
       construction.kind = PRESETS[v].kind;
       construction.layers = layersOf(v, country, construction.layers);

@@ -1,4 +1,4 @@
-/* Veonin — js/manifold-balance.js — v0.206.1
+/* Veonin — js/manifold-balance.js — v0.245.0
  * How much water each floor circuit needs, and how far to throttle it.
  *
  * ONE SUPPLY TEMPERATURE, MANY ROOMS. A room that asks less per m² does not get
@@ -26,7 +26,7 @@
  */
 
 import { buildingHeatLoad } from './heatload.js';
-import { effectiveCoveringR, loopAreaIn, roomShares, shareOf, supplyFor } from './project.js';
+import { effectiveCoveringR, floorMaxOf, loopAreaIn, roomShares, shareOf, supplyFor } from './project.js';
 import { designOverTemperature, maximumOutput, specificOutput } from './floor-heating.js';
 import { drawnRooms, storeyLoops } from './floor-loops.js';
 import { floorHeat } from './passing-heat.js';
@@ -154,7 +154,7 @@ export function balanceLoops(project) {
       if (ret == null) return row;
     }
     row.ret = ret;
-    const limit = maximumOutput({ zone: fh.zone, indoorTemp, surfaceMaxC: fh.surfaceMaxC ?? null }).wattsPerM2;
+    const limit = maximumOutput({ zone: fh.zone, indoorTemp, surfaceMaxC: floorMaxOf(project, g) }).wattsPerM2;
     row.hot = limit != null && row.perM2 > limit;
     row.carries = Math.min(row.up, row.gives ?? Infinity) + row.down + row.lost;
     const { m3PerHour } = volumeFlow({ load: row.carries, spread: supply - ret, supply, room: indoorTemp });

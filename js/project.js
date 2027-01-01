@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.239.0
+/* Veonin — js/project.js — v0.245.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -311,6 +311,7 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       returnDesign: null,        // °C
       spread: null,              // K; null is what is usual for the generator
       loopSpacingM: null,        // floor heating pipe, centre to centre; null reads as 0,10
+      floorMaxC: null,           // °C, the warmest a heated floor may get; null is the standard. Also on a storey and a room
       roomTemps: {},             // °C per kind of room, where the house differs from the norm
       thermalBridgeSurcharge: null, // ΔU_WB, W/m²K
       /**
@@ -493,6 +494,8 @@ export function createConstruction({ id, name, kind, u, layers } = {}) {
     cover: null,
     /** A window by its parts instead of one U; see windowByParts in window-u.js. */
     glazed: null,
+    /** A window or door chosen by its type, a key of READY_U in ready-u.js; its U stands in `u`. */
+    ready: null,
     provenance: PROVENANCE.MANUAL,
   };
 }
@@ -648,6 +651,7 @@ export function createStorey({ id, name, height, coveringR, roof } = {}) {
     floorOn: null,
     /** The same for the whole storey, also where the plan has rooms under it; 'heated' loses nothing. */
     floorOver: null,
+    floorMaxC: null,
     // One floor covering per storey, which a circuit overrides when it
     // differs. Tiles downstairs and something soft up is how a house is
     // actually finished; answering it per circuit is twenty-three times.
@@ -759,6 +763,7 @@ export function createRoom({ id, name, type, area, height, indoorTemp, storeyId 
      */
     topKind: null,               // 'roof' or 'ceiling'; null follows the storey
     floorOver: null,             // what lies under it, as for a storey; null follows the storey
+    floorMaxC: null,             // °C, the warmest its heated floor may get; null follows the storey
     wallsWas: null,              // walls entered by hand, put aside for those of the plan
     ceilingOn: null,             // with a ceiling of its own: 'heated' or 'unheated'
     planX: null,
@@ -959,6 +964,23 @@ export function effectiveCoveringR(project, group) {
   if (group?.floorHeating?.coveringR != null) return group.floorHeating.coveringR;
   const all = (group?.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean).map((r) => roomCoveringR(project, r));
   return !all.length || all.includes(null) ? null : Math.max(...all);
+}
+
+/**
+ * How warm the floor of a group may get, where somebody said so: the group, its
+ * rooms, their storey, the house. Null leaves it to the standard. What is said
+ * for a storey or the house goes by the floor people live on; a bathroom is
+ * tiled and may be warmer, so there only the room or the group counts.
+ */
+export function floorMaxOf(project, group) {
+  const own = group?.floorHeating?.surfaceMaxC ?? null;
+  if (own != null) return own;
+  const rooms = (group?.rooms ?? []).map((id) => (project.rooms ?? []).find((r) => r.id === id)).filter(Boolean);
+  const all = rooms.map((r) => roomFloorMax(project, r, group?.floorHeating?.zone)).filter((x) => x != null);
+  return all.length ? Math.min(...all) : rooms.length || group?.floorHeating?.zone === 'bathroom' ? null : project.design?.floorMaxC ?? null;
+}
+export function roomFloorMax(project, room, zone = null) {
+  return room.floorMaxC ?? (zone === 'bathroom' ? null : storeyOf(project, room)?.floorMaxC ?? project.design?.floorMaxC ?? null);
 }
 
 export function effectiveHeight(project, room) {
@@ -1217,7 +1239,7 @@ export function roomShares(project, roomLoadW = null) {
       const under = floors.map((g) => loopAreaIn(g, room.id));
       const known = under.every((a) => a > 0);
       const capacity = floors.reduce((s, g, i) => {
-        const max = floorLimit({ zone: g.floorHeating.zone, indoorTemp: room.indoorTemp, edge: g.floorHeating.edge, surfaceMaxC: g.floorHeating.surfaceMaxC ?? null });
+        const max = floorLimit({ zone: g.floorHeating.zone, indoorTemp: room.indoorTemp, edge: g.floorHeating.edge, surfaceMaxC: floorMaxOf(project, g) });
         // Filled up from elsewhere, a floor is asked what it gives and not what it may.
         const gives = room.topUp === true ? floorWatts(project, g, room) ?? max.wattsPerM2 : max.wattsPerM2;
         return gives == null ? s : s + gives * (known ? under[i] : room.area / floors.length);

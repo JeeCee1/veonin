@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.236.0
+/* Veonin — js/project-form.js — v0.245.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -818,6 +818,10 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
         label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '10', onChange: () => redraw({ keepFocus: true }),
         hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 10 cm.',
       }),
+      (project.groups ?? []).some((g) => g.floorHeating != null) ? numberField(project.design, 'floorMaxC', {
+        label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: '29', onChange: () => redraw({ keepFocus: true }),
+        hint: 'Voor alle vloerverwarming in huis. Bij een houten vloer staat op het gegevensblad vaak 27 of 28. Een verdieping, ruimte of groep kan anders. De badkamer volgt dit niet: daar geldt 33, tenzij je bij de ruimte iets invult.',
+      }) : null,
       // It is about the knob on a valve: without one there is nothing to choose.
       (project.groups ?? []).some(namesValve) ? selectField({ get v() { const x = project.design.valveXp; return x == null ? null : String(x); }, set v(x) { project.design.valveXp = xpFrom(x); } }, 'v', xpChoices(), {
         label: 'Regeldifferentie xp', emptyLabel: `Reken met ${xpText(USUAL_XP)}`, tip: XP_TIP, onChange: () => redraw(),

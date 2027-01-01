@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.244.0
+ * Veonin — js/data-view.js — v0.245.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -29,6 +29,7 @@ import { NORM_WIND } from './wind.js';
 import { EDGE, FRAME_U } from './window-u.js';
 import { FAMILY_NL, MATERIAL_TYPE_NL, roomTypeNl } from './text-nl.js';
 import { MATERIALS } from './materials.js';
+import { READY_U } from './ready-u.js';
 import { RADIATOR_TYPES } from './radiator-type.js';
 import { el, subheading } from './form.js';
 import { sections } from './sections.js';
@@ -87,6 +88,21 @@ const LINK = Object.freeze({
   nehobo: ['NEN: position paper NeHoBo-vloeren', 'https://www.nen.nl/media/PDFjes/Position_paper_NeHoBo_vloeren_2018-05.pdf'],
   optimus: ['Optimus: Handbuch zur Bestimmung von Außenbauteilen', 'https://www.hydraulischer-abgleich.de/fileadmin/user_upload/file/Optimus_Bauteilhandbuch.pdf'],
   stalton: ['Ploegsteert: Staltonvloer, gemeten door UGent', 'https://www.ploegsteert.com/media/yf3hanka/tf_stalton_nl_.pdf'],
+  bubble: ['Brokers Kunststoffen: noppenfolie, R-waarde', 'https://brokerskunststoffen.nl/shop/tuinbouw/kweken/noppenfolie-isolatie'],
+  ntaI: ['NTA 8800:2026 bijlage I, ter consultatie', 'https://www.internetconsultatie.nl/epg2026/document/14157'],
+  bek: ['eb-franken.de: waarden uit de Bekanntmachung', 'https://www.eb-franken.de/artikel/u-werte-nach-baualtersklasse/'],
+  domes: ['FVLR: DIN 4108-4, tabel 12', 'https://fvlr.de/tageslicht/lichtkuppeln/recht-und-normen/'],
+  domes4: ['bouw-handel.nl: lichtkoepels', 'https://www.bouw-handel.nl/lichtkoepel-vierwandig-polycarbonaat'],
+  velux: ['VELUX: productcatalogus 2026', 'https://contenthub.velux.com/api/public/content/24d0b-2ff67-f4482_downloadOriginal'],
+  veluxOld: ['VELUX: U-waarden per glas en periode', 'https://assets.fedrusinternational.be/gen/Assets/TF/230912%20u-waarden-vrw-frw-BE-NL.pdf'],
+  veluxFlat: ['platdakraamshop.nl: VELUX CFU', 'https://www.platdakraamshop.nl/velux-platdakraam-gebogen-glas-200x100'],
+  veluxExit: ['Fabrikantenindex: VELUX CXP', 'https://fabrikantenindex.nl/fps/pdf/b2c79f9c-4613-4617-87af-216b157060e3/'],
+  fakro: ['FAKRO: catalogus 2021', 'https://mannions.ie/wp-content/uploads/2022/05/FAKRO-Roof-Window-Catalogue-2021.pdf'],
+  fakroFtt: ['Eurabo: FAKRO FTT U6', 'https://www.eurabo.be/nl/producten/fakro-dakraam-ftt-u-u6'],
+  fakroFlat: ['Eurabo: FAKRO DEF', 'https://www.eurabo.be/nl/producten/fakro-platdakraam-def-du8'],
+  roto: ['Roto: catalogus 2012', 'https://forumholzbau.com/pfd_down_docs/Roto_gesamtkatalog_2012.pdf'],
+  roto2: ['dachfensterinfo.de: RotoQ', 'https://dachfensterinfo.de/cms/roto-dachfenster/'],
+  roto3: ['Roto: Designo, blueTec Plus', 'https://www.sentinel-holding.eu/Kunden/Roto%20Frank%20DST%20Vertriebs-GmbH/Produktunterlagen/Designo%20R7%20Hoch-Schwingfenster%20in%20Holz/Brosch%C3%BCre_Designo%20R7%20Hoch-Schwingfenster%20in%20Holz.pdf'],
   din4108: ['DIN 4108-4:2017-03, in het Niedersächsisches Ministerialblatt', 'https://www.niedersachsen.de/download/140014/Nds._MBl._Nr._3_2019_vom_24.01.2019_AB_6.pdf'],
   iso10456: ['BR 443: Conventions for U-value calculations', 'https://www.cibse.org/media/wzrjrf3l/conventions-for-u-value-calculations.pdf'],
   guideLambda: ['u-wertig.fyi: Materialbibliothek', 'https://u-wertig.fyi/materialien/'],
@@ -438,7 +454,7 @@ export function dataSections() {
     limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
   }));
 
-  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', stalton: 'Ploegsteert, UGent', woodwool: 'Wikipedia', iwu: 'IWU, teruggerekend', reed: 'Rietdekkers', foil: 'Klimapedia' };
+  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', stalton: 'Ploegsteert, UGent', woodwool: 'Wikipedia', iwu: 'IWU, teruggerekend', reed: 'Rietdekkers', foil: 'Klimapedia', bubble: 'verkoper' };
   const nl = (x) => String(x).replace('.', ',');
   const lambdas = (land) => Object.values(MATERIALS).filter((m) => m.country === land).flatMap((m) => Object.entries(m.types).map(([key, q]) => [
     FAMILY_NL[m.family].replace(/ \(.*/, ''), MATERIAL_TYPE_NL[key], q.dry == null ? 'zelf invullen' : q.wet > q.dry ? `${nl(q.dry)} droog / ${nl(q.wet)}` : nl(q.dry), WHERE[q.source],
@@ -447,7 +463,7 @@ export function dataSections() {
     title: 'Materialen in de lagen',
     standing: STANDING.PUBLISHED,
     source: 'Per materiaal in de laatste kolom',
-    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.fillDe, LINK.fillDe2, LINK.straw, LINK.woodwool, LINK.stalton, LINK.reedNl, LINK.reedDe, LINK.foil],
+    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.fillDe, LINK.fillDe2, LINK.straw, LINK.woodwool, LINK.stalton, LINK.reedNl, LINK.reedDe, LINK.foil, LINK.bubble],
     columns: ['Materiaal', 'Soort', '\u03bb (W/mK)', 'Bron'],
     rows: [...lambdas('NL').map(([a, ...x]) => [`NL: ${a}`, ...x]), ...lambdas('DE').map(([a, ...x]) => [`DE: ${a}`, ...x])],
     limit: 'Alleen wat grijs staat. De waarde van je eigen product gaat voor. Voor de NeHoBo-vloer is geen eigen waarde gevonden; er is gerekend met een gemeten vloer van hetzelfde soort. Voor een Duits rieten dak is geen openbare rekenwaarde gevonden, dus die vraagt Veonin.',
@@ -499,6 +515,17 @@ export function dataSections() {
     columns: ['Kozijn', 'U (W/m\u00b2K)', 'Rand, aluminium', 'Rand, warm'],
     rows: Object.entries({ wood: 'Hout of kunststof', metalBreak: 'Metaal, onderbroken', metal: 'Metaal, niet onderbroken' }).map(([k, name]) => [name, FRAME_U[k], EDGE.aluminium[k].join(' / '), EDGE.warm[k].join(' / ')]),
     limit: 'Rand in W/mK: gewoon dubbel glas / glas met een coating, zoals HR++ en drievoudig. Het gewone raam is 1,23 \u00d7 1,48 m met 11 cm kozijn; dat kozijn is een keuze van Veonin. De U van de leverancier gaat voor.',
+  }));
+
+  const MADE = { nta: 'NTA 8800:2026', bek: 'Bekanntmachung 2026', din: 'DIN 4108-4', make: 'opgave voor dit type', shop: 'verkopers', vademecum: 'EnergieVademecum' };
+  out.push(section({
+    title: 'Ramen, dakramen, lichtkoepels en deuren per type',
+    standing: STANDING.PUBLISHED,
+    source: 'Per type in de laatste kolom',
+    links: [LINK.ntaI, LINK.bek, LINK.domes, LINK.shellNl, LINK.velux, LINK.veluxOld, LINK.veluxFlat, LINK.veluxExit, LINK.fakro, LINK.fakroFtt, LINK.fakroFlat, LINK.roto, LINK.roto2, LINK.roto3, LINK.domes4],
+    columns: ['Groep', 'Type', 'U (W/m\u00b2K)', 'Bron'],
+    rows: Object.values(READY_U).map((r) => [`${r.country ? `${r.country}: ` : ''}${r.group}`, r.label, nl(r.u), MADE[r.source]]),
+    limit: 'Het typeplaatje of gegevensblad gaat voor. Spreken bronnen elkaar tegen, dan is de hoogste U genomen. De U van een dakraam is rechtop gemeten; schuin verliest het iets meer, en dat telt Veonin niet.',
   }));
 
   out.push(section({

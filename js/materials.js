@@ -1,4 +1,4 @@
-/* Veonin — js/materials.js — v0.244.0
+/* Veonin — js/materials.js — v0.245.0
  * Conductivities per country, and the build-ups they are used in.
  *
  * SOMEONE KNOWS WHAT A WALL IS MADE OF AND HOW THICK IT IS, NOT WHAT IT
@@ -8,9 +8,11 @@
  * THE COUNTRIES DO IT DIFFERENTLY. The Dutch table gives a stone two values: dry
  * inside, and elsewhere. The German one gives a single value for each density.
  *
- *   ev   EnergieVademecum 2015, bijlage 3. Indicative, and second hand.
- *   nta  NTA 8800:2026, annex E, as put out for public consultation: what it
- *        gives for existing houses. Only for what came in with v0.239.0.
+ *   nta  NTA 8800:2026, annex E, as put out for public consultation. By weight
+ *        and not by year of building; for insulation what it gives existing
+ *        houses when the product is not known. Since v0.245.0 for all it has,
+ *        in projects that were there too: the table was calibrated anew.
+ *   ev   EnergieVademecum 2015, bijlage 3: wood and plaster, which annex E lacks.
  *   din  DIN 4108-4:2017-03, tables 1 and 2, as printed in Nds. MBl. 3f/2019.
  *        There is a newer edition, of 2020-11.
  *   iso  EN ISO 10456, to which DIN 4108-4 refers for concrete and wood.
@@ -48,19 +50,22 @@ const insulates = { insulation: true };
 
 export const MATERIALS = Object.freeze({
   // ------------------------------------------------------------ Netherlands
-  nlBrick: kind('NL', 'brick', 'ev', HEAT.stone, 'nlBrickHard', { nlBrickRed: [1500, 0.64, 0.87], nlBrickHard: [1900, 0.90, 1.21], nlBrickPoriso: [1350, 0.57, 0.76] }),
-  nlSandLime: kind('NL', 'sandLime', 'ev', HEAT.stone, 'nlSandLimeOrdinary', { nlSandLimeOrdinary: [1750, 1.14, 1.52] }),
-  nlConcrete: kind('NL', 'concrete', 'ev', HEAT.stone, 'nlConcreteReinforced', { nlConcreteReinforced: [2300, 1.83, 2.06], nlConcreteLight1900: [1900, 1.28, 1.44], nlConcreteLight1600: [1600, 1.03, 1.16] }),
-  nlAerated: kind('NL', 'aerated', 'ev', HEAT.stone, 'nlAerated600', { nlAerated400: [400, 0.12, 0.13], nlAerated600: [600, 0.17, 0.19], nlAerated800: [800, 0.23, 0.25] }),
+  nlBrick: kind('NL', 'brick', 'nta', HEAT.stone, 'nlBrickHard', { nlBrickRed: [1500, 0.54, 0.91], nlBrickHard: [1900, 0.76, 1.27], nlBrickPoriso: [1350, 0.49, 0.81] }),
+  nlSandLime: kind('NL', 'sandLime', 'nta', HEAT.stone, 'nlSandLimeOrdinary', { nlSandLimeOrdinary: [1750, 0.87, 1.53], nlSandLimeHeavy: [1850, 1.00, 1.75], nlSandLimeExtra: [2200, 1.57, 2.76] }),
+  nlConcrete: kind('NL', 'concrete', 'nta', HEAT.stone, 'nlConcreteReinforced', { nlConcreteReinforced: [2300, 1.84, 2.07], nlConcreteLight1900: [1900, 1.28, 1.45], nlConcreteLight1600: [1600, 1.04, 1.17] }),
+  nlAerated: kind('NL', 'aerated', 'nta', HEAT.stone, 'nlAerated600', { nlAerated400: [400, 0.12, 0.13], nlAerated600: [600, 0.18, 0.19], nlAerated800: [800, 0.23, 0.25] }),
   nlPlaster: kind('NL', 'plaster', 'ev', HEAT.stone, 'nlPlasterGypsum', { nlPlasterGypsum: [1300, 0.50], nlPlasterLime: [1600, 0.70], nlPlasterCement: [1900, 1.0] }),
-  nlWool: kind('NL', 'wool', 'ev', HEAT.wool, 'nlWool40', { nlWool40: [35, 0.040], nlWool35: [35, 0.035], nlWool30: [35, 0.030] }, insulates),
-  nlEps: kind('NL', 'eps', 'ev', HEAT.foam, 'nlEps40', { nlEps40: [15, 0.040], nlEps35: [20, 0.035], nlEps30: [25, 0.030] }, insulates),
-  nlXps: kind('NL', 'xps', 'ev', HEAT.foam, 'nlXps36', { nlXps36: [35, 0.036], nlXps27: [35, 0.027] }, insulates),
-  nlPu: kind('NL', 'pu', 'ev', HEAT.foam, 'nlPuBoard', { nlPuSprayed: [32, 0.035], nlPuBoard: [32, 0.029], nlPir: [32, 0.026], nlResol: [35, 0.025] }, insulates),
-  nlFill: kind('NL', 'fill', 'nta', HEAT.foam, 'nlFillBeads', { nlFillBeads: [20, 0.045], nlFillBeadsGrey: [20, 0.035], nlFillWool: [35, 0.045], nlFillFoam: [12, 0.037, undefined, 'filled'], nlFillOpen: [10, 0.038, undefined, 'filled'] }, insulates),
-  nlFoil: kind('NL', 'foil', 'nta', HEAT.foam, 'nlFoilThin', { nlFoilThin: [30, 0.030], nlFoilMulti: [30, 0.030] }, insulates),
+  nlWool: kind('NL', 'wool', 'nta', HEAT.wool, 'nlWool40', { nlWool40: [35, 0.040], nlWool35: [35, 0.035], nlWool30: [35, 0.030] }, insulates),
+  nlEps: kind('NL', 'eps', 'nta', HEAT.foam, 'nlEps40', { nlEps40: [15, 0.040], nlEps35: [20, 0.035], nlEps30: [25, 0.031] }, insulates),
+  nlXps: kind('NL', 'xps', 'nta', HEAT.foam, 'nlXps36', { nlXps36: [35, 0.040], nlXps27: [35, 0.028] }, insulates),
+  nlPu: kind('NL', 'pu', 'nta', HEAT.foam, 'nlPuBoard', { nlPuSprayed: [32, 0.035], nlPuBoard: [32, 0.030], nlPir: [32, 0.026], nlResol: [35, 0.025] }, insulates),
+  nlGlass: kind('NL', 'glass', 'nta', HEAT.stone, 'nlGlassFoam', { nlGlassFoam: [120, 0.045] }, insulates),
+  nlFill: kind('NL', 'fill', 'nta', HEAT.foam, 'nlFillBeads', { nlFillBeads: [20, 0.045], nlFillBeadsGrey: [20, 0.035], nlFillWool: [35, 0.045], nlFillFoam: [12, 0.045], nlFillUf: [10, 0.060], nlFillPerlite: [90, 0.050], nlFillOpen: [10, 0.038, undefined, 'filled'] }, insulates),
+  nlFoil: kind('NL', 'foil', 'nta', HEAT.foam, 'nlFoilThin', { nlFoilThin: [30, 0.030], nlFoilBubble: [30, 0.030], nlFoilMulti: [30, 0.030] }, insulates),
+  // R 0,14 at 12 mm, as its seller gives it: no foil, so nothing is reflected.
+  nlBubble: kind('NL', 'bubble', 'bubble', HEAT.foam, 'nlBubblePlain', { nlBubblePlain: [15, 0.086] }),
   nlReed: kind('NL', 'reed', 'reed', HEAT.wood, 'nlReedOpen', { nlReedClosed: [130, 0.10, undefined, 'nta'], nlReedOpen: [130, 0.20] }, insulates),
-  nlNatural: kind('NL', 'natural', 'ev', HEAT.wood, 'nlWoodFibre', { nlWoodFibre: [160, 0.045], nlCellulose: [45, 0.040], nlFlax: [35, 0.040], nlCork: [150, 0.046], nlHemp: [35, 0.045, undefined, 'nta'], nlSheep: [25, 0.045, undefined, 'nta'], nlStraw: [100, 0.055, undefined, 'nta'] }, insulates),
+  nlNatural: kind('NL', 'natural', 'nta', HEAT.wood, 'nlWoodFibre', { nlWoodFibre: [160, 0.045], nlCellulose: [45, 0.045], nlFlax: [35, 0.045], nlCork: [150, 0.050], nlHemp: [35, 0.045, undefined, 'nta'], nlSheep: [25, 0.045, undefined, 'nta'], nlStraw: [100, 0.055, undefined, 'nta'] }, insulates),
   nlWood: kind('NL', 'wood', 'ev', HEAT.wood, 'nlWoodSoft', { nlWoodSoft: [550, 0.13], nlWoodHard: [800, 0.21], nlWoodPly: [700, 0.17], nlWoodUnder: [500, 0.13, undefined, 'iso'], nlWoodOsb: [650, 0.13, undefined, 'iso'], nlWoodChip: [600, 0.14, undefined, 'iso'], nlWoodMdf: [600, 0.14, undefined, 'iso'], nlWoodCement: [1200, 0.23, undefined, 'iso'], nlWoodSoftboard: [275, 0.10], nlWoodHardboard: [1000, 0.30] }),
   // Not in the Dutch table; the German one has them.
   nlBoard: kind('NL', 'board', 'din', HEAT.stone, 'nlBoardGypsum', { nlBoardGypsum: [800, 0.25], nlBoardFibre: [1150, 0.32, undefined, 'guide'] }),
@@ -68,9 +73,9 @@ export const MATERIALS = Object.freeze({
   // 14 cm of a like floor of hollow clay measured at 0,13 m²K/W without its plaster; the weight is a guess.
   nlClayFloor: kind('NL', 'clayFloor', 'stalton', HEAT.stone, 'nlClayFloorHollow', { nlClayFloorHollow: [1350, 1.08] }),
   nlStone: kind('NL', 'stone', 'iso', HEAT.stone, 'nlStoneSoft', { nlStoneSoft: [1800, 1.1], nlStoneHard: [2200, 1.7], nlStoneSand: [2600, 2.3] }),
-  nlWoodWool: kind('NL', 'woodWool', 'woodwool', HEAT.wood, 'nlWoodWoolBoard', { nlWoodWoolBoard: [400, 0.093] }),
+  nlWoodWool: kind('NL', 'woodWool', 'nta', HEAT.wood, 'nlWoodWoolBoard', { nlWoodWoolBoard: [400, 0.10] }),
   nlGypsum: kind('NL', 'gypsum', 'din', HEAT.stone, 'nlGypsum900', { nlGypsum900: [900, 0.41], nlGypsum1200: [1200, 0.58] }),
-  nlLoose: kind('NL', 'loose', 'din', HEAT.stone, 'nlLooseSand', { nlLooseSand: [1800, 0.70], nlLoosePumice: [1000, 0.19] }),
+  nlLoose: kind('NL', 'loose', 'din', HEAT.stone, 'nlLooseSand', { nlLooseSand: [1800, 0.70], nlLoosePumice: [1000, 0.19], nlLooseClay: [400, 0.30, undefined, 'nta'], nlLooseShells: [600, 0.20, undefined, 'nta'] }),
   nlScreed: kind('NL', 'screed', 'din', HEAT.stone, 'nlScreedCement', { nlScreedCement: [2000, 1.4], nlScreedAnhydrite: [2100, 1.2] }),
   nlBitumen: kind('NL', 'bitumen', 'din', HEAT.stone, 'nlBitumenSheet', { nlBitumenSheet: [1200, 0.17] }),
   // ---------------------------------------------------------------- Germany
@@ -96,7 +101,8 @@ export const MATERIALS = Object.freeze({
   deXps: kind('DE', 'xps', 'din', HEAT.foam, 'deXps40', { deXps40: [35, 0.040], deXps35: [35, 0.035] }, { ...insulates, declared: FOAM_OR_WOOL }),
   dePu: kind('DE', 'pu', 'din', HEAT.foam, 'dePu30', { dePu30: [32, 0.030], dePu25: [32, 0.025], dePu23: [32, 0.023] }, { ...insulates, declared: FOAM_OR_WOOL }),
   deNatural: kind('DE', 'natural', 'din', HEAT.wood, 'deWoodFibre45', { deWoodFibre45: [160, 0.045], deWoodFibre40: [50, 0.040], deCellulose: [45, 0.040, undefined, 'guide'], deHemp: [35, 0.045, undefined, 'guide'], deSheep: [25, 0.040, undefined, 'guide'], deStraw: [100, 0.052, undefined, 'straw'] }, { ...insulates, declared: WOODEN }),
-  deFoil: kind('DE', 'foil', 'foil', HEAT.foam, 'deFoilThin', { deFoilThin: [30, 0.030], deFoilMulti: [30, 0.030] }, insulates),
+  deFoil: kind('DE', 'foil', 'foil', HEAT.foam, 'deFoilThin', { deFoilThin: [30, 0.030], deFoilBubble: [30, 0.030], deFoilMulti: [30, 0.030] }, insulates),
+  deBubble: kind('DE', 'bubble', 'bubble', HEAT.foam, 'deBubblePlain', { deBubblePlain: [15, 0.086] }),
   deFill: kind('DE', 'fill', 'filledDe', HEAT.foam, 'deFillBeads', { deFillBeads: [20, 0.040], deFillBeadsGrey: [18, 0.035], deFillWool: [60, 0.040], deFillPerlite: [90, 0.050] }, insulates),
   // No design value is openly known: 0,045 in one book, for the reed alone. So it is asked.
   deReed: kind('DE', 'reed', 'reed', HEAT.wood, 'deReedRoof', { deReedRoof: [130, null] }, insulates),
@@ -169,8 +175,8 @@ export function foilCore(layer) {
   const mm = layer.thicknessMm ?? layer.usualMm;
   return mm > 0 ? Math.min(left, mm / 1000 / whatIs(layer).type.dry) : left;
 }
-/** Bubble foil is about 1 cm; a quilt with wadding between the foils 3 to 4. */
-export const foilMm = (type) => (type === 'nlFoilMulti' || type === 'deFoilMulti' ? 30 : 10);
+/** Bubble wrap with foil on it is about 5 mm, several foils welded together 1 cm, a quilt with wadding between them 3 to 4. */
+export const foilMm = (type) => (/Multi$/.test(type) ? 30 : /Bubble$/.test(type) ? 5 : 10);
 
 /** R and d / λ may differ this much, for both are rounded on a data sheet. */
 const AGREE = 0.05;
@@ -438,7 +444,7 @@ const SINGLES = [
   ['board', 12.5], ['board', 25], ['plaster', 10], ['plaster', 15, { NL: 'nlPlasterCement', DE: 'dePlasterLime' }],
   ['wool', 45, { NL: 'nlWool35', DE: 'deWool35' }], ['wool', 90, { NL: 'nlWool35', DE: 'deWool35' }], ['wool', 140, { NL: 'nlWool35', DE: 'deWool35' }],
   ['eps', 60, { NL: 'nlEps35', DE: 'deEps35' }], ['eps', 100, { NL: 'nlEps35', DE: 'deEps35' }], ['xps', 60], ['pu', 80, { NL: 'nlPir', DE: 'dePu23' }], ['pu', 120, { NL: 'nlPir', DE: 'dePu23' }],
-  ['natural', 60], ['fill', 60], ['foil', 10, { NL: 'nlFoilThin', DE: 'deFoilThin' }], ['foil', 30, { NL: 'nlFoilMulti', DE: 'deFoilMulti' }], ['brick', { NL: 100, DE: 115 }], ['sandLime', { NL: 100, DE: 175 }], ['aerated', 100], ['concrete', 200], ['screed', 50],
+  ['natural', 60], ['fill', 60], ['foil', 10, { NL: 'nlFoilThin', DE: 'deFoilThin' }], ['foil', 30, { NL: 'nlFoilMulti', DE: 'deFoilMulti' }], ['bubble', 10], ['brick', { NL: 100, DE: 115 }], ['sandLime', { NL: 100, DE: 175 }], ['aerated', 100], ['concrete', 200], ['screed', 50],
   ['wood', 18, { NL: 'nlWoodPly', DE: 'deWoodOsb' }], ['wood', 22, { NL: 'nlWoodSoft', DE: 'deWoodSoft' }], ['air', 40], ['bitumen', 5],
 ];
 const inLand = (v, land) => (v != null && typeof v === 'object' ? v[land] : v ?? null);

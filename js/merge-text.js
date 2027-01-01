@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.238.0
+/* Veonin — js/merge-text.js — v0.245.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -38,7 +38,7 @@ export const FIELD = Object.freeze({
     'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M],
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],
     'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/limiter': ['gegevens van de debietbegrenzers'], 'design/valveXp': ['regeldifferentie xp van de ventielen', (v) => (v == null ? null : xpText(v))], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
-    'design/roomTemps': ['temperatuur per soort ruimte'], 'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
+    'design/roomTemps': ['temperatuur per soort ruimte'], 'design/floorMaxC': ['hoogste vloertemperatuur', unit('°C')], 'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],
     'design/annualMeanTemp': ['grond, gemiddeld over het jaar', C], 'design/groundFactor': ['jaarschommeling van de grond', plain], 'design/groundwaterFactor': ['factor grondwater', plain],
     'design/buildingMass': ['zwaarte van het gebouw', words(of.mass)], 'design/unheatedTemp': ['temperatuur van onverwarmde ruimten', C], 'design/maxSupply': ['maximale aanvoer', C],
     'design/manifoldKv': ['gegevens van de verdeler'], 'design/sourcePlace': ['plaats van de opwekker'], 'design/soilLambda': ['grondsoort', plain], 'design/loopCheck': ['controle van de kringen'],
@@ -49,13 +49,13 @@ export const FIELD = Object.freeze({
   storey: {
     name: ['naam'], height: ['hoogte', M], roof: ['dak', (r) => [of.roof[r.roofShape], r.roofPitchDeg == null ? null : `${showNumber(r.roofPitchDeg)}°`].filter(Boolean).join(', ')],
     topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], ceilingConstruction: ['opbouw van het plafond', plain], roofConstruction: ['opbouw van het dak', plain], outerWall: ['buitenmuur', plain], innerWall: ['binnenmuur', plain], window: ['ramen', plain], outerDoor: ['buitendeuren', plain], innerDoor: ['binnendeuren', plain], floorConstruction: ['opbouw van de vloer', plain], floorOn: ['wat onder de vloer ligt', words(of.floorOn)], floorOver: ['wat onder de hele vloer ligt', words({ ...of.floorOn, heated: 'verwarmd' })],
-    coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], piping: ['leidingsoort'], 'loops/size': ['maat van de buis', unit('mm')], 'loops/maxLengthM': ['langste kring', M], 'loops/manifold': ['plaats van de verdeler'], 'loops/riser': ['waar de leidingen naar de andere verdieping gaan'],
+    floorMaxC: ['hoogste vloertemperatuur', unit('°C')], coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], piping: ['leidingsoort'], 'loops/size': ['maat van de buis', unit('mm')], 'loops/maxLengthM': ['langste kring', M], 'loops/manifold': ['plaats van de verdeler'], 'loops/riser': ['waar de leidingen naar de andere verdieping gaan'],
     loops: ['vloerverwarming'], 'loops/blocks': ['vakken zonder buis'], passages: ['doorgangen'],
   },
   room: {
     name: ['naam'], indoorTemp: ['temperatuur', C], type: ['soort', words(of.room)], area: ['vloeroppervlak', M2], height: ['hoogte', M], heated: ['verwarmd', plain], internal: ['inpandig', plain],
     shape: ['vorm en plaats', (r) => (r.planWidth == null ? null : `${M(r.planWidth)} bij ${M(r.planLength)}${r.planParts?.length ? `, met ${r.planParts.length + 1} delen` : ''}`)],
-    coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], coveringLayers: ['lagen van de vloerbedekking'],
+    floorMaxC: ['hoogste vloertemperatuur', unit('°C')], coveringR: ['vloerbedekking', unit('m²K/W')], covering: ['soort vloerbedekking'], coveringLayers: ['lagen van de vloerbedekking'],
     topKind: ['dak of plafond', words({ roof: 'dak', ceiling: 'plafond' })], ceilingOn: ['wat boven het plafond ligt', words({ heated: 'verwarmd', unheated: 'onverwarmd' })], floorOver: ['wat onder de vloer ligt', words({ ...of.floorOn, heated: 'verwarmd' })], roof: ['dak'], roofSurfaces: ['dakvlakken', count('dakvlak', 'dakvlakken')], envelope: ['muren, ramen en vloeren', (v) => count('vlak', 'vlakken')(v.filter((e) => e.derived == null))],
     circuits: ['vloerkringen', (r) => (r.loops == null ? 'geen kringen' : r.loops.count ? `${r.loops.count} kringen` : null)], topUp: ['extra verwarming bij tekort'], wallsWas: ['eigen muren die bewaard zijn'], planChoices: ['keuze bij een muur of vloer'], piping: ['leidingsoort'],
     ventilation: ['ventilatie'], 'ventilation/designFlow': ['luchtdebiet', unit('dm³/s')], 'ventilation/airChangeOverride': ['luchtwisseling', unit('per uur')], 'ventilation/supplyFlow': ['toevoer', unit('m³/h')],

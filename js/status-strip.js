@@ -1,4 +1,4 @@
-/* Veonin — js/status-strip.js — v0.220.0
+/* Veonin — js/status-strip.js — v0.242.0
  * The small fixed strip that reports the state of the whole project.
  *
  * It does not change when a different room is selected. That is the point:
@@ -95,8 +95,40 @@ export function splitOf(load, waterW = null) {
   return out;
 }
 
+/**
+ * What else is known of the same figure: [name, text, note]. The other program
+ * goes by the sum of its rooms, the meter by two limits.
+ */
+export function otherFigures(report) {
+  const out = [];
+  const printed = report.comparison?.printed?.total;
+  if (printed > 0) {
+    const { rows, extra, source } = report.comparison;
+    out.push([`Uit de import (${source})`, shown(num(printed), 'power', 'W'), `Som van ${rows.length} ruimten.${extra.length ? (extra.length === 1 ? ' Hier is er één bij gekomen; die zit er niet in.' : ` Hier zijn er ${extra.length} bij gekomen; die zitten er niet in.`) : ''}`]);
+  }
+  const used = report.heatLoad?.fromUsage ?? report.fromUsage;
+  if (used?.low > 0) {
+    const kW = (w) => num(w / 1000, 1);
+    out.push(['Uit je verbruik', used.low === used.high ? shown(kW(used.low), 'power', 'kW') : `${kW(used.low)} tot ${shown(kW(used.high), 'power', 'kW')}`, 'Volgens de meter, teruggerekend naar de koudste dag. Zon, mensen en apparaten hebben dan al meegeholpen.']);
+  }
+  return out;
+}
+let compared = false;
+
 /** Whether the list of what is needed stands open, as long as the page is there. */
 let listed = false;
+
+function others(report) {
+  const list = otherFigures(report);
+  if (!list.length) return null;
+  const node = el('details', { class: 'vr-others' }, [
+    el('summary', { 'aria-label': 'Andere waarden van het warmteverlies' }),
+    el('dl', {}, list.flatMap(([name, text, note]) => [el('dt', { text: name }), el('dd', {}, [el('strong', { text }), el('span', { text: note })])])),
+  ]);
+  if (compared) node.setAttribute('open', '');
+  node.addEventListener?.('toggle', () => { compared = node.open; });
+  return node;
+}
 
 /**
  * One card: what is still needed and the way there, or the outcome.
@@ -117,6 +149,7 @@ export function mountStatusStrip(report, root, { open = [], onNext = null, onRep
     kids.push(el('div', { class: 'vr-figures' }, [
       explain(el('span', { class: 'vr-stat-label', text: 'Warmteverlies' }), 'Warmteverlies'),
       el('span', { class: 'vr-big', text: `${shown(num(s.watts), 'power', 'W')}` }),
+      others(report),
       s.split && el('div', { class: 'vr-bar', role: 'img', 'aria-label': s.split.map((x) => `${x.label} ${x.share} %`).join(', ') }, s.split.map((x) => el('span', { class: `is-${x.key}`, style: `flex: ${x.share}` }))),
       s.split && el('ul', { class: 'vr-legend' }, s.split.map((x) => el('li', { class: `is-${x.key}`, text: `${x.label} ${x.share} %` }))),
     ]));

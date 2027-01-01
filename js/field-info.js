@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.246.0
+/* Veonin — js/field-info.js — v0.247.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -100,7 +100,7 @@ export const FIELDS = Object.freeze({
   Verdieping: ['De bouwlaag waar dit bij hoort.', DRAWN, 'Hieruit volgt wat eronder en erboven ligt.'],
   'Naam van de verdieping': ['Hoe de verdieping heet.', NAME, 'Doet niet mee aan de berekening.'],
   Verdiepingshoogte: ['Hoogte van vloer tot vloer. Nodig voor de inhoud van elke ruimte en het oppervlak van de muren. Per ruimte aan te passen.', DRAWN, 'Hoogte × breedte = muuroppervlak; hoogte × vloer = inhoud.'],
-  'Onder de vloer': ['Wat er onder de onderste vloer zit.', LOAD, 'Bepaalt met welk temperatuurverschil de vloer rekent.'],
+  'Wat zit eronder': ['Wat er aan de andere kant van de vloer zit. Een onverwarmde kelder is hetzelfde als een kruipruimte of garage: alleen de temperatuur telt. Ander antwoord in \u00e9\u00e9n ruimte? Kies het daar, bij Schil.', LOAD, 'Bepaalt met welk temperatuurverschil de vloer rekent. Naar verwarmd gaat geen warmte verloren; buren rekenen met een vaste temperatuur.'],
   'Telt de grond al mee in de U van': ['De grond onder een vloer isoleert mee, dus er gaat minder warmte weg dan de U van de vloer zelf zegt. Veonin moet weten of dat al in jouw U zit, anders telt het dubbel of niet.', 'EN ISO 13370.', 'Nee: de U is alleen van de vloer, uit een datablad, een tabel of de lagen. Veonin rekent de grond erbij. Ja: de U komt uit een berekening waarin de grond al zat. Weet je het niet, kies dan Ja: dan komt het verlies eerder te hoog uit dan te laag.'],
   Verwarmd: ['Of deze ruimte verwarmd wordt.', LOAD, 'Een onverwarmde ruimte krijgt haar temperatuur uit de warmte die erin en eruit gaat.'],
   Temperatuur: ['Hoe warm het hier is.', LOAD, 'Leeg volgt uit de balans: wat er van de buren binnenkomt is gelijk aan wat naar buiten gaat.'],
@@ -145,8 +145,10 @@ export const FIELDS = Object.freeze({
   'Luchtdebiet in': UNIT,
   'Extra verwarming bij tekort': ['Of een aparte kachel aanvult wat radiator en vloer op de koudste dag niet halen.', null, 'Vermogen van de kachel = warmteverlies van de ruimte − wat radiator en vloer geven bij de ontwerptemperatuur van het water. De opwekker hoeft dat deel niet te leveren.'],
   'Laag toevoegen': ['Een laag die al is ingevuld, om een constructie zelf mee op te bouwen.', LAMBDA, 'Alles wat je kiest kun je daarna veranderen.'],
-  'Dak of plafond': ['Wat er boven deze verdieping zit: een dak, of een plafond met iets erboven. Per ruimte aan te passen, bij Schil.', null, 'Bepaalt hoeveel warmte er naar boven verdwijnt.'],
-  'Boven het plafond': ['Wat er aan de andere kant van het plafond zit.', null, 'Bepaalt met welk temperatuurverschil het plafond rekent. Naar een verwarmde ruimte gaat geen warmte verloren.'],
+  'Wat zit erboven': ['Wat er aan de andere kant zit, aan de bovenkant: buiten, en dan is het een dak, of iets anders, en dan is het een plafond. Ander antwoord in \u00e9\u00e9n ruimte? Kies het daar, bij Schil.', LOAD, 'Bepaalt met welk temperatuurverschil dak of plafond rekent. Naar verwarmd gaat geen warmte verloren; buren rekenen met een vaste temperatuur.'],
+  'Buitenmuur': ['Waar de buitenmuren van deze verdieping van gemaakt zijn. Leeg volgt het huis; \u00e9\u00e9n muur die anders is kies je bij zijn ruimte.', LAMBDA, SUM_R],
+  'Binnenmuur': ['Waar de muren tussen de ruimten van deze verdieping van gemaakt zijn. Leeg volgt het huis; \u00e9\u00e9n muur die anders is, zoals die naar een koude ruimte, kies je bij zijn ruimte.', LAMBDA, 'Warmteverlies alleen waar het aan de andere kant kouder of warmer is. Hun gewicht telt altijd mee in hoe zwaar het huis is.'],
+  'Plafond': ['Waar het plafond van deze verdieping van gemaakt is. Leeg volgt het huis.', LAMBDA, SUM_R],
   'Buitenmuren': ['Waar de muren aan de buitenkant van gemaakt zijn. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],
   'Binnenmuren': ['Waar de muren tussen de ruimten van gemaakt zijn. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, 'Warmteverlies alleen waar het aan de andere kant kouder of warmer is. Hun gewicht telt altijd mee in hoe zwaar het huis is.'],
   'Ramen': ['Welk glas en kozijn de ramen hebben. Geldt voor het hele huis, tenzij een verdieping of een vlak iets anders heeft.', LAMBDA, SUM_R],

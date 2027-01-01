@@ -56,7 +56,7 @@ console.log('\nwalls and floors come with the drawing');
   choose(field('Het huis', 'Buitenmuren').querySelector('select'), 'MU');
   choose(field('Het huis', 'Binnenmuren').querySelector('select'), 'MI');
   mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
-  choose(field('Vloer', 'Onder de vloer').querySelector('select'), 'ground');
+  choose(field('Onder', 'Wat zit eronder').querySelector('select'), 'ground');
   check('three answers settle both rooms', p.rooms.every((r) => r.envelope.every((e) => e.u != null && e.adjacency != null)) && !codes().some((c) => /need.build|floorOn/.test(c)));
   bad.indoorTemp = 20;
   settle(p);
@@ -93,6 +93,17 @@ console.log('\nwhat the drawing cannot see');
   check('...and the missing room is named', /zodra ook woon maten heeft/.test(section('Muren').textContent));
   woon.planX = 0; settle(p);
   check('and the choice is still there after drawing it again', by(woon, 'out:west').adjacency === 'neighbour-dwelling');
+}
+
+console.log('\na wall is tapped on the plan of its storey');
+{
+  const p = settle(floor());
+  mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
+  const walls = [...section('Muren').querySelectorAll('.vc-wall')];
+  check('the walls of both rooms are on it', walls.length >= 7, String(walls.length));
+  walls.find((w) => w.getAttribute('data-row') === 'out:west').dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  const open = [...section('Schil').querySelectorAll('tbody tr')].find((tr) => tr.classList.contains('is-open'));
+  check('it opens that wall, at its room', open?.children[0].textContent === 'Buitenmuur links', open?.children[0].textContent);
 }
 
 console.log('\na typed wall is not doubled');

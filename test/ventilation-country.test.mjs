@@ -361,7 +361,10 @@ console.log('\nNL: losses that do not coincide are added as squares');
   check('...and its assumed factor is reported', codes(n.findings).includes('heat.neighbourFactorAssumed'));
   p.country = 'DE'; p.design.facadeVents = false;
   const de = buildingHeatLoad(p);
-  check('Germany takes an estimate and says so', de.watts > 0 && codes(de.findings).includes('heat.neighbourTempAssumed'));
+  const at = (year) => { p.construction = year == null ? null : { year }; const r = buildingHeatLoad(p); return r.findings.find((f) => f.code === 'heat.neighbourTempAssumed').params.temp; };
+  check('Germany: 12, 14 or 16 °C by the age of the house, DIN/TS 12831-1 table 4', [null, 1979, 1980, 1994, 1995, 2020].map(at).join() === '12,12,14,14,16,16');
+  p.construction = null;
+  check('...and says so', de.watts > 0 && codes(de.findings).includes('heat.neighbourTempAssumed'));
   p.rooms[0].envelope.at(-1).neighbourTemp = 18;
   check('...until it is filled in', buildingHeatLoad(p).watts < de.watts && !codes(buildingHeatLoad(p).findings).includes('heat.neighbourTempAssumed'));
 }

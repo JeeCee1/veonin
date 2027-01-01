@@ -1,4 +1,4 @@
-/* Veonin — js/time-constant.js — v0.233.0
+/* Veonin — js/time-constant.js — v0.247.0
  * How slowly a house cools, and what ISSO 51 takes off the cold for it.
  *
  *   time constant [h] = stored heat [Wh/K] / loss through the outside [W/K]
@@ -153,7 +153,7 @@ export function timeConstant(project, { base = -10, groundMean = 10.5, groundFac
       if (!OUTSIDE.has(e.adjacency)) continue;
       const at = spaces.get(e.unheatedSpace)?.temp;
       const f = adjacencyFactor(at == null ? e : { ...e, unheatedTemp: at }, {
-        indoorTemp: room.indoorTemp, outdoorDesignTemp: base, country: 'NL',
+        indoorTemp: room.indoorTemp, outdoorDesignTemp: base,
         unheatedTemp: d.assumed?.unheatedTemp || d.unheatedTemp == null ? (20 + base) / 2 : d.unheatedTemp,
         annualMeanTemp: d.annualMeanTemp ?? groundMean, groundFactor: d.groundFactor ?? groundFactor, groundwaterFactor: d.groundwaterFactor ?? groundwater,
       });

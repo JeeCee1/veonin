@@ -195,7 +195,7 @@ console.log('\nbelow ground, by hand');
   check('a floor on soil gets the soil: 0,336', near(u(), 0.3363, 5e-4), u());
   check('...and shows both figures', near(floorsOnGround(p, p.storeys[0])[0].u, 0.3363, 5e-4) && floorsOnGround(p, p.storeys[0])[0].entered === 0.5);
   mountRoomsForm(p, root).show({ storey: p.rooms[0].storeyId });
-  choose(field('Vloer', 'Telt de grond al mee in de U van V1?').querySelector('select'), 'true');
+  choose(field('Onder', 'Telt de grond al mee in de U van V1?').querySelector('select'), 'true');
   check('unless the entered U already has it', u() === 0.5);
 }
 

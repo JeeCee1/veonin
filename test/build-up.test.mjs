@@ -90,8 +90,11 @@ console.log('\non the screen');
   const made = p.constructions.at(-1);
   check('a new one is made on the spot, and its part of the screen opens', made.kind === 'wall' && p.build.innerWall === made.id && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Lagen`)));
   form.show({ storey: 'b' });
-  [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Constructies')).click();
-  check('a storey shows what it has, and else what it follows', field('Buitenmuren').querySelector('select').value === 'W2' && field('Ramen').querySelector('select').options[0].textContent.includes('volgt het huis: G1'));
+  [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Muren')).click();
+  check('a storey shows what it has, and else what it follows', field('Buitenmuur').querySelector('select').value === 'W2');
+  form.show({ storey: null }); form.show({ storey: 'b' });
+  [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Ramen en deuren')).click();
+  check('windows likewise', field('Ramen').querySelector('select').options[0].textContent.includes('volgt het huis: G1'));
 
   form.show({ storey: 'a', room: 'x2', group: 'envelope' });
   const rows = () => [...root.querySelectorAll('.ve-table tbody tr')].filter(seen);
@@ -114,8 +117,8 @@ console.log('\non the screen');
   {
     const q = read(); layerBuild(q); settle(q);
     const f2 = mountRoomsForm(q, root); f2.show({ storey: 'b' });
-    [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Constructies')).click();
-    choose(field('Buitenmuren').querySelector('select'), '__new');
+    [...root.querySelectorAll('.vn-row')].filter(seen).find((x) => x.textContent.startsWith('Muren')).click();
+    choose(field('Buitenmuur').querySelector('select'), '__new');
     const own = q.constructions.at(-1).id;
     check('a storey can have a new one made too, and it opens', q.storeys[1].outerWall === own && q.build.outerWall !== own && [...root.querySelectorAll('legend, h3')].filter(seen).some((x) => x.textContent.startsWith(`Lagen`)));
   }

@@ -1,4 +1,4 @@
-/* Veonin — js/radiator-foil.js — v0.132.0
+/* Veonin — js/radiator-foil.js — v0.247.0
  * What reflective foil behind a radiator is worth.
  *
  * The back of a radiator shines on the wall. That wall gets warm, passes part
@@ -28,7 +28,7 @@
  */
 
 import { SEVERITY } from './valves.js';
-import { adjacencyFactor } from './heatload.js';
+import { adjacencyFactor, neighbourDwellingTemp } from './heatload.js';
 import { supplyFor } from './project.js';
 import { outputAt } from './emitter.js';
 import { kindOf } from './derived-geometry.js';
@@ -99,7 +99,7 @@ export function foilGain(project, group, spaces = new Map()) {
   const { supply, ret } = supplyFor(project, group);
   const outdoor = project.design?.outdoorDesignTemp;
   const f = adjacencyFactor({ ...element, unheatedTemp: spaces.get(element.unheatedSpace)?.temp ?? element.unheatedTemp },
-    { ...project.design, indoorTemp: room.indoorTemp, country: project.country });
+    { ...project.design, indoorTemp: room.indoorTemp, dwellingTemp: neighbourDwellingTemp(project) });
   if (supply == null || ret == null || room.indoorTemp == null || outdoor == null || f == null) return need('foil.needTemperatures');
   const radiator = (supply + ret) / 2;
   if (!(radiator > room.indoorTemp)) return need('foil.needTemperatures');

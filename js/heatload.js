@@ -1,4 +1,4 @@
-/* Veonin — js/heatload.js — v0.235.0
+/* Veonin — js/heatload.js — v0.247.0
  * Room heat load per the EN 12831-1:2017 shared core.
  *
  *   Φ_HL,i = Φ_T,i + Φ_V,i + Φ_RH,i
@@ -96,10 +96,20 @@ export const ADJACENCY = Object.freeze({
  */
 /** Temperature of a neighbouring dwelling, °C. ISSO 51:2023 §2.7.2, erratum. */
 export const NL_NEIGHBOUR_DWELLING_TEMP = 17;
-/** The same for Germany, °C. An estimate: no source at hand gives the figure of DIN/TS 12831-1. */
-export const DE_NEIGHBOUR_DWELLING_TEMP = 15;
+/**
+ * The same for Germany, °C: DIN/TS 12831-1, table 4, by how well the other side
+ * is insulated and where somebody usually lives there. [from year, °C]: little,
+ * medium (1980 to 1995), and the Wärmeschutzverordnung of 1995 or better.
+ */
+export const DE_NEIGHBOUR_TEMPS = Object.freeze([[1995, 16], [1980, 14], [-Infinity, 12]].map(Object.freeze));
+/** What a neighbouring dwelling is reckoned at. Next door is taken to be as old as this house; without a year as the coldest. */
+export function neighbourDwellingTemp(project) {
+  if (project.country === 'NL') return NL_NEIGHBOUR_DWELLING_TEMP;
+  if (project.country === 'DE') return DE_NEIGHBOUR_TEMPS.find(([from]) => (project.construction?.year ?? -Infinity) >= from)[1];
+  return null;
+}
 
-export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, country = null } = {}) {
+export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp = null, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, dwellingTemp = null } = {}) {
   // The air at this surface, where it differs from the room's; air-layers.js.
   const shift = element.shift ?? 0;
   switch (element.adjacency) {
@@ -120,7 +130,7 @@ export function adjacencyFactor(element, { indoorTemp = null, outdoorDesignTemp 
     case ADJACENCY.HEATED_NEIGHBOUR:
     case ADJACENCY.UNHEATED: {
       const tu = element.adjacency === ADJACENCY.NEIGHBOUR_DWELLING
-        ? (element.neighbourTemp ?? ({ NL: NL_NEIGHBOUR_DWELLING_TEMP, DE: DE_NEIGHBOUR_DWELLING_TEMP }[country] ?? null))
+        ? element.neighbourTemp ?? dwellingTemp
         : element.neighbourTemp ?? element.unheatedTemp ?? unheatedTemp;
       if (tu == null || indoorTemp == null || outdoorDesignTemp == null) return null;
       if (indoorTemp <= outdoorDesignTemp) return null;
@@ -155,7 +165,7 @@ function basisOf(entries) {
  * separate lump, which is the simplified route; a project that has its bridges
  * calculated individually passes ΔU_WB = 0 and puts them in the elements.
  */
-export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, country = null }) {
+export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurcharge, unheatedTemp = null, annualMeanTemp = null, groundFactor = null, groundwaterFactor = null, dwellingTemp = null }) {
   const findings = [];
   if (room.indoorTemp == null) findings.push({ code: 'need.roomIndoorTemp', severity: SEVERITY.NOT_PERMITTED, params: { room: room.name ?? room.id } });
   if (outdoorDesignTemp == null) findings.push({ code: 'need.outdoorDesignTemp', severity: SEVERITY.NOT_PERMITTED, params: {} });
@@ -176,7 +186,7 @@ export function transmissionLoss(room, { outdoorDesignTemp, thermalBridgeSurchar
       annualMeanTemp,
       groundFactor,
       groundwaterFactor,
-      country,
+      dwellingTemp,
     });
     if (el.area == null || el.u == null || f == null) {
       /**
@@ -328,7 +338,7 @@ export function roomHeatLoad(room, design, air = null) {
 
 /** The building total, and the rooms that could not be computed. */
 /** Floors that face something colder; only those lose heat downwards. */
-const FACES_DOWN = ['ground', 'outdoor', 'unheated'];
+const FACES_DOWN = ['ground', 'outdoor', 'unheated', 'neighbour-dwelling'];
 
 /**
  * Mark the floors that floor heating lies in, and how much of each.
@@ -424,7 +434,7 @@ function floorLosses(project, country, resolved, rooms) {
     if (country === 'NL') {
       // The Rc is the floor's own, so without soil and without surfaces.
       const rc = heated.reduce((s, e) => {
-        const beyond = e.adjacency === 'outdoor' ? RSE : e.adjacency === 'unheated' ? RSI_FLOOR : 0;
+        const beyond = e.adjacency === 'outdoor' ? RSE : ['unheated', 'neighbour-dwelling'].includes(e.adjacency) ? RSI_FLOOR : 0;
         return s + e.area * Math.max(0, 1 / (e.enteredU ?? e.u) - RSI_FLOOR - beyond);
       }, 0) / area;
       if (heated.some((e) => e.adjacency === 'ground' && e.enteredU == null)) {
@@ -461,6 +471,7 @@ export function buildingHeatLoad(project) {
   // any project literal that had no country of its own, which blocked every
   // room rather than using the country that was sitting right there.
   const design = { ...project.design, country: project.country ?? project.design?.country ?? null };
+  design.dwellingTemp = neighbourDwellingTemp({ ...project, country: design.country });
   /**
    * The storey's height stands in for a room that has none.
    *
@@ -572,7 +583,7 @@ export function buildingHeatLoad(project) {
       ...(design.country === 'NL' && layers.size < rooms.length ? [{ code: 'heat.noSystemForLayers', severity: SEVERITY.INFORMATIONAL, params: { rooms: rooms.filter((r) => r.layers == null).map((r) => r.room) } }] : []), ...(nl && nl.neighbour !== 0
       ? [{ code: 'heat.neighbourFactorAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: NL_NEIGHBOUR_DWELLING_TEMP } }] : []),
       ...(design.country === 'DE' && (project.rooms ?? []).some((r) => (r.envelope ?? []).some((e) => e.adjacency === ADJACENCY.NEIGHBOUR_DWELLING && e.neighbourTemp == null))
-        ? [{ code: 'heat.neighbourTempAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: DE_NEIGHBOUR_DWELLING_TEMP } }] : [])],
+        ? [{ code: 'heat.neighbourTempAssumed', severity: SEVERITY.INFORMATIONAL, params: { temp: design.dwellingTemp, year: project.construction?.year ?? null } }] : [])],
     unheatedSpaces: spaceTemps,
   };
 }

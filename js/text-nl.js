@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.245.0
+// Veonin — js/text-nl.js — v0.247.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -781,7 +781,7 @@ const T = {
   'heat.topUpUnknown': (p) => `hoeveel extra verwarming ${p.room} nodig heeft volgt zodra de afgifte en de watertemperaturen bekend zijn`,
   'heat.floorLossDe': (p) => `via de vloer gaat ${shown(nf(p.watts), 'power', 'W')} meer naar beneden dan zonder vloerverwarming, omdat de buizen warmer zijn dan de ruimte. Dat zit in het warmteverlies, boven op de Norm-Heizlast. Gerekend met EN 1264-3 en een dekvloer van 45 mm boven de buis`,
   'heat.floorRcWithSoil': (p) => `${p.room}: de U van de vloer bevat de grond al, dus de eigen isolatie van de vloer is niet te zien en het verlies van de vloerverwarming komt eerder te laag uit. Vul de U van de vloer zelf in, zonder de grond`,
-  'heat.neighbourTempAssumed': (p) => `voor de buurwoning is ${nf(p.temp)} \u00b0C aangehouden. Dat is een schatting, geen waarde uit DIN/TS 12831-1. Weet je het beter, vul de temperatuur dan in bij de muur`,
+  'heat.neighbourTempAssumed': (p) => `voor de buren is ${nf(p.temp)} \u00b0C aangehouden, naar DIN/TS 12831-1, tabel 4${p.year == null ? ': zonder bouwjaar de laagste waarde' : `, voor een huis uit ${p.year}`}. Dat geldt als daar meestal iemand woont. Weet je het beter, vul de temperatuur dan in bij de muur`,
   'heat.neighbourFactorAssumed': (p) => `verlies naar de buurwoning (${nf(p.temp)} \u00b0C) telt volledig mee. ISSO 51 heeft een factor naar het aantal buren die het lager kan maken; die tabel is niet in bezit`,
   'temp.assumedNotNorm': (p) => `${nf(p.temp)} \u00b0C is aangenomen en komt niet uit een norm`,
   'temp.noFigureForRoomType': (p) => `de tabel geeft geen ontwerptemperatuur voor ruimtesoort ${p.type}`,
@@ -1145,8 +1145,8 @@ const T = {
 
   // ventilation: what is still needed
   'need.build': (p) => `waar dit van gemaakt is: ${SORT_NL[p.sort]}. Kies dat één keer bij Ruimten, Het huis; bestaat het niet, kies dan Komt niet voor`,
-  'need.ceilingOn': (p) => `wat er boven het plafond van ${p.room} zit; kies dat bij Dak of plafond van de verdieping, of bij Schil van de ruimte`,
-  'need.floorOn': (p) => `waar de vloer van ${p.room} op ligt; kies dat bij de verdieping`,
+  'need.ceilingOn': (p) => `wat er boven het plafond van ${p.room} zit; kies dat bij Boven van de verdieping, of bij Schil van de ruimte`,
+  'need.floorOn': (p) => `waar de vloer van ${p.room} op ligt; kies dat bij Onder van de verdieping`,
   'need.kneeWall': (p) => `kniewandhoogte van het dak boven ${p.room}; zonder die maat is de hoogte van de muren onbekend`,
   'need.constructionYear': () => 'bouwjaar (bepaalt het ventilatiedebiet en de luchtdichtheid)',
   'need.dwellingType': () => 'woningtype (voor de luchtdichtheid; niet nodig als die gemeten is)',

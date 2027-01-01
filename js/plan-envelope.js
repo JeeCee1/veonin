@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.210.0
+/* Veonin — js/plan-envelope.js — v0.247.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -136,6 +136,8 @@ export function slantArea({ from, to, length, height, roof = null }) {
 export function planConstruction(project, w, storey) {
   const key = sortOf(w.kind, w.adjacency);
   if (key === 'ceiling' && w.storey) return w.storey.floorConstruction ?? buildFor(project, storey, key) ?? houseBuild(project, 'betweenFloor');
+  // Neighbours above: the ceiling of this storey, not its floor.
+  if (w.key === 'top' && key === 'betweenFloor') return storey?.ceilingConstruction ?? houseBuild(project, key);
   return buildFor(project, w.storey ?? storey, key);
 }
 

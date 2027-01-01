@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.245.0
+ * Veonin — js/data-view.js — v0.247.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -26,6 +26,7 @@
 import { BRIDGES, REHEAT } from './assumed-design.js';
 import { NL_2029, NL_TOP } from './tariff.js';
 import { NORM_WIND } from './wind.js';
+import { DE_NEIGHBOUR_TEMPS, NL_NEIGHBOUR_DWELLING_TEMP } from './heatload.js';
 import { EDGE, FRAME_U } from './window-u.js';
 import { FAMILY_NL, MATERIAL_TYPE_NL, roomTypeNl } from './text-nl.js';
 import { MATERIALS } from './materials.js';
@@ -158,6 +159,8 @@ const LINK = Object.freeze({
   paint: ['Wikipedia: emissiviteit van verf', 'https://en.wikipedia.org/wiki/Emissivity'],
   wien: ['TU Wien: tabel 7 uit EN ISO 6946', 'https://publik.tuwien.ac.at/files/publik_289834.pdf'],
   isso821: ['ISSO 82.1, zesde druk', 'https://www.vastgoedbs.nl/wp-content/uploads/2021/04/ISSO-82.1-6e-druk.pdf'],
+  isso51err: ['ISSO 51:2023, erratum van 1 september 2023, paragraaf 2.7.2 en 3.5.2', 'https://documenten.isso.nl/s/rXyirFGw20gnnLF7s91CR7teJ4UDuFeq/23.09.01%20Erratum%20ISSO%2051_2023.pdf'],
+  neighbourDe: ['mepbau: temperatuur van de buurwoning naar DIN/TS 12831-1', 'https://mepbau.com/wissen/heizlastberechnung-mehrfamilienhaus'],
   stimular: ['Stichting Stimular: isolatie per bouwjaar', 'https://www.stimular.nl/maatregelen/grootschalige-isolatiemaatregelen/'],
   tno: ['TNO 2023 P12572', 'https://publications.tno.nl/publication/34642039/rdc0GA/TNO-2023-P12572.pdf'],
   iploNew: ['Informatiepunt Leefomgeving: ventilatie, nieuwbouw', 'https://iplo.nl/regelgeving/regels-voor-activiteiten/technische-bouwactiviteit/nieuwbouw/rijksregels/ventilatie-bbl/'],
@@ -422,6 +425,16 @@ export function dataSections() {
     columns: ['Vlak', 'Rsi', 'Rse'],
     rows: Object.entries(SURFACE_R).map(([k, v]) => [k, v.si ?? v.Rsi ?? '—', v.se ?? v.Rse ?? '—']),
     limit: 'Rc is niet U: U = 1/(Rsi + Rc + Rse). Bij Rc 0,43 scheelt dat verschil al zo’n 40 %.',
+  }));
+
+  out.push(section({
+    title: 'Temperatuur bij de buren',
+    standing: STANDING.PUBLISHED,
+    source: 'Nederland: ISSO 51:2023, paragraaf 2.7.2. Duitsland: DIN/TS 12831-1, tabel 4, gelezen via een vakartikel',
+    links: [LINK.isso51err, LINK.neighbourDe],
+    columns: ['Land en huis', 'Temperatuur'],
+    rows: [['Nederland', `${NL_NEIGHBOUR_DWELLING_TEMP} \u00b0C`], ...DE_NEIGHBOUR_TEMPS.map(([from, temp], i) => [`Duitsland, ${from === -Infinity ? `v\u00f3\u00f3r ${DE_NEIGHBOUR_TEMPS[i - 1][0]} of bouwjaar onbekend` : `vanaf ${from}`}`, `${temp} \u00b0C`])],
+    limit: 'De Duitse tabel gaat over hoe goed de buren ge\u00efsoleerd zijn. Veonin leidt dat af uit het bouwjaar van jouw huis; die stap is van Veonin. Een eigen temperatuur bij de muur gaat voor.',
   }));
 
   out.push(section({

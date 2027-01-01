@@ -49,7 +49,7 @@ console.log('\nrooms, in the list itself');
   const before = heads();
   press(R, 'Meer tegelijk');
   check('the same page, with boxes to tick', heads() === before && R.querySelectorAll('.vb-row').length === 4 && !R.querySelector('.has-grips'), heads());
-  check('only the rooms have them', [...R.querySelectorAll('.vn-row:not(.vb-row)')].some((x) => x.textContent.startsWith('Vloer')));
+  check('only the rooms have them', [...R.querySelectorAll('.vn-row:not(.vb-row)')].some((x) => x.textContent.startsWith('Onder')));
   check('nothing ticked, nothing to change', !has(R, 'Wijzigen') && R.querySelector('.vb-count').textContent === 'Vink ruimten aan');
   tick(R, 'Slaapkamer 1'); tick(R, 'Slaapkamer 2');
   check('it counts along', R.querySelector('.vb-count').textContent === '2 ruimten gekozen');

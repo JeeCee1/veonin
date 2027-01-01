@@ -1,4 +1,4 @@
-/* Veonin — js/materials.js — v0.241.0
+/* Veonin — js/materials.js — v0.242.1
  * Conductivities per country, and the build-ups they are used in.
  *
  * SOMEONE KNOWS WHAT A WALL IS MADE OF AND HOW THICK IT IS, NOT WHAT IT
@@ -65,6 +65,8 @@ export const MATERIALS = Object.freeze({
   // Not in the Dutch table; the German one has them.
   nlBoard: kind('NL', 'board', 'din', HEAT.stone, 'nlBoardGypsum', { nlBoardGypsum: [800, 0.25], nlBoardFibre: [1150, 0.32, undefined, 'guide'] }),
   nlClay: kind('NL', 'clay', 'din', HEAT.stone, 'nlClay1800', { nlClay1400: [1400, 0.59], nlClay1800: [1800, 0.91] }),
+  // 14 cm of a like floor of hollow clay measured at 0,13 m²K/W without its plaster; the weight is a guess.
+  nlClayFloor: kind('NL', 'clayFloor', 'stalton', HEAT.stone, 'nlClayFloorHollow', { nlClayFloorHollow: [1350, 1.08] }),
   nlGypsum: kind('NL', 'gypsum', 'din', HEAT.stone, 'nlGypsum900', { nlGypsum900: [900, 0.41], nlGypsum1200: [1200, 0.58] }),
   nlLoose: kind('NL', 'loose', 'din', HEAT.stone, 'nlLooseSand', { nlLooseSand: [1800, 0.70], nlLoosePumice: [1000, 0.19] }),
   nlScreed: kind('NL', 'screed', 'din', HEAT.stone, 'nlScreedCement', { nlScreedCement: [2000, 1.4], nlScreedAnhydrite: [2100, 1.2] }),
@@ -303,6 +305,8 @@ export const PRESETS = Object.freeze({
   floorConcreteInsulated: preset('floor', BOTH, ['screed', 50], ['eps', 80], SLAB),
   floorInsulatedBelow: preset('floor', BOTH, ['screed', 50], SLAB, ['eps', 80]),
   floorCombi: preset('floor', ['NL'], ['screed', 50], ['concrete', 50], ['eps', 150]),
+  floorNehobo: preset('floor', ['NL'], ['screed', 50], ['clayFloor', 140]),
+  floorNehoboBelow: preset('floor', ['NL'], ['screed', 50], ['clayFloor', 140], ['eps', 80]),
   floorRib: preset('floor', ['NL'], ['screed', 50], ['concrete', 60], ['eps', 140]),
   floorSprayed: preset('floor', ['NL'], ['screed', 50], SLAB, ['pu', 100, 'nlPuSprayed']),
   floorPlastered: preset('floor', BOTH, ['screed', 50], SLAB, INNER),

@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.241.0
+/* Veonin — js/layers-form.js — v0.242.1
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -25,6 +25,7 @@ const SOURCE = {
   guide: 'een richtwaarde, want een norm geeft hem niet; zie Gegevens',
   filled: 'opgaven van isolatiebedrijven; zie Gegevens',
   filledDe: 'opgaven van Duitse isolatiebedrijven, de voorzichtige kant; zie Gegevens',
+  stalton: 'een laboratoriummeting aan een vergelijkbare vloer van holle baksteen; zie Gegevens',
   straw: 'Passipedia, rekenwaarde voor strobalen',
   reed: 'Vakfederatie Rietdekkers, gemeten; de hoge kant genomen',
   foil: 'Klimapedia, artikel over reflecterende isolatie',

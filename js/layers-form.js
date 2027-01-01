@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.245.0
+/* Veonin — js/layers-form.js — v0.250.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -12,7 +12,7 @@ import { button, el, fieldset, numberField, parseNumber, selectField, showNumber
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
 import { compareTypedU, layerResistance, resistanceName, surfaceResistance } from './construction-layers.js';
-import { COVERS, foilCore, foilMm, groupOf, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
+import { COVERS, foilCore, foilMm, groupOf, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, resolveLayers, setCover, singlesFor, sourceOf, staysDry, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
 import { COVER_NL, FAMILY_NL, MATERIAL_TYPE_NL, PRESET_GROUP_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
 
@@ -197,14 +197,14 @@ function layerFields(construction, solved, i, country, change) {
     declared && layer.lambda != null && layer.r == null ? el('p', { class: 'vf-hint', text: `Gerekend met \u03bb ${n(solved[i].lambda, 4)}: de toeslag van DIN 4108-4 op de opgegeven waarde.` }) : null,
     (it?.material.insulation && it.material.family !== 'foil') || layer.usualWoodPct != null ? ofLayer(numberField(layer, 'woodPct', {
       label: 'Hout ertussen', unit: '%', placeholder: showNumber(layer.usualWoodPct ?? 0), onChange: change,
-      hint: layer.usualWoodPct == null ? null : `Balken lekken warmte langs de isolatie. ${RAFTERS_PCT} % is een spant van 6 cm om de 60 cm; bij stijlen is ${STUDS_PCT} % gewoon.`,
+      
     }), i) : null,
     it?.material.family === 'foil' ? selectField({ get v() { return layer.foilAlone ? 'core' : null; }, set v(x) { if (x) layer.foilAlone = true; else delete layer.foilAlone; } }, 'v', [{ value: 'core', label: 'De folie zelf' }], {
       label: 'Opgegeven Rd is van', emptyLabel: 'Folie met lucht aan beide kanten, of weet ik niet', onChange: change,
     }) : null,
     it?.material.family === 'foil' ? el('p', { class: 'vf-hint', text: foilSays(layers, i) }) : null,
     it?.material.family === 'pu' && [layers[i - 1], layers[i + 1]].some((l) => l?.material === 'air') ? selectField({ get v() { return layer.shiny ? 'yes' : null; }, set v(x) { if (x) layer.shiny = true; else delete layer.shiny; } }, 'v', [{ value: 'yes', label: 'Ja, glimmend aan de kant van de luchtspouw' }], {
-      label: 'Aluminium laag', emptyLabel: 'Nee, of weet ik niet', onChange: change, hint: 'Een glimmende kant straalt bijna geen warmte uit. Dat helpt alleen naast stilstaande lucht, en alleen zolang hij schoon is.',
+      label: 'Aluminium laag', emptyLabel: 'Nee, of weet ik niet', onChange: change, 
     }) : null,
     solved[i].wood ? about('De R in de tabel is die van de isolatie zelf; in de U telt het hout mee.') : null,
     el('div', { class: 'vf-rowbar' }, [
@@ -233,7 +233,7 @@ export function layersPanel(project, construction, { change, close }) {
     // Only what belongs to its kind; with no kind yet all of them, and choosing one says the kind.
     selectField(pick, 'key', presetsFor(country, construction.kind).map((k) => ({ value: k, label: construction.kind == null ? `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` : PRESET_NL[k], ...(construction.kind == null ? {} : { group: PRESET_GROUP_NL[groupOf(k)] }) })), {
       emptyLabel: layers.length ? 'Eigen opbouw' : 'Kies een opbouw, of vul zelf een U in',
-      label: 'Wat is het', onChange: change, hint: 'De lagen staan dan klaar, van binnen naar buiten, met een gewone dikte in grijs. Vul de echte dikte in als je die weet, vooral van de isolatie. Behang en voegen hoeven er niet bij: samen minder dan 0,01. Per laag is R genoeg, of dikte en \u03bb.',
+      label: 'Wat is het', onChange: change, 
     }),
   ];
   if (layers.length && COVERS[construction.kind] && !String(construction.preset ?? '').startsWith('inside')) {
@@ -261,7 +261,7 @@ export function layersPanel(project, construction, { change, close }) {
     const singles = singlesFor(country);
     const add = { get which() { return null; }, set which(v) { if (v == null) return; const made = v === 'own' ? newLayer() : { ...newLayer(), ...singles[Number(v)] }; layers.push(made); if (v === 'own') OPEN.set(construction, made); } };
     kids.push(selectField(add, 'which', [...singles.map((l, k) => ({ value: String(k), label: `${titleOf(l)}${l.type ? ` (${MATERIAL_TYPE_NL[l.type].toLowerCase()})` : ''}, ${showNumber(l.thicknessMm ?? l.usualMm)} mm` })), { value: 'own', label: 'Iets anders: zelf kiezen' }], {
-      label: 'Laag toevoegen', emptyLabel: 'Kies een laag', onChange: change, hint: 'Hij komt aan de buitenkant erbij; sleep hem naar zijn plaats.',
+      label: 'Laag toevoegen', emptyLabel: 'Kies een laag', onChange: change, 
     }));
     outcome.append(...outcomeOf(construction, solved, change, country));
     kids.push(outcome);

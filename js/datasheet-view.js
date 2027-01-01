@@ -1,4 +1,4 @@
-/* Veonin — js/datasheet-view.js — v0.220.0
+/* Veonin — js/datasheet-view.js — v0.250.0
  * Reading a maker's data sheet, and the list of what was read.
  *
  * What the sheet said is shown as text you can correct, never adopted unseen: a
@@ -111,7 +111,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
       textField(form, 'brand', { label: 'Merk', onChange: redraw }),
       textField(form, 'model', { label: 'Type', onChange: redraw }),
       textField(form, 'size', { label: 'Maat', placeholder: 'DN 15', onChange: redraw }),
-      textField(form, 'settings', { label: 'Standen op de kop', placeholder: '1; 2; 3; N', onChange: redraw, hint: 'In de volgorde van de kv-waarden hieronder.' }),
+      textField(form, 'settings', { label: 'Standen op de kop', placeholder: '1; 2; 3; N', onChange: redraw }),
       el('div', { class: 'vf-field' }, [
         withTip(el('label', { for: 'vf-kv-rows', text: 'Kv per stand' }), null, 'Kv per stand'), area,
         hint('Eén regel per rij: de regeldifferentie in K, een dubbele punt, en de kv-waarden. „open” is de rij met de kop er helemaal af (kvs).'),
@@ -139,7 +139,7 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     const typed = form.name || Object.values(now).some((v) => v != null);
     return [
       textField(form, 'name', { label: 'Naam', placeholder: 'Merk en type', onChange: redraw }),
-      textField(form, 'turns', { label: 'Kv flowmeter per slag', placeholder: 'slagen: kv; slagen: kv', onChange: redraw, hint: 'Geteld vanaf dicht.' }),
+      textField(form, 'turns', { label: 'Kv flowmeter per slag', placeholder: 'slagen: kv; slagen: kv', onChange: redraw }),
       form.turns ? null : numberField(form, 'meter', { label: 'Of alleen de kv helemaal open', unit: 'm³/h', min: 0, onChange: redraw }),
       numberField(form, 'valve', { label: 'Kv afsluiter in de retour', unit: 'm³/h', min: 0, onChange: redraw }),
       numberField(form, 'scale', { label: 'Schaal van de flowmeter tot', unit: 'l/min', min: 0, onChange: redraw }),
@@ -163,8 +163,8 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
     area.addEventListener?.('input', () => { form.zetas = area.value; redraw(); });
     return [
       textField(form, 'name', { label: 'Naam', placeholder: 'Merk en systeem', onChange: redraw }),
-      selectField(form, 'base', [...jointsFor('multilayer'), ...jointsFor('copper')], { label: 'Verbindingen', onChange: redraw, hint: 'Het soort. Voor een onderdeel dat het blad niet noemt telt de richtwaarde van dit soort.' }),
-      textField(form, 'sizes', { label: 'Buitenmaten', placeholder: '16; 20; 26; 32', onChange: redraw, hint: 'In mm, in de volgorde van de getallen hieronder.' }),
+      selectField(form, 'base', [...jointsFor('multilayer'), ...jointsFor('copper')], { label: 'Verbindingen', onChange: redraw }),
+      textField(form, 'sizes', { label: 'Buitenmaten', placeholder: '16; 20; 26; 32', onChange: redraw }),
       el('div', { class: 'vf-field' }, [withTip(el('label', { for: 'vf-zeta-rows', text: 'Zeta per onderdeel' }), null, 'Zeta per onderdeel'), area,
         hint(`Eén regel per onderdeel, met een getal per maat. Onderdelen: ${Object.values(FITTING_ROWS).join(', ')}. \u201eSamen\u201d is waar twee stromen bij elkaar komen, in de retour.`)]),
       ...(typed ? said(now.problems) : []),
@@ -188,10 +188,9 @@ export function mountDatasheetView(root, { onChange = null, onPump = null, read 
       selectField(r, 'kind', RADIATOR_KINDS, { label: 'Soort radiator', onChange: () => { r.kind = r.kind ?? RADIATOR.PANEL; if (r.kind !== RADIATOR.PANEL) r.radiatorType = null; redraw(); } }),
       r.kind === RADIATOR.PANEL ? selectField(r, 'radiatorType', Object.keys(RADIATOR_TYPES).map((v) => ({ value: v, label: `Type ${v}` })), { label: 'Radiatortype', onChange: redraw }) : null,
       numberField(r, 'heightMm', { label: 'Hoogte radiator', unit: 'mm', min: 0, onChange: redraw }),
-      numberField(r, 'lengthMm', { label: 'Lengte radiator', unit: 'mm', min: 0, onChange: redraw, hint: 'Van een plaatradiator bewaar je \u00e9\u00e9n lengte; een andere lengte rekent Veonin om.' }),
+      numberField(r, 'lengthMm', { label: 'Lengte radiator', unit: 'mm', min: 0, onChange: redraw }),
       numberField(r, 'watts', { label: 'Nominale afgifte', unit: 'W', min: 0, onChange: redraw }),
-      numberField(r, 'exponent', { label: 'Exponent n', min: 0, onChange: redraw, placeholder: r.radiatorType && genericExponent(r.radiatorType).exponent != null ? String(genericExponent(r.radiatorType).exponent.toFixed(2)).replace('.', ',') : null,
-        hint: 'Staat op het blad, vaak als n. Grijs is alleen een voorbeeld van wat gangbaar is.' }),
+      numberField(r, 'exponent', { label: 'Exponent n', min: 0, onChange: redraw, placeholder: r.radiatorType && genericExponent(r.radiatorType).exponent != null ? String(genericExponent(r.radiatorType).exponent.toFixed(2)).replace('.', ',') : null }),
       el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
       numberField(r.condition, 'supply', { label: 'Aanvoer', unit: '\u00b0C', onChange: redraw }),
       numberField(r.condition, 'ret', { label: 'Retour', unit: '\u00b0C', onChange: redraw }),

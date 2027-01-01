@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.189.0
+/* Veonin — js/plan-import-view.js — v0.250.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -705,8 +705,8 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         ]),
         tally,
         about('Controleer een tweede maat die je kent. Klopt die niet, dan is de foto scheef of is er een muur gemist.'),
-        windows ? numberField(state, 'windowHeight', { label: 'Hoogte van de ramen', unit: 'm', onChange: save, hint: 'Leeg: ramen niet overnemen. Een ruimte die al ramen heeft houdt die.' }) : null,
-        doors ? numberField(state, 'doorHeight', { label: 'Hoogte van de buitendeuren', unit: 'm', onChange: save, hint: 'Leeg: deuren niet overnemen.' }) : null,
+        windows ? numberField(state, 'windowHeight', { label: 'Hoogte van de ramen', unit: 'm', onChange: save }) : null,
+        doors ? numberField(state, 'doorHeight', { label: 'Hoogte van de buitendeuren', unit: 'm', onChange: save }) : null,
         others.length ? about('Ligt de hoek linksvoor van deze tekening niet recht boven of onder die van de andere verdiepingen? Geef dan op hoeveel hij verschoven is.') : null,
         others.length ? numberField(state, 'right', { label: 'Verschoven naar rechts', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: refresh, placeholder: '0' }) : null,

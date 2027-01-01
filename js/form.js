@@ -1,4 +1,4 @@
-/* Veonin — js/form.js — v0.244.0
+/* Veonin — js/form.js — v0.250.0
  * Field helpers. Knows nothing about heating.
  *
  * ONE RULE, AND IT IS THE PROJECT'S RULE
@@ -72,8 +72,8 @@ export function showNumber(value) {
 /**
  * Attach an 'i' to a label, when the field carries an explanation.
  *
- * A `hint` says what to type, a tip what the figure MEANS, where it comes
- * from, what range is plausible and what getting it wrong costs. Until v0.182.0
+ * What it is, where to find it and its effect stand in field-info.js; a `hint`
+ * takes the place of where to find it, for what only holds here. Until v0.182.0
  * the hint stood under the box; on a page of boxes that was more grey than
  * boxes, so both are behind the 'i' now. What stays in view is a `note`: what
  * is so for this house, and not how the field works.
@@ -81,7 +81,7 @@ export function showNumber(value) {
 export function withTip(labelNode, own, label, hint = null) {
   const known = infoFor(label);
   if (!own && !known && !hint) return labelNode;
-  const tip = { title: label, ...known, ...(typeof own === 'string' ? { body: own } : own), hint };
+  const tip = { title: label, ...known, ...(typeof own === 'string' ? { body: own } : own), ...(hint ? { where: hint } : {}) };
   // attachTooltip inserts the button AFTER its anchor, which needs the anchor
   // to have a parent. A detached label has none, so wrapping comes first —
   // without it the insert throws and the explanation vanishes silently.

@@ -1,4 +1,4 @@
-/* Veonin — js/hangs-field.js — v0.211.0
+/* Veonin — js/hangs-field.js — v0.250.0
  * On which manifold a group hangs. A circuit that is drawn follows the floor
  * plan until someone says otherwise for that one circuit.
  *
@@ -29,7 +29,6 @@ export function circuitHangs(project, { room, id }, { onChange }) {
     selectField({ get v() { return node?.id ?? null; }, set v(x) { set.hang = { ...set.hang, [id]: x }; if (x == null) delete set.hang[id]; } }, 'v',
       all.map((d) => ({ value: d.id, label: distributorName(project, d) })), {
         label: 'Hangt aan', emptyLabel: 'Volgt de plattegrond', onChange,
-        hint: 'De plattegrond kiest de verdeler van de ruimte, of anders de dichtstbijzijnde. Zit deze kring in het echt op een andere, kies die dan hier.',
       }),
     elsewhere ? el('p', { class: 'vf-hint', text: 'Die verdeler staat niet op de plattegrond van deze verdieping, dus de leiding ernaartoe is niet te tekenen. Vul bij Lengte bekend de hele lengte van de kring in.' }) : null,
   ].filter(Boolean);

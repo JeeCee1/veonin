@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.221.0
+/* Veonin — js/schema-form.js — v0.250.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -30,7 +30,6 @@ import { mountGroupsForm } from './groups-form.js';
 import { createGroup } from './project.js';
 
 import { pipeFields } from './pipe-fields.js';
-import { RETURN_TIP } from './return-tip.js';
 
 const VIEWS = new WeakMap();
 
@@ -116,24 +115,23 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       set mm(v) { for (const g of mine) { if (v == null) delete g.floorHeating.pipeMm; else g.floorHeating.pipeMm = Number(v); } },
     }, 'mm', Object.keys(MAX_LENGTH_BY_SIZE_M).map((mm) => ({ value: mm, label: `${mm} × 2 mm` })), {
       label: 'Buismaat van de vloerkringen', emptyLabel: 'Reken met 16 × 2 mm', onChange: () => redraw(),
-      hint: 'Voor alle kringen op deze verdeler die niet op de plattegrond getekend zijn. Een andere maat voor één kring geef je bij die kring op.',
     });
   }
 
   function nodeFields(node) {
     node.branch = node.branch ?? createPipeRun();
     return [
-      textField(node, 'name', { label: 'Naam', placeholder: distributorName(project, { ...node, name: null }) ?? '', onChange: () => redraw(), hint: 'Leeg volgt de verdieping.' }),
+      textField(node, 'name', { label: 'Naam', placeholder: distributorName(project, { ...node, name: null }) ?? '', onChange: () => redraw() }),
       selectField({ get kind() { return node.kind ?? 'manifold'; }, set kind(v) { node.kind = v ?? 'manifold'; } }, 'kind', [
         { value: 'manifold', label: 'Verdeler' }, { value: 'tee', label: 'Aftakking' },
-      ], { label: 'Soort', hint: 'Een aftakking is een punt waar de strang splitst.', onChange: () => redraw() }),
+      ], { label: 'Soort', onChange: () => redraw() }),
       hangsOn({ node, kind: 'distributor' }, 'parentId'),
-      node.kind === 'tee' ? null : numberField(node, 'ports', { label: 'Aantal groepen', unit: '', min: 1, onChange: () => redraw(), hint: 'Hoeveel kringen erop passen. Leeg: niet bewaakt.' }),
+      node.kind === 'tee' ? null : numberField(node, 'ports', { label: 'Aantal groepen', unit: '', min: 1, onChange: () => redraw() }),
       node.kind === 'tee' || !drawnStoreys().length ? null : selectField({
         get on() { return node.place?.storeyId ?? null; },
         set on(v) { node.place = v == null ? null : { storeyId: v, x: null, y: null }; const to = project.storeys.find((x) => x.id === v); if (to?.loops?.manifold === 'elsewhere') to.loops = { ...to.loops, manifold: null }; },
       }, 'on', drawnStoreys().map((x) => ({ value: x.id, label: x.name ?? x.id })), {
-        label: 'Op de plattegrond van', emptyLabel: 'Niet geplaatst', onChange: () => redraw(), hint: 'Hij staat dan als V bij Vloerkringen op de plattegrond; sleep hem naar zijn plek.',
+        label: 'Op de plattegrond van', emptyLabel: 'Niet geplaatst', onChange: () => redraw(), 
       }),
       circuitSize(node),
       el('p', { class: 'vv-sub', text: 'Leiding ernaartoe' }),
@@ -141,15 +139,15 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       el('p', { class: 'vv-sub', text: 'Pomp en menging' }),
       selectField({ get own() { return String(node.pump != null); }, set own(v) { node.pump = v === 'true' ? node.pump ?? { headKPa: null, flowLph: null } : null; } }, 'own', [
         { value: 'false', label: 'Nee' }, { value: 'true', label: 'Ja' },
-      ], { label: 'Eigen pomp', hint: 'Dan levert die pomp de druk voor alles erachter, en de pomp ervoor alleen de leiding ernaartoe.', onChange: () => redraw() }),
+      ], { label: 'Eigen pomp', onChange: () => redraw() }),
       numberField({
         get v() { return node.mixing?.supplyDesign ?? null; },
         set v(x) { node.mixing = x == null && node.mixing?.returnDesign == null ? null : { returnDesign: null, ...node.mixing, supplyDesign: x }; },
-      }, 'v', { label: 'Mengt terug naar', unit: '°C', hint: 'Leeg: geen menging, zelfde aanvoer als ervoor.', onChange: () => redraw() }),
+      }, 'v', { label: 'Mengt terug naar', unit: '°C', onChange: () => redraw() }),
       node.mixing?.supplyDesign != null ? waterModeField(node.mixing, 'mode', redraw) : null,
       node.mixing?.supplyDesign != null ? numberField(node.mixing, 'returnDesign', {
         label: 'Retour van dit deel', unit: '°C', needed: mixingReturn(project, node).ret == null, onChange: () => redraw(),
-        placeholder: mixingReturn(project, node).derived ? showNumber(mixingReturn(project, node).ret) : null, tip: RETURN_TIP,
+        placeholder: mixingReturn(project, node).derived ? showNumber(mixingReturn(project, node).ret) : null, 
         hint: mixingReturn(project, node).derived ? 'Grijs is het doel dat Veonin aanhoudt: het verschil van Project, bij vloerverwarming hoogstens 5 graden.' : null,
       }) : null,
       el('div', { class: 'vf-rowbar' }, [
@@ -280,8 +278,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
       ...net.findings.filter((f) => f.code.startsWith('dist.') || f.code === 'net.roomsWithoutGroup').map(warn),
       open || ticking || view.order ? null : pumpList(project, solved, (key) => { view.pump = { key }; draw(); try { globalThis.scrollTo?.({ top: 0 }); } catch { /* no window */ } }),
       open || ticking || view.order || !(project.storeys ?? []).length ? null : selectField({ get on() { return project.design.sourcePlace?.storeyId ?? null; }, set on(v) { project.design.sourcePlace = v == null ? null : { storeyId: v, x: null, y: null }; } }, 'on',
-        project.storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet gekozen', onChange: () => redraw(),
-          hint: 'Dan volgt uit de plattegrond hoe lang de leiding naar elke verdeler en radiator is. Naar een andere verdieping gaat hij recht boven of onder de opwekker. De plek zelf sleep je bij Vloerkringen op de plattegrond, daar staat hij als O.' }),
+        project.storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { label: 'De opwekker staat op', emptyLabel: 'Niet gekozen', onChange: () => redraw() }),
       ...(solved.networkFindings ?? []).filter((f) => f.code !== 'net.roomsWithoutGroup').map(warn),
       ticking || view.order ? null : el('div', { class: 'vf-rowbar' }, [
         addButton('radiator', 'Groep toevoegen', addGroup),

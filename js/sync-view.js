@@ -1,4 +1,4 @@
-/* Veonin — js/sync-view.js — v0.218.0
+/* Veonin — js/sync-view.js — v0.250.0
  * The Dropbox panel on Instellingen, and when a round is made.
  *
  * A round is made when Veonin opens or comes back on screen, and a while after
@@ -159,7 +159,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
       el('p', { class: 'vv-sub', text: 'Nog een apparaat koppelen' }),
       el('p', { class: 'vf-hint', text: 'Op dat apparaat hoef je dan niet bij Dropbox in te loggen. Vraag hier een code, plak hem hieronder en stuur de koppeltekst naar jezelf. Op het andere apparaat plak je hem in Veonin, bij Instellingen.' }),
       el('p', {}, [ask]),
-      textField(made, 'code', { label: 'Code van Dropbox', hint: 'Deze code is voor het andere apparaat.', onChange: (code) => {
+      textField(made, 'code', { label: 'Code van Dropbox', onChange: (code) => {
         const now = inviteText(code);
         text.textContent = now ?? '';
         told.textContent = '';
@@ -213,9 +213,9 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         el('li', { text: 'Kopieer op het tabblad Settings de „App key”. De „App secret” heeft Veonin niet nodig.' }),
       ]),
       el('p', { class: 'vv-sub', text: 'Daarna: koppelen' }),
-      textField(form, 'key', { label: 'App key', onChange: aim, hint: 'Dezelfde op al je apparaten.' }),
+      textField(form, 'key', { label: 'App key', onChange: aim }),
       el('p', {}, [ask]),
-      textField(form, 'code', { label: 'Code van Dropbox', hint: 'Plak hem hier. Hij geldt maar kort en één keer.' }),
+      textField(form, 'code', { label: 'Code van Dropbox' }),
       button('Koppelen', async () => {
         if (!form.code) return;
         say('bezig…');
@@ -239,7 +239,7 @@ export function mountSync(root, { flush = null, openId = () => null, onChanged =
         el('div', { class: 'vn-list vf-rows' }, [
           el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name', text: 'Dropbox' }), el('span', { class: `vn-row-value${state.warn ? ' is-needed-text' : ''}`, role: 'status', 'aria-live': 'polite', text: state.text ?? 'gekoppeld' })]),
           line('Nu gelijk maken', null, () => round()),
-          textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice(), hint: 'Staat bij de laatste wijziging van een project, zodat je ziet waar die gemaakt is.' }),
+          textField({ get name() { return givenName(); }, set name(v) { nameDevice(v); } }, 'name', { label: 'Naam van dit apparaat', placeholder: kindOfDevice() }),
           el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, ['App key', el('span', { class: 'vb-under', text: 'Niet geheim: zonder in te loggen bij Dropbox kan niemand er iets mee.' })]), el('span', { class: 'vn-row-value vf-key', text: linkOf().appKey })]),
           line('Nog een apparaat koppelen', null, () => { if (inviting) { endInvite(); inviting = null; } else inviting = invitation(); draw(); }, inviting != null),
           inviting ? el('div', { class: 'vf-unfold' }, [inviting]) : null,

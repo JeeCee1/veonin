@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.223.1
+/* Veonin — js/generator-form.js — v0.250.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -18,7 +18,7 @@ import { hotWater, hotWaterCop, hotWaterYear, TANK_TEMP, USE_KWH, heatOf, litres
 import { heatPumpPart } from './heatpump-view.js';
 import { leastOf } from './part-load.js';
 import { ratedGenerator } from './heatpump-table.js';
-import { separates, SEPARATION } from './separation.js';
+import { separates } from './separation.js';
 import { SEVERITY } from './valves.js';
 
 const KINDS = Object.values(GENERATOR).map((value) => ({ value, label: SOURCE_NL[value] }));
@@ -65,15 +65,15 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         selectField(part(project, 'kind'), 'v', KINDS, { label: 'Soort', onChange: redraw }),
         number(part(project, 'ratedW', 1000), 'v', {
           label: 'Vermogen', unit: 'kW', placeholder: fromTable == null ? null : showNumber(Number((fromTable / 1000).toFixed(2))),
-          hint: `${fromTable != null ? `Grijs volgt uit Vermogen en COP bij temperaturen, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? 'Bij de ontwerpbuitentemperatuur en de ontwerpaanvoer, niet het getal op de doos: een warmtepomp levert minder als het kouder is. Heb je een tabel of grafiek, vul die dan in bij Vermogen en COP bij temperaturen.' : 'Voor verwarming, van het gegevensblad.'}`,
+          hint: fromTable != null ? `Grijs volgt uit Vermogen en COP bij temperaturen, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? null : 'Op het gegevensblad, voor verwarming.',
           note: asked == null ? null : `Het gebouw vraagt ${shown(showNumber(Math.round(asked) / 1000), 'power', 'kW')}.`,
         }),
-        number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', placeholder: least == null ? null : showNumber(least / 1000), hint: 'Tot waar hij kan terugregelen. Is dat meer dan het huis op een zachte dag vraagt, dan gaat hij vaak aan en uit. Grijs volgt uit de deellast, bij Vermogen en COP bij temperaturen.' }),
-        number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C', hint: 'Wat de opwekker op de koudste dag kan leveren. Een warmtepomp haalt vaak niet meer dan 55 \u00b0C, en minder als het buiten kouder is. Met welke aanvoer het huis rekent kies je bij Ontwerp.' }),
+        number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', placeholder: least == null ? null : showNumber(least / 1000) }),
+        number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C' }),
         explain(el('p', { class: 'vv-kv', text: mild == null ? 'Kleinste warmtevraag: volgt uit het warmteverlies, zodra dat berekend is.' : `Kleinste warmtevraag: ${shown(showNumber(Number((mild / 1000).toFixed(2))), 'power', 'kW')}, bij ${MILD_DAY_C} °C buiten en 20 °C binnen.` }), 'Kleinste warmtevraag'),
-        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h', hint: 'De ondergrens, van het gegevensblad. Een warmtepomp slaat af als er minder water stroomt. Veonin rekent er niet mee, maar waarschuwt als je er onder komt.' }),
+        number(part(project, 'minFlowM3PerHour', 1 / 1000), 'v', { label: 'Minimaal debiet', unit: 'l/h' }),
         separates(design.separationKind) ? number(design, 'sourceFlowLph', { label: 'Debiet van de primaire pomp', unit: 'l/h',
-          hint: `Wat er in gewoon bedrijf stroomt tussen de opwekker en de ${design.separationKind === SEPARATION.BUFFER ? 'buffer' : 'open verdeler'}: het nominale debiet op het blad, altijd meer dan het minimum. Hiermee rekent Veonin of er retourwater bij de aanvoer komt.${watts == null ? '' : ` Staat het er niet op: bij ${shown(showNumber(Number((watts / 1000).toFixed(1))), 'power', 'kW')} en 5 graden verschil tussen aanvoer en retour is het ongeveer ${shown(showNumber(Math.round(watts / 1.163 / 5 / 10) * 10), 'water', 'l/h')}.`}` }) : null,
+          }) : null,
       ]) },
       pump ? { node: heatPumpPart(project, { view, redraw, report: now, loadW: asked }), value: project.generator?.chart ? 'ingevuld' : 'niet ingevuld' } : null,
       project.generator?.kind ? { node: hotWaterPart(project, { number, asked }), value: project.generator.dhwYearKWh != null ? 'gemeten' : project.generator.persons ? `${project.generator.persons} personen` : 'niet ingevuld' } : null,
@@ -102,16 +102,16 @@ function hotWaterPart(project, { number, asked }) {
   const locked = (field) => { if (spare) field.querySelector?.('input')?.setAttribute('disabled', ''); return field; };
   return fieldset('Warm water', [
     about(pump ? 'Alleen als deze warmtepomp ook het water voor douche en kraan maakt. Hij vult een vat en doet dat om de beurt met de verwarming.' : 'Voor de vergelijking met je verbruik, bij Ontwerp: wat naar douche en kraan ging, verwarmde het huis niet.'),
-    number(part(project, 'dhwYearKWh'), 'v', { label: 'Gemeten warmte voor warm water', unit: 'kWh/jaar', min: 0, placeholder: year == null || year.measured ? null : n(year.yearKWh, 0), hint: 'Veel warmtepompen en ketels tonen dit in het menu of de app. Neem de geleverde warmte, niet de stroom. Vul je hem in, dan zijn het aantal personen en het gebruik per persoon niet meer nodig. De andere velden tellen nog wel mee. Grijs volgt uit het aantal personen.' }),
+    number(part(project, 'dhwYearKWh'), 'v', { label: 'Gemeten warmte voor warm water', unit: 'kWh/jaar', min: 0, placeholder: year == null || year.measured ? null : n(year.yearKWh, 0) }),
     locked(number(part(project, 'persons'), 'v', { label: 'Aantal personen', min: 0, note: spare })),
     number(part(project, 'tankL'), 'v', { label: 'Inhoud van het vat', unit: 'liter', min: 0 }),
-    pump && year ? number(part(project, 'dhwCop'), 'v', { label: 'SCOP voor warm water', min: 0, placeholder: cop == null ? null : n(cop, 1), hint: `Alleen voor de vergelijking met je stroomverbruik. De COP is het rendement op één moment; de SCOP is het gemiddelde over een jaar, en die is hier nodig. Hij is lager dan bij verwarmen, omdat het water warmer moet.${cop == null ? '' : ' Grijs is de COP uit je tabel bij de temperatuur van het vat en 10 °C buiten, als benadering.'}` }) : null,
+    pump && year ? number(part(project, 'dhwCop'), 'v', { label: 'SCOP voor warm water', min: 0, placeholder: cop == null ? null : n(cop, 1), hint: cop == null ? null : 'Op het energielabel. Grijs is de COP uit je tabel bij de temperatuur van het vat en 10 °C buiten, als benadering.'}) : null,
     w ? number(part(project, 'tankTemp'), 'v', { label: 'Temperatuur van het vat', unit: '°C', placeholder: showNumber(TANK_TEMP) }) : null,
     year ? locked(number({
       get v() { const k = project.generator?.useKWh; return k == null ? null : Number(litresOf(k).toFixed(0)); },
       set v(x) { project.generator = { ...project.generator, useKWh: x == null ? null : Number(heatOf(x).toFixed(4)) }; },
-    }, 'v', { label: 'Warm water per persoon', unit: 'liter/dag', min: 0, placeholder: String(Math.round(litresOf(per))), hint: `Water van ${TAP_C} °C, zoals het uit de douche komt. Dit is ${n(project.generator?.useKWh ?? per, 2)} kWh per persoon per dag. Een douche van 8 minuten is ongeveer 60 liter.`, note: spare })) : null,
-    w ? number(part(project, 'standingKWh'), 'v', { label: 'Stilstandverlies van het vat', unit: 'kWh/dag', min: 0, placeholder: showNumber(STANDING_KWH), hint: 'Wat het vat verliest als niemand water gebruikt. Staat op het energielabel van het vat, soms in watt: 60 W is 1,4 kWh per dag.' }) : null,
+    }, 'v', { label: 'Warm water per persoon', unit: 'liter/dag', min: 0, placeholder: String(Math.round(litresOf(per))), hint: `Een douche van 8 minuten is ongeveer 60 liter water van ${TAP_C} °C. Nu gerekend: ${n(project.generator?.useKWh ?? per, 2)} kWh per persoon per dag.`, note: spare })) : null,
+    w ? number(part(project, 'standingKWh'), 'v', { label: 'Stilstandverlies van het vat', unit: 'kWh/dag', min: 0, placeholder: showNumber(STANDING_KWH) }) : null,
     w == null ? null : el('table', { class: 'vv-table vf-table' }, [el('tbody', {}, [
       row('Warmte per dag, met stilstand van het vat', `${n(w.dailyKWh)} kWh`),
       row('Tijd daarvoor op de koudste dag', w.hours == null ? 'vul een vermogen in' : `${time(w.hours)} per dag`),

@@ -1,4 +1,4 @@
-/* Veonin — js/separation-form.js — v0.218.0
+/* Veonin — js/separation-form.js — v0.250.0
  * What sits between the generator and the groups: nothing, an open header, a
  * buffer. It is a part of the pipe scheme, so it stands on that tab.
  *
@@ -49,12 +49,6 @@ export function mountSeparationForm(project, root, { onChange = null } = {}) {
       }, 'kind', BETWEEN, {
         label: 'Wat zit ertussen',
         note: design.separationKind == null && design.hydraulicSeparation === true ? 'Eerder ingevuld als "gescheiden". Kies nu waarmee.' : null,
-        tip: {
-          title: 'Hydraulische scheiding',
-          body: 'Een open verdeler of een parallel buffervat verbindt twee kringen zonder weerstand. Elke kant heeft een eigen pomp en een eigen debiet. '
-            + 'Een buffervat in serie geeft alleen meer water, en een overstortventiel houdt het debiet van de opwekker op peil als de groepen dichtlopen. Die twee scheiden niets.',
-          consequence: 'Vraagt de groepenkant meer water dan de opwekker levert, dan mengt er retourwater bij en komt de aanvoer lager uit. Veonin rekent dat na.',
-        },
         onChange: redraw,
       }),
       ...(separates(design.separationKind) ? pumps() : []),

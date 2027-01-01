@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.248.0
+/* Veonin — js/rooms-form.js — v0.250.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -237,10 +237,10 @@ function glazedFields(project, c, redraw) {
   const typed = () => redraw({ keepFocus: true });
   const metres = (key, label, usual, hint) => numberField(g, key, { label, unit: 'm', min: 0, placeholder: showNumber(usual), hint, onChange: typed });
   return [
-    numberField(g, 'ug', { label: 'U van het glas', unit: 'W/m\u00b2K', min: 0, needed: g.ug == null, onChange: typed, hint: 'Staat op de offerte, of als code in de spouw van het glas. HR++ is ongeveer 1,1, drievoudig 0,5 tot 0,8, gewoon dubbel glas 2,8.' }),
+    numberField(g, 'ug', { label: 'U van het glas', unit: 'W/m\u00b2K', min: 0, needed: g.ug == null, onChange: typed }),
     selectField(g, 'frame', FRAMES, { label: 'Kozijn van', emptyLabel: 'Hout of kunststof', onChange: () => redraw() }),
-    numberField(g, 'uf', { label: 'U van het kozijn', unit: 'W/m\u00b2K', min: 0, needed: ask && g.uf == null, placeholder: ask ? null : showNumber(FRAME_U[g.frame] ?? FRAME_U.wood), onChange: typed, hint: ask ? 'Staat op de offerte of het gegevensblad. Een nieuw kozijn van hout of kunststof heeft meestal 1,0 tot 1,6.' : 'Grijs is de vaste waarde uit de norm als niemand het weet. Een nieuw kozijn is meestal beter: 1,0 tot 1,6 bij hout of kunststof.' }),
-    selectField(g, 'spacer', [{ value: 'warm', label: 'Warme rand: kunststof of dun roestvast staal' }], { label: 'Afstandhouder', emptyLabel: 'Aluminium of staal, of onbekend', onChange: () => redraw(), hint: 'De strip tussen de ruiten, langs de rand. Glanzend metaal is meestal aluminium; een matte zwarte of grijze strip is meestal een warme rand.' }),
+    numberField(g, 'uf', { label: 'U van het kozijn', unit: 'W/m\u00b2K', min: 0, needed: ask && g.uf == null, placeholder: ask ? null : showNumber(FRAME_U[g.frame] ?? FRAME_U.wood), onChange: typed, hint: ask ? null : 'Op de offerte of het gegevensblad. Grijs is de vaste waarde uit de norm als niemand het weet; een nieuw kozijn is meestal beter: 1,0 tot 1,6 bij hout of kunststof.'}),
+    selectField(g, 'spacer', [{ value: 'warm', label: 'Warme rand: kunststof of dun roestvast staal' }], { label: 'Afstandhouder', emptyLabel: 'Aluminium of staal, of onbekend', onChange: () => redraw() }),
     metres('width', 'Breedte van het raam', USUAL_WINDOW.width, null),
     metres('height', 'Hoogte van het raam', USUAL_WINDOW.height, 'Van een gewoon raam met dit glas, kozijn inbegrepen. Een klein raam heeft naar verhouding meer kozijn en rand, dus een hogere U. Verschillen je ramen veel, maak dan een kopie met een andere maat.'),
     metres('frameWidth', 'Breedte van het kozijn', USUAL_WINDOW.frame, 'Wat je aan \u00e9\u00e9n kant van het glas ziet, met het draaiende deel erbij.'),
@@ -278,12 +278,12 @@ function constructionScreen(project, c, redraw) {
         renamePart(project, 'construction', c.id, now);
         c.id = now;
       },
-    }, 'v', { label: 'Code', hint: 'Kort, en voor elke constructie anders. Staat bij de vlakken in de tabel en in het rapport.', onChange: () => redraw() }),
+    }, 'v', { label: 'Code', onChange: () => redraw() }),
     selectField(c, 'kind', KINDS, { label: 'Soort', onChange: () => redraw() }),
     c.kind === 'window' || c.kind === 'door' ? selectField({ get v() { return readyOf(c) ? c.ready : null; }, set v(x) { chooseReady(c, x); } }, 'v', readyFor(project.country, c.kind), {
       label: glass ? 'Welk raam' : 'Welke deur', emptyLabel: c.u != null || c.layers?.length || c.glazed?.on ? 'Eigen waarde' : 'Kies, of vul zelf een U in', onChange: () => redraw(),
       note: readyOf(c) ? `${readyOf(c).group}. ${READY_SAYS[readyOf(c).source]}` : null,
-      hint: c.kind === 'window' ? 'U van het hele raam, met kozijn. Bij een dakraam staan type en glas op het plaatje bovenin het raam, dat je ziet als het openstaat. Staat de U er zelf op, vul die dan hieronder in.' : 'U van de hele deur, met kozijn.',
+      
     }) : null,
     c.kind === 'window' && !readyOf(c) ? selectField({ get v() { return c.glazed?.on ? 'parts' : null; }, set v(x) { c.glazed = { ...c.glazed, on: x === 'parts' }; } }, 'v', [{ value: 'parts', label: 'Glas en kozijn apart' }], {
       label: 'U opgeven van', emptyLabel: 'Het hele raam', onChange: () => redraw(),
@@ -292,7 +292,7 @@ function constructionScreen(project, c, redraw) {
     // From its layers it changes there.
     layered || (c.kind === 'window' && c.glazed?.on) ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.ready = null; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
       label: 'U', unit: 'W/m\u00b2K', derived: c.provenance === PROVENANCE.GENERIC, onChange: () => redraw({ keepFocus: true }),
-      hint: c.kind === 'window' ? 'Van het hele raam, met kozijn. Heb je alleen de U van het glas, kies dan hierboven Glas en kozijn apart.' : 'Weet je hem niet, vul dan hieronder de lagen in.',
+      hint: c.kind === 'window' ? 'Op de offerte of het plaatje: de U van het hele raam, met kozijn. Heb je alleen de U van het glas, kies dan hierboven Glas en kozijn apart.' : null,
     }),
     c.kind === 'window' || readyOf(c) ? null : layersPanel(project, c, { change: () => redraw(), close: null }),
     el('p', { class: 'vf-hint', text: used ? `Gebruikt bij ${used} ${used === 1 ? 'vlak' : 'vlakken'}. Een wijziging hier geldt voor allemaal.` : 'Nog nergens gebruikt.' }),
@@ -362,11 +362,6 @@ function internalField(room, redraw) {
     set internal(v) { room.internal = v == null ? null : v === 'true'; },
   }, 'internal', [{ value: 'true', label: 'Ja' }, { value: 'false', label: 'Nee' }], {
     label: 'Inpandig', emptyLabel: '\u2014 afleiden uit de schil \u2014', note: hint,
-    tip: {
-      title: 'Inpandig',
-      body: 'Een ruimte die nergens aan buiten grenst. Zij krijgt geen infiltratie en geen eigen buitenlucht: haar lucht komt uit een ruimte ernaast.',
-      consequence: 'Zet dit zelf alleen als de schil nog niet compleet is ingevoerd. Een eigen antwoord gaat voor.',
-    },
     onChange: () => redraw(),
   });
 }
@@ -408,12 +403,6 @@ function airFields(project, room, needs, redraw) {
     fields.push(numberField(v, 'designFlow', {
       label: 'Luchtdebiet', unit: 'dm\u00b3/s', placeholder: grey(norm.flow), onChange: typed,
       hint: `${because} Typ eroverheen als de ruimte een ander debiet krijgt.`,
-      tip: {
-        title: 'Luchtdebiet',
-        body: 'De verse lucht die deze ruimte op de ontwerpdag krijgt en die de verwarming op temperatuur moet brengen.',
-        range: '1 dm\u00b3/s is 3,6 m\u00b3/h.',
-        source: 'Bouwbesluit: 0,7 dm\u00b3/s per m\u00b2 tot en met 1992, 0,9 vanaf 1993, minimaal 7. Kooktoestel 21, badkamer 14, toilet 7. Het debiet per ruimte dat ISSO 51 zelf voorschrijft is hier niet bekend.',
-      },
     }));
     if (asksRoomSystem(project, room)) {
       fields.push(selectField(v, 'roomSystem', [
@@ -459,7 +448,7 @@ function airFields(project, room, needs, redraw) {
         needed: needs.has(`room:${room.id}:grilleFlow`) && `room:${room.id}:grilleFlow`,
         label: 'Debiet van de roosters', unit: 'm\u00b3/h', air: true, onChange: typed,
         placeholder: wanted ? null : '0',
-        hint: `Van alle roosters in deze ruimte samen, bij 4 Pa. Staat op het gegevensblad van het rooster.${wanted ? ' Vul 0 in als deze ruimte er geen heeft.' : ''}`,
+        hint: `Op het gegevensblad van het rooster, bij 4 Pa. Tel alle roosters in deze ruimte op.${wanted ? ' Vul 0 in als deze ruimte er geen heeft.' : ''}`,
       }));
     }
     // Without a fan nothing moves air between rooms by design, and a room
@@ -489,11 +478,6 @@ function airFields(project, room, needs, redraw) {
         // To begin with: the rooms on this storey that get fresh air.
         if (v.airSource === AIR_SOURCE.SEVERAL && !v.airRooms?.length) { const fresh = others.filter((r) => (r.ventilation?.role ?? usualRole(r.type)) === 'supply'); const here = fresh.filter((r) => r.storeyId === room.storeyId); v.airRooms = (here.length ? here : fresh).map((r) => r.id); }
         redraw();
-      },
-      tip: {
-        title: 'Waarom dit uitmaakt',
-        body: 'Lucht van buiten moet helemaal worden opgewarmd. Lucht die onder de deur door uit de gang komt is oorspronkelijk ook buitenlucht, maar al opgewarmd in de kamers waar zij binnenkwam. Daar telt dat verlies al mee. Een badkamer die uit de gang trekt vraagt daardoor een fractie van het vermogen.',
-        range: 'Vooraf ingevuld: badkamer en toilet uit de gang, een keuken met afzuiging uit de kamers eromheen, de rest van buiten of uit de installatie. Is er geen gang, dan uit de kamers eromheen.',
       },
     }));
     if (v.airSource === AIR_SOURCE.SEVERAL) {
@@ -592,7 +576,6 @@ function periodStarter(project, redraw) {
   // Asked here, where it is used; only a Dutch house with a year has starting values.
   const glass = project.country === COUNTRY.NL && year != null && !start?.passive ? selectField({ get v() { return project.construction.glass ?? null; }, set v(x) { project.construction.glass = x || null; } }, 'v', GLASS, {
     label: 'Soort glas', emptyLabel: '\u2014 niet gekozen \u2014', onChange: () => redraw(),
-    hint: 'Voor de startwaarde van de ramen. Bij isolerend glas staat de soort vaak op de strip tussen de ruiten. Weet je alleen dat het HR is, kies dan HR.',
   }) : null;
   return el('span', { class: 'vf-starter' }, [glass, apply, el('span', { class: 'vf-hint', text: start == null ? why : startText(start) }), report]);
 }
@@ -815,7 +798,6 @@ function storeyRoofPanel(project, s, redraw, onMade) {
     selectField({ get v() { return above; }, set v(x) { setAbove(s, x); } }, 'v', ABOVE, {
       label: 'Wat zit erboven', emptyLabel: covered ? `\u2014 volgt de plattegrond: ${exposure.above} \u2014` : '\u2014 kies \u2014', onChange: () => redraw(),
       needed: ((top === 'ceiling' && above == null) || openFields(project).has(`storey:${s.id}:ceilingOn`)) && `storey:${s.id}:ceilingOn`,
-      hint: 'Geldt voor deze hele verdieping en gaat voor de plattegrond. Per ruimte kan het anders, bij de ruimte onder Schil, op de regel Boven.',
     }),
     covered && top == null ? el('p', { class: 'vf-hint', text: `Is het bij ${exposure.above} kouder of warmer, dan telt het plafond vanzelf mee. De constructie is de vloer van ${exposure.above}.` }) : null,
     covered && top != null ? el('p', { class: 'vf-hint', text: `Jouw keuze geldt voor deze hele verdieping, ook al ligt ${exposure.above} er volgens de plattegronden boven.` }) : null,
@@ -852,7 +834,7 @@ function storeyRoofPanel(project, s, redraw, onMade) {
     measures.push(numberField(s, 'roofKneeWallHeight', { label: 'Kniewandhoogte', unit: 'm', placeholder: mansard ? null : grey(of?.kneeWallHeight), needed: ((mansard || half) && s.roofKneeWallHeight == null && of?.kneeWallHeight == null) ||  openFields(project).has(`storey:${s.id}:roofKneeWallHeight`) && `storey:${s.id}:roofKneeWallHeight`, onChange: () => redraw({ keepFocus: true }) }));
     if (mansard) {
       measures.push(numberField(s, 'roofBreakHeight', { label: 'Hoogte van de knik', unit: 'm', needed: s.roofBreakHeight == null, onChange: () => redraw({ keepFocus: true }) }));
-      measures.push(numberField(s, 'roofBreakRun', { label: 'Afstand van goot tot knik', unit: 'm', needed: s.roofBreakRun == null, hint: 'Over de vloer gemeten, aan beide kanten even ver.', onChange: () => redraw({ keepFocus: true }) }));
+      measures.push(numberField(s, 'roofBreakRun', { label: 'Afstand van goot tot knik', unit: 'm', needed: s.roofBreakRun == null, onChange: () => redraw({ keepFocus: true }) }));
     }
     measures.push(numberField(s, 'roofRidgeHeight', { label: 'Nokhoogte', unit: 'm', placeholder: grey(of?.ridgeHeight), onChange: () => redraw({ keepFocus: true }) }));
     measures.push(numberField(s, 'roofPitchDeg', { label: 'Hellingshoek', unit: '°', placeholder: grey(of?.pitchDeg), note: mansard ? 'Van het deel boven de knik.' : null, onChange: () => redraw({ keepFocus: true }) }));
@@ -865,7 +847,7 @@ function storeyRoofPanel(project, s, redraw, onMade) {
       const [from, to] = [s.roofAlongFrom ?? reach?.[0] ?? null, s.roofAlongTo ?? reach?.[1] ?? null];
       const place = (key, label, grey) => numberField(s, key, { label, unit: 'm', placeholder: grey == null ? null : showNumber(Number(grey.toFixed(2))), onChange: () => redraw({ keepFocus: true }) });
       const back = !half ? run : of?.ridgeHeight == null || s.roofHipHeight == null ? null : (of.ridgeHeight - s.roofHipHeight) / Math.tan((of.pitchDeg * Math.PI) / 180);
-      if (half) ends.push(numberField(s, 'roofHipHeight', { label: 'Hoogte van het wolfseind', unit: 'm', needed: s.roofHipHeight == null, hint: 'Hoe hoog de kopgevel is voordat het schuine stuk begint, vanaf de vloer van deze verdieping.', onChange: () => redraw({ keepFocus: true }) }));
+      if (half) ends.push(numberField(s, 'roofHipHeight', { label: 'Hoogte van het wolfseind', unit: 'm', needed: s.roofHipHeight == null, onChange: () => redraw({ keepFocus: true }) }));
       ends.push(
         place('roofAlongFrom', 'Derde goot', reach?.[0]), place('roofAlongTo', 'Vierde goot', reach?.[1]),
         place('roofRidgeFrom', 'Begin van de nok', back == null || from == null ? null : from + back), place('roofRidgeTo', 'Einde van de nok', back == null || to == null ? null : to - back),
@@ -967,14 +949,14 @@ function floorPanel(project, storey, redraw, onMade) {
   return fieldset('Onder', [
     over ? selectField(storey, 'floorOver', FLOOR_OVER, {
       label: 'Wat zit eronder', emptyLabel: drawn && known && under != null ? `— volgt de plattegrond: ${under} —` : '— kies —',
-      hint: 'Geldt voor deze hele verdieping en gaat voor de plattegrond. Per ruimte kan het anders, bij de ruimte onder Schil, op de regel Onder.', onChange: () => redraw(),
+      onChange: () => redraw(),
     }) : null,
     says ? el('p', { class: 'vf-hint', text: says }) : null,
     openFloor(project, storey, drawn),
     !over && rests ? selectField(storey, 'floorOn', FLOOR_ON, {
       label: 'Wat zit eronder', needed: needs.has(`storey:${storey.id}:floorOn`) && `storey:${storey.id}:floorOn`,
       emptyLabel: base != null ? '— vooraf ingevuld: buiten —' : '— kies —',
-      hint: 'Voor het deel waar geen ruimte onder zit.', onChange: () => redraw(),
+      onChange: () => redraw(),
     }) : null,
     storeyBuildField(project, storey, 'groundFloor', redraw, onMade),
     selectField({
@@ -983,7 +965,6 @@ function floorPanel(project, storey, redraw, onMade) {
     }, 'covering', COVERINGS, {
       needed: needs.has(`storey:${storey.id}:coveringR`) && `storey:${storey.id}:coveringR`,
       label: 'Vloerbedekking', onChange: redraw,
-      hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee; per ruimte kun je iets anders kiezen.',
     }),
     floorMaxField(project, storey, project.design?.floorMaxC ?? null, 'het project', redraw),
     ...groundFields(project, storey, redraw),
@@ -996,7 +977,7 @@ function floorMaxField(project, holder, above, from, redraw, usual = SURFACE_MAX
   if (!(project.groups ?? []).some((g) => g.floorHeating != null)) return null;
   return numberField(holder, 'floorMaxC', {
     label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(above ?? usual), onChange: () => redraw({ keepFocus: true }),
-    hint: `Alleen invullen als deze vloer iets anders mag, bijvoorbeeld hout. Leeg volgt ${from}.`,
+    hint: `Op het gegevensblad van de vloer, bij hout vaak 27 of 28 °C. Leeg volgt ${from}.`,
   });
 }
 const floorSays = (project, storey) => (storey.floorOver != null ? FLOOR_ON_NL[storey.floorOver] : roomsOn(project, storey).some((r) => (r.envelope ?? []).some((e) => e.derived === 'plan' && e.key === 'floor')) ? FLOOR_ON_NL[floorRestsOn(project, storey)] ?? null : null);
@@ -1015,7 +996,6 @@ function storeyPanel(project, storey, { redraw }) {
     textField(storey, 'name', { label: 'Naam van de verdieping', onChange: () => redraw() }),
     numberField(storey, 'height', {
       label: 'Verdiepingshoogte', unit: 'm', needed: needs.has(`storey:${storey.id}:height`) && `storey:${storey.id}:height`,
-      hint: 'Van vloer tot vloer. Geldt voor elke ruimte die zelf geen hoogte heeft.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('p', { class: 'vf-hint', text: `Vloerpeil: ${base == null
@@ -1035,7 +1015,7 @@ function topUpField(project, room, redraw) {
   const at = room.topUp === true ? buildingHeatLoad(project).rooms.find((r) => r.id === room.id)?.load ?? null : null;
   const field = selectField({ get v() { return room.topUp === true ? 'yes' : null; }, set v(x) { room.topUp = x === 'yes' ? true : null; } }, 'v', [
     { value: 'yes', label: 'Ja, buiten de opwekker om' },
-  ], { label: 'Extra verwarming bij tekort', emptyLabel: 'Nee', onChange: () => redraw(), hint: 'Bijvoorbeeld een elektrische kachel of infraroodpaneel. Radiator en vloer geven dan alles wat ze kunnen.' });
+  ], { label: 'Extra verwarming bij tekort', emptyLabel: 'Nee', onChange: () => redraw() });
   field.setAttribute?.('data-field', `room:${room.id}:topUp`);
   return el('div', {}, [
     field,
@@ -1113,11 +1093,6 @@ function heatedField(project, room, redraw) {
       set heated(v) { if (v != null) setHeated(project, room, v === 'true'); },
     }, 'heated', [{ value: 'true', label: 'Ja' }, { value: 'false', label: 'Nee' }], {
       label: 'Verwarmd', onChange: () => redraw(),
-      tip: {
-        title: 'Verwarmd',
-        body: 'Een ruimte zonder eigen verwarming: een garage, kelder of koude zolder. Zij krijgt geen vermogen; Veonin berekent hoe koud zij wordt.',
-        consequence: 'Die temperatuur bepaalt wat de verwarmde ruimten ernaast aan haar verliezen.',
-      },
     }),
     isUnheated(project, room) && served.length
       ? el('p', { class: 'vf-hint vf-warn', text: `Niet meer bediend door ${served.map((g) => g.name ?? g.id).join(', ')}. Zet je Verwarmd terug op Ja, dan komt dat terug.` })
@@ -1200,17 +1175,11 @@ function spaceAirFields(project, space, needs, redraw) {
   return [
     numberField(space, 'airChangePerHour', {
       label: 'Luchtwisseling', unit: 'per uur', needed: needs.has('airChangePerHour'),
-      tip: {
-        why: 'De ventilatie van de onverwarmde ruimte zelf trekt haar naar buitentemperatuur toe.',
-        source: 'Niet uit een tabel: Veonin heeft geen gepubliceerde waarden hiervoor in huis.',
-        consequence: 'Vul 0 in als de ruimte dicht is. Leeg kan Veonin haar temperatuur niet berekenen.',
-      },
       onChange: () => redraw({ keepFocus: true }),
     }),
     numberField(space, 'volumeM3', {
       label: 'Volume', unit: 'm³', needed: needs.has('volumeM3'),
       placeholder: volume == null ? null : showNumber(Number(volume.toFixed(1))),
-      hint: 'Leeg volgt uit vloeroppervlak maal hoogte.',
       onChange: () => redraw({ keepFocus: true }),
     }),
   ];
@@ -1300,7 +1269,7 @@ function handRoofPanel(project, room, redraw) {
         { value: 'slope', label: 'Schuin vlak' }, { value: 'flat', label: 'Plat vlak' }, { value: 'measured', label: 'Oppervlak zelf gemeten' },
       ], { label: `Vlak ${i + 1}`, onChange: () => redraw() }),
       ...(x.kind === 'measured' ? [numberField(x, 'area', { label: 'Oppervlak', unit: 'm²', needed: x.area == null, onChange: typed })] : sloped(x, [
-        numberField(x, 'run', { label: 'Diepte over de vloer', unit: 'm', hint: x.kind === 'flat' ? null : 'Vloermaat onder de schuinte, van kniewand naar nok.', needed: x.run == null, onChange: typed }),
+        numberField(x, 'run', { label: 'Diepte over de vloer', unit: 'm', needed: x.run == null, onChange: typed }),
         numberField(x, 'alongRidge', { label: 'Lengte langs de nok', unit: 'm', needed: x.alongRidge == null, onChange: typed }),
         x.kind === 'flat' ? null : numberField(x, 'pitchDeg', { label: 'Hellingshoek', unit: '°', placeholder: pitch == null ? null : showNumber(pitch), needed: x.pitchDeg == null && pitch == null, onChange: typed }),
       ])),
@@ -1845,7 +1814,6 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         }, 'type', userRoomTypes(project), {
           needed: needs.has(`room:${room.id}:type`) && `room:${room.id}:type`,
           label: 'Soort',
-          hint: 'Bepaalt het luchtdebiet en vult een lege ontwerptemperatuur in.',
           onChange: () => { prefillTemp(project, room); redraw(); },
         }),
         cold ? null : internalField(room, redraw),
@@ -1853,15 +1821,8 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
         ...(cold ? spaceTemperature(project, room, temps, redraw) : [numberField(room, 'indoorTemp', {
           needed: needs.has(`room:${room.id}:indoorTemp`) && `room:${room.id}:indoorTemp`,
           label: 'Ontwerptemperatuur', unit: '°C',
+          hint: normIndoorTemp(project.country, room.type).assumed ? 'Grijs is aangenomen: 20 °C, net als de andere kamers. Voor een verwarmde berging of bijkeuken heeft Veonin geen normwaarde.' : null,
           derived: room.indoorTempProvenance === PROVENANCE.GENERIC,
-          tip: {
-            title: 'Ontwerptemperatuur van de ruimte',
-            body: 'Hoe warm deze ruimte moet kunnen worden op de koudste dag. Nodig voor het warmteverlies en de grootte van radiator of vloer; je mag hem in het dagelijks leven kouder houden.',
-            source: normIndoorTemp(project.country, room.type).assumed
-              ? 'Aangenomen: 20 °C, net als de andere kamers. Voor een verwarmde berging of bijkeuken heeft Veonin geen normwaarde.'
-              : project.country === 'DE' ? 'DIN/TS 12831-1, per soort ruimte.' : 'ISSO 51:2023, per soort ruimte.',
-            consequence: 'Twee graden hoger is bij \u221210 \u00b0C buiten bijna 7 % meer verlies voor de hele ruimte.',
-          },
           onChange: () => {
             // Typing over it makes it the user's figure, not the norm's.
             room.indoorTempProvenance = PROVENANCE.MANUAL;

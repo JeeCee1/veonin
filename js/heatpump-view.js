@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.220.0
+/* Veonin — js/heatpump-view.js — v0.250.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -98,14 +98,14 @@ export function pumpFields({ get, set, redraw }) {
     return el('div', { class: 'vf-field' }, [withTip(el('label', { for: id, text: label }), null, label), node, ...problems(key)]);
   };
   return [
-    textField(bound('waters'), 'v', { label: 'Watertemperaturen', placeholder: '35; 45; 55', onChange: redraw, hint: 'De aanvoer waarvoor de fabrikant getallen geeft, van laag naar hoog.' }),
+    textField(bound('waters'), 'v', { label: 'Watertemperaturen', placeholder: '35; 45; 55', onChange: redraw }),
     area('power', 'Vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
     area('input', 'Opgenomen vermogen in kW per buitentemperatuur', '-15: kW; kW; kW\n-7: kW; kW; kW'),
     now.derived ? hint(`Daaruit volgt de COP: ${now.cop.map((r) => `${showNumber(r.out)} \u00b0C: ${r.v.map((x) => (x == null ? '\u2013' : showNumber(x))).join('; ')}`).join(', ')}.`) : null,
     area('cop', 'COP per buitentemperatuur', '-15: COP; COP; COP\n-7: COP; COP; COP'),
     ...partFields(),
     about('Eén regel per buitentemperatuur: de temperatuur, een dubbele punt, en één getal per watertemperatuur. Een streepje als het blad niets geeft. Geeft het blad maar \u00e9\u00e9n watertemperatuur, vul dan alleen die in, met \u00e9\u00e9n getal per regel. Opgenomen vermogen \u00f3f COP is genoeg: COP = vermogen / opgenomen vermogen.'),
-    textField(bound('name'), 'v', { label: 'Naam van de warmtepomp', placeholder: 'Merk en type', onChange: redraw, hint: 'Nodig om hem in je lijst te bewaren, voor al je projecten.' }),
+    textField(bound('name'), 'v', { label: 'Naam van de warmtepomp', placeholder: 'Merk en type', onChange: redraw }),
   ];
 }
 

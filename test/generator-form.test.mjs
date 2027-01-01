@@ -109,7 +109,7 @@ check('and back brings the list, with the new value', seen().length === 0 && /^E
   back();
   check('and back is still the list', seen().length === 0);
 }
-check('an explanation is behind the i, not on the page', !/ventilatiedebiet: 0,7/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /ventilatiedebiet: 0,7/.test(field('Bouwjaar').textContent)));
+check('an explanation is behind the i, not on the page', !/verse lucht een kamer nodig heeft: 0,7/.test(root.textContent) && (field('Bouwjaar').querySelector('.vn-tip-trigger').click(), /verse lucht een kamer nodig heeft: 0,7/.test(field('Bouwjaar').textContent)));
 
 {
   const field = (name) => [...root.querySelectorAll('.vf-field')].find((f) => f.querySelector('label')?.textContent.startsWith(name));

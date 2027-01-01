@@ -1,4 +1,4 @@
-/* Veonin — js/usage-view.js — v0.225.0
+/* Veonin — js/usage-view.js — v0.250.0
  * The meter reading beside the calculation, on the Ontwerp tab.
  *
  * The weather is fetched by itself once a postcode and a period are known.
@@ -156,7 +156,6 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
       set dhwCop(v) { project.generator = { ...project.generator, dhwCop: v }; },
     }, 'dhwCop', {
       label: 'SCOP voor warm water', min: 0, needed: false, onChange: typed, placeholder: own || cop == null ? null : showNumber(Number(cop.toFixed(1))),
-      hint: 'Geleverde warmte gedeeld door stroom, alleen voor warm water. Het is hetzelfde veld als bij Opwekker, Warm water. Lager dan bij verwarmen, omdat het water warmer moet.',
     });
   }
 
@@ -175,11 +174,11 @@ export function mountUsageView(project, root, { onChange = null, fetcher = undef
         numberField(usage, 'amount', { label: 'Verbruik in die periode', unit: carrier.unit, onChange: typed }),
         hotWaterField(carrier, typed),
         usage.carrier === 'heatPump' ? hotWaterScop(typed) : null,
-        cooksOn(usage.carrier) ? numberField(usage, 'cooking', { label: 'Koken op gas', unit: carrier.unit, onChange: typed, hint: `De gasmeter telt ook het fornuis mee. Kook je elektrisch, laat dit dan leeg. Gemiddeld gaat het om ongeveer ${usage.carrier === 'gasM3' ? '37 m³' : '360 kWh'} per jaar (keuze.nl).` }) : null,
+        cooksOn(usage.carrier) ? numberField(usage, 'cooking', { label: 'Koken op gas', unit: carrier.unit, onChange: typed, hint: `Kook je elektrisch, laat dit dan leeg. Gemiddeld ongeveer ${usage.carrier === 'gasM3' ? '37 m³' : '360 kWh'} per jaar (keuze.nl).` }) : null,
         usage.carrier === 'heatPump'
-          ? numberField(usage, 'efficiency', { label: 'SCOP voor verwarmen', unit: '', onChange: typed, hint: 'Geleverde warmte gedeeld door stroom, over dezelfde periode. Toont je warmtepomp de geleverde warmte, kies die dan hierboven; dat is nauwkeuriger.' })
+          ? numberField(usage, 'efficiency', { label: 'SCOP voor verwarmen', unit: '', onChange: typed })
           : usage.carrier === 'heat' ? null
-            : numberField(percent, 'efficiency', { label: 'Rendement van de ketel', unit: '%', placeholder: showNumber(carrier.efficiency * 100), onChange: typed, hint: 'Op bovenwaarde. Leeg rekent met 90 %, gewoon voor een HR-ketel.' }),
+            : numberField(percent, 'efficiency', { label: 'Rendement van de ketel', unit: '%', placeholder: showNumber(carrier.efficiency * 100), onChange: typed }),
         ...roomFields(typed),
       ].filter(Boolean) : []),
       ...(carrier ? [answer] : []),

@@ -68,19 +68,31 @@ for (const file of files.filter((f) => !['data-view.js', 'datasheet-view.js', 'i
 check('none is without an explanation', bare.length === 0, [...new Set(bare)].join(' | '));
 
 console.log('\nan explanation is whole');
-const half = Object.entries({ ...FIELDS, ...VALUES }).filter(([, v]) => !(v.length === 3 && [v[0], v[2]].every((x) => x != null) && v.every((x) => x === null || (typeof x === 'string' ? [x] : [x.NL, x.DE].filter((y) => y !== null)).every((y) => typeof y === 'string' && y.length > 3))));
-check('definition, norm where there is one, and calculation', half.length === 0, half.map(([k]) => k).join(', '));
+const whole = (x) => x != null && (typeof x === 'string' ? [x] : [x.NL, x.DE]).every((y) => typeof y === 'string' && y.length > 3);
+const source = (x) => x == null || (typeof x === 'string' ? [x] : [x.NL, x.DE].filter((y) => y !== null)).every((y) => typeof y === 'string' && y.length > 3);
+const half = [...Object.entries(FIELDS).filter(([, v]) => !([3, 4].includes(v.length) && v.slice(0, 3).every(whole) && source(v[3]))),
+  ...Object.entries(VALUES).filter(([, v]) => !(v.length === 3 && whole(v[0]) && whole(v[2]) && source(v[1])))];
+check('a field: what, where, effect, and the norm where there is one', half.length === 0, half.map(([k]) => k).join(', '));
 check('a label with more behind it is found', infoFor('Kv flowmeter per slag van V1') != null);
-const all = () => [...Object.keys(FIELDS).map(infoFor), ...Object.keys(VALUES).map(valueInfo)].flatMap((i) => [i.body, i.source, i.calc]).filter(Boolean);
+const all = () => [...Object.keys(FIELDS).map(infoFor), ...Object.keys(VALUES).map(valueInfo)].flatMap((i) => [i.body, i.where, i.effect, i.source, i.calc]).filter(Boolean);
 check('no line to say that there is no norm', !all().some((x) => /^Geen norm/.test(x)));
+{
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div></div>'); globalThis.document = dom.window.document;
+  const { withTip, el } = await import('../js/form.js');
+  const shows = (hint) => { const box = withTip(el('label', { text: 'Laagste vermogen' }), null, 'Laagste vermogen', hint); document.body.replaceChildren(box); box.querySelector('button').click(); return [...box.querySelectorAll('.vn-tip p')].slice(1).map((p) => p.textContent); };
+  const said = shows(null);
+  check('three parts, each named', said.length === 3 && ['Wat: ', 'Waar: ', 'Effect: '].every((x, i) => said[i].startsWith(x)), said.join(' | '));
+  check('what holds only here takes the place of where, and comes once', shows('Op het toestel.')[1] === 'Waar: Op het toestel.' && shows('Op het toestel.').length === 3);
+}
 setInfoCountry('NL');
 // Fields that exist in a German project only.
 const only = ['Meetperiode', 'Luchtdichtheidsklasse', 'Afscherming tegen wind', 'Meer dan één buitengevel', 'Minimum luchtwisseling badkamer', 'Ventilatieroosters', 'Debiet van de roosters'];
 const mixed = Object.keys(FIELDS).filter((k) => !only.includes(k)).map((k) => [k, infoFor(k)]).concat(Object.keys(VALUES).map((k) => [k, valueInfo(k)]));
-const dutch = mixed.filter(([, i]) => /Duits|DIN\b|VDMA/.test([i.body, i.source, i.calc].join(' ')));
+const dutch = mixed.filter(([, i]) => /Duits|DIN\b|VDMA/.test([i.body, i.where, i.effect, i.source, i.calc].join(' ')));
 check('a Dutch project reads nothing German', dutch.length === 0, dutch.map(([k]) => k).join(', '));
 setInfoCountry('DE');
-const german = [...Object.keys(FIELDS).filter((k) => !['Traag huis meerekenen', 'Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.source, i.calc].join(' ')));
+const german = [...Object.keys(FIELDS).filter((k) => !['Traag huis meerekenen', 'Woningtype', 'Ligging', 'Vorstbeveiliging', 'Systeem in deze ruimte', 'Herkomst van de lucht'].includes(k)).map((k) => [k, infoFor(k)]), ...Object.keys(VALUES).map((k) => [k, valueInfo(k)])].filter(([, i]) => /Nederland|ISSO|Bouwbesluit|NEN \d|NTA/.test([i.body, i.where, i.effect, i.source, i.calc].join(' ')));
 check('and a German one nothing Dutch', german.length === 0, german.map(([k]) => k).join(', '));
 setInfoCountry(null);
 check('an unknown one gives nothing', infoFor('Onzin') === null);

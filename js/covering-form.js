@@ -1,4 +1,4 @@
-/* Veonin — js/covering-form.js — v0.209.0
+/* Veonin — js/covering-form.js — v0.250.0
  * What lies on the floor of a room or a storey, as a choice. A room can also
  * have it layer by layer, when the list of names does not fit.
  *
@@ -40,7 +40,6 @@ export function roomCoveringFields(room, storey, { needed = null, redraw }) {
   return [
     selectField(choice, 'covering', [{ value: 'ownLayers', label: 'Eigen opbouw \u2014 laag voor laag' }, ...COVERINGS], {
       label: 'Vloerbedekking', needed, emptyLabel: from ? `Volgt de verdieping: ${from}` : '\u2014 nog niet gekozen, ook niet bij de verdieping \u2014', onChange: () => redraw(),
-      hint: 'Wat er op de vloer ligt. Alleen vloerverwarming rekent ermee: tapijt houdt de meeste warmte tegen. Boven 0,15 m\u00b2K/W is een vloer voor vloerverwarming te dicht.',
     }),
     ...(room.coveringLayers ? [layerList(room.coveringLayers, { onChange: () => {
       const { r, findings } = coveringRFromLayers(room.coveringLayers, layerResistance);

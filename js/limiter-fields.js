@@ -1,4 +1,4 @@
-/* Veonin — js/limiter-fields.js — v0.223.0
+/* Veonin — js/limiter-fields.js — v0.250.0
  * What the sheet of an automatic flow limiter says, for the house or for one
  * radiator. Grey is what counts while the box is empty.
  *
@@ -22,9 +22,9 @@ export function limiterFields(holder, above, onChange) {
   return [
     numberField(bound('minKPa'), 'v', {
       label: 'Minimale druk over de begrenzer', unit: 'kPa', min: 0, placeholder: grey('minKPa', USUAL_MIN_KPA), onChange,
-      hint: `Elke automatische begrenzer heeft een minimum nodig, anders houdt hij het debiet niet vast. Het staat op het datablad, vaak als \u201emin. drukverschil\u201d: meestal 10 tot 25 kPa. Noemt het blad er meer, neem dan die bij je grootste debiet. ${above?.minKPa == null ? 'Grijs is een voorzichtige aanname.' : 'Grijs komt van Project.'} De pomp moet dit leveren boven op de leidingen.`,
+      hint: `Op het gegevensblad, als minimaal drukverschil: meestal 10 tot 25 kPa. Noemt het blad er meer, neem dan die bij je grootste debiet. ${above?.minKPa == null ? 'Grijs is een voorzichtige aanname.' : 'Grijs komt van Project.'}`,
     }),
     numberField(bound('fromLph'), 'v', { label: 'Instelbereik vanaf', unit: 'l/h', min: 0, placeholder: grey('fromLph'), onChange }),
-    numberField(bound('toLph'), 'v', { label: 'Instelbereik tot', unit: 'l/h', min: 0, placeholder: grey('toLph'), onChange, hint: 'Van het datablad. Dan zegt Veonin het als een radiator meer of minder water nodig heeft dan je kunt instellen.' }),
+    numberField(bound('toLph'), 'v', { label: 'Instelbereik tot', unit: 'l/h', min: 0, placeholder: grey('toLph'), onChange }),
   ];
 }

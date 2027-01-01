@@ -1,4 +1,4 @@
-/* Veonin — js/night-view.js — v0.237.0
+/* Veonin — js/night-view.js — v0.250.0
  * Cooler at night: what it brings or costs, on the Ontwerp tab.
  *
  * Worked out once the part is on screen, and in pieces, so that a phone stays
@@ -308,7 +308,7 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
     const area = (project.rooms ?? []).reduce((s, r) => s + (r.area > 0 ? r.area : 0), 0);
     const kids = [
       el('p', { class: 'vv-sub', text: 'Jouw keuze' }),
-      numberField(d, 'setbackK', { label: 'Hoeveel graden koeler \u2019s nachts', unit: '\u00b0C', placeholder: '0', min: 0, onChange: did, hint: 'Leeg of 0: dag en nacht dezelfde temperatuur.' }),
+      numberField(d, 'setbackK', { label: 'Hoeveel graden koeler \u2019s nachts', unit: '\u00b0C', placeholder: '0', min: 0, onChange: did }),
     ];
     if (d.setbackK > 0) {
       const box = el('input', { type: 'checkbox', id: 'night-on-cold' });
@@ -349,7 +349,6 @@ export function mountNightView(project, root, { onChange = null, fetcher = undef
       got.counted ? el('p', { class: 'vf-hint', text: `Hoe zwaar het huis is, volgt uit de lagen van je constructies: ${perM2}.` })
         : selectField(project.design, 'buildingMass', [{ value: 'light', label: 'Licht: houten vloeren en wanden' }, { value: 'medium', label: 'Middel: stenen muren, houten vloeren' }, { value: 'heavy', label: 'Zwaar: stenen muren, betonnen vloeren' }], {
           label: 'Hoe zwaar is het huis', emptyLabel: '\u2014 vooraf ingevuld: middel \u2014',
-          hint: 'Een zwaar huis koelt langzaam af en warmt langzaam op. Geef je constructies lagen, dan rekent Veonin die mee.',
           onChange: () => { keep(); draw(); },
         }),
       got.known > 0 && !got.counted ? el('p', { class: 'vf-hint', text: `${showNumber(Math.max(1, Math.min(99, Math.round(100 * got.known))))} % volgt uit de lagen van je constructies, de rest is geschat als ${kinds[got.kind]}. Samen ${perM2}.` }) : null,

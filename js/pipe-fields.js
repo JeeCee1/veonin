@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-fields.js — v0.213.0
+/* Veonin — js/pipe-fields.js — v0.250.0
  * The fields of one stretch of pipe, wherever that stretch is met: under the
  * drawing on Schema and with the group itself on Groepen.
  *
@@ -80,9 +80,9 @@ export function pipeFields(pipe, { key = null,  floor = null, project = null, ro
       hint: owner && !floor && !up.from ? 'Voor het hele huis kies je dit één keer op het tabblad Project.' : null,
     }),
     kind ? selectField(pipe, 'size', [...sizesOf(kind), { value: 'other', label: 'Andere maat' }], {
-      label: 'Maat', needed: ask('pipeSize'), emptyLabel: same && up.size ? `Volgt ${up.sizeFrom}: ${sizeLabel({ size: up.size })}` : undefined, hint: 'Buitenmaat maal wanddikte, zoals het op de buis staat.', onChange: () => redraw(),
+      label: 'Maat', needed: ask('pipeSize'), emptyLabel: same && up.size ? `Volgt ${up.sizeFrom}: ${sizeLabel({ size: up.size })}` : undefined, onChange: () => redraw(),
     }) : null,
-    pipe.size === 'other' ? numberField(pipe, 'innerMm', { label: 'Inwendige diameter', unit: 'mm', hint: 'Buitenmaat min twee keer de wand: 16×2 is 12 mm.', onChange: typed }) : null,
+    pipe.size === 'other' ? numberField(pipe, 'innerMm', { label: 'Inwendige diameter', unit: 'mm', onChange: typed }) : null,
     floor ? numberField(loop, 'm', {
       label: 'Lengte van de kring', needed: ask('loopLength'), unit: 'm', onChange: typed,
       placeholder: drawn && !floor.lengthKnown && floor.lengthM != null ? showNumber(floor.lengthM) : null,
@@ -96,12 +96,6 @@ export function pipeFields(pipe, { key = null,  floor = null, project = null, ro
       label: 'Weerstand van bochten en T-stukken', unit: 'ζ samen', onChange: typed,
       placeholder: zetaOf({ ...whole, parts: pipe.parts }) == null ? null : showNumber(Number(zetaOf({ ...whole, parts: pipe.parts }).toFixed(1))),
       hint: zetaOf({ ...whole, parts: pipe.parts }) == null ? 'Leeg: 45 % erbij op de rechte buis. Of tel hieronder wat erin zit.' : 'Grijs volgt uit de lijst hieronder.',
-      tip: {
-        title: 'Bochten en T-stukken',
-        body: 'Elke bocht, koppeling en aftakking kost druk. Zeta is het getal dat de fabrikant daarvoor opgeeft; tel ze op voor aanvoer en retour samen.',
-        source: 'Zonder opgave rekent Veonin met een vaste opslag van 45 % op de rechte buis, een gangbare vuistregel.',
-        consequence: 'Op een kort stuk met veel bochten is de vuistregel te laag. Vul daar de zeta in.',
-      },
     }),
     ...partFields(pipe, redraw, whole, up, project && key ? solveProject(project).network?.byId.get(key) ?? null : null),
   ];

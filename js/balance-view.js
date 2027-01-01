@@ -1,4 +1,4 @@
-/* Veonin — js/balance-view.js — v0.223.0
+/* Veonin — js/balance-view.js — v0.250.0
  * Setting the floor circuits at the manifold, on the Schema tab.
  *
  * A list like every other in the app: a circuit on the left, what to set its
@@ -107,15 +107,14 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
         figures = [
           listed,
           other ? button(`Gegevens overnemen van ${other === project.design ? 'de andere kringen' : distributorName(project, other)}`, () => { holder.manifoldKv = { ...other.manifoldKv }; changed(); }) : null,
-          numberField(kv('autoKPa'), 'autoKPa', { label: 'Minimale druk van de automatische debietregeling', unit: 'kPa', min: 0, onChange: changed, hint: 'Alleen voor een verdeler die het debiet zelf vasthoudt. Test: draai een paar kringen dicht. Lopen de andere flowmeters op, dan is hij niet automatisch en laat je dit leeg. De druk staat op het datablad.' }),
+          numberField(kv('autoKPa'), 'autoKPa', { label: 'Minimale druk van de automatische debietregeling', unit: 'kPa', min: 0, onChange: changed }),
           holder.manifoldKv?.autoKPa > 0 ? null : textField(kv('turns'), 'turns', {
             label: `Kv flowmeter per slag`, placeholder: 'slagen: kv; slagen: kv', onChange: changed,
             note: table ? `Gelezen: ${table.length} standen, helemaal open bij ${n(table.at(-1).turns, 2)} slagen met kv ${n(table.at(-1).kv, 2)}.` : null,
-            hint: 'Van het datablad, geteld vanaf dicht. Dan zegt Veonin per kring hoeveel slagen. Kv is hoeveel water er doorheen gaat bij 1 bar drukverschil; hoger is minder weerstand.',
           }),
           typed && !table && !(holder.manifoldKv?.autoKPa > 0) ? hint('Dit is geen rij met slagen. Schrijf steeds het aantal slagen, een dubbele punt en de kv, en een puntkomma ertussen. De kv moet oplopen.', true) : null,
           table || holder.manifoldKv?.autoKPa > 0 ? null : numberField(kv('meter'), 'meter', { label: `Of alleen de kv helemaal open`, unit: 'm³/h', min: 0, onChange: changed }),
-          numberField(kv('valve'), 'valve', { label: `Kv afsluiter in de retour`, unit: 'm³/h', min: 0, onChange: changed, hint: 'De afsluiter waar een motor op past. Laat leeg als die er niet is.' }),
+          numberField(kv('valve'), 'valve', { label: `Kv afsluiter in de retour`, unit: 'm³/h', min: 0, onChange: changed }),
           numberField(kv('scale'), 'scale', { label: `Schaal van de flowmeter tot`, unit: 'l/min', min: 0, onChange: changed }),
         ].filter(Boolean);
       }
@@ -157,7 +156,7 @@ export function mountBalanceView(project, root, { onChange = null } = {}) {
         label: 'Meten met', onChange: changed,
         hint: byFlow ? 'Lees af met de pomp aan en alle kringen in bedrijf.' : 'Meet als de aanvoer een paar uur gelijk is gebleven en geen thermostaat of motor een kring dichthoudt. De ingestelde kranen laat je staan. Een vloer reageert traag: wacht na elke verandering weer een paar uur.',
       }),
-      byFlow ? null : numberField({ get s() { return set.supply; }, set s(v) { put({ supply: v }); } }, 's', { label: 'Aanvoer nu', unit: '°C', placeholder: n(done[0].supply, 1), onChange: changed, hint: 'De juiste retour hangt af van de aanvoer op dat moment.' }));
+      byFlow ? null : numberField({ get s() { return set.supply; }, set s(v) { put({ supply: v }); } }, 's', { label: 'Aanvoer nu', unit: '°C', placeholder: n(done[0].supply, 1), onChange: changed }));
     const measured = done.filter((r) => !r.closed);
     const cells = measured.map((r, i) => {
       const target = byFlow ? r.lpm : returnNow(r, now ?? r.supply);

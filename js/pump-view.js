@@ -1,4 +1,4 @@
-/* Veonin — js/pump-view.js — v0.220.0
+/* Veonin — js/pump-view.js — v0.250.0
  * The circulators of a house, and whether each can do its work.
  *
  * On Schema they are a list; behind each a screen with what the pipes ask, and
@@ -209,7 +209,7 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
     state.tap ? state.graph : null,
     now ? textField(now, 'name', { label: 'Naam van de pomp', onChange: () => { save(); redraw(); } }) : null,
     now?.curves.length > 1 ? selectField({ get v() { return String(now.line ?? 0); }, set v(i) { state.typed = null; write({ ...now, line: Number(i ?? 0) }); } }, 'v',
-      now.curves.map((c, i) => ({ value: String(i), label: c.name })), { label: 'Stand of lijn', onChange: redraw, hint: 'De bovenste is het meeste dat hij kan. Bij een regelbare pomp houd je die aan.' }) : null,
+      now.curves.map((c, i) => ({ value: String(i), label: c.name })), { label: 'Stand of lijn', onChange: redraw }) : null,
     line?.points.length > 1 ? pumpGraph({ curves: now.curves.filter((c) => c.points.length > 1), line: now.curves.filter((c) => c.points.length > 1).indexOf(line), flow: p.flow, headKPa: p.headKPa }) : null,
     line?.points.length > 1 && p.flow > 0 ? hint(p.headKPa == null ? 'De stippellijn is het debiet van jouw huis.' : 'De stip is jouw huis, de stippellijn is wat de leidingen vragen.') : null,
     ...say,

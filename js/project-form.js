@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.249.0
+/* Veonin — js/project-form.js — v0.250.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -20,7 +20,6 @@ import { GENERATOR } from './generator.js';
 import { shown } from './display-units.js';
 import { buildingHeatLoad } from './heatload.js';
 import { USUAL_XP, xpChoices, xpFrom, xpText, namesValve } from './valves.js';
-import { XP_TIP } from './xp-tip.js';
 import { settle } from './pipe-system.js';
 import { pipeText, pipingFields } from './pipe-system-form.js';
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus, about, remark } from './form.js';
@@ -186,17 +185,10 @@ function measuredFields(project, air, { needs, redraw, placeholder = null, hint 
   return [
     selectField(air, 'unit', TIGHTNESS_UNIT_LIST, {
       label: 'Wat staat er in je meetrapport', emptyLabel: '\u2014 gewone eenheid van dit land \u2014', onChange: redraw,
-      hint: 'Kies wat er in het rapport van de blowerdoortest staat. Veonin rekent het om naar wat de norm van het gekozen land vraagt.',
     }),
     numberField(air, 'measured', {
       needed: key, label: 'Gemeten luchtdichtheid', unit: mine.unit, min: 0,
       placeholder: air.unit === want ? placeholder : null, hint, note,
-      tip: {
-        title: 'Luchtdichtheid',
-        body: 'Hoeveel lucht er door kieren gaat bij een vast drukverschil. Nederland meet bij 10 pascal en deelt door de vloer, Duitsland bij 50 pascal en deelt door de buitenschil. Een meting hoef je maar \u00e9\u00e9n keer in te vullen: Veonin rekent hem om.',
-        source: 'Omrekening van 10 naar 50 pascal met exponent 0,67. Een schatting wordt nooit omgerekend: die hoort bij de norm van het land.',
-        consequence: 'Bepaalt de lucht die de wind door kieren naar binnen drukt.',
-      },
       onChange: () => redraw({ keepFocus: true }),
     }),
   ];
@@ -236,19 +228,6 @@ function ventilationFields(project, { air, needs, redraw }) {
     }, 'concept', conceptsFor(country), {
       needed: needs.has('project:ventilationConcept') && 'project:ventilationConcept',
       label: 'Ventilatiesysteem',
-      hint: 'Bepaalt waar de lucht binnenkomt, en dus welke lucht de verwarming moet opwarmen.',
-      tip: {
-        title: nl ? 'Systeem A tot en met E' : 'Drie systemen',
-        body: nl
-          ? 'Natuurlijk is via roosters, ramen en kieren. Mechanisch is met een ventilator. Bij natuurlijke toevoer komt de lucht '
-            + 'op buitentemperatuur de kamer in; bij mechanische toevoer met warmteterugwinning is zij voorverwarmd.'
-          : 'Zonder ventilator komt alle lucht door kieren, ramen en roosters. Bij afzuiging trekt een ventilator lucht uit keuken, '
-            + 'badkamer en toilet, en komt er elders buitenlucht voor in de plaats. Bij toe- en afvoer regelt de installatie allebei.',
-        consequence: nl
-          ? 'Natuurlijke toevoer (A en C): infiltratie is een deel van de toevoer, dus de grootste van de twee telt. '
-            + 'Mechanische toevoer (B en D): infiltratie komt er bovenop.'
-          : 'Roosters en warmteterugwinning zijn eigenschappen van het systeem en worden hieronder apart gevraagd.',
-      },
       ...chosen('ventilationConcept'),
     }),
   ];
@@ -258,19 +237,17 @@ function ventilationFields(project, { air, needs, redraw }) {
     fields.push(
       selectField(d, 'dwellingType', DWELLING_TYPES, {
         needed: needs.has('project:dwellingType') && 'project:dwellingType', label: 'Woningtype', ...chosen('dwellingType'),
-        hint: 'Bepaalt met de ligging en het bouwjaar de luchtdichtheid, zolang er niet gemeten is.',
       }),
       selectField(d, 'dwellingPosition', DWELLING_POSITIONS, {
         needed: needs.has('project:dwellingPosition') && 'project:dwellingPosition', label: 'Ligging', ...chosen('dwellingPosition'),
-        hint: 'Meer buitengevel betekent meer kieren.',
       }),
       ...measuredFields(project, air, {
         needs, redraw,
         placeholder: derived.value == null ? null : showNumber(Number(derived.value.toFixed(2))),
         hint: derived.value == null
-          ? 'Alleen invullen na een blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
-          : derived.source === 'passive' ? 'Leeg is het hoogste dat een passiefhuis mag hebben: 0,6 luchtwisseling per uur bij 50 Pa. Een meting gaat voor.'
-          : `Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
+          ? 'In het rapport van de blowerdoortest. Leeg: afgeleid uit bouwjaar, woningtype en ligging.'
+          : derived.source === 'passive' ? 'In het rapport van de blowerdoortest. Leeg is het hoogste dat een passiefhuis mag hebben: 0,6 luchtwisseling per uur bij 50 Pa. Een meting gaat voor.'
+          : `In het rapport van de blowerdoortest. Leeg is afgeleid: ${showNumber(derived.base)} voor het woningtype \u00d7 ${showNumber(derived.position)} voor de ligging \u00d7 `
             + `${showNumber(Number(derived.yearFactor.toFixed(2)))} voor ${derived.renovated ? 'renovatiejaar' : 'bouwjaar'} ${derived.year} = ${showNumber(Number(derived.value.toFixed(2)))} dm\u00b3/s per m\u00b2 vloer. Een meting gaat voor.`,
       }),
       ...leakNote(project, derived),
@@ -280,23 +257,10 @@ function ventilationFields(project, { air, needs, redraw }) {
     fields.push(
       selectField(air, 'cls', TIGHTNESS_CLASSES, {
         label: 'Luchtdichtheidsklasse', emptyLabel: project.construction?.qualifier === QUALIFIER.PASSIVHAUS ? '\u2014 niet gekozen: gerekend als passiefhuis \u2014' : '\u2014 niet gekozen: gerekend met C, niet getest \u2014', onChange: redraw,
-        hint: 'Tussen haakjes het lek in m\u00b3/h per m\u00b2 schil bij 50 Pa.',
-        tip: {
-          title: 'Luchtdichtheid van de schil',
-          body: 'Hoeveel lucht er bij een drukverschil van 50 pascal door elke vierkante meter schil lekt. De schil is alles wat aan buiten, grond of een onverwarmde ruimte grenst.',
-          source: 'DIN/TS 12831-1:2020, uit publicaties',
-          consequence: 'Zonder blowerdoortest geldt C, ook bij een nieuw huis. Een test levert vaak een lagere last op. Heb je een meting, kies dan E.',
-        },
       }),
-      ...(air.cls === 'E' ? measuredFields(project, air, { needs, redraw, hint: 'Uit het rapport van de blowerdoortest.' }) : []),
+      ...(air.cls === 'E' ? measuredFields(project, air, { needs, redraw, hint: 'In het rapport van de blowerdoortest.' }) : []),
       selectField(d, 'shieldingSituation', SHIELDING_SITUATIONS, {
         label: 'Afscherming tegen wind', emptyLabel: '\u2014 niet gekozen: gerekend met normaal \u2014', onChange: redraw,
-        tip: {
-          title: 'Afscherming',
-          body: 'Hoeveel wind de gevels bereikt. Hieruit volgt de windfactor: welk deel van de lek bij 50 Pa er op een koude dag werkelijk door de wind binnenkomt.',
-          range: 'Tot 10 m hoog: 0,05 bij normaal, 0,07 zonder afscherming. Bij sterk of met \u00e9\u00e9n buitengevel 0,03 tot 5 m en 0,05 tot 10 m. Van 10 tot 20 m altijd 0,08.',
-          source: 'EN 12831-1:2017, tabel B.8',
-        },
       }),
       selectField(threeState(d, 'multipleFacades'), 'multipleFacades', YES_NO, {
         label: 'Meer dan \u00e9\u00e9n buitengevel', emptyLabel: '\u2014 afleiden \u2014', onChange: redraw,
@@ -310,22 +274,11 @@ function ventilationFields(project, { air, needs, redraw }) {
         set bath(v) { d.bathAirChange = v == null ? null : Number(v); },
       }, 'bath', [{ value: '1', label: '1,0 per uur' }, { value: '0.5', label: '0,5 per uur' }], {
         label: 'Minimum luchtwisseling badkamer', emptyLabel: '\u2014 niet gekozen: 1,0 per uur \u2014', onChange: redraw,
-        tip: {
-          title: 'Waarom dit een instelling is',
-          body: 'Hoe vaak per uur de lucht in een badkamer minstens ververst wordt. Publicaties noemen 0,5 en 1,0; kies de waarde die je installateur of adviseur aanhoudt. Per ruimte aan te passen.',
-          consequence: 'Telt vooral bij vrije ventilatie. Met een ventilator is de afvoer meestal al meer dan dit minimum. Per ruimte is het nog aan te passen.',
-        },
       }),
       concept !== VENTILATION_CONCEPT.BALANCED ? booleanField(d, 'facadeVents', {
         needed: needs.has('project:facadeVents') && 'project:facadeVents',
         label: 'Ventilatieroosters',
         note: d.facadeVents === true ? 'Vul bij elke ruimte met een rooster het debiet in, op het tabblad Ruimten.' : null,
-        hint: 'Vaste openingen naar buiten, boven een raam of in de muur. Een raam dat open kan telt niet.',
-        tip: {
-          title: 'Roosters',
-          body: 'Een rooster is een opening die altijd doorlaat, ook met de ramen dicht. De norm telt dat op bij de lek van de schil.',
-          consequence: 'Leeg telt niet als nee: een vergeten rooster zou de last te laag maken.',
-        },
         ...chosen('facadeVents'),
       }) : null,
     );
@@ -335,7 +288,6 @@ function ventilationFields(project, { air, needs, redraw }) {
     fields.push(booleanField(d, 'heatRecovery', {
       needed: needs.has('project:heatRecovery') && 'project:heatRecovery',
       label: 'Warmteterugwinning (WTW)',
-      hint: 'De afgevoerde lucht verwarmt de toevoerlucht voor.',
       ...chosen('heatRecovery'),
     }));
   }
@@ -344,7 +296,7 @@ function ventilationFields(project, { air, needs, redraw }) {
     fields.push(numberField(d, 'unitFlow', {
       label: 'Debiet van het toestel', unit: 'm\u00b3/h voor het hele huis', min: 0,
       placeholder: least > 0 ? showNumber(Math.round(least)) : null,
-      hint: `Zoveel lucht als het toestel op de gewone stand verplaatst. Het staat in het menu van het toestel of in het inregelrapport. Veonin verdeelt het over de ruimten zoals de norm dat doet; wat je bij een ruimte zelf invult blijft staan. ${nl ? 'Grijs is het wettelijke minimum bij het bouwjaar, voor alle ruimten samen.' : 'Grijs is wat de norm bij dit vloeroppervlak vraagt.'}`,
+      hint: `In het menu van het toestel, of in het inregelrapport. Neem de gewone stand. ${nl ? 'Grijs is het wettelijke minimum bij het bouwjaar, voor alle ruimten samen.' : 'Grijs is wat de norm bij dit vloeroppervlak vraagt.'}`,
       onChange: () => redraw({ keepFocus: true }),
     }));
   }
@@ -353,13 +305,6 @@ function ventilationFields(project, { air, needs, redraw }) {
     if (nl) {
       fields.push(selectField(d, 'frostProtection', FROST_OPTIONS, {
         label: 'Vorstbeveiliging', emptyLabel: '\u2014 onbekend: gerekend als onbalans \u2014', onChange: redraw,
-        hint: 'Staat in de handleiding van het toestel.',
-        tip: {
-          title: 'Waarom vorstbeveiliging uitmaakt',
-          body: 'Bij strenge vorst bevriest het condens in de wisselaar. Hoe het toestel dat voorkomt bepaalt hoe warm de lucht juist op de koudste dag nog binnenkomt.',
-          range: `Toevoerlucht zonder bekend rendement: voorverwarmer ${NL_AIR.supplyTemp.preheater} \u00b0C, enthalpiewisselaar ${NL_AIR.supplyTemp.enthalpy} \u00b0C, onbalans of onbekend ${NL_AIR.supplyTemp.unbalance} \u00b0C.`,
-          source: 'ISSO 51:2023, erratum van 1 september 2023, voor een centraal toestel',
-        },
       }));
     }
     const equals = impliedEfficiency({ country, concept, frost: d.frostProtection ?? null, outdoor: d.outdoorDesignTemp ?? null });
@@ -367,8 +312,8 @@ function ventilationFields(project, { air, needs, redraw }) {
       label: 'Rendement van de WTW', unit: '%',
       placeholder: equals == null ? null : showNumber(equals),
       hint: nl
-        ? 'Grijs is het rendement dat bij de vaste temperatuur uit de norm hoort. Bij een ouder toestel: vul het echte rendement in.'
-        : `Leeg is ${DE_AIR.defaultEfficiency} %, aangenomen. Controleer dit bij een ouder toestel.`,
+        ? 'Op het gegevensblad van het toestel. Grijs hoort bij de vaste temperatuur uit de norm; een ouder toestel haalt dat vaak niet.'
+        : `Op het gegevensblad van het toestel. Leeg is ${DE_AIR.defaultEfficiency} %, aangenomen; een ouder toestel haalt dat vaak niet.`,
       onChange: () => redraw({ keepFocus: true }),
     }));
     const temp = supplyTemperature({
@@ -472,8 +417,6 @@ function climateWindowField(project, redraw) {
     label: w.key === 'norm' ? `${w.label} — grondslag van DIN/TS 12831-1:2020` : `${w.label} — actueel`,
   })), {
     label: 'Meetperiode',
-    hint: 'Waarover de voorgestelde buitentemperatuur wordt bepaald. Beide zijn 18 jaar met negen voorvallen, dus alleen de '
-      + 'periode verschilt. Leeg laten neemt de grondslag van de norm, die het koudst is en dus de veilige kant.',
     onChange: redraw,
   })];
 }
@@ -549,8 +492,8 @@ function renovation(project, construction, redraw) {
   if (construction.qualifier !== QUALIFIER.RENOVATED) return [];
   const { year, renovated, partly, floorCounts } = crackYear(project);
   const measured = tightnessUnit(project) != null;
-  const one = (key, label, hint, note = null) => {
-    const field = numberField(construction, key, { label, step: '1', min: 1800, max: 2100, hint, note, onChange: () => redraw({ keepFocus: true }) });
+  const one = (key, label, note = null) => {
+    const field = numberField(construction, key, { label, step: '1', min: 1800, max: 2100, note, onChange: () => redraw({ keepFocus: true }) });
     if (measured) field.querySelector?.('input')?.setAttribute('disabled', '');
     return field;
   };
@@ -559,10 +502,10 @@ function renovation(project, construction, redraw) {
     : partly ? `Vul ${all} in, dan tellen de jaren voor de kieren. Tot die tijd telt het bouwjaar.`
       : renovated ? `De kieren worden geschat als bij een huis uit ${year}.` : null;
   return [
-    one('roofYear', 'Dak gerenoveerd in', 'Isolatie op het dak of op de zoldervloer, bijna overal. Laat leeg als het dak nog is zoals gebouwd.'),
-    one('wallYear', 'Gevel gerenoveerd in', 'Ook een spouw die later is gevuld telt, als bijna de hele gevel is gedaan.'),
-    one('windowYear', 'Ramen vernieuwd in', 'Bijna alle ramen, met isolerend glas en goede kierdichting bij de ramen die open kunnen.'),
-    one('floorYear', 'Vloer gerenoveerd in', floorCounts ? 'Een deel van de vloer hangt boven buitenlucht, dus die telt mee.' : 'Voor de isolatie. Voor de kieren telt hij niet: een vloer op grond of boven een kruipruimte vangt geen wind.', says),
+    one('roofYear', 'Dak gerenoveerd in'),
+    one('wallYear', 'Gevel gerenoveerd in'),
+    one('windowYear', 'Ramen vernieuwd in'),
+    one('floorYear', 'Vloer gerenoveerd in', says),
   ];
 }
 
@@ -626,7 +569,6 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
       selectField(project, 'country', COUNTRIES, {
         needed: needs.has('project:country') && 'project:country',
         label: 'Land',
-        hint: 'Bepaalt met welke norm gerekend wordt, en dus welke velden en vaste waarden je ziet.',
         // Changing this changes what several hints below say, so the tab is
         // rebuilt rather than only marked dirty.
         onChange: redraw,
@@ -635,13 +577,10 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
       // has one outdoor temperature for the country; there it serves the real weather only.
       [COUNTRY.DE, COUNTRY.NL].includes(project.country) ? textField(project, 'location', {
         label: 'Postcode', onChange: redraw,
-        hint: project.country === COUNTRY.DE
-          ? 'Daaruit volgen de buitentemperatuur en het jaargemiddelde, uit openbare metingen van het dichtstbijzijnde station. Ook voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp.'
-          : 'Voor het weer bij jou: nodig voor Nachtverlaging en Klopt het met je verbruik, op Ontwerp. Het warmteverlies gebruikt hem niet; daarvoor geldt \u00e9\u00e9n getal voor heel Nederland.',
+        
       }) : null,
       selectField(project, 'deliverable', DELIVERABLES, {
         label: 'Waarvoor',
-        hint: 'Bepaalt wat het rapport moet bevatten. De Duitse formulieren vragen rekenresultaten; de Nederlandse documentatie vraagt een administratief verslag.',
         onChange: changed,
       }),
       numberField(construction, 'year', {
@@ -650,15 +589,13 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
         // One year, both tables. The two period lists it replaces had no
         // boundaries in common, so a band could never be derived from a band;
         // a year can be looked up in either.
-        hint: project.country === COUNTRY.DE
-          ? 'Hiermee vergelijkt Veonin je uitkomst met wat een huis van die leeftijd gewoonlijk vraagt.'
-          : 'Hieruit volgen de startwaarden voor de isolatie (knop Startwaarden invullen bij Constructies), de luchtdichtheid en het ventilatiedebiet: 0,7 dm\u00b3/s per m\u00b2 tot en met 1992, daarna 0,9.',
+        
         onChange: redraw,
       }),
       selectField(construction, 'qualifier', QUALIFIERS, {
         label: 'Hoe is het gebouwd',
         emptyLabel: 'Zoals gebruikelijk in het bouwjaar',
-        hint: project.country === COUNTRY.NL ? 'Bij Later gerenoveerd vul je per deel het jaar in; een deel zonder jaar telt als nog zoals gebouwd. Hoeveel lucht een kamer nodig heeft blijft het bouwjaar volgen.' : null,
+        
         onChange: () => { levelChosen(project); redraw(); },
       }),
       ...renovation(project, construction, redraw),
@@ -678,57 +615,22 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
         hint: project.country === COUNTRY.DE
           ? `Grijs volgt uit de postcode, uit openbare metingen over ${yearsOf(project)}. Heb je de tabel van DIN/TS 12831-1, vul dan die waarde in.`
           : `Landelijk −10,0 °C, een vast getal uit ISSO 51 en niet van één jaar${project.design.slowHouse && project.design.assumed?.outdoorDesignTemp ? ', met de correctie hieronder' : ''}.`,
-        tip: project.country === COUNTRY.DE
-          ? {
-            title: 'Per postcodegebied',
-            body: 'DIN/TS 12831-1:2020 maakt van elk postcodegebied een referentiegebied — 524 referentielocaties die '
-              + 'tot 8 199 gebieden zijn uitgewerkt, op één decimaal, met mildere waarden in stadscentra.',
-            source: 'DIN/TS 12831-1:2020, nationale bijlage',
-            range: 'Die tabel ís de norm, dus hij zit niet in deze app. Zoek de waarde op en vul hem hier in.',
-            consequence: 'Voor de hoogte van de locatie boven zeeniveau kent dezelfde norm een Höhenkorrektur. Die zit '
-              + 'niet in deze app: verwerk hem in de waarde die je hier invult.',
-          }
-          : {
-            title: 'Eén landelijke basis',
-            body: 'ISSO werkt met één landelijke basis van −10,0 °C, gecorrigeerd met de tijdconstante van het gebouw. '
-              + 'Een zwaar, traag gebouw mag een mildere waarde aanhouden dan een licht gebouw; de correctie loopt in de '
-              + 'orde van enkele kelvin (bijvoorbeeld −10,0 + 1,5 K → −8,5 °C).',
-            source: 'ISSO 51 — niet in bezit; de werkwijze is uit tweede hand',
-            range: 'De postcode doet hiervoor niet mee.',
-          },
       }),
       ...(project.country === COUNTRY.NL ? slowHouseFields(project, redraw) : []),
       el('p', { class: 'vv-sub', text: 'Vloeren en muren aan de grond' }),
       design('annualMeanTemp', {
         label: 'Grond, gemiddeld over het jaar', unit: '\u00b0C',
         needed: needs.has('project:annualMeanTemp') && 'project:annualMeanTemp',
-        tip: {
-          why: 'De gemiddelde buitentemperatuur over een heel jaar. Een vloer op grond ziet nooit \u221210 \u00b0C. De grond volgt het jaargemiddelde, en daaraan wordt dat verlies gerekend.',
-          source: project.country === COUNTRY.DE
-            ? `Gemiddelde van het dichtstbijzijnde weerstation over ${yearsOf(project)}, dezelfde jaren als de koudste dag.`
-            : 'ISSO 51:2023: 10,5 \u00b0C voor het hele land. Dat is een vast getal en niet van \u00e9\u00e9n jaar; De Bilt was 10,5 \u00b0C gemiddeld over 1991 tot en met 2020 (KNMI).',
-          consequence: 'Raakt alleen de vlakken die aan grond grenzen \u2014 maar dat is bij een begane grond vaak het grootste vlak van de ruimte.',
-        },
         onChange: () => redraw({ keepFocus: true }),
       }),
       design('groundFactor', {
         label: 'Factor jaarschommeling grond', unit: '',
         needed: needs.has('project:groundFactor') && 'project:groundFactor',
-        tip: {
-          why: 'De grond koelt in het voorjaar na; deze factor verrekent dat de winter kouder is dan het jaargemiddelde.',
-          source: 'EN 12831-1:2017, formule 8: 1,45, vast. Ook ISSO rekent zo: een voorbeeld van ISSO 57 gebruikt 1,45. Gelezen in publicaties, niet in de norm zelf.',
-        },
         onChange: () => redraw({ keepFocus: true }),
       }),
       design('groundwaterFactor', {
         label: 'Grondwaterfactor', unit: '',
         needed: needs.has('project:groundwaterFactor') && 'project:groundwaterFactor',
-        tip: {
-          why: 'Grondwater vlak onder de vloer voert warmte af en verhoogt het verlies.',
-          source: 'EN 12831-1:2017, formule 8: 1,00 bij grondwater dieper dan 1 m onder de vloerplaat, 1,15 als het dichterbij staat.',
-          consequence: 'Vijftien procent op élk vlak dat aan grond grenst. Grijs is 1,15, de veilige kant, omdat Veonin de grondwaterstand van jouw perceel niet kent. '
-            + 'Weet je dat het water dieper dan een meter onder de vloer staat, vul dan 1 in.',
-        },
       }),
     ]),
     part('Nachtverlaging', () => nightSays(project), [
@@ -739,39 +641,11 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
     part('Toeslagen en onverwarmde ruimten', () => { const d = project.design; return d.thermalBridgeSurcharge == null ? '' : `koudebruggen ${showNumber(d.thermalBridgeSurcharge)}`; }, [
       design('unheatedTemp', {
         label: 'Onverwarmde ruimte', unit: '°C',
-        hint: 'Geldt voor elke kruipruimte, garage of zolder die je niet apart beschrijft. Grijs is een schatting: halverwege binnen en buiten. Per ruimte aan te passen: voeg de ruimte toe bij Ruimten en zet Verwarmd op nee, dan rekent Veonin haar eigen temperatuur uit of vul je die daar in.',
-        tip: {
-          title: 'Temperatuur van onverwarmde ruimten',
-          body: 'De ontwerptemperatuur van ruimten die niet verwarmd worden maar wel binnen de schil liggen. '
-            + 'Hieruit volgt de temperatuurcorrectiefactor f per element: f = (θi − θu) / (θi − θe).',
-          source: 'EN 12831-1; f wordt berekend, niet ingevoerd',
-          range: 'Kruipruimte doorgaans 5 tot 10 °C, een aangebouwde garage iets lager, een onverwarmde zolder onder een geïsoleerd dak hoger.',
-          consequence: 'Hoe dichter bij de binnentemperatuur, hoe kleiner f en hoe minder verlies. Bij θi 20 en θe −10 geeft '
-            + 'θu 8 een f van 0,40 en θu 15 een f van 0,17 — ruim twee keer zo weinig verlies over dezelfde vloer.',
-        },
       }),
       design('thermalBridgeSurcharge', {
         needed: needs.has('project:thermalBridgeSurcharge') && 'project:thermalBridgeSurcharge',
         label: 'Koudebruggentoeslag ΔU', unit: 'W/m²K',
-        hint: project.country === COUNTRY.NL
-          ? 'Opgeteld bij de U van elk element. Grijs is de waarde zonder onderbouwing. Nieuwbouw: 0,05; nieuwbouw met extra zorg voor de aansluitingen: 0,02; isolatie aan de binnenkant: 0,15.'
-          : 'Opgeteld bij de U van elk element. Grijs is de waarde zonder onderbouwing.',
-        tip: {
-          title: 'Koudebruggentoeslag ΔU_WB',
-          body: 'Een opslag op de U-waarde van elk schil-element, als vereenvoudigde manier om koudebruggen mee te nemen: '
-            + 'de aansluiting van kozijn op muur, de doorgaande betonvloer, de dakrand. Daar loopt warmte sneller naar buiten '
-            + 'dan de U-waarde van het vlak alleen zegt.',
-          source: project.country === COUNTRY.DE
-            ? 'EN 12831-1, vereenvoudigde route voor koudebruggen; de genoemde waarden uit GModG §24 (sinds juli 2026 de opvolger van het GEG) met DIN 4108 Beiblatt 2:2019-06, via Duitse vakpagina\u2019s \u2014 die normen zijn hier niet in huis'
-            : 'ISSO 51:2017, uit TVVL Magazine 3 (2018).',
-          range: project.country === COUNTRY.DE
-            ? 'Vier benoemde gevallen: 0,10 W/m\u00b2K pauschaal zonder nadere onderbouwing; 0,05 bij een gelijkwaardigheidsbewijs categorie A; 0,03 bij categorie B; 0,15 bij overwegend binnenisolatie met inbindende massieve vloeren. '
-            + 'Nul is geldig, maar all\u00e9\u00e9n als de koudebruggen afzonderlijk berekend zijn en al in de U-waarden van de elementen zitten.'
-            : '0,10 als er niets over de aansluitingen bekend is; 0,05 voor nieuwbouw; 0,02 voor nieuwbouw met extra zorg voor de aansluitingen; 0,15 bij isolatie aan de binnenkant die door vloeren wordt onderbroken. '
-              + 'Nul alleen als de koudebruggen al in de U-waarden zitten.',
-          consequence: 'De toeslag werkt door op elk element tegelijk. Bij een goed geïsoleerde woning is dat relatief veel: '
-            + 'bij U 0,28 is een toeslag van 0,10 al ruim een derde erbovenop. Te hoog kiezen maakt de hele woning zwaarder dan hij is, te laag maakt elke buitenmuur te licht.',
-        },
+        
       }),
     ]),
 
@@ -796,7 +670,6 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
         set method(v) { project.design.balancingMethod = v; },
       }, 'method', METHODS, {
         label: 'Inregelmethode', needed: needs.has('project:balancingMethod') && 'project:balancingMethod',
-        hint: 'Geldt voor alle groepen. Per groep aan te passen op het tabblad Schema.',
         onChange: redraw,
       }),
       ...((project.groups ?? []).some((g) => effectiveMethod(project, g) === BALANCING_METHOD.FLOW_LIMITER) || project.design.balancingMethod === BALANCING_METHOD.FLOW_LIMITER ? limiterFields(project.design, null, () => redraw({ keepFocus: true })) : []),
@@ -809,19 +682,16 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
       }),
       numberField({ get cm() { return project.design.loopSpacingM == null ? null : Number((project.design.loopSpacingM * 100).toFixed(1)); }, set cm(v) { project.design.loopSpacingM = v > 0 ? v / 100 : null; } }, 'cm', {
         label: 'Legafstand vloerverwarming', unit: 'cm', placeholder: '10', onChange: () => redraw({ keepFocus: true }),
-        hint: 'Hart op hart, voor alle vloerkringen op het tabblad Schema. Per ruimte of kring kan het daar anders. Leeg rekent met 10 cm.',
       }),
       (project.groups ?? []).some((g) => g.floorHeating != null) ? numberField(project.design, 'floorMaxC', {
         label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: '29', onChange: () => redraw({ keepFocus: true }),
-        hint: 'Voor alle vloerverwarming in huis. Bij een houten vloer staat op het gegevensblad vaak 27 of 28. Een verdieping, ruimte of groep kan anders. De badkamer volgt dit niet: daar geldt 33, tenzij je bij de ruimte iets invult.',
       }) : null,
       // It is about the knob on a valve: without one there is nothing to choose.
       (project.groups ?? []).some(namesValve) ? selectField({ get v() { const x = project.design.valveXp; return x == null ? null : String(x); }, set v(x) { project.design.valveXp = xpFrom(x); } }, 'v', xpChoices(), {
-        label: 'Regeldifferentie xp', emptyLabel: `Reken met ${xpText(USUAL_XP)}`, tip: XP_TIP, onChange: () => redraw(),
+        label: 'Regeldifferentie xp', emptyLabel: `Reken met ${xpText(USUAL_XP)}`, onChange: () => redraw(),
         note: project.generator?.kind === GENERATOR.HEAT_PUMP
           ? 'Met een warmtepomp is 2 K meestal de beste keuze. Het water is lauwer en koelt in de radiator minder af, dus er moet meer water door het ventiel. Bij 2 K staat het verder open en kost dat minder druk. Keerzijde: de kamer kan tot 2 graden te warm worden door zon of mensen.'
           : null,
-        hint: 'Voor alle ventielen met een thermostaatknop. Een groep kan een eigen waarde hebben, bij Ventiel.',
       }) : null,
     ]),
     part('Leidingen', () => (project.design.piping ? pipeText(settle([{ name: 'Project', piping: project.design.piping }])) : ''), [

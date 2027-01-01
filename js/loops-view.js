@@ -1,4 +1,4 @@
-/* Veonin — js/loops-view.js — v0.222.0
+/* Veonin — js/loops-view.js — v0.250.0
  * Floor heating circuits drawn on the floor plan, on the Schema tab.
  *
  * Shows and changes; floor-loops.js and loop-layout.js do the working out.
@@ -214,8 +214,8 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         button('Spiegelen voor/achter', () => flip('y')),
         set.lay?.[c.id] ? button('Route terugzetten', () => { delete set.lay[c.id]; again(); }) : null,
       ].filter(Boolean)),
-      numberField(known, 'm', { label: 'Lengte bekend', unit: 'm', placeholder: one(c.estimate, 0), hint: 'Afgelezen op de verdeler of van de rol. Telt dan boven de schatting.', onChange: typed }),
-      numberField(own, 'cm', { label: 'Legafstand in deze kring', unit: 'cm', placeholder: one(roomSpacing(project, c.lead.room) * 100), hint: 'Leeg volgt de ruimte.', onChange: typed }),
+      numberField(known, 'm', { label: 'Lengte bekend', unit: 'm', placeholder: one(c.estimate, 0), onChange: typed }),
+      numberField(own, 'cm', { label: 'Legafstand in deze kring', unit: 'cm', placeholder: one(roomSpacing(project, c.lead.room) * 100), onChange: typed }),
       ...circuitHangs(project, { room: c.lead.room, id: c.id }, { onChange: again }),
       ...others.map((p) => button(`${nameOf(p.room)} losmaken`, () => { delete p.room.loops.joins[p.id]; again(); })),
       button('Terug naar de ruimte', () => { hold({ room: c.lead.room.id }); draw(); }),
@@ -323,18 +323,17 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         hint: set.cuts ? 'Lijnen met de hand verdeeld. Een ander aantal verdeelt de vloer opnieuw.' : set.count == null ? `Leeg volgt Veonin: ${mine.parts.length}, zodat geen kring langer is dan ${laid.max} m.` : null,
       }),
       el('table', { class: 'vv-table vf-table' }, [el('thead', {}, [el('tr', {}, ['Deel', 'Kring'].map((text) => el('th', { text })))]), el('tbody', {}, rows)]),
-      numberField(spacing, 'cm', { label: 'Legafstand in deze ruimte', unit: 'cm', placeholder: one(projectSpacing(project) * 100), hint: 'Leeg volgt het project; dat stel je in op het tabblad Project.', onChange: typed }),
+      numberField(spacing, 'cm', { label: 'Legafstand in deze ruimte', unit: 'cm', placeholder: one(projectSpacing(project) * 100), onChange: typed }),
       numberField(edgeWidth, 'cm', { label: 'Randzone langs de buitenmuur', unit: 'cm', placeholder: '0', onChange: typed,
         note: set.edgeWidthM > EDGE_MAX_M ? { warn: 'Breder dan 100 cm mag niet van de norm.' } : edge ? `${edge.pipes} buizen langs de buitenmuur, samen ${one(edge.widthM * 100)} cm.` : null,
-        hint: `Een strook waarin de buizen dichter bij elkaar liggen, omdat het daar het koudst is. Leeg of 0: geen randzone.${set.pattern === PATTERN.MEANDER ? ' Bij een meander alleen langs de muur waar de banen mee gelijk lopen.' : ''}`,
+        hint: `Op de legtekening. Leeg of 0: geen randzone.${set.pattern === PATTERN.MEANDER ? ' Bij een meander alleen langs de muur waar de banen mee gelijk lopen.' : ''}`,
       }),
       edge ? numberField(edgeSpacing, 'cm', { label: 'Legafstand in de randzone', unit: 'cm', placeholder: one(usualEdgeSpacing(roomSpacing(project, room)) * 100), onChange: typed, note: edge.spacingM >= roomSpacing(project, room) ? 'Dit is niet dichter dan in de rest van de ruimte, dus de randzone doet niets.' : null }) : null,
       edge && !laid.circuits.some((c) => c.edgeByRoom[room.id] > 0) ? el('p', { class: 'vf-hint vf-warn', text: 'Deze ruimte heeft op de plattegrond geen rechte buitenmuur, of er zijn nog ruimten op deze verdieping zonder maten. De randzone telt nu niet mee.' }) : null,
       selectField(set, 'pattern', [{ value: PATTERN.SPIRAL, label: 'Spiraal (slakkenhuis)' }, { value: PATTERN.MEANDER, label: 'Meander (heen en weer)' }], {
         label: 'Patroon', onChange: again,
-        tip: 'In een spiraal liggen aanvoer en retour naast elkaar, dus de vloer is overal even warm. Een meander koelt van begin naar eind af; handig als het begin langs het raam ligt.',
       }),
-      numberField(set, 'freeM2', { label: 'Niet belegd', unit: 'm²', placeholder: '0', hint: 'Als je de plek niet weet. Weet je die wel, teken hem dan met "Vloer blokkeren".', onChange: typed }),
+      numberField(set, 'freeM2', { label: 'Niet belegd', unit: 'm²', placeholder: '0', onChange: typed }),
       set.cuts || set.division ? button('Opnieuw voorstellen', () => { Object.assign(set, { division: null, cuts: null, count: null, joins: {}, lay: {} }); again(); }) : null,
       printed.length ? el('p', { class: 'vf-hint', text: `De tekening telt. Uit de import: ${printed.length} ${printed.length === 1 ? 'kring' : 'kringen'}, ${one(printed.reduce((x, g) => x + (g.floorHeating.lengthM ?? 0), 0), 0)} m samen; die tellen nu niet mee.` }) : null,
       laid.manifolds.length > 1 ? selectField(set, 'manifold', laid.manifolds.map((m, i) => ({ value: m.id, label: `V${i + 1}: ${distributorName(project, project.distributors.find((d) => d.id === m.id))}` })), { label: 'Hangt aan', emptyLabel: 'Dichtstbijzijnde verdeler', onChange: again }) : null,
@@ -613,10 +612,10 @@ export function mountLoopsView(project, root, { onChange = null } = {}) {
         ...heatPart(storey, rooms, laid),
         ...(laid.circuits.length ? manifoldPart() : []),
         laid.circuits.length && settings.manifold !== 'elsewhere' ? addButton('manifold', 'Verdeler toevoegen', addManifold, { text: true }) : null,
-        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Sleep \u2195 naar de plek waar de leidingen van deze verdieping samenkomen en naar boven of beneden gaan.' : 'Leidingen lopen door de deuren uit de plattegrond en de doorgangen die je tekent. Is er geen deur bekend, dan neemt Veonin een plek in de muur aan en zegt dat erbij.', onChange: again }) : null,
-        settings.manifold === 'elsewhere' && laid.circuits.length ? numberField(riser, 'extra', { label: 'Extra lengte naar de verdeler', unit: 'm', min: 0, placeholder: one(riserLength(project, storey).metres), hint: 'Van \u2195 tot de verdeler, enkele reis. Veonin telt hem bij elke kring twee keer mee: heen en terug.', onChange: typed }) : null,
+        laid.circuits.length ? selectField(where, 'spot', [{ value: 'here', label: 'Op deze verdieping' }, { value: 'elsewhere', label: 'Op een andere verdieping' }], { label: 'De verdeler hangt', hint: settings.manifold === 'elsewhere' ? 'Sleep \u2195 naar de plek waar de leidingen van deze verdieping samenkomen en naar boven of beneden gaan.' : 'Kijk waar hij hangt en sleep hem daarheen. Is er geen deur bekend, dan neemt Veonin een plek in de muur aan en zegt dat erbij.', onChange: again }) : null,
+        settings.manifold === 'elsewhere' && laid.circuits.length ? numberField(riser, 'extra', { label: 'Extra lengte naar de verdeler', unit: 'm', min: 0, placeholder: one(riserLength(project, storey).metres), onChange: typed }) : null,
         selectField(pipe, 'size', Object.keys(MAX_LENGTH_BY_SIZE_M).map((s) => ({ value: s, label: `${s} mm` })), { label: 'Buis', onChange: again }),
-        numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), hint: 'Leeg: gewoon voor deze buis. Een langere kring vraagt meer van de pomp.', onChange: typed }),
+        numberField(longest, 'max', { label: 'Langste kring', unit: 'm', placeholder: String(MAX_LENGTH_BY_SIZE_M[settings.size ?? 16]), onChange: typed }),
         about(`Legafstand: ${one(projectSpacing(project) * 100)} cm, uit het tabblad Project. Per ruimte of kring kan het hier anders.`),
       ]),
     ].filter(Boolean));

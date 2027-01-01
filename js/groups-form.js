@@ -1,4 +1,4 @@
-/* Veonin — js/groups-form.js — v0.245.0
+/* Veonin — js/groups-form.js — v0.250.0
  * What serves each room, and with what: the list of groups, and the screen of
  * one group, which the pipe scheme opens too.
  *
@@ -37,7 +37,6 @@ import { kindOf } from './derived-geometry.js';
 import { RADIATOR_TYPES, genericExponent } from './radiator-type.js';
 import { toKPa, fromKPa } from './hydraulics.js';
 import { hasValve, settingOrder, SEVERITY, USUAL_XP, xpChoices, xpFrom, xpOf, xpText } from './valves.js';
-import { XP_TIP } from './xp-tip.js';
 import { requiredNominal, proposals } from './radiator-sizing.js';
 import { genericTable } from './radiator-table.js';
 import { followSize, kindOfRadiator, newFloor, newRadiator, RADIATOR, RADIATOR_KINDS, radiatorFigures, radiatorProblems, setKind, setType, useFromList, SOLD_AT } from './radiator-kind.js';
@@ -173,7 +172,7 @@ function keepFields(emitter, redraw) {
   KEEPING.set(emitter, state);
   return [
     el('p', { class: 'vv-sub', text: 'Bewaren in mijn lijst' }),
-    textField(state, 'name', { label: 'Naam in mijn lijst', placeholder: 'Merk, type en maat', hint: 'Dan kies je deze radiator ook bij andere groepen en in andere projecten.' }),
+    textField(state, 'name', { label: 'Naam in mijn lijst', placeholder: 'Merk, type en maat' }),
     button('Bewaar in mijn lijst', async () => {
       const radiator = radiatorFigures(emitter);
       const [problem] = radiatorProblems({ name: state.name, radiator });
@@ -196,7 +195,6 @@ function pipePanel(project, group, redraw) {
     ...groupPipeFields(project, group, { solved: solveProject(project), redraw }),
     groupPipeComplete(group, project) ? null : numberField(circuitProxy(group), 'kPa', {
       label: 'Circuitverlies', unit: 'kPa',
-      hint: 'Weet je de leiding niet, vul dan hier het drukverlies van de hele weg tot de pomp in, zonder het ventiel. Is de leiding bekend, dan volgt het vanzelf.',
       onChange: () => redraw({ keepFocus: true }),
     }),
   ]);
@@ -230,36 +228,30 @@ function radiatorPanel(project, group, redraw) {
       else if (id == null) { Object.assign(emitter, { fromList: null, wattsProvenance: 'manual', exponentProvenance: 'manual' }); }
     }), 'v', [...radiators.map((r) => ({ value: r.id, label: r.name })), ...(emitter.fromList && !radiators.some((r) => r.id === emitter.fromList.id) ? [{ value: emitter.fromList.id, label: emitter.fromList.name }] : [])], {
       label: 'Uit mijn lijst', emptyLabel: '\u2014 niet uit de lijst \u2014', onChange: () => redraw(),
-      hint: 'Radiatoren die je zelf hebt bewaard. Je lijst geldt voor al je projecten, en via Dropbox op al je apparaten.',
     }) : null,
     selectField(pick(() => kind, (v) => setKind(emitter, v ?? RADIATOR.PANEL)), 'v', RADIATOR_KINDS, {
-      label: 'Soort radiator', hint: 'Bepaalt welke algemene waarden Veonin kan gebruiken als je het blad niet hebt.', onChange: () => redraw(),
+      label: 'Soort radiator', onChange: () => redraw(),
     }),
     panel ? selectField(pick(() => emitter.radiatorType ?? null, (v) => setType(emitter, v)), 'v', TYPES, {
       label: 'Radiatortype',
-      hint: 'Uit de inbouwdiepte en het aantal panelen. Vult de exponent in als middenwaarde van de band voor dat type.',
       onChange: () => redraw(),
     }) : null,
     numberField(emitter, 'heightMm', {
       label: 'Hoogte radiator', unit: 'mm',
-      hint: 'Samen met soort en lengte bepaalt dit de algemene afgifte.',
       onChange: () => { followSize(emitter); redraw({ keepFocus: true }); },
     }),
     numberField(emitter, 'lengthMm', {
       label: 'Lengte radiator', unit: 'mm',
-      hint: 'Voor de algemene afgifte, radiatorfolie en ventilatoren.',
       onChange: () => { followSize(emitter); redraw({ keepFocus: true }); },
     }),
     numberField(emitter, 'watts', {
       label: 'Nominale afgifte', unit: 'W',
-      hint: 'Van het blad van jouw radiator. Leeg: Veonin schat hem uit soort en maat, waar dat kan.',
       derived: emitter.wattsProvenance === 'generic',
       onChange: () => { emitter.wattsProvenance = emitter.watts == null ? null : 'manual'; followSize(emitter); redraw({ keepFocus: true }); },
     }),
     outputNote(emitter, sized),
     numberField(emitter, 'exponent', {
       label: 'Exponent n', unit: '',
-      hint: 'Uit het datablad. Bij lage ontwerptemperaturen doet deze waarde het meeste werk.',
       onChange: () => {
         // A hand-typed exponent is no longer the generic one.
         emitter.exponentProvenance = 'manual';
@@ -270,7 +262,6 @@ function radiatorPanel(project, group, redraw) {
     note,
     selectField(emitter, 'basis', BASES, {
       label: 'Middentemperatuur',
-      hint: 'EN 442 definieert de middentemperatuur rekenkundig; exacte bepaling is logaritmisch. De basis reist mee met de opgave.',
       onChange: () => redraw(),
     }),
     el('p', { class: 'vv-sub', text: 'Condities van de opgave' }),
@@ -330,10 +321,6 @@ function foilFields(project, group, redraw) {
     wallField,
     selectField(foilProxy, 'foil', [{ value: 'no', label: 'Nee' }, { value: 'yes', label: 'Ja' }], {
       label: 'Folie achter de radiator',
-      tip: 'Folie kaatst de straling van de achterkant terug. Er gaat minder warmte door de muur, dus de opwekker hoeft minder te leveren. '
-        + 'De watertemperatuur gaat er niet door omlaag: de muur geeft ook minder warmte terug aan de kamer. '
-        + 'De muur isoleren doet w\u00e9l beide: minder verlies \u00e9n lager water, en dat laatste verbetert het rendement van een warmtepomp. '
-        + 'De winst is een schatting en telt niet mee in het warmteverlies, want de norm kent dit verlies niet.',
       onChange: () => redraw(),
     }),
     ...gain.findings.map((f) => el('p', { class: 'vf-hint', text: `${f.code === 'foil.gain' && !emitter.foil ? 'Nog niet aangebracht. ' : ''}${t(f.code, f.params)}.` })),
@@ -456,19 +443,16 @@ function boosterPanel(project, group, redraw) {
       set fanId(v) { chooseFan(b, v); },
     }, 'fanId', FAN_LIBRARY.map((f) => ({ value: f.id, label: `${f.brand} ${f.model}` })), {
       label: 'Ventilator',
-      hint: 'Vult debiet, druk, breedte en opgenomen vermogen in uit het blad. Een ander model vul je met de hand in.',
       onChange: () => redraw(),
     }),
     numberField(b, 'fans', { label: 'Aantal', unit: '', onChange: () => redraw({ keepFocus: true }) }),
     numberField(b, 'fanLengthMm', {
       label: 'Breedte per unit', unit: 'mm',
-      hint: 'Samen met het aantal bepaalt dit welk deel van de radiator wordt bestreken.',
       derived: b.fromLibrary === true,
       onChange: () => { b.fromLibrary = false; redraw({ keepFocus: true }); },
     }),
     numberField(b, 'maxStaticPressureMmH2O', {
       label: 'Max. statische druk', unit: 'mmH₂O',
-      hint: 'Het andere uiteinde van de ventilatorkromme. Nodig om te weten wat er door de lamellen heen overblijft van het opgegeven debiet.',
       derived: b.fromLibrary === true,
       onChange: () => redraw({ keepFocus: true }),
     }),
@@ -478,7 +462,6 @@ function boosterPanel(project, group, redraw) {
     ], { label: 'Plaatsing', onChange: () => redraw() }),
     numberField(b, 'uplift', {
       label: 'Meeropbrengst', unit: '(0–1)',
-      hint: 'Van het blad van jouw product. Opgaven lopen uiteen van 22 % tot 80 %, dus neem een gemeten waarde.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     // The condition the fans work at is the design condition, which the
@@ -488,13 +471,11 @@ function boosterPanel(project, group, redraw) {
         + `in een ruimte van ${showNumber(mine?.roomTemp)} °C — uit het ontwerp en de ruimte, niet apart op te geven.`),
     numberField(b, 'wattsPerFan', {
       label: 'Opgenomen vermogen', unit: 'W per unit',
-      hint: 'Voorgevuld met 6 W, het maximum van een gangbare unit. Telt niet mee in de afgifte, wel in wat de installatie verbruikt.',
       derived: b.wattsPerFan === 6,
       onChange: () => redraw({ keepFocus: true }),
     }),
     numberField(b, 'airflowM3PerH', {
       label: 'Luchtdebiet per unit', unit: 'm³/h', air: true,
-      hint: 'Uit de specificatie van de ventilator. Hiermee volgt de afgifte uit de verplaatste lucht in plaats van uit een opgegeven percentage.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     exchangePanel(group, b),
@@ -557,12 +538,10 @@ function floorHeatingPanel(project, group, redraw) {
   return fieldset('Afgifte — vloerverwarming', [
     selectField(fh, 'zone', FLOOR_ZONES, {
       label: 'Zone',
-      hint: 'De maximale vloertemperatuur verschilt per zone; daar zit de bovengrens van wat een vloer kan afgeven.',
       onChange: () => redraw(),
     }),
     numberField(fh, 'surfaceMaxC', {
       label: 'Hoogste vloertemperatuur', unit: '°C', placeholder: showNumber(floorMaxOf(project, { ...group, floorHeating: { ...fh, surfaceMaxC: null } }) ?? SURFACE_MAX_C[fh.zone] ?? SURFACE_MAX_C.occupied),
-      hint: 'Grijs volgt de ruimte, de verdieping of het project, en anders de zone. Vul een lagere waarde in als jouw vloer minder mag hebben; bij hout staat dat op het gegevensblad.',
       onChange: () => redraw({ keepFocus: true }),
     }),
     // The model keeps metres because every formula downstream is in SI; the
@@ -572,24 +551,11 @@ function floorHeatingPanel(project, group, redraw) {
       set spacingCm(v) { fh.spacingM = v == null ? null : v / 100; delete fh.followsSpacing; },
     }, 'spacingCm', {
       label: 'Legafstand', unit: 'cm', placeholder: showNumber(Number(((rooms[0] ? roomSpacing(project, rooms[0]) : projectSpacing(project)) * 100).toFixed(1))),
-      hint: 'Hart op hart. Leeg volgt Project. Samen met de weerstand van de vloerbedekking bepaalt dit de afgifte per m².',
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('p', { class: 'vf-hint', text: `Vloerbedekking: ${rooms.map((r) => `${r.name ?? r.id} ${coveringName(r) ?? coveringName((project.storeys ?? []).find((s) => s.id === r.storeyId)) ?? (r.coveringR ?? null) ?? 'nog niet gekozen'}`).join(', ') || 'nog geen ruimte'}. Die hoort bij de ruimte: kies hem op Ruimten.` }),
     numberField(fh, 'kh', {
       label: 'Warmtedoorgang kh', unit: 'W/m²K',
-      hint: 'Alleen invullen als het systeemblad van jouw vloerverwarming er een geeft. Dan gaat die voor op legafstand en Rλ.',
-      tip: {
-        title: 'Welke tabel is dat?',
-        body: 'kh is de warmtedoorgangscoëfficiënt van de vloerconstructie boven de buizen: hoeveel watt per m² de vloer afgeeft '
-          + 'per kelvin verschil tussen het water en de ruimte. Fabrikanten van vloerverwarmingssystemen publiceren hem per '
-          + 'systeemopbouw, in de tabellen of diagrammen bij hun EN 1264-verklaring — per legafstand, per dekvloerdikte en per '
-          + 'weerstand van de vloerbedekking.',
-        source: 'Het systeemblad van je eigen vloerverwarming, niet een algemene norm',
-        range: 'Laat je hem leeg, dan rekent Veonin hem uit legafstand en Rλ. Dat is een benadering; het blad van jouw systeem is beter.',
-        consequence: 'Een kh van het blad hoort bij één bepaalde opbouw. Gebruik hem niet bij een andere dekvloerdikte of legafstand '
-          + 'dan waar hij voor is opgegeven.',
-      },
       onChange: () => redraw({ keepFocus: true }),
     }),
     el('div', {}, lines),
@@ -615,7 +581,6 @@ function valvePanel(project, group, library, redraw) {
   return fieldset('Ventiel', [
     selectField(proxy, 'valveId', options, {
       label: 'Afsluiter', needed: openFields(project).has(`group:${group.id}:valve`) && `group:${group.id}:valve`,
-      hint: 'Uit je eigen lijst. Een ventiel toevoegen doe je op Importeren, met het datablad. Wat „Example” heet is een verzonnen voorbeeld.',
       onChange: () => redraw(),
     }),
     !hasValve(group) && (group.valve?.productName ?? group.valve?.valveLabel) ? el('p', { class: 'vf-hint vf-warn', text: `In de import of op een ander apparaat: ${group.valve.productName ?? group.valve.valveLabel}${group.valve.setting == null ? '' : `, stand ${showNumber(group.valve.setting)}`}. De gegevens daarvan staan niet op dit apparaat. Lees het datablad in bij Importeren en kies het ventiel hierboven.` }) : null,
@@ -624,7 +589,6 @@ function valvePanel(project, group, library, redraw) {
       ? selectField(proxy, 'xp', xpChoices(group.valve.definition, group.valve.xp), {
         label: 'Regeldifferentie xp', emptyLabel: `Volgt Project: ${xpText(project.design?.valveXp ?? USUAL_XP)}`,
         note: group.valve.xp == null && xpText(xpOf(project, group)) !== xpText(project.design?.valveXp ?? USUAL_XP) ? `Het blad van dit ventiel heeft daar geen rij voor. Gerekend met ${xpText(xpOf(project, group))}.` : null,
-        tip: XP_TIP,
         onChange: () => redraw(),
       })
       : null,
@@ -770,13 +734,10 @@ export function mountGroupsForm(project, root, { library = [], onChange = null, 
          */
         numberField(group, 'supplyDesign', {
           label: 'Eigen aanvoer', unit: '°C',
-          hint: 'Leeg: deze groep volgt de aanvoer van het huis, bij Ontwerp. Vul je iets in, dan wordt deze groep een eigen zone met een eigen temperatuur, en daar is een mengpunt voor nodig. Zit de groep achter een verdeler die terugmengt, laat dit dan leeg.',
           onChange: () => redraw({ keepFocus: true }),
         }),
         numberField(group, 'returnDesign', {
           label: 'Eigen retour', unit: '°C',
-          hint: 'Hoort bij de eigen aanvoer hierboven: samen bepalen ze de spreiding van deze zone. '
-            + 'Allebei leeg laten om de opwekker te volgen.',
           onChange: () => redraw({ keepFocus: true }),
         }),
         group.supplyDesign == null ? null : waterModeField(group, 'supplyMode', redraw),

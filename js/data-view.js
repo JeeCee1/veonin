@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.239.0
+ * Veonin — js/data-view.js — v0.240.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -86,6 +86,8 @@ const LINK = Object.freeze({
   ntaAir: ['Rockwool: luchtspouwen volgens NTA 8800', 'https://stores.utopis-platform.net/rockwool-nl/channels/rockwool/luchtspouwen.pdf'],
   ntaVent: ['BCRG: richtlijnen NTA 8800, sterk geventileerde spouw', 'https://bcrg.nl/media/filer_public/76/2c/762c41db-2239-4ef1-a50a-be3876d872a3/richtlijnen_nta8800_20261.pdf'],
   fillFoam: ['Pluimers: brochure 2025', 'https://www.pluimers.nl/wp-content/uploads/2025/04/Pluimers-Brochure-Febr.-2025-min-3.pdf'],
+  fillDe: ['42watt: Einblasdämmung, materialen', 'https://42watt.de/magazin/einblasdaemmung'],
+  fillDe2: ['Bauservice Pfeil: Kerndämmung', 'https://bauservice-pfeil.de/einblasdaemmung/kerndaemmung/'],
   openFoam: ['slimster.nl: isolatiematerialen', 'https://slimster.nl/blog/is-isolatie-schadelijk'],
   straw: ['Passipedia: Stroh als Wärmedämmung', 'https://passipedia.de/planung/stroh_als_waermedaemmung'],
   reedNl: ['Vakfederatie Rietdekkers: R-waarde van riet', 'https://riet.com/uploads/250428-vfr-r-waardeberekening-riet-toelichting.pdf'],
@@ -427,7 +429,7 @@ export function dataSections() {
     limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
   }));
 
-  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', straw: 'Passipedia', reed: 'Rietdekkers', foil: 'Klimapedia' };
+  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', filledDe: 'isolatiebedrijven (DE)', straw: 'Passipedia', reed: 'Rietdekkers', foil: 'Klimapedia' };
   const nl = (x) => String(x).replace('.', ',');
   const lambdas = (land) => Object.values(MATERIALS).filter((m) => m.country === land).flatMap((m) => Object.entries(m.types).map(([key, q]) => [
     FAMILY_NL[m.family].replace(/ \(.*/, ''), MATERIAL_TYPE_NL[key], q.dry == null ? 'zelf invullen' : q.wet > q.dry ? `${nl(q.dry)} droog / ${nl(q.wet)}` : nl(q.dry), WHERE[q.source],
@@ -436,7 +438,7 @@ export function dataSections() {
     title: 'Materialen in de lagen',
     standing: STANDING.PUBLISHED,
     source: 'Per materiaal in de laatste kolom',
-    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.straw, LINK.reedNl, LINK.reedDe, LINK.foil],
+    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.fillDe, LINK.fillDe2, LINK.straw, LINK.reedNl, LINK.reedDe, LINK.foil],
     columns: ['Materiaal', 'Soort', '\u03bb (W/mK)', 'Bron'],
     rows: [...lambdas('NL').map(([a, ...x]) => [`NL: ${a}`, ...x]), ...lambdas('DE').map(([a, ...x]) => [`DE: ${a}`, ...x])],
     limit: 'Alleen wat grijs staat. De waarde van je eigen product gaat voor. Voor een Duits rieten dak is geen openbare rekenwaarde gevonden, dus die vraagt Veonin.',

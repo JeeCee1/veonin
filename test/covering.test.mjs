@@ -55,7 +55,7 @@ console.log('\nshiny');
 {
   check('25 mm beside a foil', near(reflectiveAir(25, FLOW.HORIZONTAL, 0.05), 0.664, 0.002) && near(reflectiveAir(25, FLOW.UP, 0.05), 0.453, 0.002) && near(reflectiveAir(50, FLOW.DOWN, 0.05), 1.30, 0.01));
   check('dusty: 0,57 of NTA 8800, and 0,41 upward', near(reflectiveAir(25, FLOW.HORIZONTAL), 0.57, 0.005) && near(reflectiveAir(25, FLOW.UP), 0.41, 0.005));
-  const foil = { material: 'nlFoil', type: null, thicknessMm: null, lambda: null, r: 3 };
+  const foil = { material: 'nlFoil', type: null, thicknessMm: 60, lambda: null, r: 3 };
   const air = { material: 'air', type: null, thicknessMm: 25, lambda: null };
   check('the two cavities go off what was declared', near(foilCore(foil), 1.67, 0.01));
   check('one cavity beside it', near(1 / constructionU(make('wall', [foil, air])).u, 0.17 + 1.67 + 0.57, 0.01));
@@ -63,16 +63,17 @@ console.log('\nshiny');
   check('no more than its thickness can do', near(foilCore({ ...foil, thicknessMm: 30 }), 1));
   const pir = { material: 'nlPu', type: 'nlPir', thicknessMm: 100, lambda: null };
   const airOf = (l) => resolveLayers(make('wall', [l, air]))[1].r;
+  check('nor than an assumed one, when nobody measured it', near(foilCore({ ...foil, thicknessMm: null, usualMm: 10 }), 1 / 3));
   check('a board only when someone says so', near(airOf(pir), 0.18) && near(airOf({ ...pir, shiny: true }), 0.57, 0.005));
   const open = constructionU(make('wall', [wood, { ...air, type: 'airOpen' }, wood]));
   check('open to the outside: the rest does not count', near(1 / open.u, 0.13 + 0.018 / 0.13 + 0.13));
 }
 
-check('a cavity filled afterwards: beads, not boards', layersOf('cavityFilled', 'NL')[2].material === 'nlFill' && layersOf('cavityFilled', 'DE')[2].material === 'deWool');
+check('a cavity filled afterwards: beads, not boards', layersOf('cavityFilled', 'NL')[2].material === 'nlFill' && layersOf('cavityFilled', 'DE')[2].material === 'deFill');
 
 console.log('\nsources');
 check('a sort can have its own', sourceOf({ material: 'nlWood', type: 'nlWoodOsb' }) === 'iso' && sourceOf(wood) === 'ev');
-check('a foil is laid without claiming its thickness', singlesFor('NL').some((l) => l.material === 'nlFoil' && l.thicknessMm == null && l.usualMm === 30));
+check('a foil is laid without claiming its thickness', singlesFor('NL').some((l) => l.material === 'nlFoil' && l.thicknessMm == null && l.usualMm === 10));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) { for (const f of fails) console.log(`  FAIL ${f}`); process.exit(1); }

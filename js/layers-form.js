@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.239.1
+/* Veonin — js/layers-form.js — v0.240.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -12,7 +12,7 @@ import { button, el, fieldset, numberField, parseNumber, selectField, showNumber
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
 import { compareTypedU, layerResistance, resistanceName, surfaceResistance } from './construction-layers.js';
-import { COVERS, foilCore, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
+import { COVERS, foilCore, foilMm, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
 import { COVER_NL, FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
 
@@ -24,6 +24,7 @@ const SOURCE = {
   air: 'EN ISO 6946 voor luchtlagen',
   guide: 'een richtwaarde, want een norm geeft hem niet; zie Gegevens',
   filled: 'opgaven van isolatiebedrijven; zie Gegevens',
+  filledDe: 'opgaven van Duitse isolatiebedrijven, de voorzichtige kant; zie Gegevens',
   straw: 'Passipedia, rekenwaarde voor strobalen',
   reed: 'Vakfederatie Rietdekkers, gemeten; de hoge kant genomen',
   foil: 'Klimapedia, artikel over reflecterende isolatie',
@@ -88,7 +89,7 @@ function foilSays(layers, i) {
   return [
     core == null ? 'Vul bij R de Rd uit de offerte in, of de dikte.'
       : layer.foilAlone ? null
-        : `Een verkoper noemt meestal folie en lucht samen, gemeten met een luchtspouw aan beide kanten. Die twee zijn samen ${n(TWO_CAVITIES, 2)}, dus de folie zelf telt voor ${n(core, 2)}${core < layer.r - TWO_CAVITIES - 0.005 ? ': meer kan niet bij deze dikte' : ''}.`,
+        : `Een verkoper noemt meestal folie en lucht samen, gemeten met een luchtspouw aan beide kanten. Die twee zijn samen ${n(TWO_CAVITIES, 2)}, dus de folie zelf telt voor ${n(core, 2)}${core < layer.r - TWO_CAVITIES - 0.005 ? `: meer kan niet bij ${showNumber(layer.thicknessMm ?? layer.usualMm)} mm. Een opgave van ${showNumber(layer.r)} kan met deze dikte dus niet kloppen` : ''}.${layer.thicknessMm == null ? ' De dikte is aangenomen: meet hem, want daar hangt het van af.' : ''}`,
     beside === 0 ? 'Er staat geen luchtspouw naast. Zonder lucht telt alleen de folie zelf; is er wel een, voeg hem dan toe als laag.'
       : `${beside === 1 ? 'Aan één kant zit lucht. Die spouw telt' : 'Aan beide kanten zit lucht. Die spouwen tellen'} door de glimmende folie zwaarder mee, en ${beside === 1 ? 'staat' : 'staan'} als eigen laag in de tabel.`,
   ].filter(Boolean).join(' ');
@@ -174,7 +175,7 @@ function layerFields(construction, solved, i, country, change) {
   if (it && !offered.includes(layer.material)) offered.push(layer.material);
   const material = {
     get key() { return layer.material; },
-    set key(v) { Object.assign(layer, { material: v, type: null, lambda: null }); for (const k of ['usualMm', 'usualWoodPct', 'woodPct', 'r']) delete layer[k]; },
+    set key(v) { Object.assign(layer, { material: v, type: null, lambda: null }); for (const k of ['usualMm', 'usualWoodPct', 'woodPct', 'r']) delete layer[k]; if (MATERIALS[v]?.family === 'foil') layer.usualMm = foilMm(MATERIALS[v].usual); },
   };
   const types = it ? Object.keys(it.material.types) : [];
   // What a sort conducts here, in this place in the wall.
@@ -185,7 +186,7 @@ function layerFields(construction, solved, i, country, change) {
   return el('div', { class: 'vp-line-row' }, [
     el('p', { class: 'vv-sub', text: `Laag ${i + 1}: ${titleOf(layer).toLowerCase()}${i === 0 ? ', binnenkant' : i === layers.length - 1 ? ', buitenkant' : ''}` }),
     selectField(material, 'key', offered.map((k) => ({ value: k, label: FAMILY_NL[MATERIALS[k].family] })), { label: 'Materiaal', needed: it == null, onChange: change }),
-    types.length > 1 ? selectField(layer, 'type', types.map((k) => ({ value: k, label: `${MATERIAL_TYPE_NL[k]}${withLambda(k)}` })), {
+    types.length > 1 ? selectField({ get type() { return layer.type; }, set type(v) { layer.type = v; if (it.material.family === 'foil') layer.usualMm = foilMm(v); } }, 'type', types.map((k) => ({ value: k, label: `${MATERIAL_TYPE_NL[k]}${withLambda(k)}` })), {
       label: 'Soort', emptyLabel: air ? MATERIAL_TYPE_NL[it.typeKey] : `Weet ik niet: reken met ${figure(it.material.usual)}`, onChange: change,
     }) : null,
     own ? textField(layer, 'name', { label: 'Naam', onChange: change }) : null,

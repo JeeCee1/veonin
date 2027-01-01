@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.239.1
+// Veonin — js/text-nl.js — v0.240.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1590,7 +1590,8 @@ export const MATERIAL_TYPE_NL = {
   nlXps36: 'Oudere platen', nlXps27: 'Beter', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
   nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk', nlHemp: 'Hennep', nlSheep: 'Schapenwol', nlStraw: 'Strobalen',
   nlFillBeads: 'EPS-parels, wit', nlFillBeadsGrey: 'EPS-parels, grijs', nlFillWool: 'Wolvlokken (glas- of steenwol)', nlFillFoam: 'Schuim, in de spouw gegoten', nlFillOpen: 'PUR met open cellen, gespoten',
-  nlFoilMulti: 'Meerlaagse folie', deFoilMulti: 'Meerlaagse folie', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
+  nlFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', nlFoilMulti: 'Dik, met vulling, 30 tot 40 mm', deFoilThin: 'Dun, noppenfolie, ongeveer 10 mm', deFoilMulti: 'Dik, met vulling, 30 tot 40 mm',
+  deFillBeads: 'EPS-parels, wit', deFillBeadsGrey: 'EPS-parels, grijs (WLS 033 of 035)', deFillWool: 'Wolvlokken (glas- of steenwol)', deFillPerlite: 'Perliet', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
   nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex, ook watervast verlijmd en betonplex', nlWoodUnder: 'Underlayment', nlWoodOsb: 'OSB', nlWoodChip: 'Spaanplaat', nlWoodMdf: 'MDF', nlWoodCement: 'Cementgebonden plaat', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
   nlBoardGypsum: 'Gipsplaat', nlBoardFibre: 'Gipsvezelplaat', deBoardFibre: 'Gipsvezelplaat', nlClay1400: '1400 kg/m³', nlClay1800: '1800 kg/m³, leemstuc', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
   deBrickLight800: 'Leichthochlochziegel, 800 kg/m³', deBrickLight1000: 'Leichthochlochziegel, 1000 kg/m³', deBrick1200: 'Hochlochziegel, 1200 kg/m³', deBrick1400: 'Hochlochziegel, 1400 kg/m³',

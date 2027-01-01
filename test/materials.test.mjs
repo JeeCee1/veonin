@@ -63,13 +63,13 @@ console.log('\na German wall');
 
 console.log('\nrafters');
 {
-  const c = make('roofRafters', 'NL', [null, 160, null]);
-  const rest = 0.0125 / 0.25 + 0.018 / 0.13 + 0.14;
+  const c = make('roofRafters', 'NL', [null, null, 160, null]);
+  const rest = 0.003 / 0.50 + 0.0125 / 0.25 + 0.018 / 0.13 + 0.14;
   const [wool, wood] = [0.16 / 0.04, 0.16 / 0.13];
   const upper = 1 / (0.9 / (wool + rest) + 0.1 / (wood + rest));
   const lower = 1 / (0.9 / wool + 0.1 / wood) + rest;
   check('mean of the two extremes', near(1 / constructionU(c).u, (upper + lower) / 2), `${1 / constructionU(c).u} ${(upper + lower) / 2}`);
-  c.layers[1].woodPct = 0;
+  c.layers[2].woodPct = 0;
   check('none when someone says none', near(1 / constructionU(c).u, wool + rest) && near(totalResistance({ layers: resolveLayers(c), kind: 'roof' }).r, wool + rest));
 }
 
@@ -101,7 +101,7 @@ console.log('\nR, or thickness and conductivity');
   const off = said({ r: 2.5, lambda: 0.04, thicknessMm: 60 });
   check('three that do not are refused', off.r == null && off.findings.some((f) => f.code === 'layer.bothRAndLambda'));
   const c = make('insideWool', 'NL', []);
-  check('gypsum, glass wool, gypsum between two rooms', c.layers.map((l) => l.material).join() === 'nlBoard,nlWool,nlBoard' && c.kind === 'wall' && constructionU(c).u > 0);
+  check('gypsum, glass wool, gypsum between two rooms', c.layers.map((l) => l.material).join() === 'nlPlaster,nlBoard,nlWool,nlBoard,nlPlaster' && c.kind === 'wall' && constructionU(c).u > 0);
   check('every build-up is filled in, in both countries', ['NL', 'DE'].every((land) => presetsFor(land, null).every((k) => resolveLayers({ preset: k, kind: PRESETS[k].kind, layers: layersOf(k, land) }).every((l) => layerResistance(l).r > 0))), '');
   check('and so is every single layer', ['NL', 'DE'].every((land) => singlesFor(land).every((l) => MATERIALS[l.material] && (l.type == null || MATERIALS[l.material].types[l.type]) && layerResistance(resolveLayers({ kind: 'wall', layers: [{ lambda: null, ...l }] })[0]).r > 0)));
   const w = make('cavityInsulated', 'NL', []);

@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.236.0
+// Veonin — js/text-nl.js — v0.239.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1577,8 +1577,8 @@ export const roomTypeNl = (t) => ROOM_TYPE_NL[t] ?? String(t ?? '');
 /** What a material is called, by its family in materials.js. */
 export const FAMILY_NL = {
   brick: 'Baksteen', sandLime: 'Kalkzandsteen', concrete: 'Beton', aerated: 'Cellenbeton', hollow: 'Holle blokken, lichtbeton', plaster: 'Pleister', board: 'Gipsplaat',
-  screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie',
-  wood: 'Hout en plaat', clay: 'Leem', bitumen: 'Dakbedekking, bitumen', air: 'Luchtspouw', own: 'Ander materiaal',
+  screed: 'Dekvloer', wool: 'Minerale wol (glaswol, steenwol)', eps: 'EPS (piepschuim)', xps: 'XPS', pu: 'PUR, PIR, resol', natural: 'Houtvezel en andere natuurlijke isolatie', fill: 'Ingeblazen of ingespoten (spouwvulling)', foil: 'Meerlaagse folie (reflecterend)', reed: 'Riet',
+  wood: 'Hout en plaat (OSB, multiplex, spaanplaat)', clay: 'Leem', bitumen: 'Dakdichting (bitumen, EPDM, pvc)', air: 'Luchtspouw', own: 'Ander materiaal',
 };
 
 /** The sorts of a material, by their key in materials.js. */
@@ -1588,9 +1588,11 @@ export const MATERIAL_TYPE_NL = {
   nlAerated400: '400 kg/m³', nlAerated600: '600 kg/m³', nlAerated800: '800 kg/m³', nlPlasterGypsum: 'Gips', nlPlasterLime: 'Kalk', nlPlasterCement: 'Cement',
   nlWool40: 'Ouder', nlWool35: 'Gewoon, λ 0,035', nlWool30: 'Beter, λ 0,030', nlEps40: 'Licht of ouder', nlEps35: 'Gewoon, λ 0,035', nlEps30: 'Beter (grijs), λ 0,030',
   nlXps36: 'Ouder', nlXps27: 'Beter, λ 0,027', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
-  nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk',
-  nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
-  nlBoardGypsum: 'Gipsplaat', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
+  nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk', nlHemp: 'Hennep', nlSheep: 'Schapenwol', nlStraw: 'Strobalen',
+  nlFillBeads: 'EPS-parels, wit', nlFillBeadsGrey: 'EPS-parels, grijs', nlFillWool: 'Wolvlokken (glas- of steenwol)', nlFillFoam: 'Schuim, in de spouw gegoten', nlFillOpen: 'PUR met open cellen, gespoten',
+  nlFoilMulti: 'Meerlaagse folie', deFoilMulti: 'Meerlaagse folie', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
+  nlWoodSoft: 'Naaldhout', nlWoodHard: 'Hardhout', nlWoodPly: 'Multiplex, ook watervast verlijmd en betonplex', nlWoodUnder: 'Underlayment', nlWoodOsb: 'OSB', nlWoodChip: 'Spaanplaat', nlWoodMdf: 'MDF', nlWoodCement: 'Cementgebonden plaat', nlWoodSoftboard: 'Zachtboard', nlWoodHardboard: 'Hardboard',
+  nlBoardGypsum: 'Gipsplaat', nlBoardFibre: 'Gipsvezelplaat', deBoardFibre: 'Gipsvezelplaat', nlClay1400: '1400 kg/m³', nlClay1800: '1800 kg/m³, leemstuc', nlScreedCement: 'Zandcement', nlScreedAnhydrite: 'Anhydriet', nlBitumenSheet: 'Bitumen',
   deBrickLight800: 'Leichthochlochziegel, 800 kg/m³', deBrickLight1000: 'Leichthochlochziegel, 1000 kg/m³', deBrick1200: 'Hochlochziegel, 1200 kg/m³', deBrick1400: 'Hochlochziegel, 1400 kg/m³',
   deBrick1600: 'Vollziegel, 1600 kg/m³', deBrick1800: 'Vollziegel, 1800 kg/m³', deBrick2000: 'Vollziegel, 2000 kg/m³', deClinker1800: 'Klinker, 1800 kg/m³', deClinker2000: 'Klinker, 2000 kg/m³', deClinker2200: 'Klinker, 2200 kg/m³',
   deSandLime1200: '1200 kg/m³', deSandLime1400: '1400 kg/m³', deSandLime1600: '1600 kg/m³', deSandLime1800: '1800 kg/m³', deSandLime2000: '2000 kg/m³',
@@ -1600,9 +1602,15 @@ export const MATERIAL_TYPE_NL = {
   dePlasterGypsum: 'Gips', dePlasterGypsumSand: 'Gips met zand', dePlasterLime: 'Kalk of kalkcement', dePlasterLight: 'Leichtputz', deBoardGypsum: 'Gipsplaat',
   deScreedCement: 'Cement', deScreedAnhydrite: 'Anhydriet', deScreedAsphalt: 'Gietasfalt', deWool40: 'WLG 040 of ouder', deWool35: 'WLG 035', deWool32: 'WLG 032',
   deEps40: 'WLG 040 of ouder', deEps35: 'WLG 035', deEps32: 'WLG 032 (grijs)', deXps40: 'WLG 040 of ouder', deXps35: 'WLG 035', dePu30: 'WLG 030 of ouder', dePu25: 'WLG 025', dePu23: 'WLG 023',
-  deWoodFibre45: 'Houtvezelplaat, WLG 045', deWoodFibre40: 'Houtvezeldeken, WLG 040', deWoodSoft: 'Naaldhout', deWoodHard: 'Hardhout', deWoodOsb: 'OSB of multiplex',
+  deWoodFibre45: 'Houtvezelplaat, WLG 045', deWoodFibre40: 'Houtvezeldeken, WLG 040', deWoodSoft: 'Naaldhout', deWoodHard: 'Hardhout', deWoodOsb: 'OSB of multiplex', deWoodChip: 'Spaanplaat', deWoodMdf: 'MDF', deWoodCement: 'Cementgebonden plaat', deCellulose: 'Cellulose', deHemp: 'Hennep', deSheep: 'Schapenwol', deStraw: 'Strobalen',
   deClay1000: '1000 kg/m³', deClay1400: '1400 kg/m³', deClay1800: '1800 kg/m³', deBitumenSheet: 'Bitumen',
-  airStill: 'Stilstaande lucht', airSlight: 'Zwak geventileerd: telt voor de helft',
+  airStill: 'Stilstaande lucht', airSlight: 'Zwak geventileerd: telt voor de helft', airOpen: 'Open naar buiten: vanaf hier telt niets meer',
+};
+
+/** What lies outermost, by its key in COVERS of materials.js. */
+export const COVER_NL = {
+  roof: { vented: 'Dakpannen, leien, golfplaat of metaal, lucht eronder', sheet: 'Shingles, bitumen, EPDM of pvc, direct op het dak', ballast: 'Grind of tegels op het dak', green: 'Sedum of groendak', reed: 'Riet' },
+  wall: { vented: 'Planken, leien of platen, lucht erachter' },
 };
 
 /** What makes the heat, by its key in generator.js. */

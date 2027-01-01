@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.238.0
+ * Veonin — js/data-view.js — v0.239.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -27,7 +27,8 @@ import { BRIDGES, REHEAT } from './assumed-design.js';
 import { NL_2029, NL_TOP } from './tariff.js';
 import { NORM_WIND } from './wind.js';
 import { EDGE, FRAME_U } from './window-u.js';
-import { roomTypeNl } from './text-nl.js';
+import { FAMILY_NL, MATERIAL_TYPE_NL, roomTypeNl } from './text-nl.js';
+import { MATERIALS } from './materials.js';
 import { RADIATOR_TYPES } from './radiator-type.js';
 import { el, subheading } from './form.js';
 import { sections } from './sections.js';
@@ -75,6 +76,25 @@ const head = (cells) => el('thead', {}, [el('tr', {}, cells.map((c) => el('th', 
  * A figure without one says so on the page, in `unfound`.
  */
 const LINK = Object.freeze({
+  smard: ['Bundesnetzagentur: SMARD.de, marktgegevens (CC BY 4.0)', 'https://www.smard.de/home/downloadcenter/download-marktdaten/'],
+  energyCharts: ['Energy-Charts, Fraunhofer ISE', 'https://www.energy-charts.info/'],
+  din4108: ['DIN 4108-4:2017-03, in het Niedersächsisches Ministerialblatt', 'https://www.niedersachsen.de/download/140014/Nds._MBl._Nr._3_2019_vom_24.01.2019_AB_6.pdf'],
+  iso10456: ['BR 443: Conventions for U-value calculations', 'https://www.cibse.org/media/wzrjrf3l/conventions-for-u-value-calculations.pdf'],
+  guideLambda: ['u-wertig.fyi: Materialbibliothek', 'https://u-wertig.fyi/materialien/'],
+  ntaE: ['NTA 8800:2026 bijlage E, ter consultatie', 'https://internetconsultatie.nl/epg2026/document/14156'],
+  vademecum: ['EnergieVademecum, bijlagen', 'https://klimapedia.nl/wp-content/uploads/2014/07/Bijlagen-E-VAD.pdf'],
+  ntaAir: ['Rockwool: luchtspouwen volgens NTA 8800', 'https://stores.utopis-platform.net/rockwool-nl/channels/rockwool/luchtspouwen.pdf'],
+  ntaVent: ['BCRG: richtlijnen NTA 8800, sterk geventileerde spouw', 'https://bcrg.nl/media/filer_public/76/2c/762c41db-2239-4ef1-a50a-be3876d872a3/richtlijnen_nta8800_20261.pdf'],
+  fillFoam: ['Pluimers: brochure 2025', 'https://www.pluimers.nl/wp-content/uploads/2025/04/Pluimers-Brochure-Febr.-2025-min-3.pdf'],
+  openFoam: ['slimster.nl: isolatiematerialen', 'https://slimster.nl/blog/is-isolatie-schadelijk'],
+  straw: ['Passipedia: Stroh als Wärmedämmung', 'https://passipedia.de/planung/stroh_als_waermedaemmung'],
+  reedNl: ['Vakfederatie Rietdekkers: R-waarde van riet', 'https://riet.com/uploads/250428-vfr-r-waardeberekening-riet-toelichting.pdf'],
+  reedDe: ['ZUB Kassel: Reetdach als Wärmedämmschicht', 'http://zub-pc66.bauphysik.architektur.uni-kassel.de/informationen/enev-faq/baubestand/rohr-reetdach-als-waermedaemmschicht'],
+  foil: ['Klimapedia: reflecterende isolatie, zin en onzin', 'https://klimapedia.nl/wp-content/uploads/2017/04/Refl-isolatie-zin-en-onzin-v4b_170428.pdf'],
+  foilTest: ['Tenpierik en Hasselaar 2013: meting met twee luchtspouwen', 'https://klimapedia.nl/wp-content/uploads/2017/04/Tenpierik-and-Hasselaar-2013-Refl-foils.pdf'],
+  inverted: ['BBA: omgekeerd dak en regen', 'https://www.bbacerts.co.uk/wp-content/uploads/2020/11/Datasheet_Bulletin_No4i8_2020_Final.pdf'],
+  invertedDe: ['Greenox: Umkehrdach, toeslag op de U-waarde', 'https://greenox-group.de/umkehrdach/'],
+  rain: ['ISO/DIS 6946:2015, tabel B.6', 'https://www.researchgate.net/file.PostFileLoader.html?id=58e269e6dc332dae396c38a5&assetKey=AS%3A479081146916865%401491233254874'],
   erratum: ['ISSO: erratum ISSO 51:2023, 1 september 2023', 'https://documenten.isso.nl/s/rXyirFGw20gnnLF7s91CR7teJ4UDuFeq/23.09.01%20Erratum%20ISSO%2051_2023.pdf'],
   erratumJuly: ['ISSO: erratum ISSO 51:2023, 30 juli 2023', 'https://documenten.isso.nl/s/PsEWGCK13Ej35ZMGz6zcQL2zxFGLyZte/Erratum%20ISSO-publicatie%2051.pdf'],
   tvvl: ['TVVL Magazine 3, 2018: nieuwe ISSO-publicaties warmteverlies', 'https://tvvl.nl/wp-content/uploads/2023/05/44_Klimaatinstallaties-Nieuwe-ISSO-publicaties-warmteverliesberekening-TM03-2018.pdf'],
@@ -405,6 +425,49 @@ export function dataSections() {
     columns: ['Wat', 'Hoogstens'],
     rows: [['Kieren bij 50 Pa', `${String(PASSIVE.n50).replace('.', ',')} luchtwisseling per uur`], ['Muur, dak en vloer', `U ${String(PASSIVE.opaque).replace('.', ',')} W/m\u00b2K`], ['Ramen, glas en kozijn samen', `U ${String(PASSIVE.window).replace('.', ',')} W/m\u00b2K`]],
     limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
+  }));
+
+  const WHERE = { nta: 'NTA 8800:2026', ev: 'EnergieVademecum', din: 'DIN 4108-4', iso: 'EN ISO 10456', guide: 'richtwaarde', filled: 'isolatiebedrijven', straw: 'Passipedia', reed: 'Rietdekkers', foil: 'Klimapedia' };
+  const nl = (x) => String(x).replace('.', ',');
+  const lambdas = (land) => Object.values(MATERIALS).filter((m) => m.country === land).flatMap((m) => Object.entries(m.types).map(([key, q]) => [
+    FAMILY_NL[m.family].replace(/ \(.*/, ''), MATERIAL_TYPE_NL[key], q.dry == null ? 'zelf invullen' : q.wet > q.dry ? `${nl(q.dry)} droog / ${nl(q.wet)}` : nl(q.dry), WHERE[q.source],
+  ]));
+  out.push(section({
+    title: 'Materialen in de lagen',
+    standing: STANDING.PUBLISHED,
+    source: 'Per materiaal in de laatste kolom',
+    links: [LINK.ntaE, LINK.vademecum, LINK.din4108, LINK.iso10456, LINK.guideLambda, LINK.fillFoam, LINK.openFoam, LINK.straw, LINK.reedNl, LINK.reedDe, LINK.foil],
+    columns: ['Materiaal', 'Soort', '\u03bb (W/mK)', 'Bron'],
+    rows: [...lambdas('NL').map(([a, ...x]) => [`NL: ${a}`, ...x]), ...lambdas('DE').map(([a, ...x]) => [`DE: ${a}`, ...x])],
+    limit: 'Alleen wat grijs staat. De waarde van je eigen product gaat voor. Voor een Duits rieten dak is geen openbare rekenwaarde gevonden, dus die vraagt Veonin.',
+  }));
+
+  out.push(section({
+    title: 'Dakbedekking, gevelbekleding en glimmende folie',
+    standing: STANDING.PUBLISHED,
+    source: 'EN ISO 6946, uit tweede hand; omgekeerd dak in Duitsland volgens DIN 4108-2',
+    links: [LINK.ntaVent, LINK.ntaAir, LINK.inverted, LINK.rain, LINK.invertedDe, LINK.foil, LINK.foilTest],
+    columns: ['Wat', 'Hoe het telt'],
+    rows: [
+      ['Lucht onder pannen of achter bekleding', 'Bekleding telt niet; buiten 0,10 (dak) of 0,13 (muur) in plaats van 0,04'],
+      ['Bedekking direct op het dak', 'R 0,03, als 5 mm bitumen'],
+      ['Grind, tegels, sedum', 'R 0'],
+      ['Omgekeerd dak, Nederland', 'U + 3 mm regen per dag \u00d7 0,04 \u00d7 (R bovenop / R totaal)\u00b2'],
+      ['Omgekeerd dak, Duitsland', 'U + 0,05 als minder dan 10 % van de R onder de dichting ligt, + 0,03 tot 50 %, daarboven niets'],
+      ['Luchtspouw van 25 mm naast glimmende folie', 'R 0,57 opzij, 0,41 naar boven'],
+      ['Rd van folie volgens de verkoper', 'Min 1,33: twee spouwen, schoon gemeten'],
+    ],
+    limit: 'Dat grind en sedum niet tellen is voor Nederland een voorzichtige keuze van Veonin: een openbare regel is niet gevonden. De 3 mm regen is de standaardwaarde van de norm zonder plaatselijk cijfer. Folie in huis wordt stoffig; daar is op gerekend (emissie 0,10).',
+  }));
+
+  out.push(section({
+    title: 'Uurprijzen van stroom',
+    standing: STANDING.PUBLISHED,
+    source: 'SMARD van de Bundesnetzagentur; lukt dat niet, dan Energy-Charts of EnergyZero',
+    links: [LINK.smard, LINK.energyCharts],
+    columns: ['Wat', 'Waarvoor'],
+    rows: [['Beursprijs per uur, Nederland en Duitsland', 'Alleen bij een uurcontract, voor nachtverlaging en overdag hoger stoken']],
+    limit: 'Dit is de beursprijs. Belasting, opslag en nettarief komen er apart bij.',
   }));
 
   out.push(section({

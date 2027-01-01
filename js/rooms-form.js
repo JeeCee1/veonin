@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.238.0
+/* Veonin — js/rooms-form.js — v0.239.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -1941,8 +1941,9 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
     OPENED.delete(project);
     root.replaceChildren(sections(view.home, [
       undone,
-      partOf(housePanel(project, redraw, openConstruction), houseSays(project)),
+      // First what there is to choose from, then the choosing.
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
+      partOf(housePanel(project, redraw, openConstruction), houseSays(project)),
       subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       setsFor('storeys', storeys.map((x) => x.id)),
       storeys.length ? rowList([

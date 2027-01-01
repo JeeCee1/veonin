@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.238.0
+/* Veonin — js/field-info.js — v0.239.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -164,6 +164,10 @@ export const FIELDS = Object.freeze({
   'λ op het product (λD)': ['De waarde die de fabrikant opgeeft.', per('EN ISO 10456.', 'EN ISO 10456; DIN 4108-4 telt er een opslag bij.'), SUM_R],
   'of R': ['De warmteweerstand van een laag als geheel.', LAMBDA, SUM_R],
   Materiaal: ['Waar deze laag van gemaakt is.', LAMBDA, 'Het materiaal geeft λ. ' + SUM_R],
+  Dakbedekking: ['Wat er buiten op het dak ligt. Belangrijk is of er lucht onderdoor waait, niet welke pan het is.', per('EN ISO 6946, goed geventileerde luchtlaag en omgekeerd dak.', 'EN ISO 6946, goed geventileerde luchtlaag; DIN 4108-2 voor het omgekeerde dak.'), 'Lucht eronder: de bedekking telt niet, en buiten geldt dezelfde overgang als binnen. Direct op het dak: een dunne laag, R 0,03. Grind en aarde: 0. Riet: een gewone laag.'],
+  Gevelbekleding: ['Of er planken, leien of platen voor de muur hangen met lucht erachter.', 'EN ISO 6946, goed geventileerde luchtlaag.', 'De bekleding telt niet, en buiten geldt dezelfde overgang als binnen: 0,13 in plaats van 0,04.'],
+  'Opgegeven Rd is van': ['Wat de verkoper heeft gemeten: alleen de folie, of de folie met de lucht aan beide kanten.', 'EN 16012 voor de meting, EN ISO 6946 voor de luchtspouwen.', 'Met lucht: folie = opgegeven Rd − 2 × 0,66, en bij een bekende dikte nooit meer dan dikte / 0,030. Elke echte spouw ernaast telt daarna apart.'],
+  'Aluminium laag': ['Of de plaat een glimmende kant heeft die naar de luchtspouw wijst.', 'EN ISO 6946, luchtlaag met een glimmende kant.', 'De spouw telt dan voor ongeveer 0,57 opzij of 0,41 naar boven, in plaats van 0,18 of 0,16.'],
   'Hout ertussen': ['Welk deel van de isolatielaag uit balken of stijlen bestaat.', 'EN ISO 6946, laag met twee materialen.', 'Gemiddelde van de hoogste en de laagste mogelijke R.'],
   'Wat is het': ['Welk soort vlak je opbouwt.', LAMBDA, 'Bepaalt de weerstand van de lucht binnen en buiten.'],
   'Verschoven naar': ['Hoeveel deze tekening verschoven is tegenover de andere verdiepingen.', DRAWN, 'Bepaalt wat boven elkaar ligt.'],

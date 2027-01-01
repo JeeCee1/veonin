@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.218.0
+/* Veonin — js/layers-form.js — v0.239.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -12,15 +12,21 @@ import { button, el, fieldset, numberField, parseNumber, selectField, showNumber
 import { dragOrder, grip } from './drag-order.js';
 import { constructionU } from './project.js';
 import { compareTypedU, layerResistance, resistanceName, surfaceResistance } from './construction-layers.js';
-import { guessedInsulation, layersOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, singlesFor, STUDS_PCT, usualLambda, whatIs } from './materials.js';
-import { FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
+import { COVERS, foilCore, guessedInsulation, layersOf, outerOf, MATERIALS, materialsFor, newLayer, presetsFor, PRESETS, RAFTERS_PCT, resolveLayers, setCover, singlesFor, sourceOf, staysDry, STUDS_PCT, thicknessOf, TWO_CAVITIES, usualCover, usualLambda, whatIs } from './materials.js';
+import { COVER_NL, FAMILY_NL, MATERIAL_TYPE_NL, PRESET_NL, t } from './text-nl.js';
 import { PROVENANCE } from './valves.js';
 
 const SOURCE = {
-  ev: 'EnergieVademecum 2015, bijlage 3. Dat zijn richtwaarden; de tabel van NTA 8800 zelf is niet vrij in te zien',
+  ev: 'EnergieVademecum 2015, bijlage 3. Dat zijn richtwaarden',
+  nta: 'NTA 8800:2026, bijlage E, voor bestaande huizen',
   din: 'DIN 4108-4, uitgave maart 2017. Er is een nieuwere, uit november 2020',
   iso: 'EN ISO 10456',
   air: 'EN ISO 6946 voor luchtlagen',
+  guide: 'een richtwaarde, want een norm geeft hem niet; zie Gegevens',
+  filled: 'opgaven van isolatiebedrijven; zie Gegevens',
+  straw: 'Passipedia, rekenwaarde voor strobalen',
+  reed: 'Vakfederatie Rietdekkers, gemeten; de hoge kant genomen',
+  foil: 'Klimapedia, artikel over reflecterende isolatie',
 };
 const n = (x, d) => showNumber(Number(x.toFixed(d)));
 const KIND = { wall: 'Muur', floor: 'Vloer', ceiling: 'Plafond', roof: 'Dak', door: 'Deur' };
@@ -52,20 +58,19 @@ function outcomeOf(construction, solved, change = null, country = null) {
   if (u.derived && u.u != null) {
     const sum = country === 'DE' ? 'R van alle lagen samen' : 'Rc (\u03a3 Rd)';
     const steps = [[sum, `${n(u.rLayers, 2)} m²K/W`]];
-    if (u.rsi != null) steps.push(['Met de overgangslucht binnen en buiten', `${n(u.rLayers, 2)} + ${n(u.rsi, 2)} + ${n(u.rse, 2)} = ${n(u.r, 2)}`], ['U', `1 / ${n(u.r, 2)} = ${n(u.u, 2)} W/m²K`]);
+    if (u.rsi != null) steps.push(['Met de overgangslucht binnen en buiten', `${n(u.rLayers, 2)} + ${n(u.rsi, 2)} + ${n(u.rse, 2)} = ${n(u.r, 2)}`], ...(u.rain > 0 ? [['Regen die onder de isolatie door loopt', `+ ${n(u.rain, 3)} W/m²K`]] : []), ['U', `1 / ${n(u.r, 2)}${u.rain > 0 ? ` + ${n(u.rain, 3)}` : ''} = ${n(u.u, 2)} W/m²K`]);
     else steps.push(['U', `${n(u.u, 2)} W/m²K`]);
     kids.push(el('div', { class: 'vn-list vl-steps' }, steps.map(([name, value]) => el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name', text: name }), el('span', { class: 'vb-litres', text: value })]))));
     if (u.rsi != null) {
-      kids.push(el('p', { class: 'vf-hint', text: 'Waardoor die overgang? Vlak langs een muur staat de lucht bijna stil. Dat dunne laagje houdt warmte tegen, alsof het een laag van de muur is. Buiten blaast de wind het grotendeels weg, dus daar telt het minder. Naar boven gaat warmte makkelijker (0,10) dan opzij (0,13) of naar beneden (0,17), omdat warme lucht stijgt.' }));
+      kids.push(el('p', { class: 'vf-hint', text: `Waardoor die overgang? Vlak langs een muur staat de lucht bijna stil. Dat dunne laagje houdt warmte tegen, alsof het een laag van de muur is. Buiten blaast de wind het grotendeels weg, dus daar telt het minder${u.rse > 0.04 ? ', maar hier niet: achter de bekleding is het uit de wind' : ''}. Naar boven gaat warmte makkelijker (0,10) dan opzij (0,13) of naar beneden (0,17), omdat warme lucht stijgt.` }));
       if (['wall', 'floor', 'ceiling', 'door'].includes(construction.kind)) kids.push(el('p', { class: 'vf-hint', text: `Zit deze constructie tussen twee ruimten in huis, dan waait het aan geen van beide kanten. Dan telt twee keer ${n(u.rsi, 2)}, en is de U daar ${n(1 / (u.r - u.rse + u.rsi), 2)}. Dat doet Veonin per vlak vanzelf.` }));
     }
     if (construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
-      const said = compareTypedU({ typedU: construction.u, layers: solved, kind: construction.kind });
-      kids.push(...said.findings.map((f) => el('p', { class: `vf-hint${said.agrees ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.` })));
+      const said = compareTypedU({ typedU: construction.u, layers: solved, kind: construction.kind, outer: outerOf(construction) });
+      kids.push(...said.findings.map((f) => el('p', { class: `vf-hint${said.agrees ? '' : ' vf-warn'}`, text: `${t(f.code, f.params)}.`.replace(/^./, (x) => x.toUpperCase()) })));
       if (!said.agrees && change) kids.push(button(`U van ${showNumber(construction.u)} vergeten`, () => { construction.u = null; change(); }));
     }
     if (country !== 'DE') kids.push(el('p', { class: 'vf-hint', text: 'De Rc in een offerte of voor een vergunning kan iets lager zijn: de norm trekt nog af voor ankers en kieren in de isolatie, en dat doet Veonin niet.' }));
-    if (construction.preset === 'roofRafters' || construction.preset === 'roofBare') kids.push(about('De pannen en de lucht eronder tellen niet mee: daar waait het door.'));
   } else if (solved.some((l) => layerResistance(l).r == null) || construction.kind == null) {
     const open = solved.filter((l) => layerResistance(l).r == null && !clashes(l)).length;
     const why = construction.kind == null ? 'Kies in de tabel eerst de soort, bijvoorbeeld Muur.' : open ? `Bij ${open === 1 ? 'één laag' : `${open} lagen`} ontbreekt nog iets.` : null;
@@ -75,6 +80,40 @@ function outcomeOf(construction, solved, change = null, country = null) {
   return kids;
 }
 
+/** What is reckoned for a foil, and what the air beside it does. */
+function foilSays(layers, i) {
+  const layer = layers[i];
+  const core = foilCore(layer);
+  const beside = [layers[i - 1], layers[i + 1]].filter((l) => l?.material === 'air' && l.type !== 'airOpen').length;
+  return [
+    core == null ? 'Vul bij R de Rd uit de offerte in, of de dikte.'
+      : layer.foilAlone ? null
+        : `Een verkoper noemt meestal folie en lucht samen, gemeten met een luchtspouw aan beide kanten. Die twee zijn samen ${n(TWO_CAVITIES, 2)}, dus de folie zelf telt voor ${n(core, 2)}${core < layer.r - TWO_CAVITIES - 0.005 ? ': meer kan niet bij deze dikte' : ''}.`,
+    beside === 0 ? 'Er staat geen luchtspouw naast. Zonder lucht telt alleen de folie zelf; is er wel een, voeg hem dan toe als laag.'
+      : `${beside === 1 ? 'Aan één kant zit lucht. Die spouw telt' : 'Aan beide kanten zit lucht. Die spouwen tellen'} door de glimmende folie zwaarder mee, en ${beside === 1 ? 'staat' : 'staan'} als eigen laag in de tabel.`,
+  ].filter(Boolean).join(' ');
+}
+
+const COVER_SAYS = {
+  vented: 'De bekleding zelf telt niet: daar waait buitenlucht onderdoor. Ze houdt wel de wind weg. Welke soort het is maakt niet uit.',
+  sheet: 'Telt als dunne laag, want hij ligt direct op het dak. Het scheelt weinig.',
+  ballast: 'Grind en tegels tellen niet mee, want ze zijn nat. Ligt de isolatie bovenop de dakdichting, zet die dichting dan als laag eronder: regen loopt dan onder de isolatie door, en dat telt Veonin erbij.',
+  green: 'De aarde is in de winter nat en telt niet mee. Sedum helpt vooral in de zomer. Ligt de isolatie bovenop de dakdichting, zet die dichting dan als laag eronder: regen loopt dan onder de isolatie door, en dat telt Veonin erbij.',
+  reed: 'Riet isoleert echt en staat daarom als laag in de tabel. Kies daar of het dicht op een plaat ligt of op latten; dat scheelt de helft.',
+};
+
+/** How thick it all is, and what of that nobody filled in. */
+function totalOf(construction) {
+  const { layers } = construction;
+  const metres = thicknessOf(construction);
+  const missing = layers.filter((l) => !((l.thicknessMm ?? l.usualMm) > 0)).length;
+  const guessed = layers.filter((l) => l.thicknessMm == null && l.usualMm != null).length;
+  return {
+    value: metres == null ? '\u2014' : n(metres * 1000, 1),
+    why: missing ? `Bij ${missing === 1 ? 'één laag' : `${missing} lagen`} ontbreekt de dikte.` : guessed ? `Daarvan ${guessed === 1 ? 'is één dikte' : `zijn ${guessed} diktes`} aangenomen (grijs).` : 'Alle diktes ingevuld.',
+  };
+}
+
 /** All layers under each other, with the one thing that has to be filled in. */
 function layerTable(construction, solved, change, toggle, tell, country) {
   const german = country === 'DE';
@@ -82,7 +121,8 @@ function layerTable(construction, solved, change, toggle, tell, country) {
   const lines = [];
   const many = construction.layers.length > 1;
   // The still air on both sides: no layer of the wall, but it counts in its U.
-  const { rsi, rse } = surfaceResistance({ kind: construction.kind });
+  const { sheltered, r: sheet } = outerOf(construction);
+  const { rsi, rse } = surfaceResistance({ kind: construction.kind, toUnheated: sheltered });
   const film = (name, why, r) => (r == null ? null : el('tr', { class: 'vl-film' }, [
     el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [el('span', { text: name }), el('p', { class: 'vf-hint', text: why })]),
     el('td', { class: 'vf-used', text: '\u2014' }), el('td', { class: 'vf-used', text: '\u2014' }), el('td', { class: 'vf-used', text: n(r, 2) }),
@@ -96,7 +136,8 @@ function layerTable(construction, solved, change, toggle, tell, country) {
       const air = layer.material === 'air';
       const { r } = layerResistance(solved[i]);
       const clash = clashes(solved[i]);
-      const usual = air ? null : usualLambda(construction.layers, i, String(construction.preset ?? '').startsWith('inside'));
+      const made = MATERIALS[layer.material];
+      const usual = air ? null : usualLambda(construction.layers, i, staysDry(construction));
       // R alone is enough; else it takes the thickness and the conductivity.
       const lacks = (key, other) => layer.r == null && layer[key] == null && other == null;
       const box = (key, name, grey, needed) => {
@@ -111,13 +152,13 @@ function layerTable(construction, solved, change, toggle, tell, country) {
       const handle = many ? grip(titleOf(layer), `layer${i}`) : null;
       const row = el('tr', {}, [
         el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [handle, button(`${open === layer ? '▾' : '▸'} ${titleOf(layer)}`, () => toggle(layer)), sort ? el('p', { class: 'vf-hint', text: sort }) : null, leaf(i) ? el('p', { class: 'vf-hint', text: leaf(i) }) : null]),
-        box('thicknessMm', 'Dikte', layer.r == null ? layer.usualMm : layer.lambda != null && layer.thicknessMm == null ? Number(solved[i].thicknessMm.toFixed(0)) : null, lacks('thicknessMm', layer.usualMm)),
+        box('thicknessMm', 'Dikte', layer.r == null || made?.family === 'foil' ? layer.usualMm : layer.lambda != null && layer.thicknessMm == null ? Number(solved[i].thicknessMm.toFixed(0)) : null, lacks('thicknessMm', layer.usualMm)),
         air ? el('td', { class: 'vf-used', text: '\u2014' }) : box('lambda', 'Lambda', follows, lacks('lambda', usual) && it != null),
         box('r', 'R', layer.r == null && r != null ? Number(r.toFixed(2)) : null, false),
       ]);
       if (many) lines.push({ node: row, handle, key: i });
       return row;
-    }), film('Lucht langs de buitenkant', 'Overgang buiten, vast', rse)].filter(Boolean)),
+    }), sheet > 0 ? film('Dakbedekking', 'Dunne laag, zoals 5 mm bitumen', sheet) : null, film(sheltered ? 'Lucht achter de bekleding' : 'Lucht langs de buitenkant', sheltered ? 'Uit de wind, dus evenveel als binnen' : 'Overgang buiten, vast', rse), el('tr', { class: 'vl-film vl-total' }, [el('td', { class: `vf-wrap${many ? ' has-grip' : ''}` }, [el('strong', { text: 'Totale dikte' }), el('p', { class: 'vf-hint', text: totalOf(construction).why })]), el('td', { class: 'vf-used' }, [el('strong', { text: totalOf(construction).value })]), el('td', {}), el('td', {})])].filter(Boolean)),
   ]);
   if (many) dragOrder(lines, (order) => { const was = [...construction.layers]; construction.layers.splice(0, was.length, ...order.map((k) => was[k])); change(); });
   return table;
@@ -145,10 +186,17 @@ function layerFields(construction, solved, i, country, change) {
     }) : null,
     own ? textField(layer, 'name', { label: 'Naam', onChange: change }) : null,
     declared && layer.lambda != null && layer.r == null ? el('p', { class: 'vf-hint', text: `Gerekend met \u03bb ${n(solved[i].lambda, 4)}: de toeslag van DIN 4108-4 op de opgegeven waarde.` }) : null,
-    it?.material.insulation ? ofLayer(numberField(layer, 'woodPct', {
+    it?.material.insulation && it.material.family !== 'foil' ? ofLayer(numberField(layer, 'woodPct', {
       label: 'Hout ertussen', unit: '%', placeholder: showNumber(layer.usualWoodPct ?? 0), onChange: change,
       hint: layer.usualWoodPct == null ? null : `Balken lekken warmte langs de isolatie. ${RAFTERS_PCT} % is een spant van 6 cm om de 60 cm; bij stijlen is ${STUDS_PCT} % gewoon.`,
     }), i) : null,
+    it?.material.family === 'foil' ? selectField({ get v() { return layer.foilAlone ? 'core' : null; }, set v(x) { if (x) layer.foilAlone = true; else delete layer.foilAlone; } }, 'v', [{ value: 'core', label: 'De folie zelf' }], {
+      label: 'Opgegeven Rd is van', emptyLabel: 'Folie met lucht aan beide kanten, of weet ik niet', onChange: change,
+    }) : null,
+    it?.material.family === 'foil' ? el('p', { class: 'vf-hint', text: foilSays(layers, i) }) : null,
+    it?.material.family === 'pu' && [layers[i - 1], layers[i + 1]].some((l) => l?.material === 'air') ? selectField({ get v() { return layer.shiny ? 'yes' : null; }, set v(x) { if (x) layer.shiny = true; else delete layer.shiny; } }, 'v', [{ value: 'yes', label: 'Ja, glimmend aan de kant van de luchtspouw' }], {
+      label: 'Aluminium laag', emptyLabel: 'Nee, of weet ik niet', onChange: change, hint: 'Een glimmende kant straalt bijna geen warmte uit. Dat helpt alleen naast stilstaande lucht, en alleen zolang hij schoon is.',
+    }) : null,
     solved[i].wood ? about('De R in de tabel is die van de isolatie zelf; in de U telt het hout mee.') : null,
     el('div', { class: 'vf-rowbar' }, [
       dropButton('Laag weghalen', () => { layers.splice(i, 1); change(); }),
@@ -168,14 +216,21 @@ export function layersPanel(project, construction, { change, close }) {
       if (!v) return;
       construction.kind = PRESETS[v].kind;
       construction.layers = layersOf(v, country, construction.layers);
+      construction.cover = usualCover(v);
     },
   };
   const kids = [
     // All of them, its own kind first: a list that got shorter once the kind was known read as one that had lost some.
     selectField(pick, 'key', presetsFor(country, null).sort((a, b) => (PRESETS[b].kind === construction.kind) - (PRESETS[a].kind === construction.kind)).map((k) => ({ value: k, label: `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` })), {
-      label: 'Wat is het', onChange: change, hint: 'De lagen staan dan klaar, van binnen naar buiten, met een gewone dikte in grijs. Vul de echte dikte in als je die weet, vooral van de isolatie. Per laag is R genoeg, of dikte en \u03bb.',
+      label: 'Wat is het', onChange: change, hint: 'De lagen staan dan klaar, van binnen naar buiten, met een gewone dikte in grijs. Vul de echte dikte in als je die weet, vooral van de isolatie. Behang en voegen hoeven er niet bij: samen minder dan 0,01. Per laag is R genoeg, of dikte en \u03bb.',
     }),
   ];
+  if (layers.length && COVERS[construction.kind] && !String(construction.preset ?? '').startsWith('inside')) {
+    const roof = construction.kind === 'roof';
+    kids.push(selectField({ get v() { return construction.cover ?? null; }, set v(x) { setCover(construction, x, country); } }, 'v', COVERS[construction.kind].map((k) => ({ value: k, label: COVER_NL[construction.kind][k] })), {
+      label: roof ? 'Dakbedekking' : 'Gevelbekleding', emptyLabel: roof ? 'Niet gekozen' : 'Geen, of geen lucht erachter', onChange: change, note: COVER_SAYS[construction.cover] ?? null,
+    }));
+  }
   if (layers.length) {
     const solved = resolveLayers(construction);
     const toggle = (layer) => { if (OPEN.get(construction) === layer) OPEN.delete(construction); else OPEN.set(construction, layer); change(); };
@@ -184,6 +239,8 @@ export function layersPanel(project, construction, { change, close }) {
     const table = layerTable(construction, solved, change, toggle, () => {
       const now = resolveLayers(construction);
       outcome.replaceChildren(...outcomeOf(construction, now, change, country));
+      const sum = table.querySelector('.vl-total');
+      if (sum) { const whole = totalOf(construction); sum.querySelector('.vf-used strong').textContent = whole.value; sum.querySelector('p').textContent = whole.why; }
       [...table.querySelectorAll('tbody tr:not(.vl-film)')].forEach((row, i) => { const off = clashes(now[i]); for (const cell of row.querySelectorAll('.vf-figure')) cell.classList.toggle('is-clash', off); });
     }, country);
     kids.push(table);
@@ -192,12 +249,12 @@ export function layersPanel(project, construction, { change, close }) {
     else kids.push(about('Raak een laag aan om de soort te kiezen. Versleep hem aan de drie streepjes.'));
     const singles = singlesFor(country);
     const add = { get which() { return null; }, set which(v) { if (v == null) return; const made = v === 'own' ? newLayer() : { ...newLayer(), ...singles[Number(v)] }; layers.push(made); if (v === 'own') OPEN.set(construction, made); } };
-    kids.push(selectField(add, 'which', [...singles.map((l, k) => ({ value: String(k), label: `${titleOf(l)}${l.type ? ` (${MATERIAL_TYPE_NL[l.type].toLowerCase()})` : ''}, ${showNumber(l.thicknessMm)} mm` })), { value: 'own', label: 'Iets anders: zelf kiezen' }], {
+    kids.push(selectField(add, 'which', [...singles.map((l, k) => ({ value: String(k), label: `${titleOf(l)}${l.type ? ` (${MATERIAL_TYPE_NL[l.type].toLowerCase()})` : ''}, ${showNumber(l.thicknessMm ?? l.usualMm)} mm` })), { value: 'own', label: 'Iets anders: zelf kiezen' }], {
       label: 'Laag toevoegen', emptyLabel: 'Kies een laag', onChange: change, hint: 'Hij komt aan de buitenkant erbij; sleep hem naar zijn plaats.',
     }));
     outcome.append(...outcomeOf(construction, solved, change, country));
     kids.push(outcome);
-    const sources = [...new Set(layers.filter((l) => l.lambda == null).map((l) => whatIs(l)?.material.source).filter(Boolean))];
+    const sources = [...new Set(layers.filter((l) => l.lambda == null).map(sourceOf).filter(Boolean))];
     if (sources.length) kids.push(about(`Bron van de grijze waarden: ${sources.map((s) => SOURCE[s]).join('; ')}. Spouwankers en kieren in de isolatie zijn niet meegerekend.`));
   } else kids.push(button('Zelf lagen opbouwen', () => { construction.layers = [newLayer()]; OPEN.set(construction, construction.layers[0]); change(); }));
   kids.push(el('div', { class: 'vf-rowbar' }, [

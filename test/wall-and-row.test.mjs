@@ -68,8 +68,10 @@ const label = (t) => [...root.querySelectorAll('.vf-field')].filter((n) => !n.cl
 check('area and height stand with the plan', label('Vloeroppervlak') && label('Hoogte') && form.groupOf('height') === 'plan');
 
 const panel = layersPanel(p, c, { change: () => {}, close: () => {} });
-const films = [...panel.querySelectorAll('.vl-film')].map((x) => x.lastChild.textContent).join();
+const films = [...panel.querySelectorAll('.vl-film:not(.vl-total)')].map((x) => x.lastChild.textContent).join();
 check('the air on both sides stands in the table', films === '0,13,0,04', films);
+const whole = c.layers.reduce((s, l) => s + (l.thicknessMm ?? l.usualMm), 0);
+check('and how thick it is altogether', panel.querySelector('.vl-total strong + *') != null && Number([...panel.querySelectorAll('.vl-total strong')].at(-1).textContent.replace(',', '.')) === whole, [...panel.querySelectorAll('.vl-total strong')].map((x) => x.textContent).join());
 check('and why one brick is not the other', /Binnenblad: blijft droog/.test(panel.textContent) && /Buitenblad: wordt nat/.test(panel.textContent));
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

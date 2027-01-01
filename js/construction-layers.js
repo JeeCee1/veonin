@@ -1,5 +1,5 @@
 /**
- * Veonin — js/construction-layers.js — v0.214.0
+ * Veonin — js/construction-layers.js — v0.239.0
  *
  * A construction as LAYERS, so U follows from the build-up instead of being
  * typed in.
@@ -90,6 +90,32 @@ export function surfaceResistance({ kind = null, flow = null, toUnheated = false
 }
 
 /**
+ * A still cavity with a shiny face, the other face 0,9, in m²K/W — EN ISO 6946
+ * annex D: conduction or convection, and what little is radiated. In a house
+ * the foil gathers dust: emissivity 0,10, which gives the 0,57 of NTA 8800.
+ */
+export function reflectiveAir(mm, flow, emissivity = 0.10) {
+  const d = mm / 1000;
+  const moved = { [FLOW.HORIZONTAL]: 1.25, [FLOW.UP]: 1.95, [FLOW.DOWN]: 0.12 * d ** -0.44 }[flow];
+  if (!(mm > 0) || moved == null) return null;
+  const radiated = (flow === FLOW.DOWN ? 5.4 : 5.1) / (1 / emissivity + 1 / 0.9 - 1);
+  return 1 / (Math.max(moved, 0.025 / d) + radiated);
+}
+
+/** Rain under the insulation of an inverted roof, W/m²K more. */
+const RAIN_MM_A_DAY = 3; // EN ISO 6946 table B.6, where no local figure is given
+const RAIN_FX = 0.04;    // butt joints, water let through: the cautious one
+function rainUnder(outer, layers, total) {
+  if (!outer?.rain) return 0;
+  const over = layers.slice(outer.rain.from).reduce((sum, l) => sum + (layerResistance(l).r ?? 0), 0);
+  if (outer.rain.rule === 'DE') { // DIN 4108-2 table 4
+    const under = Math.max(0, total.rLayers - over) / total.rLayers;
+    return under < 0.1 ? 0.05 : under <= 0.5 ? 0.03 : 0;
+  }
+  return RAIN_MM_A_DAY * RAIN_FX * (over / total.r) ** 2;
+}
+
+/**
  * One layer's thermal resistance.
  *
  * A layer gives EITHER a thickness and a conductivity, OR a resistance
@@ -98,6 +124,7 @@ export function surfaceResistance({ kind = null, flow = null, toUnheated = false
  * user was not looking at.
  */
 export function layerResistance(layer = {}) {
+  if (layer.outside) return { r: 0, findings: [] };
   const hasR = layer.r != null;
   const hasDL = layer.thicknessMm != null && layer.lambda != null;
   if (hasR && hasDL) {
@@ -117,15 +144,16 @@ export function layerResistance(layer = {}) {
 }
 
 /** Total resistance of a build-up, surfaces included. */
-export function totalResistance({ layers = [], kind = null, flow = null, toUnheated = false } = {}) {
+export function totalResistance({ layers = [], kind = null, flow = null, toUnheated = false, outer = null } = {}) {
   const findings = [];
   if (!layers.length) {
     return { r: null, rLayers: null, findings: [{ code: 'layer.noLayers', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
   }
-  const surf = surfaceResistance({ kind, flow, toUnheated });
+  // Behind tiles or cladding it is out of the wind: EN ISO 6946 takes the inner value there.
+  const surf = surfaceResistance({ kind, flow, toUnheated: toUnheated || outer?.sheltered === true });
   findings.push(...surf.findings);
-  let rLayers = 0;
-  let paths = [{ share: 1, r: 0 }];
+  let rLayers = outer?.r ?? 0;
+  let paths = [{ share: 1, r: rLayers }];
   for (const layer of layers) {
     const one = layerResistance(layer);
     findings.push(...one.findings);
@@ -151,12 +179,14 @@ export function totalResistance({ layers = [], kind = null, flow = null, toUnhea
  * Provenance follows the WEAKEST layer: one orientation lambda in a wall of
  * declared products makes the whole U generic, because it is.
  */
-export function uFromLayers({ layers = [], kind = null, flow = null, toUnheated = false } = {}) {
-  const total = totalResistance({ layers, kind, flow, toUnheated });
+export function uFromLayers({ layers = [], kind = null, flow = null, toUnheated = false, outer = null } = {}) {
+  const total = totalResistance({ layers, kind, flow, toUnheated, outer });
   if (total.r == null || !(total.r > 0)) return { u: null, r: null, findings: total.findings, provenance: null };
   const anyGeneric = layers.some((l) => l.provenance === PROVENANCE.GENERIC);
+  const rain = rainUnder(outer, layers, total);
   return {
-    u: 1 / total.r,
+    u: 1 / total.r + rain,
+    rain,
     r: total.r,
     rLayers: total.rLayers,
     rsi: total.rsi,
@@ -253,6 +283,7 @@ export function arealHeatCapacity(layers = [], { faces = 1 } = {}) {
   const share = faces > 1 ? 1 / faces : 1;
 
   for (const layer of layers) {
+    if (layer.outside) { stoppedAt = 'buitenlucht'; break; }
     const conducts = layer.lambda ?? (layer.r > 0 && layer.thicknessMm > 0 ? layer.thicknessMm / 1000 / layer.r : null);
     if (conducts != null && conducts <= INSULATION_LAMBDA_LIMIT) {
       stoppedAt = layer.name ?? 'isolatielaag';
@@ -297,9 +328,9 @@ export function arealHeatCapacity(layers = [], { faces = 1 } = {}) {
  */
 export const U_AGREEMENT_TOLERANCE_PCT = 10;
 
-export function compareTypedU({ typedU, layers = [], kind = null, flow = null, toUnheated = false } = {}) {
+export function compareTypedU({ typedU, layers = [], kind = null, flow = null, toUnheated = false, outer = null } = {}) {
   if (typedU == null) return { agrees: null, findings: [] };
-  const derived = uFromLayers({ layers, kind, flow, toUnheated });
+  const derived = uFromLayers({ layers, kind, flow, toUnheated, outer });
   if (derived.u == null) return { agrees: null, derived: null, findings: derived.findings };
   const off = Math.abs(derived.u - typedU) / typedU * 100;
   const agrees = off <= U_AGREEMENT_TOLERANCE_PCT;

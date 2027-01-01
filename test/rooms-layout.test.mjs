@@ -54,7 +54,7 @@ console.log('\nfrom the house, to a storey, to a room');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Het huis: 9 inputs nodig|Constructies: 0 constructies|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
+  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Het huis: 9 inputs nodig|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
   tap('bg');
   check('a storey has its own parts',
     legends().join('|') === 'Verdieping|Dak of plafond|Vloer|Constructies|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));

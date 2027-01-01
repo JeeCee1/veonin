@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.238.0
+/* Veonin — js/project.js — v0.239.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -21,7 +21,7 @@ import { PROVENANCE, SEVERITY } from './valves.js';
 import { levelFor } from './distributors.js';
 import { shapeArea } from './plan-shape.js';
 import { uFromLayers, compareTypedU } from './construction-layers.js';
-import { guessedInsulation, resolveLayers } from './materials.js';
+import { guessedInsulation, outerOf, resolveLayers } from './materials.js';
 import { floorGives, floorLimit } from './floor-heating.js';
 import { missingVentilationInputs } from './ventilation.js';
 
@@ -489,6 +489,8 @@ export function createConstruction({ id, name, kind, u, layers } = {}) {
      * `{ name, thicknessMm, lambda }`, or `{ name, r }`.
      */
     layers: layers ?? null,
+    /** What lies outermost, from COVERS in materials.js; null: not said, and reckoned as bare. */
+    cover: null,
     /** A window by its parts instead of one U; see windowByParts in window-u.js. */
     glazed: null,
     provenance: PROVENANCE.MANUAL,
@@ -516,7 +518,8 @@ export function constructionU(construction) {
     return { u: construction.u ?? null, derived: false, provenance: construction.provenance ?? PROVENANCE.MANUAL, findings: [] };
   }
   const layers = resolveLayers(construction);
-  const got = uFromLayers({ layers, kind: construction.kind });
+  const outer = outerOf(construction);
+  const got = uFromLayers({ layers, kind: construction.kind, outer });
   // Half filled in, or its insulation only as thick as is usual: the U that was there goes on counting.
   const guess = construction.provenance !== PROVENANCE.GENERIC && guessedInsulation(construction.layers).length > 0;
   if ((got.u == null || guess) && construction.u != null) {
@@ -525,9 +528,9 @@ export function constructionU(construction) {
   const findings = [...got.findings];
   // A guess from the building year is no second opinion.
   if (got.u != null && construction.u != null && construction.provenance !== PROVENANCE.GENERIC) {
-    findings.push(...compareTypedU({ typedU: construction.u, layers, kind: construction.kind }).findings);
+    findings.push(...compareTypedU({ typedU: construction.u, layers, kind: construction.kind, outer }).findings);
   }
-  return { u: got.u, derived: true, r: got.r, rLayers: got.rLayers, rsi: got.rsi, rse: got.rse, provenance: got.provenance, findings };
+  return { u: got.u, derived: true, r: got.r, rLayers: got.rLayers, rsi: got.rsi, rse: got.rse, rain: got.rain, provenance: got.provenance, findings };
 }
 
 /**

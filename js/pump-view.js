@@ -1,4 +1,4 @@
-/* Veonin — js/pump-view.js — v0.251.0
+/* Veonin — js/pump-view.js — v0.252.0
  * The circulators of a house, and whether each can do its work.
  *
  * On Schema they are a list; behind each a screen with what the pipes ask, and
@@ -9,7 +9,7 @@
  */
 
 import { shown } from './display-units.js';
-import { about, button, card, el, remark, selectField, showNumber, textField, withTip } from './form.js';
+import { about, button, card, el, explain, remark, selectField, showNumber, textField, withTip } from './form.js';
 import { mountGraph } from './graph-reading.js';
 import { toKPa } from './hydraulics.js';
 import { pagePicture, smallPicture } from './page-picture.js';
@@ -50,7 +50,7 @@ const drawable = (kept) => (kept?.curves ?? []).every((c) => c.points?.length > 
 const adviceOf = (kept, p) => (kept?.curves?.length > 1 && drawable(kept) && p.flow > 0 ? adviseLine({ curves: kept.curves, flow: p.flow, headKPa: p.headKPa, mode: p.mode }) : null);
 /** The line that counts: chosen, else the advised one, else the strongest. */
 const lineOf = (kept, p) => kept?.curves?.[kept.line ?? adviceOf(kept, p)?.index ?? 0] ?? kept?.curves?.[0] ?? null;
-const MODE_NL = Object.freeze({ [CONTROL_MODE.CONSTANT_PRESSURE]: 'constante druk', [CONTROL_MODE.PROPORTIONAL_PRESSURE]: 'proportionele druk', [CONTROL_MODE.CONSTANT_SPEED]: 'vast toerental' });
+const MODE_NL = Object.freeze({ [CONTROL_MODE.CONSTANT_PRESSURE]: 'constante druk', [CONTROL_MODE.PROPORTIONAL_PRESSURE]: 'proportionele druk', [CONTROL_MODE.CONSTANT_SPEED]: 'vast toerental', [CONTROL_MODE.TEMPERATURE_DIFFERENCE]: 'ΔT' });
 
 /** One pump of the list: what it must do, and whether the chosen one can. */
 function pumpRow(project, p, onOpen) {
@@ -114,11 +114,13 @@ function adviceText(advice, p, kept) {
   const name = (i) => kept.curves[i].name;
   if (p.headKPa == null) return ['Welke stand genoeg is hangt af van de leiding tussen de opwekker en de scheiding, en die kent Veonin niet. Neem de laagste stand waarbij het toestel het debiet hierboven aanwijst.'];
   if (advice.index == null) return ['Geen enkele stand is genoeg voor dit huis.'];
-  const out = [`Neem ${name(advice.index)}: de laagste stand die genoeg druk heeft.${p.left ? ' Dat kan nog een hogere worden, want niet alle leidingen zijn ingevuld.' : ''}`];
+  const held = p.mode === CONTROL_MODE.TEMPERATURE_DIFFERENCE;
+  const out = [`${held ? `Zet de maximale pompsnelheid op ${name(advice.index)}` : `Neem ${name(advice.index)}`}: de laagste stand die genoeg druk heeft.${p.left ? ' Dat kan nog een hogere worden, want niet alle leidingen zijn ingevuld.' : ''}`];
   if (advice.below != null) out.push(`Kun je de pomp traploos instellen, dan zit je tussen ${name(advice.below)} en ${name(advice.index)}.`);
   const used = kept.line ?? advice.index;
   const more = advice.rows[used]?.runs;
-  if (more != null && more > p.flow * 1.05) out.push(`Op ${name(used)} stroomt er ${lph(more)} in plaats van ${lph(p.flow)}. Dat is te veel water: de retour wordt warmer, de pomp gebruikt meer stroom en je kunt het water horen. Het huis wordt wel warm. Terugregelen gaat met de ventielen${used === advice.index ? '' : ` of door ${name(advice.index)} te kiezen`}.`);
+  if (held) out.push('Op een zachte dag draait de pomp vanzelf langzamer.');
+  else if (more != null && more > p.flow * 1.05) out.push(`Op ${name(used)} stroomt er ${lph(more)} in plaats van ${lph(p.flow)}. Dat is te veel water: de retour wordt warmer, de pomp gebruikt meer stroom en je kunt het water horen. Het huis wordt wel warm. Terugregelen gaat met de ventielen${used === advice.index ? '' : ` of door ${name(advice.index)} te kiezen`}.`);
   return out;
 }
 
@@ -159,7 +161,7 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
   const line = lineOf(now, p);
   const advice = adviceOf(now, p);
   // A pump with nothing but stands has no mode to choose.
-  const stepped = now?.curves?.length > 1 && now.curves.every((c) => modeOfLine(c.name) === CONTROL_MODE.CONSTANT_SPEED) && p.mode !== CONTROL_MODE.CONSTANT_SPEED;
+  const stepped = now?.curves?.length > 1 && now.curves.every((c) => modeOfLine(c.name) === CONTROL_MODE.CONSTANT_SPEED) && ![CONTROL_MODE.CONSTANT_SPEED, CONTROL_MODE.TEMPERATURE_DIFFERENCE].includes(p.mode);
 
   async function take(i) {
     const got = state.found[i];
@@ -235,9 +237,11 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
     el('div', { class: 'vn-list' }, [
       ['Debiet', p.flow == null ? '\u2014' : lph(p.flow), p.key === PRIMARY ? 'zoveel als de groepen samen vragen, binnen wat de opwekker kan' : null],
       p.headKPa == null ? null : ['Nodige druk', kPa(p.headKPa), p.index ? `voor ${p.index}, de zwaarste leiding` : null],
-      p.mode == null ? null : ['Aanbevolen regeling', stepped ? 'Vaste stand' : cap(MODE_NL[p.mode]), stepped ? `deze pomp heeft alleen vaste standen; een pomp met regeling zou je op ${MODE_NL[p.mode]} zetten` : p.why ? t(p.why.code, p.why.params) : null],
-      stepped || p.headKPa == null || p.mode == null || p.mode === CONTROL_MODE.CONSTANT_SPEED ? null : ['Instellen op', `${showNumber(Math.ceil(p.headKPa / 9.80665 * 10 - 1e-6) / 10)} m`, 'op een pomp staat de druk meestal in meters'],
+      p.mode == null ? null : ['Aanbevolen regeling', stepped ? 'Vaste stand' : cap(MODE_NL[p.mode])],
+      p.mode !== CONTROL_MODE.TEMPERATURE_DIFFERENCE || p.spread == null ? null : ['Instellen op', `${showNumber(Number(p.spread.toFixed(1)))} K`, 'het verschil tussen aanvoer en retour van dit huis'],
+      stepped || p.mode === CONTROL_MODE.TEMPERATURE_DIFFERENCE || p.headKPa == null || p.mode == null || p.mode === CONTROL_MODE.CONSTANT_SPEED ? null : ['Instellen op', `${showNumber(Math.ceil(p.headKPa / 9.80665 * 10 - 1e-6) / 10)} m`, 'op een pomp staat de druk meestal in meters'],
     ].filter(Boolean).map(([name, value, under]) => el('div', { class: 'vb-line' }, [el('span', { class: 'vn-row-name' }, [name, under ? el('span', { class: 'vb-under', text: under }) : null].filter(Boolean)), el('span', { class: 'vb-litres', text: value })]))),
+    p.mode == null ? null : explain(hint(stepped ? `Deze pomp heeft alleen vaste standen. Een pomp met regeling zou je op ${MODE_NL[p.mode]} zetten.` : p.why ? `${cap(t(p.why.code, p.why.params))}.` : ''), 'Aanbevolen regeling'),
     p.left ? hint(`${p.left} ${p.left === 1 ? 'groep telt' : 'groepen tellen'} nog niet mee, omdat de leiding ernaartoe nog niet helemaal is ingevuld. De nodige druk kan dus hoger worden.`, true) : null,
     pumps.length ? selectField({ get v() { return pumps.some((x) => x.id === now?.id) ? now.id : null; }, set v(id) { const m = pumps.find((x) => x.id === id); Object.assign(state, { found: [], picture: null, typed: null, note: null, tap: false }); write(m ? { id: m.id, from: m.from, name: m.name, curves: structuredClone(m.curves), line: 0 } : null); } }, 'v',
       pumps.map((m) => ({ value: m.id, label: m.name })), { label: 'Pomp uit mijn lijst', emptyLabel: '\u2014 kies \u2014', onChange: redraw }) : null,

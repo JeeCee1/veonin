@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.251.0
+/* Veonin — js/report.js — v0.252.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -42,8 +42,8 @@ import { toKPa, toMWS } from './hydraulics.js';
 import { genericExponent, RADIATOR_TYPES } from './radiator-type.js';
 import { crossCheck, crossCheckRooms, SPECIFIC_LOAD_COUNTRY } from './simplified-load.js';
 import { erasForYear } from './era-from-year.js';
-import { pumpData, recommendMode } from './pump.js';
-import { floorOnly } from './pump-advice.js';
+import { pumpData } from './pump.js';
+import { modeFor } from './pump-advice.js';
 import { flowAdvice, limitsOf, sourceFlow } from './flow-limits.js';
 import { capacityCheck, cyclesAbove, GENERATOR, mildDayLoad, minimumFlowCheck, cyclingCheck, supplyTemperatureCheck } from './generator.js';
 import { canCarryRoom } from './floor-heating.js';
@@ -400,8 +400,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
   // everything needed, and the declaration asks for pump data.
   if (solved.head != null) {
     const designFlow = solved.mainFlow ?? solved.groups.reduce((t, g) => t + (g.flow ?? 0), 0);
-    const recommended = recommendMode({ topology: project.design.topology, designFlow, designHead: solved.head,
-      limiterDp: Math.max(0, ...solved.groups.filter((g) => g.domain === solved.mainDomain).map((g) => g.limiterDp ?? 0)), floorOnly: floorOnly(project, solved.groups.filter((g) => g.domain === solved.mainDomain)) });
+    const recommended = modeFor(project, solved, solved.mainDomain);
     optional.pump = {
       ...pumpData({
         designFlow,

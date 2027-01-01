@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.251.0
+/* Veonin — js/field-info.js — v0.252.0
  * What every field and every calculated figure is. A field says three things:
  * what it is, where you find it, and its effect: what the figure is for, and
  * what goes wrong when it is not right. A calculated figure has its calculation
@@ -457,6 +457,8 @@ export const VALUES = Object.freeze({
   'Huis kW': ['Wat het huis bij deze temperatuur vraagt.', LOAD, 'Warmteverlies × (20 − buiten) / (20 − ontwerptemperatuur) + warm water, gemiddeld over de dag.'],
   'Pomp kW': ['Wat de warmtepomp hoogstens levert.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
   COP: ['Hoeveel warmte je krijgt voor één deel stroom.', 'EN 14511.', 'Uit de tabel, in een rechte lijn tussen de dichtstbijzijnde getallen.'],
+  'Aanbevolen regeling': ['Hoe de pomp bepaalt hoe hard hij draait.\n\u0394T: hij houdt het verschil tussen aanvoer en retour gelijk, en draait dus langzamer als het huis minder warmte vraagt. Dit zit in veel warmtepompen; heeft de jouwe het niet, kies dan een vast toerental.\nConstante druk: de druk blijft gelijk, hoeveel groepen er ook dichtgaan. Dat past bij vloerverwarming, ook als er radiatoren bij zitten.\nProportionele druk: de druk zakt mee als er minder water stroomt. Dat past bij alleen radiatoren met thermostaatknoppen.\nVast toerental: hij draait altijd even hard. Dat past bij een pomp die alleen tussen de opwekker en een scheiding zit.',
+    'Handleidingen van pompen en warmtepompen.', 'Volgt uit de opwekker, uit wat ertussen zit en uit wat er aan deze pomp hangt.'],
   'Kleinste warmtevraag': ['Wat het huis op een zachte dag nog nodig heeft.', 'De 10 °C buiten is een keuze van Veonin.', 'Warmteverlies × (20 − 10) / (20 − ontwerptemperatuur buiten).'],
   Balanspunt: ['De buitentemperatuur waarbij huis en warmtepomp gelijk zijn.', null, 'Laagste temperatuur waarbij pomp kW minstens huis kW is.'],
 

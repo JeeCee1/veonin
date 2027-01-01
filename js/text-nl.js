@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.251.0
+// Veonin — js/text-nl.js — v0.252.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -186,6 +186,8 @@ const T = {
   'pump.onePipeWantsConstant': () =>
     'bij een eenpijpssysteem ligt het debiet vast en is constante druk de passende regelstand; de afweging die bij tweepijps speelt, speelt hier niet',
   'pump.floorWantsConstant': () => 'aan deze pomp hangt alleen vloerverwarming. Sluit een kring, dan houden de andere bij constante druk hun water. Fabrikanten geven voor vloerverwarming ook constante druk op',
+  'pump.mixedWantsConstant': () => 'aan deze pomp hangen vloerverwarming en radiatoren. Gaan er radiatorknoppen dicht, dan zakt een pomp op proportionele druk, en krijgt de vloer te weinig water. Bij constante druk gebeurt dat niet',
+  'pump.heatPumpWantsDeltaT': () => 'de pomp in een warmtepomp regelt niet op druk. Bij \u0394T pompt hij zoveel water dat het verschil tussen aanvoer en retour gelijk blijft. Vraagt het huis minder warmte, dan draait hij langzamer',
   'pump.radiatorsWantProportional': () => 'gaan er radiatorknoppen dicht, dan zakt de druk mee. Dat scheelt stroom en geruis',
   'pump.sourceWantsFixed': () => 'de groepen hebben hun eigen pomp, dus deze hoeft alleen een vaste hoeveelheid water rond te pompen',
   'pump.limiterWantsConstant': (p) => `zet de pomp op constante druk. Bij proportionele druk zakt hij tot ${shown(String(p.half).replace('.', ','), 'pressure', 'kPa')} als er weinig water stroomt, en de automatische begrenzers hebben altijd minstens ${shown(String(p.least).replace('.', ','), 'pressure', 'kPa')} nodig om hun debiet vast te houden. Wat er bij constante druk over is vangen ze zelf op`,

@@ -1,4 +1,4 @@
-/* Veonin — js/pump.js — v0.251.0
+/* Veonin — js/pump.js — v0.252.0
  * Choosing and setting the circulator.
  *
  * The sizing arithmetic is the easy part: the design flow is the sum of the
@@ -32,6 +32,7 @@ export const CONTROL_MODE = Object.freeze({
   CONSTANT_SPEED: 'constant-speed',           // no control at all
   CONSTANT_PRESSURE: 'constant-pressure',     // Δp-c
   PROPORTIONAL_PRESSURE: 'proportional-pressure', // Δp-v
+  TEMPERATURE_DIFFERENCE: 'temperature-difference', // ΔT, the pump inside a heat pump
 });
 
 /** How far above the design point a pump may be set before it is oversized. */
@@ -124,10 +125,11 @@ export function surplusAtPartLoad({ mode, setHead, designFlow, designHead }, loa
  * least they stop holding their flow. Then constant pressure is the answer, and
  * the surplus does no harm: a limiter takes it up by itself.
  *
- * `floorOnly`: nothing but floor circuits hang on the pump. They close one by
- * one, and the others must then keep their flow; makers give constant pressure.
+ * `floor`: 'all' when nothing but floor circuits hang on the pump, 'some' when
+ * radiators do as well. A manifold asks the same pressure whatever closes
+ * elsewhere, so either way makers and suppliers give constant pressure.
  */
-export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5, limiterDp = 0, floorOnly = false }) {
+export function recommendMode({ topology, designFlow, designHead, atLoadFraction = 0.5, limiterDp = 0, floor = null }) {
   const findings = [];
   if (topology == null) {
     return { mode: null, findings: [{ code: 'group.topologyUnknown', severity: SEVERITY.NOT_PERMITTED, params: {} }] };
@@ -148,10 +150,10 @@ export function recommendMode({ topology, designFlow, designHead, atLoadFraction
     };
   }
 
-  if (floorOnly) {
+  if (floor != null) {
     return {
       mode: CONTROL_MODE.CONSTANT_PRESSURE,
-      findings: [{ code: 'pump.floorWantsConstant', severity: SEVERITY.INFORMATIONAL, params: {} }],
+      findings: [{ code: floor === 'all' ? 'pump.floorWantsConstant' : 'pump.mixedWantsConstant', severity: SEVERITY.INFORMATIONAL, params: {} }],
       basis: [{ provenance: PROVENANCE.GENERIC, inputs: ['control-mode guidance'] }],
     };
   }

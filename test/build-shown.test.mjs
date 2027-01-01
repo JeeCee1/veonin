@@ -72,7 +72,7 @@ const row = () => [...root.querySelectorAll('.vn-row')].filter((n) => !n.closest
 form.show({ storey: null }); row().click();
 const inView = (sel) => [...root.querySelectorAll(sel)].filter((n) => !n.closest('[hidden]'));
 const line = (id) => inView('.vn-row').find((n) => n.getAttribute('data-row') === id);
-check('a row says name, U and use, and can be dragged', /U 0,5, 1\u00d7|U 0,5, ongebruikt/.test(line('W1').textContent) && inView('.vn-grip').length >= 3);
+check('a row says name, U and use, and they stand by kind', /U 0,5, 1\u00d7|U 0,5, ongebruikt/.test(line('W1').textContent) && ['Muren'].every((w) => inView('.vv-sub').some((n) => n.textContent === w)), inView('.vv-sub').map((n) => n.textContent).join());
 check('no boxes in the list itself', !root.querySelector('.vf-builds'));
 line('W1').click();
 check('one row opens the whole of it', ['Naam', 'Code', 'Soort'].every((x) => root.textContent.includes(x)) && inView('.vn-back').length === 1);

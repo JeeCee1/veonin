@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.239.0
+/* Veonin — js/rooms-form.js — v0.243.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -213,6 +213,11 @@ const OPENED = new WeakMap();
 
 const usesOf = (project, c) => allRooms(project).reduce((n, room) => n + (room.envelope ?? []).filter((e) => e.construction === c.id).length, 0);
 /** What a row of the list says of one: its U and how often it is used. */
+/** The constructions by what they are: [[heading, list]], only what there is. */
+function byKind(list) {
+  const many = { wall: 'Muren', window: 'Ramen', door: 'Deuren', floor: 'Vloeren', ceiling: 'Plafonds', roof: 'Daken' };
+  return [...KINDS.map(({ value }) => [many[value], list.filter((c) => c.kind === value)]), ['Soort nog niet gekozen', list.filter((c) => many[c.kind] == null)]].filter(([, x]) => x.length);
+}
 function constructionSays(project, c) {
   const { u } = constructionU(c);
   const used = usesOf(project, c);
@@ -250,7 +255,8 @@ function constructionScreen(project, c, redraw) {
   const go = (to) => { if (to == null) OPENED.delete(project); else OPENED.set(project, to); redraw(); };
   const layered = c.layers?.length > 0 && constructionU(c).derived === true && constructionU(c).u != null;
   const used = usesOf(project, c);
-  const on = list[list.indexOf(c) + 1] ?? null;
+  const inOrder = byKind(list).flatMap(([, x]) => x);
+  const on = inOrder[inOrder.indexOf(c) + 1] ?? null;
   return screen([
     el('div', { class: 'vn-home-head' }, [el('h2', { text: c.name ?? c.id ?? 'Constructie' })]),
     textField(c, 'name', { label: 'Naam', onChange: () => redraw() }),
@@ -1182,8 +1188,8 @@ function constructionsPanel(project, redraw) {
   const list = project.constructions ?? [];
   return fieldset('Constructies', [
     about('E\u00e9n keer invoeren, daarna per vlak bij naam kiezen. Tik op een constructie om haar te wijzigen: naam, U, lagen, een kopie maken of weghalen. Weet je de U niet, vul dan de lagen in en de U volgt. Een constructie die nog gebruikt wordt kan niet weg.'),
-    list.length ? rowList(list.map((c) => ({ key: c.id, title: c.name ?? c.id, value: constructionSays(project, c), onOpen: () => { OPENED.set(project, c); redraw(); } })), { onOrder: (order) => { reorder(list, order); redraw(); } })
-      : el('p', { class: 'vv-empty', text: 'Nog geen constructies.' }),
+    ...(list.length ? byKind(list).flatMap(([title, some]) => [subheading(title), rowList(some.map((c) => ({ key: c.id, title: c.name ?? c.id, value: constructionSays(project, c), onOpen: () => { OPENED.set(project, c); redraw(); } })), { onOrder: (order) => { reorder(list, order); redraw(); } })])
+      : [el('p', { class: 'vv-empty', text: 'Nog geen constructies.' })]),
     el('div', { class: 'vf-rowbar' }, [
       addButton('wall', 'Constructie toevoegen', () => {
         const made = createConstruction({ id: nextId(project.constructions, 'C') });

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.254.0
+/* Veonin — js/plan-import-view.js — v0.254.1
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -681,7 +681,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         el('p', { class: 'vv-sub', text: 'Waar hoort hij bij' }),
         selectField(state, 'storey', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: 'new', label: 'Nieuwe verdieping' }], { label: 'Op welke verdieping', onChange: draw }),
         lines.length ? el('p', { class: 'vv-sub', text: 'Splitslijnen' }) : null,
-        lines.length ? about('Een open ruimte is hier verdeeld in twee. Sleep de lijn op de tekening, hij klikt vast op muurhoeken, of vul de afstand in. Zelf een ruimte verdelen kan met Splitsen in de tabel.') : null,
+        lines.length ? about('Een open ruimte is hier verdeeld in twee. Sleep de lijn op de tekening, hij klikt vast op muurhoeken, of vul de afstand in. Zelf een ruimte verdelen kan met Splitsen, hieronder bij die ruimte.') : null,
         ...lineFields(),
         el('p', { class: 'vv-sub', text: work.read?.scale ? 'Hoe groot is het' : 'Eén maat die je kent' }),
         el('p', { class: 'vf-hint', text: work.read?.scale

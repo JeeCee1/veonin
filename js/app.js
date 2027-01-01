@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.253.0
+/* Veonin — js/app.js — v0.255.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -27,7 +27,7 @@ import { mountSync } from './sync-view.js';
 import { mountTabs } from './tabs.js';
 import { mountGeneratorForm } from './generator-form.js';
 import { icon } from './icons.js';
-import { closeScreens, sections } from './sections.js';
+import { closeScreens, openAround, sections } from './sections.js';
 import { button, card, el, showNumber } from './form.js';
 import { groupFindings } from './finding-groups.js';
 import { openRemarks, openTargets } from './blocking-fields.js';
@@ -402,7 +402,11 @@ function insideNames() {
   } catch (err) { console.warn('[veonin] zoeken', err); }
   return out;
 }
-const openName = (panel, title) => [...panel.querySelectorAll('.vn-row')].find((n) => n.querySelector('.vn-row-name')?.textContent === title)?.click();
+const openName = (panel, title) => {
+  const row = [...panel.querySelectorAll('.vn-row')].find((n) => n.querySelector('.vn-row-name')?.textContent === title);
+  // It can stand in a group that is closed itself.
+  if (row) { openAround(row, panel); row.click(); }
+};
 function searchables() {
   const pages = tabs().map(({ id, label }) => { const panel = shell.panel(id); if (!panel.childNodes.length) shell.refresh(id); return { id, label, panel }; });
   const at = (id) => { shell.select(id); return shell.panel(id); };

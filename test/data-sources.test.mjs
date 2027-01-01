@@ -11,7 +11,7 @@ const check = (n, ok, d) => {
   else { fails.push(n); console.log(`  FAIL ${n}${d ? ` — ${d}` : ''}`); }
 };
 global.document = new JSDOM('<!doctype html><body></body>').window.document;
-const { dataSections } = await import('../js/data-view.js');
+const { dataSections, groupOf, REST } = await import('../js/data-view.js');
 const { fillDefaults } = await import('../js/project-store.js');
 const { createProject, createRoom, createGroup, createStorey } = await import('../js/project.js');
 const { coveringOf, COVERING_R } = await import('../js/floor-heating.js');
@@ -34,6 +34,11 @@ check('a name with the earlier figure is still that name', coveringOf(p.rooms[0]
 fillDefaults(p);
 check('a covering chosen by name takes the new figure', p.rooms[0].coveringR === COVERING_R.tile && p.storeys[0].coveringR === COVERING_R.laminate && p.rooms[1].coveringR === 0);
 check('a generic exponent follows, one from a sheet stays', p.groups[0].emitter.exponent === 1.33 && p.groups[1].emitter.exponent === 1.31);
+
+{
+  const lost = dataSections().map((n) => n.querySelector('.vd-title').textContent).filter((x) => groupOf(x) === REST);
+  check('every table has a group', lost.length === 0, lost);
+}
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

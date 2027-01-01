@@ -1,4 +1,4 @@
-/* Veonin — js/plan-envelope.js — v0.247.0
+/* Veonin — js/plan-envelope.js — v0.255.0
  * Walls, floors and ceilings out of the plan, into each room's envelope.
  *
  * floor-plan.js and storeys.js could work these out for a long time and
@@ -279,6 +279,25 @@ export function planElements(project, storey) {
     }
   }
   return { elements: out, findings: [] };
+}
+
+/**
+ * What the plan has under one room, also while others of its storey are not
+ * drawn yet: 'warm' when it all lies over rooms that are as warm, 'else' when
+ * some of it does not, null when the plan cannot tell.
+ */
+export function underOnPlan(project, room) {
+  const storeys = project.storeys ?? [];
+  const storey = storeys.find((s) => roomsOn(project, s).includes(room));
+  const at = storeys.indexOf(storey);
+  const lower = at > 0 ? drawnStorey(project, storeys[at - 1]) : null;
+  const mine = planRectsOf(room);
+  if (!storey || !lower || mine == null) return null;
+  const f = storeysBetween(lower.plan, mine)?.floors?.find((x) => x.room === room.id);
+  if (!f) return null;
+  const byId = new Map(allRooms(project).map((r) => [r.id, r]));
+  const as = (r) => { const o = byId.get(r.room); return !isUnheated(project, o) && (room.indoorTemp == null || o.indoorTemp == null || Math.abs(room.indoorTemp - o.indoorTemp) < SAME); };
+  return f.overhang <= 0.05 && f.under.every(as) ? 'warm' : 'else';
 }
 
 const isOpening = (project, e) => ['window', 'door'].includes(kindOf(project, e));

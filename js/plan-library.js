@@ -1,4 +1,4 @@
-/* Veonin — js/plan-library.js — v0.178.0
+/* Veonin — js/plan-library.js — v0.255.0
  * The floor plans that were read in, kept with the project.
  *
  * TWO PLACES, ON PURPOSE. What was recognised and everything changed since is
@@ -113,4 +113,4 @@ export function removePlan(project, plan) {
 
 /** Whether an element came from this plan and nobody touched it since. */
 export const untouchedFrom = (element, planId) => planId != null && element.fromPlan?.id === planId
-  && element.area === element.fromPlan.area && (element.construction ?? null) === element.fromPlan.construction && element.inWall === element.fromPlan.side;
+  && element.area === element.fromPlan.area && (element.follows === true || (element.construction ?? null) === element.fromPlan.construction) && element.inWall === element.fromPlan.side;

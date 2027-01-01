@@ -60,7 +60,7 @@ console.log('\nfrom the house, to a storey, to a room');
     legends().join('|') === 'Verdieping|Boven|Muren|Onder|Ramen en deuren|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
   check('only the rooms of this storey are offered', roomRows(p).length === 2, roomRows(p).join());
   tap('Boven');
-  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 9), rows().join('|'));
+  check('a part opens on its own, and back brings the list', rows().length === 0 && (back(), rows().length === 10 && rows()[0] === "Plattegrond: uit de maten"), rows().join('|'));
   back(); tap('v1');
   check('another storey brings its own rooms', /Slaapkamer/.test(roomRows(p)[0]) && form.selected === null);
   tap('d');

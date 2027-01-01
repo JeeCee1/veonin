@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.248.0
+ * Veonin — js/data-view.js — v0.255.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -656,17 +656,39 @@ export function dataSections() {
   return out;
 }
 
-/** Which part is open, as long as the app is. */
+/** Where each table stands: the first line its title fits. What fits none stands at the end, so nothing goes missing. */
+const GROUPS = Object.freeze([
+  ['Normen', /^(Wat Veonin niet heeft|Norm per rekenstap)/],
+  ['Klimaat en temperaturen', /buitentemperatuur|binnentemperaturen|bij de buren|bij het plafond/i],
+  ['Stroom', /stroom|tarief/i],
+  ['Ventilatie en kieren', /^(Ventilatie|Infiltratie|Wind)/],
+  ['Verwarming', /radiator|vloerverwarming|vloeroppervlaktetemperatuur|vloerbedekking|leidingen|opwarmtoeslag/i],
+  ['Bouw', /koudebrug|oppervlakteweerstand|isolatie|passief|lagen|opbouwen|dakbedekking|kozijn|ramen/i],
+]);
+export const REST = 'Overig';
+/** In the order of the calculation: from the norm to the bill. */
+const ORDER = ['Normen', 'Klimaat en temperaturen', 'Bouw', 'Ventilatie en kieren', 'Verwarming', 'Stroom', REST];
+export const groupOf = (title) => GROUPS.find(([, fits]) => fits.test(title))?.[0] ?? REST;
+
+/** Which part is open, as long as the app is; and in each group. */
 const OPEN = {};
+const INSIDE = new Map(ORDER.map((name) => [name, {}]));
+const titleOf = (node) => node.querySelector('.vd-title').textContent;
 
 /** Mounts the tab. */
 export function mountDataView(root) {
   if (!root) throw new Error('mountDataView: geen doelelement');
+  const all = dataSections();
   root.replaceChildren(
     subheading('Waarmee Veonin rekent', 'Elke tabel en constante waarmee Veonin rekent, met de bron erbij en wat eruit ontbreekt.'),
-    sections(OPEN, dataSections().map((node) => ({
-      node, title: node.querySelector('.vd-title').textContent, value: node.querySelector('.vd-standing')?.textContent.split(' \u2014 ')[0].toLowerCase() ?? null,
-    }))).node,
+    sections(OPEN, ORDER.map((name) => {
+      const here = all.filter((node) => groupOf(titleOf(node)) === name);
+      if (!here.length) return null;
+      const list = sections(INSIDE.get(name), [el('h2', { class: 'vd-title', text: name }), ...here.map((node) => ({
+        node, title: titleOf(node), value: node.querySelector('.vd-standing')?.textContent.split(' \u2014 ')[0].toLowerCase() ?? null,
+      }))], { to: name });
+      return { node: list.node, title: name, value: `${here.length} ${here.length === 1 ? 'tabel' : 'tabellen'}` };
+    })).node,
   );
   return root;
 }

@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.254.0
+/* Veonin — js/rooms-form.js — v0.255.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -48,7 +48,7 @@ import {
 } from './ventilation.js';
 import { coveringOf, setCovering, SURFACE_MAX_C } from './floor-heating.js';
 import { COVERINGS, roomCoveringFields } from './covering-form.js';
-import { clashCutout, planCutout, planThumb, storeyPicture } from './plan-cutout.js';
+import { clashCutout, planCutout, pictureSays, planThumb, storeyPicture } from './plan-cutout.js';
 import { pictureField, ridgePicture, roofPicture, roofSection, slopeSketch } from './roof-sketch.js';
 import { putPart } from './plan-edges.js';
 import { dragOrder, grip, reorder } from './drag-order.js';
@@ -71,7 +71,7 @@ import { storeyLevels } from './pipe-system.js';
 import { resolveUnheatedSpaces, footprintOfSpace, spaceVolume } from './unheated.js';
 import { SOIL } from './ground.js';
 import { layersPanel } from './layers-form.js';
-import { floorRestsOn, planConstruction, planElements, planWalls, SIDE_NAME, takePlanWalls, giveBackWalls, wallComparison } from './plan-envelope.js';
+import { floorRestsOn, planConstruction, planElements, planWalls, SIDE_NAME, takePlanWalls, underOnPlan, giveBackWalls, wallComparison } from './plan-envelope.js';
 import { ROOF_SHAPE, DERIVABLE_SHAPES, PLAN_SHAPES, normaliseShape, slopeFromRun } from './roof-geometry.js';
 
 import { usePassive } from './passive-house.js';
@@ -758,7 +758,8 @@ function openTop(project, s) {
 /** The same for what lies under them, where no plan says so. */
 function openFloor(project, storey, drawn) {
   if (drawn || storey.floorOver != null) return null;
-  const bare = roomsOn(project, storey).filter((r) => !isUnheated(project, r) && r.floorOver == null && !(r.envelope ?? []).some((e) => kindOf(project, e) === 'floor'));
+  // What the plan or the import already answers is not missing.
+  const bare = roomsOn(project, storey).filter((r) => !isUnheated(project, r) && r.floorOver == null && sideFollows(project, r, false, null) == null && !(r.envelope ?? []).some((e) => kindOf(project, e) === 'floor'));
   return bare.length ? el('p', { class: 'vf-hint vf-warn', text: `Verlies naar beneden telt nu niet mee in: ${bare.map((r) => r.name ?? r.id).join(', ')}.` }) : null;
 }
 /** What can be on the other side, above and under, for a storey and for one room alike. */
@@ -940,7 +941,10 @@ function floorPanel(project, storey, redraw, onMade) {
   // Without a full plan nothing else says it, so then it is asked too.
   const over = !drawn || storey.floorOver != null || !rests;
   const known = lower == null || planElements(project, lower).elements != null;
-  const says = typed.length && (!drawn || storey.floorOver != null) ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
+  const open = rooms.filter((r) => planRoomOf(r) == null).map((r) => r.name ?? r.id);
+  const says = !typed.length && !drawn && storey.floorOver == null && under != null && open.length && open.length < rooms.length
+    ? `Vanzelf volgt dit uit ${under}, zodra ook ${open.join(' en ')} op de plattegrond staat. Per ruimte staat bij Schil wat Veonin nu al weet.`
+    : typed.length && (!drawn || storey.floorOver != null) ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
     : !drawn || storey.floorOver != null || rests ? null
     : typed.length ? `Voor ${typed.map((r) => r.name ?? r.id).join(', ')} is de vloer zelf ingevoerd of ingelezen, bij Schil. Die gaat voor.`
       : !known ? `Wat eronder zit is nog niet bekend: ${under} is nog niet helemaal getekend. Kies het hier, of teken ${under}.`
@@ -1329,7 +1333,10 @@ function sideFollows(project, room, up, e) {
   }
   if (storey?.floorOver != null) return `volgt ${at}: ${FLOOR_ON_NL[storey.floorOver]}${storey.floorOver === 'heated' ? ', geen verlies' : ''}`;
   if (e != null && e.adjacency != null) return `volgt ${at}: ${e.key === 'floor' ? FLOOR_ON_NL[e.adjacency] ?? 'vloer' : (e.name ?? '').replace(/^Vloer boven /, '')}`;
-  return e == null && storey != null && planElements(project, storey).elements != null && (project.storeys ?? [])[0] !== storey ? 'volgt de plattegrond: geen verlies' : null;
+  if (e != null || storey == null || (project.storeys ?? [])[0] === storey) return null;
+  if (planElements(project, storey).elements != null || underOnPlan(project, room) === 'warm') return 'volgt de plattegrond: geen verlies';
+  // A calculation that was read in names every surface that loses heat. No floor there is an answer too.
+  return (room.envelope ?? []).some((x) => x.derived == null && originOf(x, 'area')) ? 'volgt de import: geen verlies' : null;
 }
 
 /**
@@ -1917,12 +1924,12 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       const next = below ? { title: below.name ?? below.id, onNext: () => go({ storey: below.id }) } : null;
       const page = sections(view.part, [
         ...(storey ? [
-          storeyPicture(project, storey),
+          partOf(storeyPicture(project, storey), pictureSays(project, storey)),
           partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`),
           partOf(storeyRoofPanel(project, storey, redraw, openConstruction), storeyTop(storey) === 'roof' ? ROOF_NL[normaliseShape(storey.roofShape)] ?? 'dak'
             : ABOVE_NL[aboveOf(storey)] ?? (storeyTop(storey) == null && roofExposure(project, storey).state === 'covered' ? 'volgt de plattegrond' : 'niet ingevuld')),
           partOf(wallsPanel(project, storey, redraw, { onMade: openConstruction, openRoom: (r) => go({ room: r.id, group: 'envelope' }) }), ['outerWall', 'innerWall'].some((k) => storey[k] != null) ? 'wijkt af' : 'volgt het huis'),
-          partOf(floorPanel(project, storey, redraw, openConstruction), floorSays(project, storey) ?? (here.length && planElements(project, storey).elements != null ? 'volgt de plattegrond' : null)),
+          partOf(floorPanel(project, storey, redraw, openConstruction), floorSays(project, storey) ?? (here.length && planElements(project, storey).elements != null ? 'volgt de plattegrond' : here.length && here.every((r) => sideFollows(project, r, false, null) != null) ? 'geen verlies' : 'per ruimte')),
           partOf(storeyOpenings(project, storey, redraw, openConstruction), storeyOpeningsSays(storey)),
           partOf(fieldset('Leidingen', pipingFields(storey, storeyLevels(project, null), { redraw })), pipingSays(storey, storeyLevels(project, null))),
           here.length ? partOf(planTable(project, storey), 'tabel') : null,

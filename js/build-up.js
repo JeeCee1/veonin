@@ -1,4 +1,4 @@
-/* Veonin — js/build-up.js — v0.206.0
+/* Veonin — js/build-up.js — v0.255.0
  * What the house is made of: said once, and again only where it differs.
  *
  *   house  ->  storey  ->  one surface of a room
@@ -46,6 +46,8 @@ export const ownsBuild = (e) => (e.derived == null ? e.follows !== true : e.cons
 export function followBuild(project) {
   for (const room of allRooms(project)) {
     for (const e of room.envelope ?? []) {
+      // An opening of a plan that got no build-up of its own; until v0.255.0 it did not say that it follows.
+      if (e.fromPlan != null && e.follows == null && e.construction == null && e.u == null) e.follows = true;
       if (e.derived != null || e.follows !== true) continue;
       const key = sortOfElement(project, e);
       e.construction = key == null ? null : buildFor(project, storeyOf(project, room), key);

@@ -8,7 +8,8 @@ import { JSDOM } from 'jsdom';
 
 const { window } = new JSDOM('<main></main>', { url: 'https://example.org/' });
 globalThis.window = window; globalThis.document = window.document;
-const { planThumb, storeyPicture } = await import('../js/plan-cutout.js');
+const { headingOf } = await import('../js/form.js');
+const { pictureSays, planThumb, storeyPicture } = await import('../js/plan-cutout.js');
 const { fileField } = await import('../js/paste.js');
 const { createProject, createRoom, createStorey } = await import('../js/project.js');
 
@@ -25,7 +26,7 @@ check('not at another storey', storeyPicture(project, low) === null);
 const room = createRoom({ id: 'r1', name: 'Kamer' });
 Object.assign(room, { storeyId: 's0', planX: 0, planY: 0, planWidth: 4, planLength: 5, planParts: [] });
 project.rooms = [room];
-check('rooms with a place are drawn, without a long note', storeyPicture(project, low)?.querySelector('.vc-room') != null && storeyPicture(project, low).querySelector('.vf-hint') == null);
+check('rooms with a place are drawn, on a page of its own', storeyPicture(project, low)?.querySelector('.vc-room') != null && headingOf(storeyPicture(project, low)) === 'Plattegrond' && pictureSays(project, low) === 'uit de maten' && pictureSays(project, high) === 'nog niet overgenomen');
 check('and small in the list', planThumb(project, low)?.querySelector('svg .vc-room') != null);
 
 const got = [];

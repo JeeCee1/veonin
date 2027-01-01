@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.231.0
+/* Veonin — js/derived-geometry.js — v0.246.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -411,7 +411,8 @@ export function deriveGeometry(project, { replaced = null } = {}) {
  * The envelope as the ground sees it.
  *
  * A wall of a storey that sits partly in the ground loses heat two ways, so it
- * becomes two elements at ground level. A floor on soil keeps the build-up
+ * becomes two elements at ground level. One that was said to lie against the
+ * soil is below it whole. A floor on soil keeps the build-up
  * someone entered but takes the U of EN ISO 13370, in which the soil is part
  * of the resistance. A construction whose U was already computed that way is
  * left alone, or the soil would count twice.
@@ -434,6 +435,11 @@ export function groundedEnvelope(project, room, cache = new Map()) {
     if (e.adjacency === 'ground' && kindOf(project, e) === 'floor' && !soilIncluded(con)) {
       const slab = slabFor(project, storey, e, con, cache, isUnheated(project, room));
       return [slab.u == null ? e : { ...e, u: slab.u, enteredU: e.u }];
+    }
+    if (e.adjacency === 'ground' && kindOf(project, e) === 'wall' && !soilIncluded(con) && height > 0) {
+      // Said to lie against the soil, so all of it does; without a ground level it reaches from floor to ceiling.
+      const deep = depth > 0.01 ? depth : height;
+      return [{ ...e, part: 'below', enteredU: e.u, u: basementWallU({ depthM: deep, wallR: Math.max(0, 1 / e.u - RSI_WALL - RSE), floorDt: cellarFloorDt(project, storey, wallThicknessM, soilLambda), soilLambda }) }];
     }
     if (e.adjacency === 'outdoor' && kindOf(project, e) === 'wall' && depth > 0.01) {
       const share = depth / height;

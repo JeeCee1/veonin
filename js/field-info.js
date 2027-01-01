@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.245.0
+/* Veonin — js/field-info.js — v0.246.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -413,7 +413,7 @@ export const VALUES = Object.freeze({
 
   // Rooms and constructions
   Gebruikt: ['Hoeveel vlakken deze constructie hebben.', null, 'Geteld over alle ruimten.'],
-  'Grenst aan': ['Wat er aan de andere kant van dit vlak zit.', LOAD, 'Bepaalt het temperatuurverschil.'],
+  'Grenst aan': ['Wat er aan de andere kant van dit vlak zit.', LOAD, 'Bepaalt het temperatuurverschil. Een even warme ruimte kost niets. Buurwoning rekent met een vaste temperatuur, want je weet niet of de buren stoken. Grond telt de bodem mee als isolatie, bij vloer en kelderwand.'],
   '\u2019s Nachts lager': ['Hoeveel graden het binnen \u2019s nachts mag zakken.', null, 'Een huis dat langzaam afkoelt haalt dat soms niet.'],
   Verschil: ['Meer of minder dan zonder verlagen.', null, 'Min is minder verbruik.'],
   Kosten: ['Verbruik maal prijs.', null, 'Alleen verwarming, zonder warm water.'],

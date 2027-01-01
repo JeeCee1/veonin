@@ -1,5 +1,5 @@
 /**
- * Veonin — js/ground.js — v0.191.0
+ * Veonin — js/ground.js — v0.246.0
  *
  * Heat loss to the ground, which Veonin used to refuse outright.
  *
@@ -392,7 +392,8 @@ export function exposedPerimeterFromEnvelope(project, { storeyId = null, wallKin
     }
     heightsSeen.add(height);
     for (const element of room.envelope ?? []) {
-      if (element.adjacency !== 'outdoor' || element.inRoof === true) continue;
+      // A wall against the soil bounds the slab just as one in the air does.
+      if (!['outdoor', 'ground'].includes(element.adjacency) || element.inRoof === true) continue;
       /**
        * Openings live inside a wall whose area already spans that facade,
        * so they must not be added again. This defaulted a missing kind to

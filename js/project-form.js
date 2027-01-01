@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.245.0
+/* Veonin — js/project-form.js — v0.246.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -668,7 +668,7 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
           body: 'Hoe hoog de grond buiten ligt boven de vloer van de onderste verdieping. Hieruit volgt welk deel van een kelderwand in de grond zit.',
           range: 'Een kelder van 2,4 m die helemaal in de grond zit: 2,4. Steekt dezelfde kelder 1 m boven de grond uit: 1,4.',
           source: 'EN ISO 13370 voor het deel onder maaiveld.',
-          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte.',
+          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte. Zit een wand helemaal in de grond, dan mag je bij Schil ook Grond kiezen.',
         },
       }),
     ]),

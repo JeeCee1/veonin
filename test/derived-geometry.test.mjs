@@ -17,7 +17,7 @@ const { mountHelpView } = await import('../js/help-view.js');
 const { deriveGeometry, floorsOnGround, groundedEnvelope, setHeated } = await import('../js/derived-geometry.js');
 const { applyConstructions, createConstruction, createGroup, createProject, createRoom, createStorey, missingInputs, storeyDepth } = await import('../js/project.js');
 const { buildingHeatLoad } = await import('../js/heatload.js');
-const { basementWallU, slabOnGroundU } = await import('../js/ground.js');
+const { basementWallU, exposedPerimeterFromEnvelope, slabOnGroundU } = await import('../js/ground.js');
 const { resolveUnheatedSpaces, unheatedSpaceTemp } = await import('../js/unheated.js');
 const { buildingHeight } = await import('../js/ventilation.js');
 
@@ -160,6 +160,19 @@ console.log('\nbelow ground, by hand');
   applyConstructions(p);
   check('a bare cellar floor brings that to 0,263', near(groundedEnvelope(p, a)[1].u, 0.2626, 1e-4), groundedEnvelope(p, a)[1].u);
   a.envelope.pop();
+  // Said to lie against the soil itself, without a ground level: as deep as the room is high, 2,4 m.
+  // No floor here: dt = dw = 5, so 4/(2,4π) × (1 + 2,5/7,4) × ln(1,48) = 0,5305 × 1,3378 × 0,3920 = 0,2783
+  p.design.groundLevel = null;
+  a.envelope[0].adjacency = 'ground';
+  const said = groundedEnvelope(p, a);
+  check('a wall said to lie against the soil takes the soil along, whole: 0,278', said.length === 1 && said[0].part === 'below' && near(said[0].u, 0.2783, 2e-4) && said[0].area === 24 && said[0].enteredU === 0.4, said[0].u);
+  check('...and bounds the floor beside it: 24 m² at 2,4 m is 10 m', near(exposedPerimeterFromEnvelope(p, { storeyId: 's' }).perimeterM, 10), exposedPerimeterFromEnvelope(p, { storeyId: 's' }).perimeterM);
+  const con = p.constructions.find((c) => c.id === 'M1');
+  con.soilIncluded = true;
+  check('...unless its U already counts it', groundedEnvelope(p, a)[0].u === 0.4);
+  con.soilIncluded = null;
+  a.envelope[0].adjacency = 'outdoor';
+  p.design.groundLevel = 1.4;
   check('the entered element is untouched', a.envelope.length === 1 && a.envelope[0].area === 24 && a.envelope[0].u === 0.4);
   check('the storey above is not in the ground', storeyDepth(p, 't') === 0);
   check('the building is 5,0 − 1,4 = 3,6 m high', near(buildingHeight(p), 3.6, 1e-9));

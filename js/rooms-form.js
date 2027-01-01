@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.236.0
+/* Veonin — js/rooms-form.js — v0.238.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -52,6 +52,7 @@ import { clashCutout, planCutout } from './plan-cutout.js';
 import { pictureField, ridgePicture, roofPicture, roofSection, slopeSketch } from './roof-sketch.js';
 import { putPart } from './plan-edges.js';
 import { dragOrder, grip, reorder } from './drag-order.js';
+import { FRAME_U, USUAL_WINDOW, windowByParts } from './window-u.js';
 import { renamePart } from './project-refs.js';
 import { originOf } from './import-origin.js';
 import {
@@ -218,6 +219,31 @@ function constructionSays(project, c) {
   return [u == null ? 'U ontbreekt' : `U ${showNumber(Number(u.toFixed(2)))}`, used ? `${used}\u00d7` : 'ongebruikt'].join(', ');
 }
 
+const FRAMES = [{ value: 'metalBreak', label: 'Metaal, met isolerende onderbreking' }, { value: 'metal', label: 'Metaal, zonder onderbreking' }];
+/** Glass, frame and the edge between them, and the U they make together. */
+function glazedFields(project, c, redraw) {
+  const g = c.glazed;
+  const ask = project.country === COUNTRY.DE;
+  g.askFrame = ask;
+  const got = windowByParts(g);
+  const n = (x, d = 2) => showNumber(Number(x.toFixed(d)));
+  const typed = () => redraw({ keepFocus: true });
+  const metres = (key, label, usual, hint) => numberField(g, key, { label, unit: 'm', min: 0, placeholder: showNumber(usual), hint, onChange: typed });
+  return [
+    numberField(g, 'ug', { label: 'U van het glas', unit: 'W/m\u00b2K', min: 0, needed: g.ug == null, onChange: typed, hint: 'Staat op de offerte, of als code in de spouw van het glas. HR++ is ongeveer 1,1, drievoudig 0,5 tot 0,8, gewoon dubbel glas 2,8.' }),
+    selectField(g, 'frame', FRAMES, { label: 'Kozijn van', emptyLabel: 'Hout of kunststof', onChange: () => redraw() }),
+    numberField(g, 'uf', { label: 'U van het kozijn', unit: 'W/m\u00b2K', min: 0, needed: ask && g.uf == null, placeholder: ask ? null : showNumber(FRAME_U[g.frame] ?? FRAME_U.wood), onChange: typed, hint: ask ? 'Staat op de offerte of het gegevensblad. Een nieuw kozijn van hout of kunststof heeft meestal 1,0 tot 1,6.' : 'Grijs is de vaste waarde uit de norm als niemand het weet. Een nieuw kozijn is meestal beter: 1,0 tot 1,6 bij hout of kunststof.' }),
+    selectField(g, 'spacer', [{ value: 'warm', label: 'Warme rand: kunststof of dun roestvast staal' }], { label: 'Afstandhouder', emptyLabel: 'Aluminium of staal, of onbekend', onChange: () => redraw(), hint: 'De strip tussen de ruiten, langs de rand. Glanzend metaal is meestal aluminium; een matte zwarte of grijze strip is meestal een warme rand.' }),
+    metres('width', 'Breedte van het raam', USUAL_WINDOW.width, null),
+    metres('height', 'Hoogte van het raam', USUAL_WINDOW.height, 'Van een gewoon raam met dit glas, kozijn inbegrepen. Een klein raam heeft naar verhouding meer kozijn en rand, dus een hogere U. Verschillen je ramen veel, maak dan een kopie met een andere maat.'),
+    metres('frameWidth', 'Breedte van het kozijn', USUAL_WINDOW.frame, 'Wat je aan \u00e9\u00e9n kant van het glas ziet, met het draaiende deel erbij.'),
+    ...(got.u == null ? [el('p', { class: 'vf-hint', text: g.ug > 0 && got.uf != null ? 'Zo blijft er geen glas over: het kozijn is te breed voor dit raam.' : c.u > 0 ? `Tot de U van het glas${ask ? ' en het kozijn' : ''} is ingevuld, blijft U ${n(c.u)} gelden.` : `Vul de U van het glas${ask ? ' en het kozijn' : ''} in.` })] : [
+      el('p', { class: 'vv-kv', text: `Hele raam: U ${n(got.u)} W/m\u00b2K.` }),
+      el('p', { class: 'vf-hint', text: `(${n(got.glazingM2)} m\u00b2 glas \u00d7 ${n(g.ug)} + ${n(got.frameM2)} m\u00b2 kozijn \u00d7 ${n(got.uf)} + ${n(got.glazingPerimeterM)} m glasrand \u00d7 ${n(got.psi)}) / ${n(got.windowM2)} m\u00b2 = ${n(got.u)}. De rand is de extra warmte die langs de afstandhouder lekt, ${Math.round(got.edgeSharePct)} % van het geheel.` }),
+    ]),
+  ];
+}
+
 /** One construction on a screen of its own: all there is to it. */
 function constructionScreen(project, c, redraw) {
   const list = project.constructions;
@@ -239,10 +265,14 @@ function constructionScreen(project, c, redraw) {
       },
     }, 'v', { label: 'Code', hint: 'Kort, en voor elke constructie anders. Staat bij de vlakken in de tabel en in het rapport.', onChange: () => redraw() }),
     selectField(c, 'kind', KINDS, { label: 'Soort', onChange: () => redraw() }),
+    c.kind === 'window' ? selectField({ get v() { return c.glazed?.on ? 'parts' : null; }, set v(x) { c.glazed = { ...c.glazed, on: x === 'parts' }; } }, 'v', [{ value: 'parts', label: 'Glas en kozijn apart' }], {
+      label: 'U opgeven van', emptyLabel: 'Het hele raam', onChange: () => redraw(),
+    }) : null,
+    ...(c.kind === 'window' && c.glazed?.on ? glazedFields(project, c, redraw) : []),
     // From its layers it changes there.
-    layered ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
+    layered || (c.kind === 'window' && c.glazed?.on) ? null : numberField({ get v() { return c.u; }, set v(x) { c.u = x; c.provenance = PROVENANCE.MANUAL; } }, 'v', {
       label: 'U', unit: 'W/m\u00b2K', derived: c.provenance === PROVENANCE.GENERIC, onChange: () => redraw({ keepFocus: true }),
-      hint: c.kind === 'window' ? 'Van het hele raam, met kozijn.' : 'Weet je hem niet, vul dan hieronder de lagen in.',
+      hint: c.kind === 'window' ? 'Van het hele raam, met kozijn. Heb je alleen de U van het glas, kies dan hierboven Glas en kozijn apart.' : 'Weet je hem niet, vul dan hieronder de lagen in.',
     }),
     c.kind === 'window' ? null : layersPanel(project, c, { change: () => redraw(), close: null }),
     el('p', { class: 'vf-hint', text: used ? `Gebruikt bij ${used} ${used === 1 ? 'vlak' : 'vlakken'}. Een wijziging hier geldt voor allemaal.` : 'Nog nergens gebruikt.' }),

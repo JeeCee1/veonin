@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.236.0
+ * Veonin — js/data-view.js — v0.238.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -26,6 +26,7 @@
 import { BRIDGES, REHEAT } from './assumed-design.js';
 import { NL_2029, NL_TOP } from './tariff.js';
 import { NORM_WIND } from './wind.js';
+import { EDGE, FRAME_U } from './window-u.js';
 import { roomTypeNl } from './text-nl.js';
 import { RADIATOR_TYPES } from './radiator-type.js';
 import { el, subheading } from './form.js';
@@ -125,6 +126,8 @@ const LINK = Object.freeze({
   modul3: ['Bundesnetzagentur: Modul 3', 'https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/Netzentgelt_table.html'],
   passive: ['Passive House Institute: eisen', 'https://passivehouse.com/02_informations/02_passive-house-requirements/02_passive-house-requirements.htm'],
   passiveU: ['Passivhaus Primer: U-waarden als richtlijn', 'https://northtawtontowncouncil.gov.uk/wp-content/uploads/2025/09/Appendix-5.3.6.3-KN4430_Passivhaus_Primer_WEB.pdf'],
+  frameU: ['ISSO 82.1, interpretatieblad: tabel 8.8', 'https://rowiq.nl/wp-content/uploads/2015/09/Wijzigings-en-interpretatiedocument-82.1-17-12-2021.pdf'],
+  edgeG: ['Ingenieurb\u00fcro Krause: tabel G.1 en G.2 van EN ISO 10077-1', 'https://www.das-ingenieurbuero.com/rechner/u-wert-fenster/'],
   oem: ['OpenEnergyMonitor: EN 12831-1 als broncode', 'https://github.com/openenergymonitor/heatlossjs'],
 });
 
@@ -402,6 +405,16 @@ export function dataSections() {
     columns: ['Wat', 'Hoogstens'],
     rows: [['Kieren bij 50 Pa', `${String(PASSIVE.n50).replace('.', ',')} luchtwisseling per uur`], ['Muur, dak en vloer', `U ${String(PASSIVE.opaque).replace('.', ',')} W/m\u00b2K`], ['Ramen, glas en kozijn samen', `U ${String(PASSIVE.window).replace('.', ',')} W/m\u00b2K`]],
     limit: 'Geldt als bij Project het niveau Passiefhuis is gekozen. Een meting of eigen waarde gaat voor.',
+  }));
+
+  out.push(section({
+    title: 'Kozijn en rand van het glas',
+    standing: STANDING.PUBLISHED,
+    source: 'NTA 8800 voor het kozijn, EN ISO 10077-1 tabel G.1 en G.2 voor de rand, uit tweede hand',
+    links: [LINK.frameU, LINK.edgeG],
+    columns: ['Kozijn', 'U (W/m\u00b2K)', 'Rand, aluminium', 'Rand, warm'],
+    rows: Object.entries({ wood: 'Hout of kunststof', metalBreak: 'Metaal, onderbroken', metal: 'Metaal, niet onderbroken' }).map(([k, name]) => [name, FRAME_U[k], EDGE.aluminium[k].join(' / '), EDGE.warm[k].join(' / ')]),
+    limit: 'Rand in W/mK: gewoon dubbel glas / glas met een coating, zoals HR++ en drievoudig. Het gewone raam is 1,23 \u00d7 1,48 m met 11 cm kozijn; dat kozijn is een keuze van Veonin. De U van de leverancier gaat voor.',
   }));
 
   out.push(section({

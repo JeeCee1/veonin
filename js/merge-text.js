@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.231.0
+/* Veonin — js/merge-text.js — v0.238.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -74,7 +74,7 @@ export const FIELD = Object.freeze({
     name: ['naam'], parentId: ['waar hij aan hangt', (v, p) => nameOf(p, 'distributor', v)], mixing: ['menging', (v) => temp(v.supplyDesign)], pump: ['eigen pomp'], branch: ['leiding', (v) => pipe(v)], kind: ['soort', words(of.node)],
     place: ['plaats'], ports: ['aantal groepen', plain], manifoldKv: ['gegevens van de flowmeters'], note: ['notitie', plain],
   },
-  construction: { name: ['naam'], build: ['opbouw', (r) => [r.layers?.length ? count('laag', 'lagen')(r.layers) : null, r.u == null ? null : `U ${showNumber(r.u)}`].filter(Boolean).join(', ')] },
+  construction: { name: ['naam'], build: ['opbouw', (r) => [r.layers?.length ? count('laag', 'lagen')(r.layers) : null, r.glazed?.on && r.glazed.ug != null ? `glas U ${showNumber(r.glazed.ug)}` : r.u == null ? null : `U ${showNumber(r.u)}`].filter(Boolean).join(', ')] },
   plan: { name: ['naam'], state: ['maat en plaats'], cuts: ['lijnen'], picked: ['gekozen ruimten'], base: ['tekening'], written: ['gelezen maten'], read: ['herkenning'], picture: ['tekening'], source: ['origineel bestand'], size: ['afmeting'], found: ['herkenning'], order: ['volgorde'], done: ['overgenomen'], left: ['overgenomen maten'] },
 });
 

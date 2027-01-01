@@ -20,8 +20,9 @@
 
 import {
   areasFromDimensions, windowU, withGlazing, checkAgainstRange,
-  PSI_SPACER, UG_ORIENTATION, UF_ORIENTATION,
+  PSI_SPACER, UG_ORIENTATION, UF_ORIENTATION, windowByParts,
 } from '../js/window-u.js';
+import { constructionU } from '../js/project.js';
 import { KNOWN_CODES } from '../js/text-nl.js';
 
 let pass = 0; const fails = [];
@@ -133,6 +134,26 @@ console.log('\nevery code emitted here has Dutch text');
   ]) for (const f of r.findings) codes.add(f.code);
   const missing = [...codes].filter((c) => !KNOWN_CODES.includes(c));
   check(`all ${codes.size} codes have text`, missing.length === 0, missing.join(', '));
+}
+
+console.log('\nas it stands in a construction');
+{
+  // 1,23 x 1,48 with 11 cm: 1,2726 m2 glass, 0,5478 m2 frame, 4,54 m edge.
+  const by = (ug, uf, psi) => (1.2726 * ug + 0.5478 * uf + 4.54 * psi) / 1.8204;
+  const near = (a, b) => Math.abs(a - b) < 1e-4;
+  check('HR++ in wood with an aluminium spacer', near(windowByParts({ ug: 1.1 }).u, by(1.1, 2.4, 0.08)), windowByParts({ ug: 1.1 }).u);
+  check('a frame that is known, and a warm edge', near(windowByParts({ ug: 1.1, uf: 1.4, spacer: 'warm' }).u, by(1.1, 1.4, 0.06)));
+  check('plain double glass has the other edge', windowByParts({ ug: 2.8 }).psi === 0.06);
+  check('one pane has no spacer', windowByParts({ ug: 5.7 }).psi === 0);
+  check('a small window is worse', windowByParts({ ug: 1.1, width: 0.5, height: 0.5 }).u > windowByParts({ ug: 1.1 }).u);
+  const c = { kind: 'window', u: 1.8, glazed: { on: true } };
+  check('until the glass is known the old U counts', constructionU(c).u === 1.8);
+  c.glazed.ug = 1.1;
+  check('then the parts', near(constructionU(c).u, by(1.1, 2.4, 0.08)) && constructionU(c).derived);
+  check('in Germany no Dutch frame is taken', constructionU({ ...c, glazed: { ...c.glazed, askFrame: true } }).u === 1.8 && near(constructionU({ ...c, glazed: { ...c.glazed, askFrame: true, uf: 1.4 } }).u, by(1.1, 1.4, 0.08)));
+  check('and switched off the old U again', constructionU({ ...c, glazed: { ...c.glazed, on: false } }).u === 1.8);
+  const none = constructionU({ ...c, glazed: { on: true, ug: 1.1, frameWidth: 0.9 } });
+  check('all frame and no glass is refused', none.u === null && none.findings[0].code === 'win.frameLeavesNoGlass');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

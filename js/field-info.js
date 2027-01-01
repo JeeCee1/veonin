@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.237.0
+/* Veonin — js/field-info.js — v0.238.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -48,6 +48,14 @@ export const FIELDS = Object.freeze({
   'Debiet van het toestel': ['Hoeveel lucht het ventilatietoestel verplaatst op de gewone stand.', per('Leeg: Bouwbesluit, het minimum per ruimte.', 'Leeg: DIN 1946-6, naar vloeroppervlak.'), 'Wordt over de ruimten verdeeld in dezelfde verhouding als de norm.'],
   Bouwjaar: ['Het jaar waarin de woning gebouwd is.', per('ISSO 51 en het Bouwbesluit. De startwaarden voor muren en ramen komen uit vuistregels per bouwperiode.', 'Vuistregels per bouwperiode voor muren en ramen.'), per('Bepaalt de startwaarden voor constructies, de kierlucht en het ventilatiedebiet.', 'Bepaalt de startwaarden voor constructies.')],
   'Afwijkend niveau': ['Voor een huis dat niet meer past bij zijn bouwjaar.', per('ISSO 82.1 voor gerenoveerde delen.', NONE), 'Kies je Gerenoveerd, dan vraagt Veonin per deel het jaar. Dak, gevel en vloer krijgen daaruit een eigen startwaarde. Een deel zonder jaar telt als nog zoals gebouwd. Bij Passiefhuis rekent Veonin met de eisen daarvoor: hoogstens 0,6 luchtwisseling per uur door kieren bij 50 Pa, U 0,15 voor muur, dak en vloer en 0,8 voor ramen.'],
+  'U opgeven van': ['Of je de U van het hele raam kent, of die van glas en kozijn apart.', 'EN ISO 10077-1.', 'Apart rekent Veonin het hele raam uit, met de rand van het glas erbij.'],
+  'U van het glas': ['Hoeveel warmte er per m² glas en per graad doorheen gaat, zonder kozijn. Vaak Ug genoemd.', 'EN 673.', 'Telt voor het deel van het raam dat glas is.'],
+  'Kozijn van': ['Waar het kozijn van gemaakt is.', per('NTA 8800, in ISSO 82.1 tabel 8.8; de rand uit EN ISO 10077-1.', 'EN ISO 10077-1.'), per('Bepaalt de grijze U van het kozijn en het verlies langs de rand van het glas.', 'Bepaalt het verlies langs de rand van het glas.')],
+  'U van het kozijn': ['Hoeveel warmte er per m² kozijn en per graad doorheen gaat. Vaak Uf genoemd.', per('NTA 8800, in ISSO 82.1 tabel 8.8.', 'EN ISO 10077-2, van de fabrikant.'), 'Telt voor het deel van het raam dat kozijn is.'],
+  Afstandhouder: ['De strip die de ruiten uit elkaar houdt. Daar lekt extra warmte.', 'EN ISO 10077-1, tabel G.1 en G.2.', 'Lengte van de glasrand × het verlies per meter.'],
+  'Breedte van het raam': ['Van een gewoon raam in dit huis, met kozijn.', 'EN ISO 10077-1.', 'Bepaalt hoeveel van het raam glas is en hoe lang de rand is.'],
+  'Hoogte van het raam': ['Van een gewoon raam in dit huis, met kozijn.', 'EN ISO 10077-1.', 'Bepaalt hoeveel van het raam glas is en hoe lang de rand is.'],
+  'Breedte van het kozijn': ['Hoeveel kozijn je aan één kant van het glas ziet.', 'EN ISO 10077-1.', 'Glas = raam min twee keer deze breedte, in breedte en in hoogte.'],
   'Soort glas': ['Het glas in bijna alle ramen.', per('ISSO 82.1, tabel 8.14.', NONE), 'Geeft met de knop Startwaarden invullen de U van het hele raam, met een kozijn van hout of kunststof. Heb je een kozijn van metaal of de U van de leverancier, vul die dan zelf in bij Constructies.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
   'Grond, gemiddeld over het jaar': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],

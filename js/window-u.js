@@ -1,5 +1,5 @@
 /**
- * Veonin — js/window-u.js — v0.77.0
+ * Veonin — js/window-u.js — v0.238.0
  *
  * A window is glass, frame and the junction between them — not one U.
  *
@@ -219,4 +219,36 @@ export function withGlazing(base, ug) {
       },
     }]),
   };
+}
+
+/** What the frame is made of, with the U taken where nobody knows it: NTA 8800, by way of ISSO 82.1 table 8.8. */
+export const FRAME_U = Object.freeze({ wood: 2.4, metalBreak: 3.8, metal: 7.0 });
+/**
+ * The edge of the glass, W/mK: [plain glass, coated glass]. EN ISO 10077-1, tables
+ * G.1 (aluminium or steel spacer) and G.2 (warm edge); E.1 and E.2 before 2017.
+ */
+export const EDGE = Object.freeze({
+  aluminium: Object.freeze({ wood: [0.06, 0.08], metalBreak: [0.08, 0.11], metal: [0.02, 0.05] }),
+  warm: Object.freeze({ wood: [0.05, 0.06], metalBreak: [0.06, 0.08], metal: [0.01, 0.04] }),
+});
+/** The window a maker gives his U for, m, and a usual frame. */
+export const USUAL_WINDOW = Object.freeze({ width: 1.23, height: 1.48, frame: 0.11 });
+/** Below this the glass has a coating: plain double glass is 2,7 or more. Above the second it is one pane, without a spacer. */
+const COATED = 2.4; const ONE_PANE = 4.5;
+
+/**
+ * A window by its parts as they stand in a construction: { on, ug, frame, uf,
+ * spacer, width, height, frameWidth }, lengths in m. Empty takes what is usual.
+ * `askFrame`: no U is taken for the frame, for those figures are Dutch.
+ * Returns what windowU returns, with `psi` and `assumed`: whether a U of the frame was taken.
+ */
+export function windowByParts(parts) {
+  const p = parts ?? {};
+  const frame = FRAME_U[p.frame] == null ? 'wood' : p.frame;
+  const edge = EDGE[p.spacer === 'warm' ? 'warm' : 'aluminium'][frame];
+  const psi = p.ug == null ? null : p.ug > ONE_PANE ? 0 : edge[p.ug < COATED ? 1 : 0];
+  const uf = p.uf ?? (p.askFrame ? null : FRAME_U[frame]);
+  const mm = (key, usual) => 1000 * (p[key] > 0 ? p[key] : usual);
+  const got = windowU({ ug: p.ug ?? null, uf, psiG: psi, widthMm: mm('width', USUAL_WINDOW.width), heightMm: mm('height', USUAL_WINDOW.height), frameWidthMm: mm('frameWidth', USUAL_WINDOW.frame) });
+  return { ...got, psi, uf, assumed: p.uf == null };
 }

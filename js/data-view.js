@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.240.0
+ * Veonin — js/data-view.js — v0.241.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -78,6 +78,9 @@ const head = (cells) => el('thead', {}, [el('tr', {}, cells.map((c) => el('th', 
 const LINK = Object.freeze({
   smard: ['Bundesnetzagentur: SMARD.de, marktgegevens (CC BY 4.0)', 'https://www.smard.de/home/downloadcenter/download-marktdaten/'],
   energyCharts: ['Energy-Charts, Fraunhofer ISE', 'https://www.energy-charts.info/'],
+  shellNl: ['EnergieVademecum, hoofdstuk 5: bouwkundige elementen', 'https://klimapedia.nl/wp-content/uploads/2014/07/H5-Bouwkundige-elementen-woningschil.pdf'],
+  iwu: ['IWU: Deutsche Wohngebäudetypologie (2015)', 'https://www.iwu.de/fileadmin/publikationen/gebaeudebestand/episcope/2015_IWU_LogaEtAl_Deutsche-Wohngeb%C3%A4udetypologie.pdf'],
+  iwuOld: ['IWU: 31 Musterhäuser, opbouw en U per bouwdeel (2003)', 'https://www.iwu.de/fileadmin/publikationen/gebaeudebestand/2003_IWU_BornEtAl_Energieeinsparung-f%C3%BCr-31-Musterh%C3%A4user-der-Geb%C3%A4udetypologie.pdf'],
   din4108: ['DIN 4108-4:2017-03, in het Niedersächsisches Ministerialblatt', 'https://www.niedersachsen.de/download/140014/Nds._MBl._Nr._3_2019_vom_24.01.2019_AB_6.pdf'],
   iso10456: ['BR 443: Conventions for U-value calculations', 'https://www.cibse.org/media/wzrjrf3l/conventions-for-u-value-calculations.pdf'],
   guideLambda: ['u-wertig.fyi: Materialbibliothek', 'https://u-wertig.fyi/materialien/'],
@@ -442,6 +445,16 @@ export function dataSections() {
     columns: ['Materiaal', 'Soort', '\u03bb (W/mK)', 'Bron'],
     rows: [...lambdas('NL').map(([a, ...x]) => [`NL: ${a}`, ...x]), ...lambdas('DE').map(([a, ...x]) => [`DE: ${a}`, ...x])],
     limit: 'Alleen wat grijs staat. De waarde van je eigen product gaat voor. Voor een Duits rieten dak is geen openbare rekenwaarde gevonden, dus die vraagt Veonin.',
+  }));
+
+  out.push(section({
+    title: 'Kant-en-klare opbouwen',
+    standing: STANDING.PUBLISHED,
+    source: 'Welke opbouwen gangbaar zijn: EnergieVademecum voor Nederland, IWU voor Duitsland',
+    links: [LINK.shellNl, LINK.iwu, LINK.iwuOld],
+    columns: ['Wat', 'Hoe'],
+    rows: [['De diktes in grijs', 'Gewone maten, door Veonin gekozen; geen waarde van jouw huis'], ['Vakwerk', '25 % hout, door Veonin gekozen'], ['Broodjes- en ribcassettevloer', 'Zonder de betonnen ribben door de isolatie; de Rd van de leverancier gaat voor']],
+    limit: 'Meet of zoek de dikte op, vooral van de isolatie. Die bepaalt bijna de hele U.',
   }));
 
   out.push(section({

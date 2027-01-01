@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.240.0
+/* Veonin — js/layers-form.js — v0.241.0
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -191,7 +191,7 @@ function layerFields(construction, solved, i, country, change) {
     }) : null,
     own ? textField(layer, 'name', { label: 'Naam', onChange: change }) : null,
     declared && layer.lambda != null && layer.r == null ? el('p', { class: 'vf-hint', text: `Gerekend met \u03bb ${n(solved[i].lambda, 4)}: de toeslag van DIN 4108-4 op de opgegeven waarde.` }) : null,
-    it?.material.insulation && it.material.family !== 'foil' ? ofLayer(numberField(layer, 'woodPct', {
+    (it?.material.insulation && it.material.family !== 'foil') || layer.usualWoodPct != null ? ofLayer(numberField(layer, 'woodPct', {
       label: 'Hout ertussen', unit: '%', placeholder: showNumber(layer.usualWoodPct ?? 0), onChange: change,
       hint: layer.usualWoodPct == null ? null : `Balken lekken warmte langs de isolatie. ${RAFTERS_PCT} % is een spant van 6 cm om de 60 cm; bij stijlen is ${STUDS_PCT} % gewoon.`,
     }), i) : null,
@@ -215,7 +215,7 @@ export function layersPanel(project, construction, { change, close }) {
   const layers = construction.layers ?? [];
   const title = [construction.id, construction.name].filter(Boolean).join(', ') || 'constructie';
   const pick = {
-    get key() { return construction.preset ?? null; },
+    get key() { const k = construction.preset; return k != null && (construction.kind == null || PRESETS[k]?.kind === construction.kind) ? k : null; },
     set key(v) {
       construction.preset = v;
       if (!v) return;
@@ -225,8 +225,9 @@ export function layersPanel(project, construction, { change, close }) {
     },
   };
   const kids = [
-    // All of them, its own kind first: a list that got shorter once the kind was known read as one that had lost some.
-    selectField(pick, 'key', presetsFor(country, null).sort((a, b) => (PRESETS[b].kind === construction.kind) - (PRESETS[a].kind === construction.kind)).map((k) => ({ value: k, label: `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` })), {
+    // Only what belongs to its kind; with no kind yet all of them, and choosing one says the kind.
+    selectField(pick, 'key', presetsFor(country, construction.kind).map((k) => ({ value: k, label: construction.kind == null ? `${KIND[PRESETS[k].kind]}: ${PRESET_NL[k]}` : PRESET_NL[k] })), {
+      emptyLabel: layers.length ? 'Eigen opbouw' : 'Kies een opbouw, of vul zelf een U in',
       label: 'Wat is het', onChange: change, hint: 'De lagen staan dan klaar, van binnen naar buiten, met een gewone dikte in grijs. Vul de echte dikte in als je die weet, vooral van de isolatie. Behang en voegen hoeven er niet bij: samen minder dan 0,01. Per laag is R genoeg, of dikte en \u03bb.',
     }),
   ];

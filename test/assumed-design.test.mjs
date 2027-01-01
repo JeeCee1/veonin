@@ -3,7 +3,7 @@
  */
 import { buildingHeatLoad } from '../js/heatload.js';
 import { createProject, createRoom, missingInputs } from '../js/project.js';
-import { fillAssumed, reheatFor, typedDesign } from '../js/assumed-design.js';
+import { fillAssumed, reheatFor, reheatHoursOf, typedDesign } from '../js/assumed-design.js';
 import { impliedEfficiency, supplyTemperature } from '../js/ventilation.js';
 
 let passed = 0; let failed = 0;
@@ -11,12 +11,14 @@ const check = (name, ok, extra = '') => { if (ok) { passed += 1; console.log(`  
 
 console.log('warming up again');
 check('no setback, no surcharge', reheatFor({}) === 0 && reheatFor({ cooledK: 0 }) === 0);
-check('2 K in 2 h: 13 light, 22 heavy', reheatFor({ cooledK: 2, light: true }) === 13 && reheatFor({ cooledK: 2 }) === 22);
+check('2 K in 2 h: 13 light, 22 heavy', reheatFor({ cooledK: 2, hours: 2, light: true }) === 13 && reheatFor({ cooledK: 2, hours: 2 }) === 22);
+check('without hours the longest of the table: 8 light, 17 heavy', reheatFor({ cooledK: 2, light: true }) === 8 && reheatFor({ cooledK: 2 }) === 17);
+check('four hours, or half of a short night', reheatHoursOf({}) === 4 && reheatHoursOf({ night: { from: '01:00', warm: '06:00' } }) === 2.5);
 check('halfway between two hours', reheatFor({ cooledK: 2, hours: 1.5 }) === 25);
-check('a small drop goes to nought', reheatFor({ cooledK: 0.5 }) === 5.5);
-check('beyond the table it goes on rising', reheatFor({ cooledK: 4 }) === 43);
+check('a small drop goes to nought', reheatFor({ cooledK: 0.5, hours: 2 }) === 5.5);
+check('beyond the table it goes on rising', reheatFor({ cooledK: 4, hours: 2 }) === 43);
 // A published German example has 27,1 W/m² for 2,8 K, 2 h and medium mass.
-check('light and heavy lie around 27,1 for 2,8 K', reheatFor({ cooledK: 2.8, light: true }) < 27.1 && reheatFor({ cooledK: 2.8 }) > 27.1);
+check('light and heavy lie around 27,1 for 2,8 K', reheatFor({ cooledK: 2.8, light: true, hours: 2 }) < 27.1 && reheatFor({ cooledK: 2.8, hours: 2 }) > 27.1);
 
 console.log('\nwhat follows is filled in');
 const p = createProject({ name: 'x', country: 'NL' });
@@ -49,11 +51,11 @@ check('an emptied box follows again', d.outdoorDesignTemp === -10 && d.assumed.o
 d.setbackK = 2; fillAssumed(p, null);
 check('a setback alone asks nothing: not on the coldest day', d.reheatFactor === 0);
 d.setbackOnCold = true; fillAssumed(p, null);
-check('a setback moves the surcharge', d.reheatFactor === 22);
+check('a setback moves the surcharge', d.reheatFactor === 17);
 d.buildingMass = 'medium'; fillAssumed(p, null);
-check('medium counts as heavy', d.reheatFactor === 22);
+check('medium counts as heavy', d.reheatFactor === 17);
 d.buildingMass = 'light'; fillAssumed(p, null);
-check('light asks less', d.reheatFactor > 0 && d.reheatFactor < 22, d.reheatFactor);
+check('light asks less', d.reheatFactor > 0 && d.reheatFactor < 17, d.reheatFactor);
 d.buildingMass = null; fillAssumed(p, null);
 const old = createProject({ name: 'y', country: 'NL' }); old.design.outdoorDesignTemp = -7; old.design.thermalBridgeSurcharge = 0.03;
 fillAssumed(old, null);

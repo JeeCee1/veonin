@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.236.0
+/* Veonin — js/project.js — v0.237.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -360,7 +360,6 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
       /** Which of these figures nobody typed, see assumed-design.js. */
       assumed: null,
       setbackK: null,            // how far the house cools in a setback, K; null reads as none
-      reheatHours: null,         // hours to be warm again; null reads as 2
       setbackOnCold: null,       // true: on the coldest day as well, which asks power to catch up
       buildingMass: null,        // 'light', 'medium' or 'heavy'; null follows the layers, else medium
       unheatedTemp: null,        // θu of unheated spaces, °C — f follows per room

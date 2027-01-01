@@ -1,4 +1,4 @@
-/* Veonin — js/project-store.js — v0.236.0
+/* Veonin — js/project-store.js — v0.237.0
  * Saving, loading and migrating projects.
  *
  * The serialisation is pure and lives here; the IndexedDB calls are thin
@@ -180,6 +180,8 @@ function settleNight(project, was) {
   const d = project.design;
   if (d == null) return;
   if (was.setbackOnCold === undefined && (was.setbackK > 0 || (was.reheatFactor > 0 && !was.assumed?.reheatFactor))) d.setbackOnCold = true;
+  // Until v0.237.0 how long warming up may take was asked; it follows now.
+  delete d.reheatHours;
   if (project.night?.mass != null) { d.buildingMass ??= project.night.mass; delete project.night.mass; }
 }
 

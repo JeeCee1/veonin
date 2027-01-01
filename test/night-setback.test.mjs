@@ -107,6 +107,7 @@ console.log('\nthe choice');
   check('two degrees, and the heat loss is what it was', q.design.setbackK === 2 && loss() === none, [q.design.setbackK, loss(), none].join());
   check('the table shows what was chosen', /2 °C, jouw keuze/.test(root.textContent));
   check('it says down to how cold', /Verlaag alleen in nachten die boven -?\d+ °C blijven|Zo ver verlagen past niet|in elke nacht verlagen/.test(root.textContent), root.textContent.slice(-900));
+  check('and when to begin, without asking how long it may take', !root.textContent.includes('Weer warm binnen') && (/gaat de verwarming uiterlijk om/.test(root.textContent) || !/Verlaag alleen in nachten/.test(root.textContent)));
   const tick = () => root.querySelector('#night-on-cold');
   tick().checked = true; tick().dispatchEvent(new window.Event('change'));
   check('on the coldest day as well: more heat is asked', q.design.setbackOnCold === true && loss() > none && byLabel('Opwarmtoeslag') != null);

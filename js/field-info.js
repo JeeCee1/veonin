@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.236.0
+/* Veonin — js/field-info.js — v0.237.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -57,7 +57,6 @@ export const FIELDS = Object.freeze({
   'Buiten op de koudste dag': ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],
   'Traag huis meerekenen': ['Een huis met veel massa en goede isolatie koelt langzaam af. Een korte koude piek merkt het dan niet helemaal.', 'ISSO 51:2017, gelezen in TVVL Magazine 3 (2018).', 'Lagen tellen vanaf binnen tot aan de isolatie, hoogstens 10 cm; het verlies is dat van de buitenschil, zonder lucht. Tijdconstante in uren = opgeslagen warmte per graad / verlies per graad naar buiten. Correctie = 0,016 × uren − 0,8, tussen 0 en 4 graden.'],
   'Hoeveel graden koeler': ['Hoeveel graden het huis ’s nachts mag afkoelen.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Telt alleen mee in het warmteverlies als je ook op de koudste dagen verlaagt.'],
-  'Weer warm binnen': ['Binnen hoeveel uur het huis ’s ochtends weer warm moet zijn.', per('ISSO 51: toeslag voor bedrijfsbeperking.', 'DIN EN 12831 Beiblatt 1, tabel 10b.'), 'Korter opwarmen geeft een hogere toeslag. Leeg rekent met 2 uur.'],
   Opwarmtoeslag: ['Extra vermogen om na een koele nacht weer warm te worden.', per('ISSO 51.', 'EN 12831-1.'), 'Toeslag × vloeroppervlak, per ruimte.'],
   'Onverwarmde ruimte': ['De temperatuur van een ruimte zonder verwarming, zoals een garage.', 'EN 12831-1.', 'Verlies = oppervlak × U × (binnen − deze temperatuur).'],
   'Koudebruggentoeslag ΔU': ['Extra verlies op plekken waar de isolatie onderbroken is.', per('ISSO 51.', 'EN 12831-1 met DIN 4108 Beiblatt 2.'), 'Wordt opgeteld bij de U-waarde van elk vlak naar buiten.'],

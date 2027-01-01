@@ -1,4 +1,4 @@
-/* Veonin — js/assumed-design.js — v0.231.0
+/* Veonin — js/assumed-design.js — v0.237.0
  * Fills the project fields that follow from something else, and keeps them
  * following until someone types a figure of his own.
  *
@@ -32,7 +32,8 @@ export const REHEAT = Object.freeze({
   light: Object.freeze([[14, 22, 29, 37, 44], [10, 16, 21, 27, 32], [7, 10, 13, 17, 21], [5, 8, 10, 13, 15], [4, 6, 8, 11, 13]]),
   heavy: Object.freeze([[18, 27, 35, 44, 53], [14, 21, 28, 36, 43], [11, 17, 22, 28, 33], [10, 15, 19, 23, 27], [9, 13, 17, 21, 25]]),
 });
-export const REHEAT_HOURS = 2;
+/** The longest the table knows. Slow asks the least extra power, and on a cold night any machine may begin earlier. */
+export const REHEAT_HOURS = 4;
 export const NL_BASE_TEMP = -10;
 export const BRIDGES = 0.10;
 export const GROUND_SWING = 1.45;
@@ -63,6 +64,12 @@ function between(xs, ys, x) {
 }
 
 /** The surcharge for warming up again, W/m² floor. Heavy unless said to be light. */
+/** How long warming up takes here: four hours, or half of a short night, for it also has to cool. */
+export function reheatHoursOf(project) {
+  const at = (text) => { const [h, m] = String(text).split(':').map(Number); return h + (m || 0) / 60; };
+  const night = ((at(project.night?.warm ?? '07:00') - at(project.night?.from ?? '23:00')) % 24 + 24) % 24;
+  return Math.min(REHEAT_HOURS, Math.max(0.5, night / 2));
+}
 export function reheatFor({ cooledK = null, hours = null, light = false } = {}) {
   if (!(cooledK > 0)) return 0;
   const { cooled, hours: rows } = REHEAT;
@@ -121,7 +128,7 @@ export function derivedDesign(project, data = undefined) {
     groundwaterFactor: GROUNDWATER_SAFE,
     reheatFactor: 
       // Only a house that may cool on the coldest day as well has anything to catch up then.
-      d.setbackOnCold === true && d.setbackK > 0 ? reheatFor({ cooledK: d.setbackK, hours: d.reheatHours ?? null, light: massOf(project).light }) : 0,
+      d.setbackOnCold === true && d.setbackK > 0 ? reheatFor({ cooledK: d.setbackK, hours: reheatHoursOf(project), light: massOf(project).light }) : 0,
     // Halfway between indoors and outdoors: a factor of 0,5.
     unheatedTemp: now == null ? null : Math.round((20 + now) / 2 * 10) / 10,
     thermalBridgeSurcharge: BRIDGES,

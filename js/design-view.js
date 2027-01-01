@@ -1,4 +1,4 @@
-/* Veonin — js/design-view.js — v0.227.0
+/* Veonin — js/design-view.js — v0.254.0
  * The working view: change the design, see what it costs.
  *
  * This is NOT the report. The report states what a finished design is; this
@@ -74,7 +74,7 @@ function headline(study, chosen = true) {
   return el('div', { class: 'vd-headline' }, [
     el('p', { class: 'vd-big' }, [
       el('span', { class: 'vd-bignum', text: `${num(low, 1)} °C` }),
-      el('span', { class: 'vd-biglabel', text: `laagst haalbare aanvoer met de huidige radiatoren en vloeren, bij ${showNumber(Number(study.spread.toFixed(2)))} graden spreiding` }),
+      el('span', { class: 'vd-biglabel', text: `Laagst haalbare aanvoer met de huidige radiatoren en vloeren, bij ${showNumber(Number(study.spread.toFixed(2)))} graden spreiding` }),
     ]),
     !chosen ? null : el('p', {
       class: `vv-verdict is-${meetsDesign ? 'ok' : 'blocked'}`,
@@ -84,7 +84,7 @@ function headline(study, chosen = true) {
     }),
     ...study.findings
       .filter((f) => f.code === 'study.bindingGroup' || f.code === 'study.bindingGroupIsAlone' || f.code === 'study.extraHeating')
-      .map((f) => el('p', { class: 'vd-reason', text: t(f.code, f.params ?? {}) })),
+      .map((f) => el('p', { class: 'vd-reason', text: sentence(t(f.code, f.params ?? {})) })),
   ]);
 }
 
@@ -138,6 +138,8 @@ function groupTable(study) {
     })),
   ]);
 }
+
+const sentence = (x) => { const y = x.charAt(0).toUpperCase() + x.slice(1); return /[.!?:]$/.test(y) ? y : `${y}.`; };
 
 /** The rooms that stay colder than asked, and how warm they do get. */
 function reachList(rooms) {
@@ -274,6 +276,7 @@ export function mountDesignView(project, root, { onChange = null } = {}) {
   }
 
   root.replaceChildren(
+    el('h2', { class: 'vd-title', text: 'Aanvoer en retour' }),
     el('p', { class: 'vn-hint', text: 'Met deze temperaturen rekent het hele project: hoeveel water elke groep krijgt, hoe je de ventielen instelt en de stooklijn.' }),
     el('div', { class: 'vd-controls' }, [supplyField, spreadField, taking]),
     output,

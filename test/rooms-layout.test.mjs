@@ -26,7 +26,7 @@ const legends = () => [...root.querySelectorAll('legend')].map((l) => l.textCont
 const section = (name) => [...root.querySelectorAll('fieldset')].find((f) => f.querySelector('legend')?.textContent === name);
 const press = (text) => [...root.querySelectorAll('button')].find((b) => b.textContent === text).click();
 /** The rows in view, as „name: what it says”. */
-const rows = () => [...root.querySelectorAll('.vn-row')].filter((r) => !r.closest('[hidden]')).map((r) => [...r.children].map((c) => c.textContent).join(': '));
+const rows = () => [...root.querySelectorAll('.vn-row')].filter((r) => !r.closest('[hidden]')).map((r) => [...r.children].filter((c) => !c.matches('.vn-thumb')).map((c) => c.textContent).join(': '));
 const tap = (key) => root.querySelector(`.vn-row[data-row="${key}"]`).click();
 const back = () => [...root.querySelectorAll('.vn-back')].filter((b) => !b.closest('[hidden]')).at(-1).click();
 const heading = () => root.querySelector('.vn-home-head h2')?.textContent;

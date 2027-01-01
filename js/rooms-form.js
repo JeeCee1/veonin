@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.250.0
+/* Veonin — js/rooms-form.js — v0.254.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -48,7 +48,7 @@ import {
 } from './ventilation.js';
 import { coveringOf, setCovering, SURFACE_MAX_C } from './floor-heating.js';
 import { COVERINGS, roomCoveringFields } from './covering-form.js';
-import { clashCutout, planCutout } from './plan-cutout.js';
+import { clashCutout, planCutout, planThumb, storeyPicture } from './plan-cutout.js';
 import { pictureField, ridgePicture, roofPicture, roofSection, slopeSketch } from './roof-sketch.js';
 import { putPart } from './plan-edges.js';
 import { dragOrder, grip, reorder } from './drag-order.js';
@@ -524,7 +524,7 @@ function normTempOffer(project, room, redraw) {
         : `Komt overeen met ${assumed ? 'het voorstel' : 'de tabel'} (${showNumber(temp)} °C).`,
     });
   }
-  const note = findings.map((f) => t(f.code, f.params ?? {})).join(' ');
+const note = findings.map((f) => { const x = sentence(t(f.code, f.params ?? {})); return /[.!?]$/.test(x) ? x : `${x}.`; }).join(' ');
   return el('div', { class: 'vf-offer' }, [
     el('span', { class: 'vf-hint', text: assumed ? `Veonin stelt ${showNumber(temp)} °C voor. Dat is geen normwaarde.` : `De norm geeft ${showNumber(temp)} °C voor deze ruimtesoort. ${note}` }),
     button('Overnemen', () => { room.indoorTemp = temp; redraw(); }),
@@ -1276,7 +1276,7 @@ function handRoofPanel(project, room, redraw) {
       dropButton(`Vlak ${i + 1} verwijderen`, () => { list.splice(i, 1); redraw(); }),
     ]),
     ...(got?.findings ?? []).map((f) => remark(f.severity, t(f.code, f.params ?? {}))),
-    addButton('roof', 'Dakvlak toevoegen', () => { list.push({ kind: 'slope', run: null, alongRidge: null, pitchDeg: null, area: null }); redraw(); }),
+    el('div', { class: 'vf-rowbar' }, [addButton('roof', 'Dakvlak toevoegen', () => { list.push({ kind: 'slope', run: null, alongRidge: null, pitchDeg: null, area: null }); redraw(); })]),
   ]);
 }
 
@@ -1917,6 +1917,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       const next = below ? { title: below.name ?? below.id, onNext: () => go({ storey: below.id }) } : null;
       const page = sections(view.part, [
         ...(storey ? [
+          storeyPicture(project, storey),
           partOf(storeyPanel(project, storey, { redraw }), storey.height == null ? 'niet ingevuld' : `${showNumber(storey.height)} m hoog`),
           partOf(storeyRoofPanel(project, storey, redraw, openConstruction), storeyTop(storey) === 'roof' ? ROOF_NL[normaliseShape(storey.roofShape)] ?? 'dak'
             : ABOVE_NL[aboveOf(storey)] ?? (storeyTop(storey) == null && roofExposure(project, storey).state === 'covered' ? 'volgt de plattegrond' : 'niet ingevuld')),
@@ -1954,7 +1955,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       setsFor('storeys', storeys.map((x) => x.id)),
       storeys.length ? rowList([
-        ...[...storeys].reverse().map((x) => ({ key: x.id, title: x.name ?? x.id, value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), both: true, onOpen: () => go({ storey: x.id }) })),
+        ...[...storeys].reverse().map((x) => ({ key: x.id, title: x.name ?? x.id, picture: planThumb(project, x), value: count(roomsOn(project, x).length, 'ruimte', 'ruimten'), needed: storeyNeeds(x), both: true, onOpen: () => go({ storey: x.id }) })),
         ...(loose.length ? [{ key: 'none', title: 'Zonder verdieping', value: count(loose.length, 'ruimte', 'ruimten'), needed: loose.reduce((n, r) => n + roomNeeds(r), 0), both: true, onOpen: () => go({ storey: '' }), fixed: true }] : []),
       ], { pick: pickFor('storeys'), onOrder: (keys) => { reorder(storeys, [...keys].reverse()); redraw(); } }) : el('p', { class: 'vv-empty', text: 'Nog geen verdiepingen. Voeg ze toe van onder naar boven: een nieuwe komt bovenop.' }),
       storeys.length ? null : subheading('Ruimten', null, [addRoom]),

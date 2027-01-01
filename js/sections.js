@@ -1,4 +1,4 @@
-/* Veonin — js/sections.js — v0.205.0
+/* Veonin — js/sections.js — v0.254.0
  * A page as a list: the name of a part on the left, on the right what it says
  * or how much it still needs, and the part itself on a screen of its own.
  *
@@ -31,11 +31,12 @@ const waiting = (node) => node.querySelectorAll?.('.is-needed, .is-needed-cell')
 export function rowList(rows, { onOrder = null, pick = null } = {}) {
   const drag = pick == null && onOrder && rows.filter((r) => !r.fixed).length > 1;
   const lines = [];
-  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false, tag = null }) => {
+  const node = el('div', { class: `vn-list${drag ? ' has-grips' : ''}` }, rows.map(({ title, value = null, needed = 0, onOpen, key = null, fixed = false, both = false, tag = null, picture = null }) => {
     const ticks = pick != null && !fixed;
     const on = ticks && pick.ids.has(key);
     const row = el('button', { type: 'button', class: `vn-row${ticks ? ' vb-row' : ''}`, 'data-row': key ?? title, role: ticks ? 'checkbox' : null, 'aria-checked': ticks ? String(on) : null }, [
       ticks ? el('span', { class: 'vb-tick', 'aria-hidden': 'true', text: on ? '\u2713' : '' }) : null,
+      picture,
       el('span', { class: 'vn-row-name' }, [title, tag].filter((x) => x != null)),
       el('span', { class: `vn-row-value${needed ? ' is-needed-text' : ''}`, text: [needed && !both ? null : value, needed ? needText(needed) : null].filter((x) => x != null).join(', ') }),
     ]);

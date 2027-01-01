@@ -1,4 +1,4 @@
-/* Veonin — js/pump-view.js — v0.252.0
+/* Veonin — js/pump-view.js — v0.254.0
  * The circulators of a house, and whether each can do its work.
  *
  * On Schema they are a list; behind each a screen with what the pipes ask, and
@@ -13,7 +13,7 @@ import { about, button, card, el, explain, remark, selectField, showNumber, text
 import { mountGraph } from './graph-reading.js';
 import { toKPa } from './hydraulics.js';
 import { pagePicture, smallPicture } from './page-picture.js';
-import { pasteField } from './paste.js';
+import { fileField } from './paste.js';
 import { loadPdfJs } from './pdf-import.js';
 import { GENERATOR } from './pipe-network.js';
 import { against, pointsText, pumpCurvesIn, readPoints } from './pump-curve.js';
@@ -221,8 +221,6 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
       hint('Per regel het debiet in m³/h, een dubbele punt, en de druk in kPa. 1 meter waterkolom is 9,8 kPa.'), got.problem ? hint(`${cap(t(got.problem, {}))}.`, true) : null].filter(Boolean));
   }
 
-  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*', 'aria-label': 'Datablad van de pomp' });
-  file.addEventListener?.('change', () => { if (file.files?.[0]) open(file.files[0]); });
   state.said = state.note ? el('p', { class: 'vf-hint', role: 'status', text: state.note }) : null;
   const got = line ? against({ points: line.points, flow: p.flow, headKPa: p.headKPa }) : null;
   const sheet = state.picture ?? pumps.find((x) => x.id === now?.id)?.picture ?? null;
@@ -245,8 +243,7 @@ export function pumpScreen(project, p, { state, redraw, onBack, read = readSheet
     p.left ? hint(`${p.left} ${p.left === 1 ? 'groep telt' : 'groepen tellen'} nog niet mee, omdat de leiding ernaartoe nog niet helemaal is ingevuld. De nodige druk kan dus hoger worden.`, true) : null,
     pumps.length ? selectField({ get v() { return pumps.some((x) => x.id === now?.id) ? now.id : null; }, set v(id) { const m = pumps.find((x) => x.id === id); Object.assign(state, { found: [], picture: null, typed: null, note: null, tap: false }); write(m ? { id: m.id, from: m.from, name: m.name, curves: structuredClone(m.curves), line: 0 } : null); } }, 'v',
       pumps.map((m) => ({ value: m.id, label: m.name })), { label: 'Pomp uit mijn lijst', emptyLabel: '\u2014 kies \u2014', onChange: redraw }) : null,
-    el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad van de pomp' }), null, 'Datablad van de pomp'), file, hint('Een hele pdf mag, ook een catalogus. Of een foto van de grafiek.')]),
-    pasteField(open),
+    fileField('Datablad van de pomp', { accept: 'application/pdf,.pdf,image/*', onFile: (f) => open(f), note: 'Een hele pdf mag, ook een catalogus. Of een foto van de grafiek.' }),
     state.said,
     state.found?.length > 1 ? selectField({ get v() { return state.at == null ? null : String(state.at); }, set v(i) { if (i != null) { state.typed = null; take(Number(i)); } } }, 'v',
       state.found.map((x, i) => ({ value: String(i), label: `${x.title ?? 'Grafiek'}, pagina ${x.page}` })), { label: `${state.found.length} grafieken gevonden`, hint: 'Een catalogus heeft een grafiek per type. Kies die van jouw pomp.' }) : null,

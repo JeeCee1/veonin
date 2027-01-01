@@ -1,4 +1,4 @@
-/* Veonin — js/heatpump-view.js — v0.251.0
+/* Veonin — js/heatpump-view.js — v0.254.0
  * On the Opwekker tab: what this heat pump gives at every temperature, filled
  * from a data sheet, from a graph or by hand, and held against the house.
  *
@@ -10,6 +10,7 @@ import { button, el, explain, fieldset, numberField, selectField, showNumber, te
 import { mountGraph } from './graph-reading.js';
 import { against, pumpAt, pumpTablesIn, readChart, withoutPoint, withPoint } from './heatpump-table.js';
 import { flowLimitsIn, sourcePump } from './flow-limits.js';
+import { fileField } from './paste.js';
 import { readSheet } from './pump-view.js';
 import { separates } from './separation.js';
 import { copAt, leastOf, partIn, readPart } from './part-load.js';
@@ -157,9 +158,6 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
 
   const now = readChart(chart());
 
-  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'Datablad van de warmtepomp (PDF)' });
-  file.addEventListener?.('change', () => { if (file.files?.[0]) sheet(file.files[0]); });
-
   // Kept apart from the redraw: the picture and its points must stay.
   view.graph ??= el('div', {});
   if (view.graphOpen && !view.graphMounted) {
@@ -177,7 +175,7 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
   return fieldset('Vermogen en COP bij temperaturen', [
     about('Uit het datablad van je warmtepomp. Lees een PDF in, tik een grafiek af of typ de tabel over. Het vermogen bij Opwekker volgt er dan uit.'),
     own,
-    el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Datablad van de warmtepomp (PDF)' }), null, 'Datablad van de warmtepomp (PDF)'), file]),
+    fileField('Datablad van de warmtepomp (PDF)', { accept: 'application/pdf,.pdf', onFile: (f) => sheet(f), kinds: ['pdf'] }),
     view.note ? el('p', { class: 'vf-hint', role: 'status', text: view.note }) : null,
     view.drawn ? hint(drawnNote(view.drawn, view.file)) : null,
     view.tables?.length ? hint(`Gelezen uit ${view.file}. Vergelijk de getallen hieronder met het blad.`) : null,
@@ -187,7 +185,7 @@ export function heatPumpPart(project, { view, redraw, report, loadW, read = extr
     view.graphs?.length > 1 ? selectField({ get v() { return view.pumpAt ?? null; }, set v(i) { view.pumpAt = i; if (i != null) takePump(Number(i)); } }, 'v',
       view.graphs.map((x, i) => ({ value: String(i), label: `${x.title ?? 'Grafiek'}, pagina ${x.page}` })), { label: `${view.graphs.length} pompgrafieken gevonden`, emptyLabel: 'Kies die van jouw toestel', onChange: redraw }) : null,
     view.pumpNote ? hint(view.pumpNote) : null,
-    button(view.graphOpen ? 'Grafiek sluiten' : 'Grafiek aflezen', () => { view.graphOpen = !view.graphOpen; redraw(); }),
+    el('div', { class: 'vf-rowbar' }, [button(view.graphOpen ? 'Grafiek sluiten' : 'Grafiek aflezen', () => { view.graphOpen = !view.graphOpen; redraw(); })]),
     view.graphOpen ? view.graph : null,
     ...pumpFields({ get: chart, set: (key, x) => write({ ...chart(), [key]: x }), redraw }),
     chart().name && !now.empty && !now.problems.length ? button('Bewaar in mijn lijst', async () => {

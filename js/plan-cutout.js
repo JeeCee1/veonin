@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.249.0
+/* Veonin — js/plan-cutout.js — v0.254.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -103,6 +103,41 @@ async function drawingOf(project, storey, parts) {
   return its ? { drawing: other, url: its } : { drawing: own ?? other, url: null };
 }
 
+/** A small picture of a file that was read in; empty when it is on another device. */
+export function pictureThumb(id, cls = 'vn-thumb') {
+  const img = el('img', { class: 'vc-photo', alt: '' });
+  const box = el('span', { class: cls, 'aria-hidden': 'true' });
+  urlOf(id).then((url) => { if (url) { img.setAttribute('src', url); box.replaceChildren(img); } }).catch(() => {});
+  return box;
+}
+/** The plan of a storey, small, for a list; null when none of its rooms has a place and nothing was read in for it. */
+export function planThumb(project, storey) {
+  const parts = partsOn(project, storey);
+  if (!parts.length) { const waits = waitingPlan(project, storey); return waits ? pictureThumb(waits.picture) : null; }
+  const boxes = parts.map((q) => bounds(q.poly));
+  const [x0, x1, y0, y1] = [Math.min(...boxes.map((q) => q.x0)) - 0.4, Math.max(...boxes.map((q) => q.x1)) + 0.4, Math.min(...boxes.map((q) => q.y0)) - 0.4, Math.max(...boxes.map((q) => q.y1)) + 0.4];
+  const box = el('span', { class: 'vn-thumb', 'aria-hidden': 'true' });
+  const lay = (drawing, url) => {
+    const node = s('svg', { viewBox: [x0, -y1, x1 - x0, y1 - y0].map((v) => v.toFixed(3)).join(' '), class: `vc-plan${url ? ' has-picture' : ''}` });
+    if (url) node.append(s('image', { href: url, x: drawing.x, y: -drawing.y, width: drawing.width, height: drawing.height, preserveAspectRatio: 'none' }));
+    for (const q of parts) node.append(s('polygon', { points: points(q.poly), class: 'vc-room' }));
+    box.replaceChildren(node);
+  };
+  lay(null, null);
+  drawingOf(project, storey, parts).then(({ drawing, url }) => { if (url) lay(drawing, url); }).catch(() => {});
+  return box;
+}
+/** A plan read in for this storey and not taken over yet. */
+const waitingPlan = (project, storey) => (project.plans ?? []).find((p) => p.done == null && p.state?.storey === storey.id) ?? null;
+/** What was read in for a storey, in full on its page; null when there is nothing to show. */
+export function storeyPicture(project, storey) {
+  const drawn = planCutout(project, storey, { label: `Plattegrond van ${storey.name ?? 'deze verdieping'}`, quiet: true });
+  const waits = waitingPlan(project, storey);
+  if (drawn && !waits) return drawn;
+  if (!waits) return null;
+  return el('div', { class: 'vc-whole' }, [drawn ?? pictureThumb(waits.picture, 'vc-box vc-waits'), el('p', { class: 'vf-hint', text: `„${waits.name}” is ingelezen, maar nog niet overgenomen. Dat doe je bij Importeren, Plattegrond.` })]);
+}
+
 /**
  * The plan of a storey, on the drawing that was read in when there is one, and
  * else on that of the ground floor: the walls of the two mostly line up.
@@ -113,7 +148,7 @@ async function drawingOf(project, storey, parts) {
  * `onEdit(index, rect)` the sides of the room can be dragged; it hears which
  * part changed into what.
  */
-export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, roof = null, walls = null, onWall = null, label = 'Plattegrond' } = {}) {
+export function planCutout(project, storey, { room = null, clash = null, near = false, onEdit = null, roof = null, walls = null, onWall = null, label = 'Plattegrond', quiet = false } = {}) {
   const parts = partsOn(project, storey);
   const named = (q) => (near ? clash.includes(q.id) : q.room === room);
   if (!parts.length || ((near || room != null) && !parts.some(named))) return null;
@@ -129,7 +164,8 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     const boxes = all.map((q) => bounds(q.poly));
     const edge = near ? AROUND : 0.8;
     const b = { x0: Math.min(...boxes.map((q) => q.x0)) - edge, x1: Math.max(...boxes.map((q) => q.x1)) + edge, y0: Math.min(...boxes.map((q) => q.y0)) - edge, y1: Math.max(...boxes.map((q) => q.y1)) + edge };
-    if (!near) {
+    // To look at, the rooms are enough; to work with, all that is written around them as well.
+    if (!near && !quiet) {
       // The corner x and y start at, and all that is written on the drawing.
       Object.assign(b, { x0: Math.min(b.x0, -edge), y0: Math.min(b.y0, -edge) });
       if (url) Object.assign(b, { x0: Math.min(b.x0, drawing.x), x1: Math.max(b.x1, drawing.x + drawing.width), y0: Math.min(b.y0, drawing.y - drawing.height), y1: Math.max(b.y1, drawing.y) });
@@ -166,7 +202,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
     }
     if (roof) roofLines(node, unit, roof, b);
     if (walls) wallLines(node, unit, walls(), onWall);
-    if (!near) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
+    if (!near && !quiet) anchor(node, unit, room == null ? null : parts.find((q) => q.room === room));
     has = url != null && !below;
     const inner = el('div', { class: 'vc-inner' }, [node]);
     // The handles lie over the drawing in parts of its size, so the two must be one shape.
@@ -202,7 +238,7 @@ export function planCutout(project, storey, { room = null, clash = null, near = 
   if (ready) said.textContent = NOTE.shown; else look();
   const again = () => { if (!holder.isConnected) { document.removeEventListener(PICTURES_CAME, again); return; } if (!has) look(); };
   globalThis.document?.addEventListener?.(PICTURES_CAME, again);
-  return el('div', { class: 'vc-whole' }, [holder, near ? null : said]);
+  return el('div', { class: 'vc-whole' }, [holder, near || quiet ? null : said]);
 }
 
 function word(node, text, x, y, size, cls, turned = false, where = 'middle') {

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-import-view.js — v0.250.0
+/* Veonin — js/plan-import-view.js — v0.254.0
  * A photo, picture or PDF of a floor plan, turned into rooms on a storey.
  *
  * What was recognised is drawn over the plan and listed before anything is
@@ -27,7 +27,9 @@
 import { sameValue } from './merge.js';
 import { freshId } from './ids.js';
 import { polygonOf } from './plan-shape.js';
-import { pasteField } from './paste.js';
+import { fileField } from './paste.js';
+import { pictureThumb } from './plan-cutout.js';
+import { rowList, screen } from './sections.js';
 import { button, el, numberField, rebuildKeepingFocus, selectField, showNumber, withTip, about, card, gather } from './form.js';
 import { createRoom, createStorey } from './project.js';
 import { allRooms, deriveGeometry, forgetRoom, isUnheated, kindOf, planRectsOf, planRoomOf, roomsOn } from './derived-geometry.js';
@@ -338,7 +340,6 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
   if (!root) throw new Error('mountPlanImport: geen doelelement');
   const result = el('div', {});
   const shelf = el('div', {});
-  const file = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf' });
 
   const refuse = (code) => result.replaceChildren(el('p', { class: 'vf-hint vf-warn', text: t(code, {}) }));
   const say = (text) => result.replaceChildren(el('p', { class: 'vf-hint', text }));
@@ -353,7 +354,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
     drawShelf();
     if (work && PICTURE.has(work)) review(work); else result.replaceChildren();
   };
-  const close = () => { OPEN.delete(project); session.set(OPEN_KEY, null); file.value = ''; redraw(); };
+  const close = () => { OPEN.delete(project); session.set(OPEN_KEY, null); redraw(); };
   async function open(plan) {
     OPEN.set(project, plan);
     session.set(OPEN_KEY, plan.id);
@@ -370,28 +371,17 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
   /** The plans of this project: open one, rename it, or let it go. */
   function drawShelf() {
     const storeyName = (p) => (project.storeys ?? []).find((s) => s.id === p.state.storey)?.name;
-    shelf.replaceChildren(...(notice ? [el('p', { class: 'vf-hint', role: 'status', text: notice })] : []), ...(plans().length ? [
-      el('p', { class: 'vv-sub', text: 'Bewaarde plattegronden' }),
-      el('ul', { class: 'vp-plans' }, plans().map((p) => {
-        const here = isOpen() === p;
-        const drop = button('Verwijderen', () => {
-          if (drop.dataset.sure !== 'yes') { drop.dataset.sure = 'yes'; drop.textContent = 'Zeker weten?'; return; }
-          removePlan(project, p);
-          if (here) close(); else redraw();
-          changed();
-        });
-        const again = p.source ? button('Opnieuw inlezen', () => {
-          const touched = !sameValue(p.cuts, p.found) || Object.values(p.picked ?? {}).some((x) => x.to || x.name);
-          if (touched && again.dataset.sure !== 'yes') { again.dataset.sure = 'yes'; again.textContent = 'Zeker weten? Leest Veonin iets anders, dan vervallen je lijnen en keuzes'; return; }
-          reread(p);
-        }) : null;
-        return el('li', {}, [
-          el('p', { class: 'vp-plan-name', text: p.name }),
-          el('p', { class: 'vf-hint', text: !p.done ? 'Nog niet overgenomen' : p.done !== takenAs(p) ? 'Veranderd sinds het overnemen' : `Overgenomen${storeyName(p) ? ` op ${storeyName(p)}` : ''}` }),
-          el('div', { class: 'vf-rowbar' }, [here ? button('Sluiten', close) : button('Openen', () => { notice = null; open(p); }), again, drop].filter(Boolean)),
-        ]);
-      })),
-    ] : []));
+    const here = isOpen();
+    // One thing in view at a time: what there is, or the one in hand.
+    intake.hidden = here != null;
+    shelf.replaceChildren(...[
+      notice ? el('p', { class: 'vf-hint', role: 'status', text: notice }) : null,
+      here == null && plans().length ? el('p', { class: 'vv-sub', text: 'Ingelezen plattegronden' }) : null,
+      here == null && plans().length ? rowList(plans().map((p) => ({
+        key: p.id, title: p.name, picture: pictureThumb(p.picture), onOpen: () => { notice = null; open(p); },
+        value: !p.done ? 'nog niet overgenomen' : p.done !== takenAs(p) ? 'veranderd sinds het overnemen' : storeyName(p) ?? 'overgenomen',
+      }))) : null,
+    ].filter(Boolean));
   }
 
   /** What the text on the drawing adds: the scale, the names, the heights. */
@@ -433,7 +423,6 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
     const id = await fingerprint(chosen);
     const known = id == null ? null : plans().find((p) => p.source?.id === id);
     if (known) {
-      file.value = '';
       notice = `Dit bestand stond er al, als „${known.name}”. Je aanpassingen zijn er nog.`;
       await open(known);
       return;
@@ -446,11 +435,9 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
     if (made) notice = `Deze plattegrond stond er al, als „${made.name}”. Je aanpassingen zijn er nog.`;
     else { made = createPlan(project, { ...got.work, name, state: fresh() }); await showPicture(made, got.canvas); }
     await keepSource(made, chosen, id);
-    file.value = '';
     changed();
     await open(made);
   };
-  file.addEventListener('change', () => { if (file.files?.[0]) take(file.files[0]); });
 
   /** The kept file through the recognition of today. */
   async function reread(plan) {
@@ -565,10 +552,12 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
       } };
       return el('div', { class: 'vp-line-row' }, [
         el('p', { class: 'vf-hint', text: `Lijn tussen nummer ${numbers.join(' en ')}` }),
+        el('div', { class: 'vp-row3' }, [
         selectField(turn, 'way', [{ value: 'x', label: 'Links en rechts' }, { value: 'y', label: 'Voor en achter' }], { label: 'Verdeelt in', onChange: again }),
         scaleNow() == null ? null : numberField(box, 'metres', { label: line.axis === 'x' ? 'Afstand vanaf links' : 'Afstand vanaf voor', unit: 'm', onChange: () => rebuildKeepingFocus(result, again) }),
         button('Lijn weghalen', () => recut(dropCut(work.cuts, line.id))),
-      ].filter(Boolean));
+        ].filter(Boolean)),
+      ]);
     });
     const size = (r) => {
       if (!r) return '—';
@@ -596,9 +585,15 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         select.addEventListener('change', () => { picked[i].to = select.value; draw(); });
         const name = el('input', { type: 'text', class: 'vf-input', value: picked[i].name, 'aria-label': `Naam van ruimte ${i + 1}` });
         name.addEventListener('input', () => { picked[i].name = name.value.trim(); save(); });
-        return el('tr', {}, [
-          el('td', { class: 'vf-used', text: String(i + 1) }), el('td', { class: 'vp-to' }, [select, name, written ? el('p', { class: 'vf-hint', text: `Op de tekening: ${written}` }) : null, button('Splitsen', () => recut(addCut(work.cuts, r)))].filter(Boolean)), el('td', { class: 'vf-used vf-wrap' }),
+        const dot = el('span', { class: 'vp-nr', text: String(i + 1) });
+        dot.style.background = COLOURS[i % COLOURS.length];
+        const measure = el('p', { class: 'vp-measure' });
+        const node = el('div', { class: 'vp-room' }, [
+          dot,
+          el('div', { class: 'vp-room-main' }, [select, name, measure, written ? el('p', { class: 'vb-under', text: `Op de tekening: ${written}` }) : null].filter(Boolean)),
+          button('Splitsen', () => recut(addCut(work.cuts, r))),
         ]);
+        return { node, select, name, measure };
       });
       const add = button('Overnemen in het project', () => {
         const metres = measured();
@@ -633,13 +628,12 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
       const refresh = () => {
         const metres = measured();
         const to = targets(metres);
-        rows.forEach((tr, i) => {
-          const [select, name] = tr.children[1].children;
+        rows.forEach(({ select, name, measure: size_ }, i) => {
           select.value = to[i].to;
           select.classList.toggle('is-derived', !to[i].own && to[i].to !== 'new');
           if (to[i].to === 'new') name.removeAttribute('hidden'); else name.setAttribute('hidden', '');
           const high = heightOf(labels, plan.rooms[i].id);
-          tr.lastChild.textContent = `${size(metres?.[i])}${high ? `, hoog ${showNumber(high)} m` : ''}`;
+          size_.textContent = metres == null ? 'maat volgt zodra je er één invult' : `${size(metres[i])}${high ? `, hoog ${showNumber(high)} m` : ''}`;
         });
         const existing = new Set(to.map((x) => x.to).filter((x) => x.startsWith('room:')));
         const fresh = to.filter((x) => x.to === 'new').length;
@@ -647,7 +641,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         const said = asRead();
         const off = said && state.value > 0 ? Math.abs(state.value / said - 1) : 0;
         differs.textContent = off > 0.03 ? `De maten op de tekening geven hier ${showNumber(said)} ${state.what === 'area' ? 'm²' : 'm'}. Jouw maat telt.` : '';
-        add.disabled = metres == null;
+        add.disabled = metres == null; add.classList.add('is-main');
         const lost = metres == null ? [] : overwrites(project, metres, { targets: Object.fromEntries(metres.map((r, i) => [r.id, to[i].to])), left: work.left, right: state.right, back: state.back });
         const measure = (g) => `${showNumber(g.planWidth)} × ${showNumber(g.planLength)} m${g.planParts.length ? `, ${g.planParts.length + 1} delen` : ''}`;
         const said_ = ({ room, now: a, next: b }) => `${room.name ?? room.id}: ${measure(a) === measure(b) ? `blijft ${measure(a)}, maar komt op een andere plaats` : `${measure(a)} wordt ${measure(b)}`}`;
@@ -662,24 +656,30 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
       refresh();
 
       const named = el('input', { type: 'text', class: 'vf-input', value: work.name, 'aria-label': 'Naam van de plattegrond' });
-      named.addEventListener('input', () => { work.name = named.value.trim() || 'Plattegrond'; save(); drawShelf(); });
+      named.addEventListener('input', () => { work.name = named.value.trim() || 'Plattegrond'; save(); });
       const nameField = el('div', { class: 'vf-field' }, [withTip(el('label', { text: 'Naam' }), null, 'Naam'), named]);
+      const sure = (node, text, act) => { if (node.dataset.sure !== 'yes') { node.dataset.sure = 'yes'; node.textContent = text; node.classList.add('is-sure'); return; } act(); };
+      const drop = button('Verwijderen', () => sure(drop, 'Zeker weten?', () => { removePlan(project, work); close(); changed(); }));
+      const reset = button('Reset', () => sure(reset, 'Alles terug zoals gelezen?', () => { resetPlan(work, fresh()); again(); }));
+      const anew = work.source ? button('Opnieuw inlezen', () => {
+        const touched = !sameValue(work.cuts, work.found) || Object.values(work.picked ?? {}).some((x) => x.to || x.name);
+        if (touched) sure(anew, 'Zeker weten? Je lijnen en keuzes kunnen vervallen', () => reread(work)); else reread(work);
+      }) : null;
       const windows = plan.openings.filter((o) => o.kind === 'window').length;
       const doors = plan.openings.length - windows;
       const others = storeys.filter((s) => s.id !== state.storey && roomsOn(project, s).some((r) => planRoomOf(r) != null));
-      const checking = el('p', { class: 'vv-sub', text: 'Nakijken' });
-      result.replaceChildren(...[
-        checking,
-        nameField,
-        el('div', { class: 'vf-rowbar' }, [button('Reset', () => { resetPlan(work, fresh()); again(); }), button('Sluiten', close)]),
-        about('Alles wat je aanpast wordt bewaard. Reset maakt je aanpassingen ongedaan en houdt de plattegrond.'),
-        work.noPicture ? el('p', { class: 'vf-hint vf-warn', text: 'Het plaatje zelf is niet bewaard op dit apparaat. De ruimten en lijnen zijn er nog wel.' }) : null,
+      const heading = el('h2', { text: work.name });
+      const page = el('section', { class: 'vn-card' }, [
+        heading,
         work.done ? about('Deze plattegrond is overgenomen. Pas je hier iets aan, neem hem dan opnieuw over: de ruimten krijgen de nieuwe plaats en maat, en er komt niets dubbel bij. Heb je bij Ruimten zelf maten veranderd, dan staat dat onderaan, voordat je overneemt.') : null,
+        work.noPicture ? el('p', { class: 'vf-hint vf-warn', text: 'Het plaatje zelf is niet bewaard op dit apparaat. De ruimten en lijnen zijn er nog wel.' }) : null,
         el('p', { class: 'vf-hint', text: `${plan.rooms.length} ruimten, ${windows} ramen (blauw) en ${doors} buitendeuren (oranje) herkend.` }),
         dragLines(overlay(canvas, plan, now.map((x) => x.to)), { x: 0, y: 0, width: canvas.width, height: canvas.height }, work.base.rooms, lines, {
           text: (line, at) => { const m = metresOf(line, at); return m == null ? '' : `${showNumber(m)} m`; },
           moved: (id, at) => { cutBy(id).at = at; again(); },
         }),
+        el('p', { class: 'vv-sub', text: 'Waar hoort hij bij' }),
+        selectField(state, 'storey', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: 'new', label: 'Nieuwe verdieping' }], { label: 'Op welke verdieping', onChange: draw }),
         lines.length ? el('p', { class: 'vv-sub', text: 'Splitslijnen' }) : null,
         lines.length ? about('Een open ruimte is hier verdeeld in twee. Sleep de lijn op de tekening, hij klikt vast op muurhoeken, of vul de afstand in. Zelf een ruimte verdelen kan met Splitsen in de tabel.') : null,
         ...lineFields(),
@@ -687,6 +687,7 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         el('p', { class: 'vf-hint', text: work.read?.scale
           ? `Gelezen van de tekening: ${work.read.agree} getallen kloppen met de muren en met elkaar. Het huis is dan ${showNumber(Number((work.read.scale * (plan.outer.x1 - plan.outer.x0)).toFixed(2)))} m breed, buitenwerks. Weet je een maat beter, vul die dan hieronder in.`
           : `${work.read?.offline ? 'De maten lezen lukt alleen met internet.' : 'De getallen op de tekening zijn niet goed genoeg te lezen; een PDF of een groter plaatje helpt.'} Vul er één in. Kies iets groots, dan is de fout het kleinst.` }),
+        el('div', { class: 'vp-row3' }, [
         selectField(state, 'what', [
           { value: 'width', label: 'Breedte van een ruimte, binnenwerks' },
           { value: 'length', label: 'Diepte van een ruimte, binnenwerks' },
@@ -695,37 +696,40 @@ export function mountPlanImport(project, root, { onAdded = null, onChange = null
         ], { label: 'Wat weet je', onChange: () => { sized(); draw(); } }),
         state.what === 'outer' ? null : selectField({ get room() { return String(plan.rooms[known].id); }, set room(v) { state.room = v; } }, 'room', plan.rooms.map((r, i) => ({ value: String(r.id), label: `Nummer ${i + 1}` })), { label: 'Van welke ruimte', onChange: () => { sized(); again(); } }),
         numberField(state, 'value', { label: 'Maat', unit: state.what === 'area' ? 'm²' : 'm', needed: state.value == null && !work.read?.scale, placeholder: showNumber(asRead()), onChange: () => { sized(); refresh(); } }),
+        ].filter(Boolean)),
         differs,
-        selectField(state, 'storey', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: 'new', label: 'Nieuwe verdieping' }], { label: 'Op welke verdieping', onChange: draw }),
-        el('p', { class: 'vv-sub', text: 'Welke ruimte is het' }),
+        el('p', { class: 'vv-sub', text: 'Ruimten' }),
         about('Kies per nummer de ruimte uit je project. Grijs is een voorstel, op naam of vloeroppervlak. Een bestaande ruimte houdt haar naam, temperatuur en alles wat je hebt ingevuld; alleen plaats, maat en vloeroppervlak volgen de tekening. Kies bij twee nummers dezelfde ruimte als ze samen één ruimte zijn, zoals een hal met trap.'),
-        el('table', { class: 'vv-table vf-table' }, [
-          el('thead', {}, [el('tr', {}, ['Nr', 'Wordt', 'Maat'].map((text) => el('th', { text })))]),
-          el('tbody', {}, rows),
-        ]),
+        el('div', { class: 'vn-list vp-rooms' }, rows.map((x) => x.node)),
         tally,
         about('Controleer een tweede maat die je kent. Klopt die niet, dan is de foto scheef of is er een muur gemist.'),
+        el('div', { class: 'vp-row3' }, [
         windows ? numberField(state, 'windowHeight', { label: 'Hoogte van de ramen', unit: 'm', onChange: save }) : null,
         doors ? numberField(state, 'doorHeight', { label: 'Hoogte van de buitendeuren', unit: 'm', onChange: save }) : null,
+        ].filter(Boolean)),
         others.length ? about('Ligt de hoek linksvoor van deze tekening niet recht boven of onder die van de andere verdiepingen? Geef dan op hoeveel hij verschoven is.') : null,
         others.length ? numberField(state, 'right', { label: 'Verschoven naar rechts', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         others.length ? numberField(state, 'back', { label: 'Verschoven naar achteren', unit: 'm', onChange: refresh, placeholder: '0' }) : null,
         loses,
-        add,
         cleared ? el('p', { class: 'vf-hint', role: 'status', text: cleared }) : null,
+        el('div', { class: 'vf-rowbar vp-take' }, [add]),
+        el('p', { class: 'vv-sub', text: 'Deze plattegrond' }),
+        about('Alles wat je aanpast wordt bewaard. Opnieuw inlezen kijkt met de nieuwste herkenning naar hetzelfde bestand. Reset maakt je aanpassingen ongedaan en houdt de plattegrond.'),
+        nameField,
+        el('div', { class: 'vf-rowbar' }, [anew, reset, drop].filter(Boolean)),
       ].filter(Boolean));
-      gather(result, checking, 'Nakijken');
+      gather(page, heading, work.name);
+      result.replaceChildren(screen([page], { to: 'Plattegronden', onBack: close }));
     };
     draw();
   }
 
-  root.replaceChildren(card('Plattegrond inlezen', [
+  const WHICH_FILE = 'Een PDF, SVG, plaatje of foto van één verdieping.';
+  const intake = card('Plattegrond', [
     about('Kies een foto, plaatje of PDF van één verdieping. Veonin herkent de ruimten, ramen en buitendeuren zelf, laat ze zien, en je koppelt ze aan de ruimten in je project. Lees er zoveel in als je wilt, voor elke verdieping een; ze blijven bij dit project bewaard en je kunt ze later weer openen. Het beste werkt een tekening met dikke, donkere muren, recht van boven.'),
-    el('label', { class: 'vf-field' }, [el('span', { text: 'Plattegrond toevoegen (PDF, SVG, plaatje of foto)' }), file]),
-    pasteField(take),
-    shelf,
-    result,
-  ]));
+    fileField('Plattegrond toevoegen', { accept: 'image/*,application/pdf,.pdf', onFile: take, note: WHICH_FILE }),
+  ]);
+  root.replaceChildren(el('div', { class: 'vp-plans' }, [intake, shelf, result]));
   redraw();
   restore();
   return { redraw };

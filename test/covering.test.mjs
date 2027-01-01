@@ -68,6 +68,8 @@ console.log('\nshiny');
   check('open to the outside: the rest does not count', near(1 / open.u, 0.13 + 0.018 / 0.13 + 0.13));
 }
 
+check('a cavity filled afterwards: beads, not boards', layersOf('cavityFilled', 'NL')[2].material === 'nlFill' && layersOf('cavityFilled', 'DE')[2].material === 'deWool');
+
 console.log('\nsources');
 check('a sort can have its own', sourceOf({ material: 'nlWood', type: 'nlWoodOsb' }) === 'iso' && sourceOf(wood) === 'ev');
 check('a foil is laid without claiming its thickness', singlesFor('NL').some((l) => l.material === 'nlFoil' && l.thicknessMm == null && l.usualMm === 30));

@@ -1,4 +1,4 @@
-/* Veonin — js/layers-form.js — v0.239.0
+/* Veonin — js/layers-form.js — v0.239.1
  * What a construction is made of, on the Ruimten tab.
  *
  * Choose what it is, or put ready layers under each other. What is usual is in
@@ -177,12 +177,16 @@ function layerFields(construction, solved, i, country, change) {
     set key(v) { Object.assign(layer, { material: v, type: null, lambda: null }); for (const k of ['usualMm', 'usualWoodPct', 'woodPct', 'r']) delete layer[k]; },
   };
   const types = it ? Object.keys(it.material.types) : [];
+  // What a sort conducts here, in this place in the wall.
+  const lambdaOf = (type) => usualLambda(layers.map((l, k) => (k === i ? { ...l, type } : l)), i, staysDry(construction));
+  const figure = (type) => (lambdaOf(type) == null ? MATERIAL_TYPE_NL[type].toLowerCase() : `\u03bb ${showNumber(lambdaOf(type))}`);
+  const withLambda = (type) => (lambdaOf(type) == null || MATERIAL_TYPE_NL[type].includes('WLG') ? '' : `, ${figure(type)}`);
   const declared = it?.material.declared;
   return el('div', { class: 'vp-line-row' }, [
     el('p', { class: 'vv-sub', text: `Laag ${i + 1}: ${titleOf(layer).toLowerCase()}${i === 0 ? ', binnenkant' : i === layers.length - 1 ? ', buitenkant' : ''}` }),
     selectField(material, 'key', offered.map((k) => ({ value: k, label: FAMILY_NL[MATERIALS[k].family] })), { label: 'Materiaal', needed: it == null, onChange: change }),
-    types.length > 1 ? selectField(layer, 'type', types.map((k) => ({ value: k, label: MATERIAL_TYPE_NL[k] })), {
-      label: 'Soort', emptyLabel: air ? MATERIAL_TYPE_NL[it.typeKey] : `Weet ik niet: ${MATERIAL_TYPE_NL[it.typeKey].toLowerCase()}`, onChange: change,
+    types.length > 1 ? selectField(layer, 'type', types.map((k) => ({ value: k, label: `${MATERIAL_TYPE_NL[k]}${withLambda(k)}` })), {
+      label: 'Soort', emptyLabel: air ? MATERIAL_TYPE_NL[it.typeKey] : `Weet ik niet: reken met ${figure(it.material.usual)}`, onChange: change,
     }) : null,
     own ? textField(layer, 'name', { label: 'Naam', onChange: change }) : null,
     declared && layer.lambda != null && layer.r == null ? el('p', { class: 'vf-hint', text: `Gerekend met \u03bb ${n(solved[i].lambda, 4)}: de toeslag van DIN 4108-4 op de opgegeven waarde.` }) : null,

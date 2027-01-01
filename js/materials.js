@@ -1,4 +1,4 @@
-/* Veonin — js/materials.js — v0.239.0
+/* Veonin — js/materials.js — v0.239.1
  * Conductivities per country, and the build-ups they are used in.
  *
  * SOMEONE KNOWS WHAT A WALL IS MADE OF AND HOW THICK IT IS, NOT WHAT IT
@@ -230,12 +230,15 @@ const SLAB = ['concrete', 200];
 const RAFTERED = ['wool', 140, null, RAFTERS_PCT];
 const RENDER = { NL: ['plaster', 15, 'nlPlasterCement'], DE: ['plaster', 20, 'dePlasterLime'] };
 const CEMENT = 'render';
+/** Filled afterwards through holes in the joints: beads or flakes, no boards. */
+const FILLED = { NL: ['fill', 60], DE: ['wool', 60] };
+const BLOWN = 'blown';
 const preset = (element, countries, ...layers) => Object.freeze({ kind: element, countries, layers });
 const BOTH = ['NL', 'DE'];
 
 export const PRESETS = Object.freeze({
   cavityOpen: preset('wall', BOTH, INNER, INNER_LEAF, ['air', 60], LEAF),
-  cavityFilled: preset('wall', BOTH, INNER, INNER_LEAF, ['wool', 60], LEAF),
+  cavityFilled: preset('wall', BOTH, INNER, INNER_LEAF, [BLOWN], LEAF),
   cavityInsulated: preset('wall', BOTH, INNER, LIME, ['wool', 100], ['air', 40], LEAF),
   solidBrick: preset('wall', ['NL'], INNER, SOLID),
   solidRendered: preset('wall', ['DE'], INNER, ['brick', 365], [CEMENT]),
@@ -338,7 +341,7 @@ export function layersOf(presetKey, country, before = []) {
   const land = country === 'DE' ? 'DE' : 'NL';
   const left = [...(before ?? [])];
   return PRESETS[presetKey].layers.map((spec) => {
-    const [family, mm = null, type = null, wood = null] = spec[0] === CEMENT ? RENDER[land] : spec;
+    const [family, mm = null, type = null, wood = null] = spec[0] === CEMENT ? RENDER[land] : spec[0] === BLOWN ? FILLED[land] : spec;
     const usualMm = inLand(mm, land);
     const material = materialIn(family, land);
     const i = left.findIndex((l) => l.material === material && (type == null || l.type === type));

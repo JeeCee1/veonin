@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.239.0
+// Veonin — js/text-nl.js — v0.239.1
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -1586,8 +1586,8 @@ export const MATERIAL_TYPE_NL = {
   nlBrickRed: 'Rood of boerengrauw, zachter', nlBrickHard: 'Gevelklinker of hardgrauw', nlBrickPoriso: 'Poriso (snelbouwsteen)', nlSandLimeOrdinary: 'Kalkzandsteen',
   nlConcreteReinforced: 'Gewapend grindbeton', nlConcreteLight1900: 'Lichtbeton, 1900 kg/m³', nlConcreteLight1600: 'Lichtbeton, 1600 kg/m³',
   nlAerated400: '400 kg/m³', nlAerated600: '600 kg/m³', nlAerated800: '800 kg/m³', nlPlasterGypsum: 'Gips', nlPlasterLime: 'Kalk', nlPlasterCement: 'Cement',
-  nlWool40: 'Ouder', nlWool35: 'Gewoon, λ 0,035', nlWool30: 'Beter, λ 0,030', nlEps40: 'Licht of ouder', nlEps35: 'Gewoon, λ 0,035', nlEps30: 'Beter (grijs), λ 0,030',
-  nlXps36: 'Ouder', nlXps27: 'Beter, λ 0,027', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
+  nlWool40: 'Oudere platen of dekens', nlWool35: 'Gewone platen of dekens', nlWool30: 'Betere platen', nlEps40: 'Witte platen, licht of oud', nlEps35: 'Witte platen, zwaarder', nlEps30: 'Grijze platen',
+  nlXps36: 'Oudere platen', nlXps27: 'Beter', nlPuSprayed: 'PUR, gespoten', nlPuBoard: 'PUR-plaat', nlPir: 'PIR-plaat', nlResol: 'Resolplaat',
   nlWoodFibre: 'Houtvezelplaat', nlCellulose: 'Cellulose', nlFlax: 'Vlas', nlCork: 'Kurk', nlHemp: 'Hennep', nlSheep: 'Schapenwol', nlStraw: 'Strobalen',
   nlFillBeads: 'EPS-parels, wit', nlFillBeadsGrey: 'EPS-parels, grijs', nlFillWool: 'Wolvlokken (glas- of steenwol)', nlFillFoam: 'Schuim, in de spouw gegoten', nlFillOpen: 'PUR met open cellen, gespoten',
   nlFoilMulti: 'Meerlaagse folie', deFoilMulti: 'Meerlaagse folie', nlReedClosed: 'Dicht op een plaat (schroefdak)', nlReedOpen: 'Op latten, lucht eronder (traditioneel)', deReedRoof: 'Reetdach',
@@ -1618,7 +1618,7 @@ export const SOURCE_NL = { 'heat-pump': 'Warmtepomp', 'condensing-boiler': 'HR-k
 
 /** The ready-made build-ups of materials.js. */
 export const PRESET_NL = {
-  cavityOpen: 'Spouwmuur, ongeïsoleerd', cavityFilled: 'Spouwmuur, spouw later gevuld', cavityInsulated: 'Spouwmuur met isolatie en luchtspouw', solidBrick: 'Massieve muur van baksteen',
+  cavityOpen: 'Spouwmuur, ongeïsoleerd', cavityFilled: 'Spouwmuur, later gevuld met parels of vlokken', cavityInsulated: 'Spouwmuur met isolatie en luchtspouw', solidBrick: 'Massieve muur van baksteen',
   solidRendered: 'Massieve muur, gepleisterd (einschalig, verputzt)', solidInside: 'Massieve muur met voorzetwand', outsideInsulated: 'Isolatie buitenop met pleister (WDVS)', aeratedRendered: 'Cellenbeton, gepleisterd (Porenbeton)',
   timberBrick: 'Houtskelet met baksteen', timberRendered: 'Houtskelet, gepleisterd (Holzrahmenbau)', roofRafters: 'Schuin dak, isolatie tussen de spanten', roofBare: 'Schuin dak zonder isolatie',
   roofFlatTimber: 'Plat dak van hout, isolatie erop', roofFlatConcrete: 'Plat dak van beton, isolatie erop', floorConcrete: 'Betonvloer zonder isolatie', floorConcreteInsulated: 'Betonvloer, isolatie onder de dekvloer',

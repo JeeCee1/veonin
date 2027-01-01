@@ -1,4 +1,4 @@
-/* Veonin — js/project.js — v0.245.0
+/* Veonin — js/project.js — v0.249.0
  * One project is one house. Rooms, groups and the design conditions they share.
  *
  * Two rules shape this file:
@@ -273,6 +273,13 @@ export function createProject({ name, country, profile = PROFILE.PRO } = {}) {
        * as 0: no cellar.
        */
       groundLevel: null,
+      /**
+       * What is asked for it: how high the floor of the ground floor lies above
+       * the ground outside, m, and which storey that is where the names do not
+       * tell. groundLevel follows from these, see settleGround.
+       */
+      groundFloorAbove: null,
+      groundFloorId: null,       // a storey, or ALL_BELOW; null goes by the names
       /** What separates the source from the circuits, see SEPARATION in separation.js. */
       separationKind: null,
       /** Flow on the source's side of that separation, l/h. */
@@ -680,6 +687,51 @@ export function storeyBase(project, storeyId) {
     base += storeys[i].height;
   }
   return base;
+}
+
+/** No storey is the ground floor: all there is lies in the ground, if only in part. */
+export const ALL_BELOW = 'none';
+const CELLAR = /kelder|keller|souterrain|basement/i;
+/** The storey at street level: by its name, else what lies on the ground, else the lowest that is no cellar. */
+export function groundStorey(project) {
+  const all = project.storeys ?? [];
+  return all.find((x) => /begane|parterre|erdgescho|ground ?floor|^\s*(bg|eg)\s*$/i.test(x.name ?? '')) ?? all.find((x) => x.floorOn === 'ground' && !CELLAR.test(x.name ?? '')) ?? all.find((x) => !CELLAR.test(x.name ?? '')) ?? null;
+}
+/** The storeys under the ground floor: chosen, or else by the names. */
+export function cellarStoreys(project) {
+  const all = project.storeys ?? [];
+  const id = project.design?.groundFloorId ?? null;
+  if (id === ALL_BELOW) return all;
+  const ground = all.find((s) => s.id === id) ?? groundStorey(project);
+  return ground == null ? all : all.slice(0, all.indexOf(ground));
+}
+/**
+ * The height of the ground above the lowest floor, from what was asked. Until
+ * v0.249.0 that height itself was typed; such a project gets the answer that
+ * gives the same height, and the storey it must have meant.
+ */
+export function settleGround(project) {
+  const d = project.design;
+  if (d == null) return;
+  const round = (x) => Number(x.toFixed(6));
+  const heightOf = (list) => (list.length && list.every((s) => s.height != null) ? list.reduce((sum, s) => sum + s.height, 0) : null);
+  let cellars = cellarStoreys(project);
+  if (d.groundFloorAbove == null) {
+    if (!(d.groundLevel > 0) || !(project.storeys ?? []).length) return;
+    if (!cellars.length) {
+      const id = project.storeys[1]?.id ?? ALL_BELOW;
+      const height = project.storeys[0].height;
+      if (height == null) return;
+      d.groundFloorId = id;
+      cellars = cellarStoreys(project);
+    }
+    const height = heightOf(cellars);
+    if (height != null) d.groundFloorAbove = round(height - d.groundLevel);
+    return;
+  }
+  if (!cellars.length) { d.groundLevel = null; return; }
+  const height = heightOf(cellars);
+  if (height != null) d.groundLevel = Math.max(0, round(height - d.groundFloorAbove));
 }
 
 /**

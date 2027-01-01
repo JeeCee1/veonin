@@ -7,7 +7,7 @@
 import { openingsWithinWalls, takeOpeningsOff } from '../js/import-walls.js';
 import { toProject } from '../js/danbasic-project.js';
 import { fillDefaults } from '../js/project-store.js';
-import { groundStorey } from '../js/plan-cutout.js';
+import { groundStorey } from '../js/project.js';
 
 let pass = 0; const fails = [];
 const check = (n, ok, d = '') => {

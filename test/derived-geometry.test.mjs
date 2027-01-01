@@ -285,5 +285,26 @@ console.log('\nthe glossary');
   check('no word twice', new Set(words).size === words.length);
 }
 
+console.log('\nwhere the ground is, asked at the ground floor');
+{
+  const { settleGround } = await import('../js/project.js');
+  const of = (names, design) => { const p = createProject({ name: 'x', country: 'DE' }); p.storeys = names.map(([name, height], i) => createStorey({ id: `s${i}`, name, height })); Object.assign(p.design, design); settleGround(p); return p; };
+  const german = of([['Keller', 2.4], ['Erdgeschoss', 2.7]], { groundFloorAbove: 1 });
+  check('a cellar of 2,4 m that stands 1 m out: 1,4 m in the ground', near(german.design.groundLevel, 1.4) && near(storeyDepth(german, 's0'), 1.4) && storeyDepth(german, 's1') === 0);
+  german.storeys[0].height = 2.2; settleGround(german);
+  check('another height of the cellar follows by itself', near(german.design.groundLevel, 1.2));
+  german.storeys.shift(); settleGround(german);
+  check('without the cellar there is no ground to count', german.design.groundLevel === null);
+  const old = of([['Kelder', 2.4], ['Begane grond', 2.6]], { groundLevel: 2 });
+  check('what was typed before keeps its outcome', near(old.design.groundFloorAbove, 0.4) && old.design.groundLevel === 2 && old.design.groundFloorId === null);
+  settleGround(old); check('...also the next time', near(old.design.groundLevel, 2));
+  const unnamed = of([['Laag 1', 2.4], ['Laag 2', 2.6]], { groundLevel: 2 });
+  check('also where no name tells the cellar', unnamed.design.groundFloorId === 's1' && (settleGround(unnamed), near(unnamed.design.groundLevel, 2)));
+  const one = of([['Woonlaag', 2.6]], { groundLevel: 1 });
+  check('and where all of it lies in the ground', one.design.groundFloorId === 'none' && (settleGround(one), near(one.design.groundLevel, 1)));
+  check('no cellar, nothing asked or changed', of([['Begane grond', 2.6]], {}).design.groundLevel === null);
+  check('two storeys under ground count both', near(of([['Kelder 2', 2.4], ['Kelder 1', 2.4], ['Begane grond', 2.6]], { groundFloorAbove: 0.3 }).design.groundLevel, 4.5));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) process.exit(1);

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.210.0
+/* Veonin — js/plan-cutout.js — v0.249.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -11,6 +11,7 @@
 import { el, showNumber } from './form.js';
 import { planRectsOf, roomsOn } from './derived-geometry.js';
 import { sharedShape } from './floor-plan.js';
+import { groundStorey } from './project.js';
 import { getPicture } from './plan-library.js';
 import { clip, polygonOf } from './plan-shape.js';
 import { cornerHandles, edgeHandles } from './plan-edges.js';
@@ -84,11 +85,6 @@ const NOTE = {
   belowElsewhere: (name) => `De tekening van ${name} staat niet op dit apparaat.`,
   noGround: 'Er is ook geen begane grond om de tekening van te laten zien.',
 };
-/** The storey at street level: by its name, else what lies on the ground, else the lowest. */
-export function groundStorey(project) {
-  const all = project.storeys ?? [];
-  return all.find((x) => /begane|parterre|erdgescho|ground ?floor|^\s*(bg|eg)\s*$/i.test(x.name ?? '')) ?? all.find((x) => x.floorOn === 'ground' && !/kelder|keller|souterrain/i.test(x.name ?? '')) ?? all.find((x) => !/kelder|keller|souterrain/i.test(x.name ?? '')) ?? null;
-}
 /** How far each drawing is zoomed in, as long as the app is open. */
 const ZOOMED = new Map();
 const PICTURES_CAME = 'veonin:pictures';

@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.248.0
+/* Veonin — js/field-info.js — v0.249.0
  * What every field and every calculated figure is: the meaning, the norm or
  * where it comes from, and the calculation. Keyed by the text on screen, so
  * the form helpers find it without each caller passing it along.
@@ -59,7 +59,8 @@ export const FIELDS = Object.freeze({
   'Soort glas': ['Het glas in bijna alle ramen.', per('ISSO 82.1, tabel 8.14.', NONE), 'Geeft met de knop Startwaarden invullen de U van het hele raam, met een kozijn van hout of kunststof. Heb je een kozijn van metaal of de U van de leverancier, vul die dan zelf in bij Constructies.'],
   Meetperiode: ['De jaren waarover de weermetingen gaan.', 'DIN/TS 12831-1:2020 telt over een vaste periode.', 'De koudste dagen in die periode geven de voorgestelde buitentemperatuur.'],
   'Grond, gemiddeld over het jaar': ['De gemiddelde temperatuur buiten over het hele jaar.', per('ISSO 51:2023: 10,5 °C voor het hele land.', 'EN 12831-1:2017, verlies naar de grond.'), 'Verlies naar de grond = oppervlak × U × factoren × (binnen − jaargemiddelde).'],
-  'Hoogte van het maaiveld': ['Hoe hoog de grond buiten boven de onderste vloer ligt.', 'EN ISO 13370.', 'Een muur wordt op deze hoogte gesplitst in een deel in de grond en een deel erboven.'],
+  'Begane grond': ['Welke verdieping op straathoogte ligt. Alles eronder is kelder.', NONE, 'Veonin leidt het af uit de namen van de verdiepingen. Alleen kiezen als dat niet klopt.'],
+  'Begane grond boven de grond buiten': ['Hoe hoog de vloer van de begane grond boven de grond buiten ligt. Meet buiten van de grond tot de drempel van de voordeur, en tel de stoep of treden mee. Gelijk met buiten is 0.', 'EN ISO 13370.', 'De hoogte van de kelder min dit getal is het deel van de kelderwand dat in de grond zit. Dat deel verliest minder warmte dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem zelf.'],
   'Factor jaarschommeling grond': ['Rekent mee dat de grond in de winter kouder is dan het jaargemiddelde.', 'EN 12831-1:2017, formule 8: 1,45.', 'Vermenigvuldigt het verlies naar de grond.'],
   Grondwaterfactor: ['Grondwater dicht onder de vloer voert warmte af.', 'EN 12831-1:2017, formule 8: 1,00 of 1,15.', 'Vermenigvuldigt het verlies naar de grond.'],
   'Buiten op de koudste dag': ['De koude dag waarop de verwarming het nog moet redden.', LOAD, 'Elk verlies naar buiten = grootte × (binnentemperatuur − deze temperatuur).'],

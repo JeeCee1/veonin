@@ -10,7 +10,8 @@ const dom = new JSDOM('<!doctype html><body></body>');
 global.document = dom.window.document;
 global.window = dom.window;
 const { createProject, createRoom, createStorey } = await import('../js/project.js');
-const { drawingAmong, groundStorey, planCutout } = await import('../js/plan-cutout.js');
+const { drawingAmong, planCutout } = await import('../js/plan-cutout.js');
+const { groundStorey } = await import('../js/project.js');
 
 // 50 pixels to the metre, the lower left corner of the rooms at 100, 400.
 const px = ([x, y, w, h]) => ({ x: 100 + x * 50, y: 400 - (y + h) * 50, width: w * 50, height: h * 50 });

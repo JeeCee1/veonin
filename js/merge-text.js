@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.247.0
+/* Veonin — js/merge-text.js — v0.249.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -30,12 +30,12 @@ export const FIELD = Object.freeze({
     outdoor: ['buiten op de koudste dag', (r) => (r['design/slowHouse'] ? 'met correctie voor een traag huis' : temp(r['design/outdoorDesignTemp']))],
     ventilation: ['ventilatie', (r) => of.ventilation[r['design/ventilationConcept']] ?? null],
     separation: ['wat er tussen opwekker en groepen zit', (r) => of.separation[r['design/separationKind']] ?? null],
-    pump: ['stand van de pomp'], pumps: ['gekozen pompen', (v) => (Object.values(v ?? {}).map((x) => x.name).filter(Boolean).join(', ') || null)], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/setbackOnCold'] ? ', ook op de koudste dagen' : ''}${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
+    ground: ['begane grond boven de grond buiten', (r) => (r['design/groundFloorAbove'] != null ? `${showNumber(r['design/groundFloorAbove'])} m` : r['design/groundLevel'] != null ? `maaiveld ${showNumber(r['design/groundLevel'])} m` : null)], pump: ['stand van de pomp'], pumps: ['gekozen pompen', (v) => (Object.values(v ?? {}).map((x) => x.name).filter(Boolean).join(', ') || null)], reheat: ['nachtverlaging', (r) => (r['design/setbackK'] == null ? null : `${showNumber(r['design/setbackK'])} graden lager${r['design/setbackOnCold'] ? ', ook op de koudste dagen' : ''}${r['design/reheatHours'] == null ? '' : `, ${showNumber(r['design/reheatHours'])} uur om op te warmen`}`)],
     machine: ['opwekker', (r) => [of.generator[r['generator/kind']], r['generator/ratedW'] == null ? null : KW(r['generator/ratedW'])].filter(Boolean).join(', ')],
     tank: ['vat voor warm water', (r) => (r['generator/tankL'] == null ? null : `${showNumber(r['generator/tankL'])} liter${r['generator/tankTemp'] == null ? '' : ` van ${C(r['generator/tankTemp'])}`}`)],
     'generator/persons': ['aantal personen', plain], 'generator/useKWh': ['warm water per persoon', unit('kWh per dag')], 'generator/standingKWh': ['stilstandverlies van het vat', unit('kWh per dag')], 'generator/dhwYearKWh': ['gemeten warmte voor warm water', unit('kWh per jaar')], 'generator/dhwCop': ['SCOP voor warm water', plain], 'generator/bufferL': ['buffervat', unit('liter')],
     'design/airtightness': ['gemeten luchtdichtheid', (v) => plain(v.qv10 ?? v.qv10House ?? v.n50 ?? v.qEnv50 ?? v.v50)], 'design/unitFlow': ['debiet van het ventilatietoestel', plain], 'design/airtightnessUnit': ['eenheid van de gemeten luchtdichtheid', plain], 'design/airtightnessClass': ['luchtdichtheidsklasse', plain],
-    'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M],
+    'design/shieldingSituation': ['beschutting tegen wind', words(of.shielding)], 'design/multipleFacades': ['gevels aan meer kanten', plain], 'design/groundLevel': ['hoogte van het maaiveld', M], 'design/groundFloorAbove': ['begane grond boven de grond buiten', M], 'design/groundFloorId': ['welke verdieping de begane grond is', plain],
     'design/bathAirChange': ['luchtwisseling badkamer', unit('per uur')], 'design/dwellingType': ['woningtype', words(of.dwelling)], 'design/dwellingPosition': ['ligging', words(of.position)],
     'design/balancingMethod': ['inregelmethode', words(of.method)], 'design/limiter': ['gegevens van de debietbegrenzers'], 'design/valveXp': ['regeldifferentie xp van de ventielen', (v) => (v == null ? null : xpText(v))], 'design/piping': ['leidingsoort van het huis'], 'design/topology': ['leidingstelsel', words(of.topology)],
     'design/roomTemps': ['temperatuur per soort ruimte'], 'design/floorMaxC': ['hoogste vloertemperatuur', unit('°C')], 'design/loopSpacingM': ['legafstand van het huis', unit('cm', 0.01)], 'design/thermalBridgeSurcharge': ['koudebruggen', unit('W/m²K')],

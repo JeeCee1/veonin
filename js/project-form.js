@@ -1,4 +1,4 @@
-/* Veonin — js/project-form.js — v0.248.0
+/* Veonin — js/project-form.js — v0.249.0
  * The Project tab: what the whole house shares.
  *
  * Everything here is an INPUT, and several of them are figures the norm
@@ -26,6 +26,7 @@ import { pipeText, pipingFields } from './pipe-system-form.js';
 import { el, numberField, textField, selectField, fieldset, booleanField, showNumber, button, rebuildKeepingFocus, about, remark } from './form.js';
 import { sections } from './sections.js';
 import { SEVERITY } from './valves.js';
+import { ALL_BELOW, cellarStoreys, groundStorey, settleGround } from './project.js';
 import { canonicalRoomType, COUNTRY, VENTILATION_CONCEPT, TOPOLOGY, DELIVERABLE, normIndoorTemp, ROOM_TYPES_BY_COUNTRY, usualIndoorTemp, effectiveMethod, BALANCING_METHOD } from './project.js';
 import { openImportNotes, noteClosesItself } from './danbasic-project.js';
 import { QUALIFIER, erasForYear, startFor } from './era-from-year.js';
@@ -662,17 +663,7 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
       }),
       ...renovation(project, construction, redraw),
       ...(isPassive(project) ? passivePanel(project, redraw) : eraPanel(project)),
-      field(project.design, 'groundLevel', {
-        label: 'Hoogte van het maaiveld', unit: 'm', placeholder: '0',
-        hint: 'Gemeten vanaf de vloer van de onderste verdieping. Leeg of 0: geen kelder.',
-        tip: {
-          title: 'Hoogte van het maaiveld',
-          body: 'Hoe hoog de grond buiten ligt boven de vloer van de onderste verdieping. Hieruit volgt welk deel van een kelderwand in de grond zit.',
-          range: 'Een kelder van 2,4 m die helemaal in de grond zit: 2,4. Steekt dezelfde kelder 1 m boven de grond uit: 1,4.',
-          source: 'EN ISO 13370 voor het deel onder maaiveld.',
-          consequence: 'Een wand onder maaiveld verliest minder dan een buitenmuur en krijgt geen wind. Voer de kelderwand gewoon als buitenmuur in; Veonin splitst hem op maaiveldhoogte. Zit een wand helemaal in de grond, dan mag je bij Schil ook Grond kiezen.',
-        },
-      }),
+      ...groundFloor(project, redraw),
     ]),
 
     part('Klimaat en grond', () => { const e = project.design.outdoorDesignTemp; return e == null ? '' : `buiten ${showNumber(e)} °C`; }, [
@@ -846,6 +837,30 @@ export function mountProjectForm(project, root, { onChange = null, onNight = nul
 
 
 
+
+/** Where the ground is: asked only for a house with a cellar, at the floor everyone can measure to from outside. */
+function groundFloor(project, redraw) {
+  const d = project.design;
+  const storeys = project.storeys ?? [];
+  if (!storeys.length) return [];
+  const derived = groundStorey(project);
+  const cellars = cellarStoreys(project);
+  const again = () => { settleGround(project); redraw({ keepFocus: true }); };
+  const height = cellars.every((s) => s.height != null) ? cellars.reduce((sum, s) => sum + s.height, 0) : null;
+  const m = (x) => `${showNumber(Number(x.toFixed(2)))} m`;
+  const above = d.groundFloorAbove;
+  const names = cellars.map((s) => s.name ?? s.id).join(' en ');
+  const note = height == null ? `Vul bij Ruimten eerst de hoogte van ${names} in.`
+    : above == null ? { warn: `Nog niet ingevuld. Nu rekent ${names} alsof hij helemaal boven de grond staat.` }
+      : above >= height ? { warn: `${names} is ${m(height)} hoog en staat dan helemaal boven de grond.` }
+        : above <= 0 ? `${names} zit helemaal in de grond.` : `${names} is ${m(height)} hoog: ${m(height - above)} zit in de grond, ${m(above)} steekt erboven uit.`;
+  return [
+    storeys.length > 1 || cellars.length ? selectField(d, 'groundFloorId', [...storeys.map((s) => ({ value: s.id, label: s.name ?? s.id })), { value: ALL_BELOW, label: 'Geen: alles ligt deels onder de grond' }], {
+      label: 'Begane grond', emptyLabel: derived == null ? '\u2014 kies \u2014' : `\u2014 afgeleid: ${derived.name ?? derived.id} \u2014`, onChange: again,
+    }) : null,
+    cellars.length ? numberField(d, 'groundFloorAbove', { label: 'Begane grond boven de grond buiten', unit: 'm', note, onChange: again }) : null,
+  ].filter(Boolean);
+}
 
 /** What saying it is a passive house changes, and the rest of the way there. */
 function passivePanel(project, redraw) {

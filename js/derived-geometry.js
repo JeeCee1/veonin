@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.246.0
+/* Veonin — js/derived-geometry.js — v0.249.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -21,7 +21,7 @@
 
 import { PROVENANCE } from './valves.js';
 import { contains, cutsOf, shapeArea, slantsOf, slices } from './plan-shape.js';
-import { createRoom, effectiveHeight, planAreaOf, storeyDepth, storeyOf } from './project.js';
+import { createRoom, effectiveHeight, planAreaOf, settleGround, storeyDepth, storeyOf } from './project.js';
 import { manualRoofPieces, resolveStoreyRoof, storeyRoofTotal } from './roof-plan.js';
 import { buildFor, followBuild } from './build-up.js';
 import { derivePlanEnvelope } from './plan-envelope.js';
@@ -391,6 +391,7 @@ export function settleBeside(project) {
 }
 
 export function deriveGeometry(project, { replaced = null } = {}) {
+  settleGround(project);
   for (const room of allRooms(project)) {
     const area = planAreaOf(room);
     if (area == null) continue;

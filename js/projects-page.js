@@ -1,4 +1,4 @@
-/* Veonin — js/projects-page.js — v0.253.0
+/* Veonin — js/projects-page.js — v0.258.0
  * All projects on a page of their own: to search in, by folder, with an archive.
  *
  * A folder is a name on the project and nothing besides, so it goes along to
@@ -18,6 +18,7 @@ import { editedText } from './device.js';
 import { about, addButton, button, card, el } from './form.js';
 import { icon } from './icons.js';
 import { handOver, projectFile, takeIn } from './project-file.js';
+import { toldFlows } from './flows-in.js';
 import { libraryFile, ownRecords, takeRecords, tally, toldOf, unpackLibrary } from './library-file.js';
 import { listVersions, restoreVersion } from './project-store.js';
 import { rowList } from './sections.js';
@@ -142,9 +143,10 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
       const text = await chosen.text();
       const lists = unpackLibrary(text);
       if (lists) { const got = await takeRecords(lists); if (got.added.length || got.updated.length) onLists?.(); await count(); say(toldOf(got)); return; }
-      const got = await takeIn(text, library);
+      const got = await takeIn(text, library, { open: openId() });
       if (got.done == null) { say(got.findings?.length ? got.findings.map((f) => t(f.code, f.params ?? {})).join(' ') : 'Dit is geen bestand van Veonin. Er is niets veranderd. Een PDF lees je in bij Importeren.'); return; }
       const missing = (got.findings ?? []).filter((f) => f.code === 'store.valveNotInLibrary').map((f) => t(f.code, f.params ?? {}));
+      if (got.done === 'flows') { notice = toldFlows(got.flows, got.project.name ?? 'dit project'); await onLoad?.(got.project, got.id, { told: notice }); await reload(); return; }
       notice = [{
         new: 'Project geopend.', same: 'Dit project was hier al gelijk.', replace: 'Project bijgewerkt uit het bestand. Wat hier stond staat bij Eerdere versies.',
         older: 'Dit bestand is ouder dan wat hier staat. Het staat er nu naast, met \u201e(uit bestand)\u201d in de naam.',
@@ -258,5 +260,5 @@ export function mountProjectsPage(root, { list, openId = () => null, onOpen = nu
   ].filter(Boolean)));
   foot?.removeAttribute?.('hidden');
   draw();
-  return { reload, fromFile, ready: reload() };
+  return { reload, fromFile, say, ready: reload() };
 }

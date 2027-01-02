@@ -1,4 +1,4 @@
-/* Veonin — js/app.js — v0.255.0
+/* Veonin — js/app.js — v0.257.0
  * Bootstrap: one project, saved as you go, shown five ways.
  *
  * Every tab reads the SAME project object and the strip reads the report
@@ -495,7 +495,13 @@ function tabs() {
       onLists: () => { attachValves(project); shell.refresh('schema'); refreshStrip(); sync?.round(); },
       onOpen: async (id) => { await bar?.open(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
       // A version brought back or a file taken in: what is stored gives way at the next save.
-      onLoad: async (next, id) => { setProject(next, id); await bar?.refresh(id); shell.select('project'); globalThis.scrollTo?.({ top: 0 }); },
+      // Of a file with only flows, what it did is told here, so one stays on this page to read it.
+      onLoad: async (next, id, { told = null } = {}) => {
+        setProject(next, id); await bar?.refresh(id);
+        // Another project draws every page anew, this one too.
+        if (told) { await forms.projecten.ready; forms.projecten.say(told); } else shell.select('project');
+        globalThis.scrollTo?.({ top: 0 });
+      },
       onNew: async () => { await begin(createProject({ name: 'Nieuw project' })); await bar?.refresh(projectId); shell.select('project'); },
       // A copy to experiment in. It gets a new id by having none, so the
       // original is left exactly as it was.

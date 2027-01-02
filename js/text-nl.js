@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.257.0
+// Veonin — js/text-nl.js — v0.259.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -244,7 +244,7 @@ const T = {
   'gen.tankSmall': (p) => `het vat van ${nf(p.have)} liter is klein voor ${p.persons == null ? 'je gemeten verbruik' : `${nf(p.persons)} ${p.persons === 1 ? 'persoon' : 'personen'}`}: ga uit van minstens ${nf(p.want)} liter bij ${nf(p.temp)} \u00b0C`,
   'gen.capacityInputsMissing': () => 'het vermogen van de opwekker of de warmtebehoefte van het gebouw ontbreekt',
   'gen.undersized': (p) =>
-    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW + (p.topUpW ?? 0), 'power', 'W')} warmteverlies${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
+    `de opwekker levert ${shown(p.ratedW, 'power', 'W')} en er is ${shown(p.requiredW, 'power', 'W')} nodig (${shown(p.buildingLoadW + (p.topUpW ?? 0) - (p.pipesW ?? 0), 'power', 'W')} warmteverlies${p.topUpW > 0 ? `, min ${shown(p.topUpW, 'power', 'W')} van extra verwarming` : ''}${p.pipesW > 0 ? `, plus ${shown(p.pipesW, 'power', 'W')} van leidingen buiten verwarmde ruimten` : ''}${p.dhwAllowanceW ? ` plus gemiddeld ${shown(p.dhwAllowanceW, 'power', 'W')} voor warm water` : ''})`,
   'gen.heatPumpOversized': (p) =>
     `de warmtepomp is met ${shown(p.ratedW, 'power', 'W')} ${String(p.times).replace('.', ',')} keer zo groot als de ${shown(p.requiredW, 'power', 'W')} die nodig is. Bij een modulerend toestel maakt ruimer kiezen het niet zachter maar juist harder: de ondergrens gaat evenredig mee omhoog, dus hij slaat vaker aan en uit.`,
   'hp.partUnread': (p) => `regel ${nf(p.row)} is niet te lezen. Schrijf de buitentemperatuur (-10, -7, 2, 7 of 12), een dubbele punt, het vermogen in kW en de COP, bijvoorbeeld 2: 4,3; 4,4`,

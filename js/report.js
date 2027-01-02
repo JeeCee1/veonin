@@ -1,4 +1,4 @@
-/* Veonin — js/report.js — v0.252.0
+/* Veonin — js/report.js — v0.259.0
  * The report as DATA. Rendering is somebody else's job, as everywhere else in
  * this app: this module emits structure and codes, the Dutch layer words it.
  *
@@ -50,6 +50,7 @@ import { canCarryRoom } from './floor-heating.js';
 import { ratedGenerator } from './heatpump-table.js';
 import { hotWater } from './hot-water.js';
 import { compareImport } from './import-compare.js';
+import { lostOutside } from './pipe-heat.js';
 import { zoneConfigurationCheck, zoneMarks, zonesOf, generatorSupplyForZones } from './zoning.js';
 
 /**
@@ -289,6 +290,9 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     return { ...(got.all ?? { low: got.low, high: got.high }), from: usage.from, to: usage.to, outdoor: got.outdoor };
   })();
   const solved = solveProject(project);
+  // Beside the norm: what pipes lose outside heated rooms the source has to make too.
+  const pipesOutsideW = load.generatorWatts == null ? 0 : lostOutside(project, solved.network);
+  const sourceW = load.generatorWatts == null ? null : load.generatorWatts + pipesOutsideW;
   const currency = dataCurrency(solved.snapshot, { library, refreshedAt, now });
 
   const annex = project.country != null ? NATIONAL_ANNEX[project.country] ?? null : null;
@@ -471,12 +475,12 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     const through = solved.network?.flow ?? null;
     const flows = between ? null : through == null ? solved.groups : [{ flow: through }];
     const steady = project.design.separationKind === SEPARATION.BYPASS;
-    const smallest = mildDayLoad({ designLoadW: load.generatorWatts, outdoorDesignTemp: project.design.outdoorDesignTemp });
+    const smallest = mildDayLoad({ designLoadW: sourceW, outdoorDesignTemp: project.design.outdoorDesignTemp });
     const buffered = [SEPARATION.BUFFER, SEPARATION.SERIES].includes(project.design.separationKind);
     const water = hotWater(project);
     optional.generator = {
       // Only once there is a rating: choosing a kind is not a claim about it.
-      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: load.generatorWatts, topUpW: load.topUp ?? 0, dhwAllowanceW: water?.extraW ?? 0 }) : null,
+      capacity: g.ratedW != null ? capacityCheck({ ...g, buildingLoadW: sourceW, topUpW: load.topUp ?? 0, pipesW: pipesOutsideW, dhwAllowanceW: water?.extraW ?? 0 }) : null,
       flow: { limits, findings: flowAdvice({ limits, asked: through, apart: between }) },
       minimumFlow: limits.min != null && flows?.some((x) => x.flow != null)
         ? minimumFlowCheck({ minFlowM3PerHour: limits.min, groups: flows, atLoadFraction: steady ? 1 : 0.5 })
@@ -490,7 +494,7 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     };
     if (g.kind === GENERATOR.HEAT_PUMP && g.ratedW != null && g.modulationMin != null) {
       const floorW = g.ratedW * g.modulationMin;
-      const from = cyclesAbove({ designLoadW: load.generatorWatts, outdoorDesignTemp: project.design.outdoorDesignTemp, floorW });
+      const from = cyclesAbove({ designLoadW: sourceW, outdoorDesignTemp: project.design.outdoorDesignTemp, floorW });
       if (from) optional.generator.cyclesAbove = { ...from, findings: [{ code: from.always ? 'gen.cyclesAlways' : 'gen.cyclesAbove', severity: SEVERITY.INFORMATIONAL, params: { temp: Math.round(from.temp), floorW: Math.round(floorW) } }] };
     }
     optional.generator.findings = [
@@ -674,8 +678,9 @@ export function buildReport(project, { now = new Date(), refreshedAt = null, lib
     heatLoad: {
       /** Everything that leaves the house, also through a heated floor. */
       watts: load.lossWatts ?? load.watts,
-      /** Of that what the source gives: less what other heaters do. */
-      generatorWatts: load.generatorWatts ?? null,
+      /** What the source gives: less what other heaters do, and with what pipes lose outside heated rooms. */
+      generatorWatts: sourceW,
+      pipesOutside: pipesOutsideW,
       floorExtra: load.floorExtra ?? 0,
       fromUsage,
       topUp: load.topUp ?? 0,

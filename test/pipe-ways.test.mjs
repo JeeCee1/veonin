@@ -11,9 +11,15 @@ global.document = dom.window.document;
 global.window = dom.window;
 const W = await import('../js/pipe-ways.js');
 const { insulationOf } = await import('../js/pipe-system.js');
-const { lossPerMetre, metresByRoom, pipeHeat } = await import('../js/pipe-heat.js');
+const { lostOutside, lossPerMetre, metresByRoom, pipeHeat } = await import('../js/pipe-heat.js');
 const { branchOf, pipeOf, solveNetwork } = await import('../js/pipe-network.js');
 const { materialList } = await import('../js/material-list.js');
+const { buildReport } = await import('../js/report.js');
+const { buildingHeatLoad } = await import('../js/heatload.js');
+const { mountGeneratorForm } = await import('../js/generator-form.js');
+const { mountResultsView } = await import('../js/results-view.js');
+const { capacityCheck } = await import('../js/generator.js');
+const { t } = await import('../js/text-nl.js');
 const { houseModel } = await import('../js/house-model.js');
 const { mountWaysView } = await import('../js/ways-view.js');
 const { storeyRoofOf } = await import('../js/derived-geometry.js');
@@ -57,6 +63,14 @@ console.log('\nby itself');
   const q = house(); q.rooms = q.rooms.filter((r) => r.id !== 'b1'); q.groups = q.groups.filter((g) => g.id !== 'gb1');
   const far = way(q, 'group:gb2'); const k = far.points.findIndex((x) => x.storeyId === 'b');
   check('up only where there is floor above', k > 0 && far.points[k].x > 4, show(far));
+}
+
+{
+  // A cellar under a room no door is known to.
+  const p = house(); for (const s of p.storeys) s.passages = [];
+  p.rooms = p.rooms.filter((r) => r.id !== 'b1'); p.groups = p.groups.filter((g) => g.id === 'gb2');
+  const w = way(p, 'group:gb2'); const k = w.points.findIndex((x) => x.storeyId === 'b');
+  check('nor beside the house where no door is known', w.points[k].x > 4, show(w));
 }
 
 console.log('\nchanged by hand');
@@ -171,7 +185,35 @@ console.log('\ninsulation and what is lost');
   check('with the elbows of the drawing', list.find((x) => x.title === 'In de leidingen')?.rows.some((r) => /^Knie/.test(r.name) && r.amount === 2), JSON.stringify(list.find((x) => x.title === 'In de leidingen')));
   p.rooms.splice(0, 1).forEach((r) => p.unheatedSpaces.push(Object.assign(r, { temp: 5 })));
   const cold = pipeHeat(p, W.waysOf(p).ways, net).get('group:ga1');
-  check('what an unheated room gets is lost', cold == null || cold.missing != null || (cold.cold > 0 && cold.warm === 0), JSON.stringify(cold));
+  check('a room that is no heated one has no radiator way', cold == null || cold.warm === 0, JSON.stringify(cold));
+}
+
+console.log('\nwhat is lost, the source makes');
+{
+  // The source in an unheated room, the radiator in the one beside it.
+  const p = house('a'); p.groups = p.groups.slice(1); p.country = 'NL'; p.design.country = 'NL'; p.design.outdoorDesignTemp = -10; p.design.piping.insulation = null;
+  p.unheatedSpaces = [Object.assign(p.rooms.shift(), { temp: 5 })];
+  Object.assign(p.rooms[0], { type: 'living', envelope: [{ name: 'm', area: 40, u: 1, adjacency: 'outdoor', kind: 'wall' }] }); p.construction = { year: 1980, qualifier: null };
+  Object.assign(p.design, { ventilationConcept: 'natural', reheatFactor: 0, thermalBridgeSurcharge: 0, topology: 'two-pipe', balancingMethod: 'none', dwellingType: 'pitched', dwellingPosition: 'mid' });
+  const net = solveNetwork(p, new Map([['ga2', 0.03]]));
+  const w = way(p, 'group:ga2'); const h = pipeHeat(p, new Map([[w.key, w]]), net).get(w.key);
+  check('each room gets its part', h.missing == null && h.cold > 0 && h.warm > 0, JSON.stringify(h));
+  check('only the cold part is added', near(lostOutside(p, net), h.cold, 1e-9));
+  W.pipeOn(p.groups[0]).lengthM = w.lengthM / 2;
+  check('a typed length counts here too', near(lostOutside(p, net), h.cold / 2, 1e-6), lostOutside(p, net));
+  W.pipeOn(p.groups[0]).lengthM = null;
+  const r = buildReport(p).heatLoad; const load = buildingHeatLoad(p);
+  check('the source gets it on top', load.generatorWatts != null && (r.pipesOutside > 0 && near(r.generatorWatts, load.generatorWatts + r.pipesOutside, 1e-6)), JSON.stringify([load.generatorWatts, r.generatorWatts, r.pipesOutside]));
+  p.generator = { kind: 'heat-pump', ratedW: 1000 };
+  const page = document.createElement('div'); mountGeneratorForm(p, page, { report: () => buildReport(p) });
+  check('told with the source', /nodig, waarvan \d+ W voor leidingen buiten verwarmde ruimten/.test(page.textContent), page.textContent.match(/Er is[^.]*\./)?.[0]);
+  mountResultsView(buildReport(p), page);
+  check('and in the report', /Voor de opwekker: [\d.]+ W\. Dat is het warmteverlies plus \d+ W die leidingen/.test(page.textContent), page.textContent.match(/Voor de opwekker.{0,120}/)?.[0]);
+  check('the heat loss stays what the norm says', r.watts === (load.lossWatts ?? load.watts));
+  p.design.sourcePlace = null;
+  check('no source on the plan, nothing to add', lostOutside(p, net) === 0);
+  const told = t('gen.undersized', capacityCheck({ kind: 'heat-pump', ratedW: 4000, buildingLoadW: 5200, pipesW: 200 }).findings[0].params);
+  check('and it is said by name', /200 W van leidingen/.test(told) && /5000 W warmteverlies/.test(told), told);
 }
 
 console.log('\nin space, and what points where');

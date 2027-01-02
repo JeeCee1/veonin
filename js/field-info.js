@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.257.0
+/* Veonin — js/field-info.js — v0.259.0
  * What every field and every calculated figure is. A field says three things:
  * what it is, where you find it, and its effect: what the figure is for, and
  * what goes wrong when it is not right. A calculated figure has its calculation
@@ -410,7 +410,7 @@ export const VALUES = Object.freeze({
   'U+ΔU': ['De U-waarde met de toeslag voor koudebruggen.', per('ISSO 51.', 'EN 12831-1.'), 'U + koudebruggentoeslag.'],
   f: ['Welk deel van het volle temperatuurverschil hier geldt. 1 is buiten, 0 is even warm.', LOAD, '(binnen − andere kant) / (binnen − buiten).'],
   Verlies: ['Warmte die door dit vlak verdwijnt.', LOAD, 'Oppervlak × (U + ΔU) × f × (binnen − buiten). Bij vloerverwarming is het wat er uit de buizen naar beneden lekt.'],
-  'Voor de opwekker': ['Wat het toestel moet leveren.', LOAD, 'Warmteverlies − extra verwarming buiten de opwekker om.'],
+  'Voor de opwekker': ['Wat het toestel moet leveren.', LOAD, 'Warmteverlies − extra verwarming buiten de opwekker om + wat leidingen buiten verwarmde ruimten verliezen. Dat laatste kent de norm niet; het komt uit Leidingen op de plattegrond.'],
 
   // Balancing
   Inregelen: ['Zorgen dat elke groep precies zijn deel van het water krijgt.', per(null, 'VDMA 24199 beschrijft de methode.'), 'De zwaarste groep staat open; bij de andere neemt het ventiel de druk weg die over is.'],

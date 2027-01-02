@@ -1,4 +1,4 @@
-/* Veonin — js/generator-form.js — v0.251.0
+/* Veonin — js/generator-form.js — v0.259.0
  * The Opwekker tab: the water it makes, what it can do, and what stands between
  * it and the groups. Under the fields stands at once what comes of it.
  *
@@ -79,7 +79,7 @@ export function mountGeneratorForm(project, root, { report = null, onChange = nu
         number(part(project, 'ratedW', 1000), 'v', {
           label: 'Vermogen', unit: 'kW', placeholder: fromTable == null ? null : showNumber(Number((fromTable / 1000).toFixed(2))),
           hint: fromTable != null ? `Grijs volgt uit Vermogen en COP bij temperaturen, bij ${showNumber(design.outdoorDesignTemp)} °C buiten en ${showNumber(design.supplyDesign)} °C water.` : pump ? null : 'Op het gegevensblad, voor verwarming.',
-          note: asked == null ? null : `Het gebouw vraagt ${shown(showNumber(Math.round(asked) / 1000), 'power', 'kW')}.`,
+          note: asked == null ? null : `Er is ${shown(showNumber(Math.round(asked) / 1000), 'power', 'kW')} nodig${now.heatLoad.pipesOutside >= 0.5 ? `, waarvan ${shown(showNumber(Math.round(now.heatLoad.pipesOutside)), 'power', 'W')} voor leidingen buiten verwarmde ruimten` : ''}.`,
         }),
         number(part(project, 'minimumW', 1000), 'v', { label: 'Laagste vermogen', unit: 'kW', placeholder: least == null ? null : showNumber(least / 1000) }),
         number(design, 'maxSupply', { label: 'Maximale aanvoer', unit: '\u00b0C' }),

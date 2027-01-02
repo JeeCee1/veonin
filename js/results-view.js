@@ -1,4 +1,4 @@
-/* Veonin — js/results-view.js — v0.236.0
+/* Veonin — js/results-view.js — v0.259.0
  * Renders a report object. Calculates NOTHING.
  *
  * Every number shown here comes from buildReport(). The view may format, band
@@ -409,8 +409,9 @@ function heatLoadSection(report) {
   if (together) kids.push(el('p', { class: 'vn-hint', text: `Gebouw. ${together}` }));
   for (const line of houseAirLines(hl)) kids.push(el('p', { class: 'vn-hint', text: line }));
   if (hl.floorExtra >= 0.5) kids.push(el('p', { class: 'vn-hint', text: `Hiervan gaat ${shown(num(hl.floorExtra), 'power', 'W')} via de vloer uit de verwarmingsbuizen naar beneden, boven op wat de norm voor de ruimten telt.` }));
-  if (hl.topUp >= 0.5) {
-    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}. Dat is het warmteverlies min ${shown(num(hl.topUp), 'power', 'W')} van extra verwarming.` }), 'Voor de opwekker'));
+  if (hl.topUp >= 0.5 || hl.pipesOutside >= 0.5) {
+    const parts = [hl.topUp >= 0.5 ? `min ${shown(num(hl.topUp), 'power', 'W')} van extra verwarming` : null, hl.pipesOutside >= 0.5 ? `plus ${shown(num(hl.pipesOutside), 'power', 'W')} die leidingen buiten verwarmde ruimten verliezen` : null].filter(Boolean).join(', ');
+    kids.push(explain(el('p', { class: 'vv-kv', text: `Voor de opwekker: ${shown(num(hl.generatorWatts), 'power', 'W')}. Dat is het warmteverlies ${parts}.` }), 'Voor de opwekker'));
   }
   if (hl.blocked?.length) kids.push(el('p', { class: 'vn-hint', text: `Niet doorgerekend: ${hl.blocked.join(', ')}` }));
   if (hl.worstProvenance) kids.push(el('p', { class: 'vn-hint', text: t('provenance.weakest', { provenance: hl.worstProvenance }) }));

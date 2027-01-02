@@ -1,4 +1,4 @@
-/* Veonin — js/ways-view.js — v0.257.0
+/* Veonin — js/ways-view.js — v0.259.0
  * Pipes on the floor plan, to draw and to drag: from the heat source to
  * manifolds and radiators, with branches, risers and what sits in them.
  *
@@ -439,7 +439,11 @@ export function mountWaysView(project, root, { onChange = null } = {}) {
               ].filter(Boolean)),
             ]),
       w || at.draft || !list.length ? null : rowList(list.map((x) => ({ key: x.key, title: nameOf(x.it), value: says(x), onOpen: () => { hold({ key: x.key }); show(x.points.at(-1).storeyId); draw(); } }))),
-      w || at.draft || !(sum('warm') + sum('cold') > 0.5) ? null : el('p', { class: 'vf-hint', text: `Samen geven deze leidingen ${watt(sum('warm') + sum('cold'))} af op de koudste dag${sum('cold') > 0.5 ? `, waarvan ${watt(sum('cold'))} verloren buiten verwarmde ruimten` : ''}. Die warmte telt Veonin nergens bij op.` }),
+      w || at.draft || !(sum('warm') + sum('cold') > 0.5) ? null : el('p', { class: 'vf-hint', text: `Samen geven deze leidingen ${watt(sum('warm') + sum('cold'))} af op de koudste dag${sum('cold') > 0.5 ? `, waarvan ${watt(sum('cold'))} verloren buiten verwarmde ruimten. Dat verlies telt mee in het vermogen van de opwekker` : ''}.` }),
+      w || at.draft ? null : (() => {
+        const open = list.filter((x) => heat.get(x.key)?.missing);
+        return open.length ? el('p', { class: 'vf-hint', text: `Nog geen warmteverlies bekend van: ${open.map((x) => nameOf(x.it)).join(', ')}. Daarvoor zijn buismaat, aanvoer en retour nodig, en de temperatuur van elke ruimte waar de leiding doorheen loopt.` }) : null;
+      })(),
       w || at.draft || !loose.length ? null : el('p', { class: 'vf-hint', text: `Nog geen plek op de plattegrond: ${loose.map((o) => nameOf(o.it)).join(', ')}.` }),
       w && !at.mode ? el('div', { class: 'vf-rowbar' }, [button('Alle leidingen', () => { hold({}); draw(); })]) : null,
     ]);

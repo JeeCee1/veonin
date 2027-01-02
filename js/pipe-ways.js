@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-ways.js — v0.257.0
+/* Veonin — js/pipe-ways.js — v0.259.0
  * Where the pipes run from the heat source to manifolds and radiators.
  *
  * EVERY PIPE HAS A WAY. Once its two ends stand on the floor plan it follows by
@@ -162,12 +162,14 @@ function upright(plans, a, b) {
   const [from, to] = [flood(low, a.x * 100, (here.back - a.y) * 100), flood(high, b.x * 100, (there.back - b.y) * 100)];
   let best = null; let least = Infinity;
   for (let i = 0; i < from.length; i += 1) {
-    if (from[i] === Infinity || (low.kind[i] !== 1 && low.kind[i] !== 2)) continue;
+    if (low.kind[i] !== 1 && low.kind[i] !== 2) continue;
     const [cx, cy] = low.at(i); const [x, y] = [cx / 100, here.back - cy / 100];
     if (!over(x, y)) continue;
     const j = high.nearest(x * 100, (there.back - y) * 100);
     // Not in the middle of a room, when there is a wall to run up along.
-    const all = from[i] + (to[j] === Infinity ? 100 : to[j]) + (low.kind[i] === 2 && high.kind[j] === 2 ? 0 : 2);
+    // Where no door is known the way goes through a wall, which is worth a detour.
+    const along = from[i] < Infinity ? from[i] : Math.abs(x - a.x) + Math.abs(y - a.y) + 10;
+    const all = along + (to[j] === Infinity ? 100 : to[j]) + (low.kind[i] === 2 && high.kind[j] === 2 ? 0 : 2);
     if (all < least) { least = all; best = { x: round(x), y: round(y) }; }
   }
   if (!best) return [a, foot];

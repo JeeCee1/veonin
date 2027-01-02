@@ -1,4 +1,4 @@
-/* Veonin — js/project-refs.js — v0.249.0
+/* Veonin — js/project-refs.js — v0.257.0
  * Everything in a project that points at another part of it, in one place.
  *
  * Merging two versions needs it twice: to give a part another id with all that
@@ -22,6 +22,16 @@ const inKeys = (holder) => Object.keys(holder ?? {}).map((id) => ({
 
 /** The values of an object: null takes the entry out. */
 const inKeysOf = (holder) => Object.keys(holder ?? {}).map((k) => ({ id: holder[k], quiet: true, set: (v) => { if (v == null) delete holder[k]; else holder[k] = v; } }));
+
+/** What a drawn way of a pipe points at; gone, and the way says nothing any more. */
+const alongRoute = (it) => {
+  const points = it.route?.points ?? [];
+  const drop = () => { delete it.route; };
+  return {
+    from: it.route ? [{ id: it.route.from, quiet: true, set: (v) => { if (v == null) drop(); else if (it.route) it.route.from = v; } }] : [],
+    storeys: [...new Set(points.map((q) => q.storeyId))].map((id) => ({ id, quiet: true, set: (v) => { if (v == null) drop(); else for (const q of points) if (q.storeyId === id) q.storeyId = v; } })),
+  };
+};
 
 /** Every reference as { kind, id, set, owner }. `quiet`: gone without a word. */
 export function* references(p) {
@@ -49,9 +59,11 @@ export function* references(p) {
     yield* say('room', g, inKeys(g.roomShare));
     yield* say('room', g, inKeys(g.floorHeating?.areaByRoom));
     yield* say('distributor', g, [field(g, 'distributorId')]);
+    yield* say('distributor', g, alongRoute(g).from); yield* say('storey', g, alongRoute(g).storeys);
   }
   for (const d of p.distributors ?? []) {
     yield* say('distributor', d, [field(d, 'parentId')]);
+    yield* say('distributor', d, alongRoute(d).from); yield* say('storey', d, alongRoute(d).storeys);
     if (d.place) yield* say('storey', d, [{ id: d.place.storeyId, set: (v) => { if (v == null) d.place = null; else d.place.storeyId = v; } }]);
   }
   for (const s of p.storeys ?? []) for (const key of ['roofConstruction', 'outerWall', 'innerWall', 'window', 'outerDoor', 'innerDoor', 'floorConstruction', 'ceilingConstruction']) yield* say('construction', s, [field(s, key)]);

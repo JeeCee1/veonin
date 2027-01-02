@@ -1,4 +1,4 @@
-/* Veonin — js/merge-text.js — v0.249.0
+/* Veonin — js/merge-text.js — v0.257.0
  * The differences between two versions of a project, in ordinary words.
  *
  * test/merge.test.mjs fails on a field without a name here.
@@ -68,10 +68,10 @@ export const FIELD = Object.freeze({
     water: ['eigen aanvoer en retour', (r) => `${temp(r.supplyDesign)} en ${temp(r.returnDesign)}`],
     emitter: ['radiator', (v) => (v.watts == null ? null : `${shown(showNumber(v.watts), 'power', 'W')}${v.condition?.supply == null ? '' : ` bij ${[v.condition.supply, v.condition.ret, v.condition.room].map((x) => (x == null ? '?' : showNumber(x))).join('/')} °C`}`)],
     floorHeating: ['vloerverwarming', (v) => (v.lengthM == null ? null : `${showNumber(v.lengthM)} m buis`)], valve: ['ventiel en inregelmethode', (r) => [r.valve?.valveLabel, r.valve?.setting == null ? null : `stand ${r.valve.setting}`, of.method[r.method]].filter(Boolean).join(', ')],
-    pipeRun: ['leiding', (v) => pipe(v)], deviceLoss: ['weerstand', unit('kPa', 1000)], place: ['plaats op de plattegrond'], imported: ['gegevens uit de import'],
+    pipeRun: ['leiding', (v) => pipe(v)], route: ['getekende weg van de leiding'], deviceLoss: ['weerstand', unit('kPa', 1000)], place: ['plaats op de plattegrond'], imported: ['gegevens uit de import'],
   },
   distributor: {
-    name: ['naam'], parentId: ['waar hij aan hangt', (v, p) => nameOf(p, 'distributor', v)], mixing: ['menging', (v) => temp(v.supplyDesign)], pump: ['eigen pomp'], branch: ['leiding', (v) => pipe(v)], kind: ['soort', words(of.node)],
+    name: ['naam'], parentId: ['waar hij aan hangt', (v, p) => nameOf(p, 'distributor', v)], mixing: ['menging', (v) => temp(v.supplyDesign)], pump: ['eigen pomp'], branch: ['leiding', (v) => pipe(v)], kind: ['soort', words(of.node)], route: ['getekende weg van de leiding'],
     place: ['plaats'], ports: ['aantal groepen', plain], manifoldKv: ['gegevens van de flowmeters'], note: ['notitie', plain],
   },
   construction: { name: ['naam'], build: ['opbouw', (r) => [r.layers?.length ? count('laag', 'lagen')(r.layers) : null, r.glazed?.on && r.glazed.ug != null ? `glas U ${showNumber(r.glazed.ug)}` : r.u == null ? null : `U ${showNumber(r.u)}`].filter(Boolean).join(', ')] },

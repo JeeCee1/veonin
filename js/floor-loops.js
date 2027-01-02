@@ -1,4 +1,4 @@
-/* Veonin — js/floor-loops.js — v0.222.0
+/* Veonin — js/floor-loops.js — v0.257.0
  * Floor heating circuits on the floor plan: which floor each serves, how much
  * pipe that takes, and the groups that follow from it.
  *
@@ -38,7 +38,7 @@
 import { freshId } from './ids.js';
 import { createDistributor } from './distributors.js';
 import { isUnheated } from './derived-geometry.js';
-import { syncRoutes } from './plan-routes.js';
+import { syncWays } from './pipe-ways.js';
 import { EDGE_MAX_M } from './floor-heating.js';
 import { drawnStorey } from './plan-envelope.js';
 import { SIDE, wallSegments } from './floor-plan.js';
@@ -295,7 +295,7 @@ export function manifoldsOf(project, storey, rooms) {
     return [{ id: null, ...spot, riser: true, extraM: riserLength(project, storey).metres }];
   }
   if (set === 'elsewhere' || !rooms.length) return [];
-  const placed = (project.distributors ?? []).filter((d) => d.place?.storeyId === storey.id);
+  const placed = (project.distributors ?? []).filter((d) => d.kind !== 'tee' && d.place?.storeyId === storey.id);
   if (!placed.length) return [{ id: null, ...manifoldOf(storey, rooms) }];
   return placed.map((d, i) => {
     if (i === 0 && set) return { id: d.id, ...manifoldOf(storey, rooms) };
@@ -339,7 +339,7 @@ function hubsOf(project, storey, rooms) {
 function linkManifold(project, storey, looped) {
   if (storey.loops?.manifold === 'elsewhere') return;
   const all = project.distributors ?? (project.distributors = []);
-  let node = all.find((d) => d.place?.storeyId === storey.id);
+  let node = all.find((d) => d.kind !== 'tee' && d.place?.storeyId === storey.id);
   const set = storey.loops?.manifold;
   if (node && !set) return;
   if (!node) {
@@ -877,7 +877,7 @@ export function syncLoops(project) {
     const slots = drawn.map((g) => project.groups.indexOf(g)).sort((a, b) => a - b);
     slots.forEach((at, i) => { project.groups[at] = drawn[i]; });
   }
-  syncRoutes(project);
+  syncWays(project);
 }
 
 /** Groups of a room that no circuit answers to, and that someone made. */

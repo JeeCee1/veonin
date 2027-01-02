@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-system.js — v0.160.0
+/* Veonin — js/pipe-system.js — v0.257.0
  * Which pipe lies where: chosen once, and only again where it differs.
  *
  *   project  ->  storey  ->  room  ->  one stretch of pipe
@@ -71,3 +71,15 @@ export function wholePipe(project, it, pipe) {
   const size = pipe.size ?? above.size;
   return { ...pipe, system, size, joint: pipe.joint ?? above.joint, derived: pipe.system == null || pipe.size == null };
 }
+
+/** W/(m·K) at 40 °C, each from a data sheet: NMC Climaflex; Rockwool 810. */
+export const AROUND = Object.freeze({ pe: 0.040, wool: 0.035 });
+/** What is around a pipe, from the nearest level that says so: { mm, kind, lambda, from }. */
+export function settleAround(levels) {
+  const at = levels.findIndex((l) => l.piping?.insulation?.mm != null);
+  if (at < 0) return { mm: null, kind: null, lambda: null, from: null };
+  const sort = levels.slice(at).find((l) => l.piping?.insulation?.kind != null)?.piping.insulation ?? { kind: 'pe' };
+  return { mm: levels[at].piping.insulation.mm, kind: sort.kind, lambda: sort.kind === 'own' ? sort.lambda ?? null : AROUND[sort.kind] ?? null, from: levels[at].name };
+}
+/** The same for one stretch: its own first, then the room, the storey and the project. */
+export const insulationOf = (project, it) => settleAround([{ name: null, piping: it.rooms !== undefined ? it.pipeRun : it.branch }, ...levelsAbove(project, it)]);

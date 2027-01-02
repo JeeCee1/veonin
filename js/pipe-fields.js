@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-fields.js — v0.250.0
+/* Veonin — js/pipe-fields.js — v0.257.0
  * The fields of one stretch of pipe, wherever that stretch is met: under the
  * drawing on Schema and with the group itself on Groepen.
  *
@@ -10,11 +10,11 @@ import { shown } from './display-units.js';
 import { syncLoops } from './floor-loops.js';
 import { about, dropButton, el, numberField, parseNumber, selectField, showNumber, textField } from './form.js';
 import { fromKPa, toKPa } from './hydraulics.js';
-import { createPipeRun, groupPipeComplete, pipeOf, runOf } from './pipe-network.js';
+import { branchOf, createPipeRun, groupPipeComplete, pipeOf, runOf } from './pipe-network.js';
 import { solveProject } from './balancing.js';
 import { jointsOn, KV_PARTS, lossOfPart, ZETA_PARTS, zetaGuide, zetaOf } from './pipe-parts.js';
-import { jointField, jointName, sizesOf, systemLabel } from './pipe-system-form.js';
-import { inheritedPipe, wholePipe } from './pipe-system.js';
+import { insulationFields, jointField, jointName, sizesOf, systemLabel } from './pipe-system-form.js';
+import { inheritedPipe, levelsAbove, settleAround } from './pipe-system.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { sizeLabel } from './schema-svg.js';
 import { PART_NL } from './text-nl.js';
@@ -24,6 +24,7 @@ function partFields(pipe, redraw, whole = pipe, up = {}, row = null) {
   const kPa = (pa) => (pa == null ? '\u2014' : shown(showNumber(Number(toKPa(pa).toFixed(2))), 'pressure', 'kPa'));
   const straight = row?.gradient != null && row.waterLength > 0 ? row.gradient * row.waterLength : null;
   const parts = pipe.parts ?? (pipe.parts = []);
+  const drawnIn = (whole.parts ?? []).filter((x) => !parts.includes(x) && x.count > 0);
   const cap = (x) => x[0].toUpperCase() + x.slice(1);
   const pick = el('select', { class: 'vf-input', 'aria-label': 'Onderdeel toevoegen' }, [
     el('option', { value: '', text: 'Onderdeel toevoegen…' }),
@@ -38,6 +39,7 @@ function partFields(pipe, redraw, whole = pipe, up = {}, row = null) {
   return [
     el('p', { class: 'vv-sub', text: 'Wat zit erin' }),
     whole.system ? jointField(pipe, whole.system, { emptyLabel: up.joint && whole.system === up.system ? `Volgt ${up.from}: ${jointName(up.joint)}` : `Reken met ${jointName(jointsOn(whole)[0])}`, onChange: () => redraw(), hint: 'Hoe wijder de fitting van binnen, hoe minder weerstand. Je eigen merk maak je op Importeren, bij Datablad.' }) : null,
+    drawnIn.length ? el('p', { class: 'vf-hint', text: `Uit de tekening op de plattegrond: ${drawnIn.map((x) => `${x.count} × ${PART_NL[x.kind]}`).join(', ')}. Zet je hieronder zelf een aantal bij dezelfde soort, dan telt dat.` }) : null,
     parts.length ? el('table', { class: 'vv-table vf-table' }, [
       el('thead', {}, [el('tr', {}, ['Onderdeel', 'Aantal', 'ζ of kv', 'Drukverlies', ''].map((text) => el('th', { text })))]),
       el('tbody', {}, parts.map((x, i) => el('tr', {}, [
@@ -72,7 +74,7 @@ export function pipeFields(pipe, { key = null,  floor = null, project = null, ro
   const up = owner && !floor ? inheritedPipe(project, owner) : { system: null };
   const kind = pipe.system ?? up.system;
   const same = pipe.system == null || pipe.system === up.system;
-  const whole = owner && !floor ? wholePipe(project, owner, pipe) : pipe;
+  const whole = owner && !floor ? (owner.rooms !== undefined ? pipeOf(owner, project) : branchOf(project, owner)) : pipe;
   return [
     selectField(pipe, 'system', PIPE_SYSTEMS.map((x) => ({ value: x.id, label: x.label })), {
       label: 'Buissoort', needed: ask('pipeSystem'), emptyLabel: drawnMm != null ? `Uit de vloerkringen: kunststof ${drawnMm}×2` : up.from ? `Volgt ${up.from}: ${systemLabel(up.system)}` : undefined,
@@ -94,9 +96,10 @@ export function pipeFields(pipe, { key = null,  floor = null, project = null, ro
     }),
     numberField(pipe, 'zeta', {
       label: 'Weerstand van bochten en T-stukken', unit: 'ζ samen', onChange: typed,
-      placeholder: zetaOf({ ...whole, parts: pipe.parts }) == null ? null : showNumber(Number(zetaOf({ ...whole, parts: pipe.parts }).toFixed(1))),
-      hint: zetaOf({ ...whole, parts: pipe.parts }) == null ? 'Leeg: 45 % erbij op de rechte buis. Of tel hieronder wat erin zit.' : 'Grijs volgt uit de lijst hieronder.',
+      placeholder: zetaOf(whole) == null ? null : showNumber(Number(zetaOf(whole).toFixed(1))),
+      hint: zetaOf(whole) == null ? 'Leeg: 45 % erbij op de rechte buis. Of tel hieronder wat erin zit.' : 'Grijs volgt uit de lijst hieronder.',
     }),
+    ...(owner && !floor ? insulationFields(pipe, settleAround(levelsAbove(project, owner)), { redraw }) : []),
     ...partFields(pipe, redraw, whole, up, project && key ? solveProject(project).network?.byId.get(key) ?? null : null),
   ];
 }

@@ -443,13 +443,13 @@ console.log('\nfrom the source to manifolds and radiators');
   check('no source on the plan, no length', rad.routeM === undefined && p.distributors[0].routeM === undefined);
   p.design.sourcePlace = { storeyId: p.storeys[0].id, x: 1, y: 0.5 };
   syncLoops(p);
-  // 6 m along the front; 3,5 m to the back.
-  check('along the floor', near(p.distributors[0].routeM, 6, 0.2) && near(rad.routeM, 3.5, 0.2), `${p.distributors[0].routeM} ${rad.routeM}`);
+  // 6 m along the front and back from the wall it follows; 3,5 m to the back.
+  check('along the floor', near(p.distributors[0].routeM, 6.8, 0.2) && near(rad.routeM, 3.5, 0.2), `${p.distributors[0].routeM} ${rad.routeM}`);
   check('that is its length', runOf(rad) === rad.routeM);
   rad.pipeRun = { lengthM: 9 };
   check('unless someone typed one', runOf(rad) === 9);
   rad.distributorId = 'v'; syncLoops(p);
-  check('or from the manifold it hangs on', near(rad.routeM, 9.5, 0.3), rad.routeM);
+  check('or from the manifold it hangs on', near(rad.routeM, 10.3, 0.3), rad.routeM);
   p.distributors.push(createDistributor({ id: 't', kind: 'tee' })); rad.distributorId = 't'; syncLoops(p);
   check('behind a branch point nothing follows', rad.routeM === undefined);
   rad.distributorId = null;

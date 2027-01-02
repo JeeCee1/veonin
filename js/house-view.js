@@ -1,4 +1,4 @@
-/* Veonin — js/house-view.js — v0.256.0
+/* Veonin — js/house-view.js — v0.257.0
  * The house in space: turn it, and take walls, floors or the roof away to see
  * the pipes.
  *
@@ -48,6 +48,8 @@ function layersOf(model, chosen, css) {
     if (walls !== SOLID) out.push({ data: flat(s.lines[PART.FLOOR]), color: line, alpha: 0.8, lines: true });
     if (!chosen.pipes) continue;
     out.push({ data: triangles(s.parts[PART.PIPE]), color: rgb(COLOR[PART.PIPE]), alpha: 1 });
+    const sleeves = s.pipes.filter((p) => p.around > 0).map((p) => tube(p.points, PIPE_RADIUS + p.around));
+    for (const data of sleeves) out.push({ data, color: rgb('#8a8d92'), alpha: 0.35 });
     for (const warm of [true, false]) {
       const tubes = s.pipes.filter((p) => p.warm === warm).map((p) => tube(p.points, PIPE_RADIUS));
       const data = new Float32Array(tubes.reduce((n, x) => n + x.length, 0)); let i = 0;
@@ -115,7 +117,7 @@ export function housePicture(project) {
   choose();
 
   return fieldset('Het huis in 3D', [
-    about('Je huis zoals het uit de plattegronden, hoogten en daken volgt. Draai met één vinger. Schuif en zoom met twee. Zet muren, vloeren of het dak op Doorzichtig of Weg om de leidingen te zien. Dit is alleen om te kijken: er wordt niets mee gerekend. Leidingen zijn iets dikker getekend dan ze zijn.'),
+    about('Je huis zoals het uit de plattegronden, hoogten en daken volgt. Draai met één vinger. Schuif en zoom met twee. Zet muren, vloeren of het dak op Doorzichtig of Weg om de leidingen te zien. Dit is alleen om te kijken: er wordt niets mee gerekend. Leidingen zijn iets dikker getekend dan ze zijn; isolatie is het grijs eromheen.'),
     frame, choices, notes,
   ]);
 }

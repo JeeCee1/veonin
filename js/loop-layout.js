@@ -1,4 +1,4 @@
-/* Veonin — js/loop-layout.js — v0.222.0
+/* Veonin — js/loop-layout.js — v0.257.0
  * Where the pipe runs: from the manifold to a circuit, and through it.
  *
  * ONE PIPE PER CIRCUIT, whatever its shape. The floor is laid out in blocks two
@@ -76,7 +76,7 @@ export function laneGrid(rooms, blocks = [], passages = []) {
 }
 
 /** Cheapest way from one lane to any that `goal` accepts; lanes, or null. */
-function way(grid, from, goal, { avoid, edge, start, walls }) {
+export function way(grid, from, goal, { avoid, edge, start, walls, cross = 0 }) {
   const { w, kind, taken, at, home, pass, near } = grid;
   const steps = [1, w, -1, -w];
   // Doubles: rounded costs make a route seem dearer than itself.
@@ -111,6 +111,7 @@ function way(grid, from, goal, { avoid, edge, start, walls }) {
       }
       if (avoid(j)) more += edge(j) ? 0.6 : THROUGH;
       if (e !== d) more += 2.5;
+      if (cross && home[i] !== home[j]) more += cross;
       const s2 = j * 4 + e;
       if (c + more < cost[s2]) { cost[s2] = c + more; back[s2] = s; push(c + more, s2); }
     }

@@ -1,4 +1,4 @@
-/* Veonin — js/derived-geometry.js — v0.249.0
+/* Veonin — js/derived-geometry.js — v0.257.0
  * Everything the drawing, the roof and the ground level already settle.
  *
  * NOTHING HERE IS OFFERED, IT IS APPLIED. A floor area follows from its
@@ -205,7 +205,8 @@ export function roofReach(s, plan) {
  * `along` its length. What was not typed follows the outline of the rooms, with
  * the ridge in the middle. Null without a plan and without both gutters.
  */
-export function roofLies(project, s) {
+export function roofLies(project, typed) {
+  const s = roofFollowsPlan(project, typed) ? { ...typed, roofEavesA: null, roofEavesB: null, roofRidgeAt: null } : typed;
   const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
   const range = (at, size) => (plan.length ? [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))] : null);
   const across = (s.roofAxis ?? 'y') === 'y';
@@ -215,12 +216,35 @@ export function roofLies(project, s) {
   return { axis: s.roofAxis ?? 'y', a, b, ridge: s.roofRidgeAt ?? (a + b) / 2, along: along == null ? null : along[1] - along[0], mono: normaliseShape(s.roofShape) === ROOF_SHAPE.MONOPITCH };
 }
 
+/**
+ * Whether the gutters someone typed make way for the drawing: they do not close
+ * with the other sizes, and lie more than a wall and an overhang off the rooms.
+ */
+export function roofFollowsPlan(project, s) {
+  if (s.roofEavesA == null && s.roofEavesB == null) return false;
+  const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
+  if (!plan.length) return false;
+  const [at, size] = (s.roofAxis ?? 'y') === 'y' ? ['y', 'height'] : ['x', 'width'];
+  const [lo, hi] = [Math.min(...plan.map((q) => q[at])), Math.max(...plan.map((q) => q[at] + q[size]))];
+  const off = Math.max(Math.abs((s.roofEavesA ?? lo) - lo), Math.abs((s.roofEavesB ?? hi) - hi));
+  if (off <= EAVES_OFF) return false;
+  const lies = { a: s.roofEavesA ?? lo, b: s.roofEavesB ?? hi };
+  return resolveStoreyRoof(roofGiven(s, roofReach(s, plan), { ...lies, ridge: s.roofRidgeAt ?? (lies.a + lies.b) / 2 })).findings.some((f) => f.code === 'roof.slopeDoesNotClose');
+}
+/** A wall and an overhang together, m. */
+const EAVES_OFF = 1;
+
 /** A storey's roof resolved, and divided over the rooms that are drawn. */
 export function storeyRoofOf(project, s) {
   const plan = roomsOn(project, s).map(planRectsOf).filter(Boolean).flat();
   const reach = roofReach(s, plan);
-  const lies = roofLies(project, s);
-  const resolved = resolveStoreyRoof({
+  const resolved = resolveStoreyRoof(roofGiven(s, reach, roofLies(project, s)));
+  if (roofFollowsPlan(project, s)) resolved.findings = [{ code: 'roofplan.eavesFollowPlan', severity: 'not-recommended', params: {} }, ...resolved.findings];
+  const divided = resolved.roof != null && plan.length ? storeyRoofTotal(plan, resolved.roof) : null;
+  return { resolved, plan, divided };
+}
+function roofGiven(s, reach, lies) {
+  return {
     shape: s.roofShape, axis: s.roofAxis ?? 'y',
     eavesA: lies?.a ?? null, eavesB: lies?.b ?? null, ridgeAt: normaliseShape(s.roofShape) === ROOF_SHAPE.MONOPITCH ? s.roofRidgeAt : lies?.ridge ?? null,
     alongFrom: s.roofAlongFrom ?? reach?.[0] ?? null, alongTo: s.roofAlongTo ?? reach?.[1] ?? null, ridgeFrom: s.roofRidgeFrom ?? null, ridgeTo: s.roofRidgeTo ?? null,
@@ -228,9 +252,7 @@ export function storeyRoofOf(project, s) {
     ridgeHeight: s.roofRidgeHeight, pitchDeg: s.roofPitchDeg,
     rafterLength: s.roofRafterLength, collarHeight: s.roofCollarHeight,
     hipHeight: s.roofHipHeight, breakHeight: s.roofBreakHeight, breakRun: s.roofBreakRun,
-  });
-  const divided = resolved.roof != null && plan.length ? storeyRoofTotal(plan, resolved.roof) : null;
-  return { resolved, plan, divided };
+  };
 }
 
 /**

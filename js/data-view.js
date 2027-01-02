@@ -1,5 +1,5 @@
 /**
- * Veonin — js/data-view.js — v0.255.0
+ * Veonin — js/data-view.js — v0.257.0
  *
  * Every table and constant the app calculates with, laid out for the reader.
  *
@@ -32,7 +32,7 @@ import { FAMILY_NL, MATERIAL_TYPE_NL, roomTypeNl } from './text-nl.js';
 import { MATERIALS } from './materials.js';
 import { READY_U } from './ready-u.js';
 import { RADIATOR_TYPES } from './radiator-type.js';
-import { el, subheading } from './form.js';
+import { el, showNumber, subheading } from './form.js';
 import { sections } from './sections.js';
 import { GENERIC_CONDITION, GENERIC_SPREAD, genericTable } from './radiator-table.js';
 import { BRIDGE_VALUES, BRIDGE_CASE } from './thermal-bridges.js';
@@ -43,6 +43,9 @@ import { FAN_LIBRARY, VENDOR_CLAIMS, CONDUCTANCE_RATIO, EMISSIVITY, SIGMA } from
 import { fabricLabel } from './era-from-year.js';
 import { ERA_FABRIC, GLASS_U, LABEL_RC, SURFACE_R, PASSIVE } from './era-defaults.js';
 import { ROOM_TEMPERATURE, ROOM_TYPES_BY_COUNTRY } from './project.js';
+import { lossPerMetre } from './pipe-heat.js';
+import { AROUND } from './pipe-system.js';
+import { AROUND_NL } from './pipe-system-form.js';
 import { NL_AIR, DE_AIR } from './ventilation.js';
 import { HIGH_TEMP_C, LAYERS, POOR_U } from './air-layers.js';
 import { LAYER_NL, NORM_STEPS, signed, STATE_NL } from './norm-basis.js';
@@ -145,6 +148,11 @@ const LINK = Object.freeze({
   floorTemp: ['vloerverwarmingspomp.nl: grenzen uit EN 1264', 'https://www.vloerverwarmingspomp.nl/aanvoertemperatuur-vloerverwarming/'],
   coveringA: ['selfio.de: tabel met R\u03bb per vloerbedekking', 'https://www.selfio.de/blog/fussbodenheizung-welcher-bodenbelag-ist-geeignet'],
   coveringB: ['shk-direkt.de: idem, met pvc', 'https://fussbodenheizung.shk-direkt.de/ratgeber/fussbodenheizung/fussbodenheizung-bodenbelag/'],
+  sleevePe: ['NMC Climaflex: λ 0,040 bij 40 °C', 'https://webassets.deschacht.eu/nl-be/ts1/6759/12cee4e4/climaflex-114mm-2m.pdf'],
+  sleeveWool: ['Rockwool 810: λ 0,035 bij 40 °C', 'https://www.rockwool.com/siteassets/rw-bnl/downloads-vl/downloads/technische-fiches/technische-isolatie/technisch-productblad-rockwool-810-nl-vl.pdf'],
+  pipeLoss: ['gov.uk: HEM-TP-10, verlies van leidingen', 'https://assets.publishing.service.gov.uk/media/690235fe71b575684c3cf829/hem-tp-10-ductwork-and-pipework-losses.pdf'],
+  sleeveNl: ['RVO: erkende maatregel GC4, leidingen in koude ruimten', 'https://www.rvo.nl/energiemaatregelen/gc4'],
+  sleeveDe: ['GModG bijlage 8: dikte in Duitsland', 'https://lxgesetze.de/gmodg/AL-8'],
   deltaQ: ['delta-q.de: ruwheid van leidingen in verwarmingen', 'https://www.delta-q.de/wp-content/uploads/druckverluste_rohrstrecken.pdf'],
   uponorA: ['Uponor: PE-Xa, ruwheid 0,007 mm', 'https://brandportal.uponor.com/m/366a92c64bd79225/original/TI-Ceiling-Heating-Cooling-DE-1092315.pdf'],
   uponorB: ['heizung-billiger.de: Uponor Uni Pipe PLUS, ruwheid 0,0004 mm', 'https://heizung-billiger.de/236264-uponor-uni-pipe-plus-16x20-50m-weiss-uponor-1096008-6414905480548.html'],
@@ -359,6 +367,16 @@ export function dataSections() {
     columns: ['Vloerbedekking', 'Rλ (m²K/W)'],
     rows: Object.entries(COVERING_R).map(([k, v]) => [COVERING_NL[k], v]),
     limit: 'Staat er een Rλ op het blad van jouw vloerbedekking, neem die. Dik tapijt kan een vloer ontoereikend maken.',
+  }));
+
+  out.push(section({
+    title: 'Isolatie om leidingen',
+    standing: STANDING.GENERIC,
+    source: 'Gegevensbladen van NMC (Climaflex) en Rockwool (810), bij 40 °C. Het verlies volgt HEM-TP-10 van de Britse overheid, met 10 W/(m²·K) aan de buitenkant',
+    links: [LINK.sleevePe, LINK.sleeveWool, LINK.pipeLoss, LINK.sleeveNl, LINK.sleeveDe],
+    columns: ['Isolatie', 'λ (W/(m·K))', 'Verlies bij 20 mm om een buis van 22 mm (W per m per °C)'],
+    rows: [['Geen', '—', showNumber(Number(lossPerMetre({ mm: 22 }).toFixed(2)))], ...Object.entries(AROUND).map(([k, v]) => [AROUND_NL[k], showNumber(v), showNumber(Number(lossPerMetre({ mm: 22, around: 20, lambda: v }).toFixed(2)))])],
+    limit: 'Staat er een λ op de verpakking van jouw isolatie, kies dan Andere isolatie en vul die in.',
   }));
 
   out.push(section({

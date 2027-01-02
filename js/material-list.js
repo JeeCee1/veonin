@@ -1,4 +1,4 @@
-/* Veonin — js/material-list.js — v0.231.0
+/* Veonin — js/material-list.js — v0.257.0
  * Everything the project has in it, counted: what makes the heat, radiators and
  * their valves, manifolds, pipes, circuits, and what walls and floors are made of.
  *
@@ -16,6 +16,9 @@ import { GENERATOR } from './generator.js';
 import { ADJACENCY } from './heatload.js';
 import { resolveLayers, whatIs } from './materials.js';
 import { solveNetwork } from './pipe-network.js';
+import { outerMm } from './pipe-heat.js';
+import { insulationOf } from './pipe-system.js';
+import { AROUND_NL } from './pipe-system-form.js';
 import { PIPE_SYSTEMS } from './pipes.js';
 import { kindOfRadiator, RADIATOR_KINDS } from './radiator-kind.js';
 import { SEPARATION } from './separation.js';
@@ -97,16 +100,20 @@ export function materialList(project) {
   part('Verdelers', manifolds);
 
   // As the scheme counts it: supply and return, and of a circuit its own length too.
-  const pipes = counter(); const fittings = counter(); const unknown = [];
+  const pipes = counter(); const fittings = counter(); const sleeves = counter(); const unknown = [];
   for (const row of solveNetwork(project, new Map()).rows) {
     if (row.kind !== 'group' && row.kind !== 'distributor') continue;
     const name = row.pipe ? pipeName(row.pipe) : null;
     if (row.waterLength > 0 && name) pipes.add(name, row.waterLength, 'm', row.floor ? 'vloerkringen, met aanvoer en retour' : 'aanvoer en retour');
     else if (row.waterLength !== 0) unknown.push(row.name);
+    const it = row.kind === 'group' ? groups.find((g) => g.id === row.id) : project.distributors.find((d) => d.id === row.id);
+    const around = row.floor ? null : insulationOf(project, it);
+    if (around?.mm > 0 && row.waterLength > 0 && outerMm(row.pipe) != null) sleeves.add(AROUND_NL[around.kind] ?? AROUND_NL.pe, row.waterLength, 'm', `${nl(around.mm)} mm dik, om ${nl(outerMm(row.pipe))} mm`);
     for (const x of row.pipe?.parts ?? []) if (x.count > 0) fittings.add(cap(PART_NL[x.kind] ?? x.kind), x.count, 'stuks', name);
   }
   part('Leidingen', pipes, unknown.length ? [`lengte of maat onbekend: ${unknown.join(', ')}`] : []);
   part('In de leidingen', fittings);
+  part('Om de leidingen', sleeves);
 
   const built = counter(); const layers = counter(); const plain = new Set();
   const constructions = new Map((project.constructions ?? []).map((c) => [c.id, c]));

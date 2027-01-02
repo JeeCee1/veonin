@@ -1,4 +1,4 @@
-/* Veonin — js/house-model.js — v0.256.0
+/* Veonin — js/house-model.js — v0.257.0
  * The house as solid shapes, out of what the plans and the storeys already say.
  *
  * Nothing is asked for this. Rooms give the floor, the space between them gives
@@ -21,6 +21,8 @@ import { normaliseShape, ROOF_SHAPE } from './roof-geometry.js';
 import { groundStorey } from './project.js';
 import { placeOf } from './plan-cutout.js';
 import { storeyLoops } from './floor-loops.js';
+import { insulationOf } from './pipe-system.js';
+import { waysOf } from './pipe-ways.js';
 
 /** Filled in where nobody said it, m. */
 export const GUESS = Object.freeze({ slab: 0.25, outer: 0.3, height: 2.6, attic: 3, door: 2.1, window: 1.5, overhang: 0.3, pitch: 40 });
@@ -290,6 +292,7 @@ export function houseModel(project, { pipes: withPipes = true } = {}) {
     z += (storey.height ?? got.height ?? GUESS.attic) + GUESS.slab;
   });
   if (!built.length) return null;
+  if (withPipes) layPipes(project, built);
   const down = (v) => { v[2] -= zero; };
   for (const s of built) {
     s.z -= zero; s.top -= zero;
@@ -298,6 +301,34 @@ export function houseModel(project, { pipes: withPipes = true } = {}) {
     for (const l of s.labels) down(l.at);
   }
   return { storeys: built, box: boxAround(built), notes: [...notes].map(([code, names]) => ({ code, params: { names } })) };
+}
+/** This high over the floor a pipe is drawn until somebody says, and so far apart the two lie, m. */
+const PIPE_UP = 0.1; const PIPE_GAP = 0.03;
+/** The pipes from the source, supply and return beside each other; each storey gets what runs on it. */
+function layPipes(project, built) {
+  const on = new Map(built.map((s) => [s.id, s]));
+  for (const w of waysOf(project).ways.values()) {
+    const up = w.heightM ?? PIPE_UP; const mm = insulationOf(project, w.it).mm ?? 0;
+    for (const [warm, by] of [[true, 1], [false, -1]]) {
+      const gap = by * (PIPE_GAP + mm / 1000);
+      const at = (p, z) => [p.x + gap, p.y + gap, z];
+      let run = []; let storey = null;
+      const close = () => { if (run.length > 1 && storey) storey.pipes.push({ warm, points: run, around: mm / 1000 }); run = []; };
+      w.points.forEach((p, i) => {
+        const here = on.get(p.storeyId) ?? null; const before = w.points[i - 1];
+        if (before && before.storeyId !== p.storeyId) {
+          const [from, to] = [on.get(before.storeyId), here];
+          // It belongs to the lower one, as the floor it goes through.
+          const low = from && to ? (from.z < to.z ? from : to) : null;
+          close();
+          if (low) low.pipes.push({ warm, points: [at(before, from.z + up), at(p, to.z + up)], around: mm / 1000 });
+        }
+        storey = here;
+        if (here) run.push(at(p, here.z + up));
+      });
+      close();
+    }
+  }
 }
 /** What these storeys take up together: { min, max }. */
 export function boxAround(storeys) {

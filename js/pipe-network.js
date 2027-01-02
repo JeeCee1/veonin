@@ -1,4 +1,4 @@
-/* Veonin — js/pipe-network.js — v0.223.0
+/* Veonin — js/pipe-network.js — v0.257.0
  * The strangschema as a calculation: flow and pressure loss per pipe.
  *
  * NODES CARRY THE PIPE THAT FEEDS THEM. A manifold, a branch point or a group
@@ -45,14 +45,21 @@ export const USUAL_LOOP_MM = 16;
 export function pipeOf(group, project = null) {
   const mm = group.floorHeating?.pipeMm;
   const pipe = group.pipeRun ?? createPipeRun();
-  if (group.floorHeating == null) return project ? wholePipe(project, group, pipe) : pipe;
+  if (group.floorHeating == null) return withRoute(group, project ? wholePipe(project, group, pipe) : pipe);
   if (pipe.size != null || pipe.system != null) return pipe;
   // As the circuits on the floor plan: the usual pipe until somebody chooses.
   return { ...pipe, system: 'plastic', size: `${mm ?? USUAL_LOOP_MM}.0x2.0`, derived: true };
 }
 
 /** The pipe to a manifold, with what it takes from its storey or the project. */
-export const branchOf = (project, node) => wholePipe(project, node, node.branch ?? createPipeRun());
+export const branchOf = (project, node) => withRoute(node, wholePipe(project, node, node.branch ?? createPipeRun()));
+
+/** With the bends and tees of the way drawn on the plan. Of what somebody listed by hand, that counts. */
+function withRoute(it, pipe) {
+  if (!it.routeParts?.length || pipe.lengthM != null) return pipe;
+  const typed = new Set((pipe.parts ?? []).filter((x) => x.count > 0).map((x) => x.kind));
+  return { ...pipe, parts: [...(pipe.parts ?? []), ...it.routeParts.filter((x) => !typed.has(x.kind))] };
+}
 
 const loopLength = (group) => (group.floorHeating != null ? group.floorHeating.lengthM ?? null : null);
 
@@ -226,7 +233,7 @@ export function solveNetwork(project, flows, returns = new Map()) {
       kind: 'distributor', id: n.id, name: distributorName(project, n), depth, parentId: n.parentId ?? null, tee: n.kind === 'tee',
       band, bandName: band == null ? null : nameOfStorey(band),
       ports: portsOf(project, n), pump: n.pump != null, mixing: n.mixing?.supplyDesign != null ? { ...n.mixing } : null,
-      flow: flowInto.get(n.id), flowBelow: flowBelow.get(n.id), dp: null, findings: [], waterLength: oneWay == null ? null : 2 * oneWay,
+      feed: level, flow: flowInto.get(n.id), flowBelow: flowBelow.get(n.id), dp: null, findings: [], waterLength: oneWay == null ? null : 2 * oneWay,
     }, branchOf(project, n), level, oneWay == null ? null : 2 * oneWay));
     if (n.mixing?.supplyDesign != null && mixingReturn(project, n).ret == null) {
       rows.at(-1).findings.push({ code: 'net.mixingReturnMissing', severity: SEVERITY.NOT_PERMITTED, params: { name: distributorName(project, n) } });

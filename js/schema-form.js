@@ -1,4 +1,4 @@
-/* Veonin — js/schema-form.js — v0.250.0
+/* Veonin — js/schema-form.js — v0.257.0
  * The Schema tab: the pipes between the source and the groups.
  *
  * The drawing comes first and is the index: tap a part and its fields open
@@ -30,6 +30,7 @@ import { mountGroupsForm } from './groups-form.js';
 import { createGroup } from './project.js';
 
 import { pipeFields } from './pipe-fields.js';
+import { dropTee } from './pipe-ways.js';
 
 const VIEWS = new WeakMap();
 
@@ -89,6 +90,7 @@ export function mountSchemaForm(project, root, { onChange = null, library = null
 
   /** What hung on it moves up to what it hung on. */
   function removeNode(node) {
+    if (node.kind === 'tee' && node.place?.x != null) { dropTee(project, node); view.picked = null; redraw(); return; }
     for (const d of project.distributors) if (d.parentId === node.id) d.parentId = node.parentId ?? null;
     for (const g of project.groups ?? []) if (g.distributorId === node.id) g.distributorId = node.parentId ?? null;
     project.distributors.splice(project.distributors.indexOf(node), 1);

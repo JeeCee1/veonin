@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.256.0
+/* Veonin — js/plan-cutout.js — v0.257.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -102,6 +102,9 @@ async function drawingOf(project, storey, parts) {
   const its = other ? await urlOf(other.picture) : null;
   return its ? { drawing: other, url: its } : { drawing: own ?? other, url: null };
 }
+
+/** The drawing a storey was taken from: { drawing, url }; url null when it is not on this device. */
+export const drawingUnder = (project, storey) => drawingOf(project, storey, partsOn(project, storey));
 
 /** A small picture of a file that was read in; empty when it is on another device. */
 export function pictureThumb(id, cls = 'vn-thumb') {

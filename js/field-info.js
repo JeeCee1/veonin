@@ -1,4 +1,4 @@
-/* Veonin — js/field-info.js — v0.252.0
+/* Veonin — js/field-info.js — v0.257.0
  * What every field and every calculated figure is. A field says three things:
  * what it is, where you find it, and its effect: what the figure is for, and
  * what goes wrong when it is not right. A calculated figure has its calculation
@@ -281,6 +281,19 @@ export const FIELDS = Object.freeze({
   Circuitverlies: ['Drukverlies van deze groep zonder het ventiel.', 'Leeg volgt uit de leidingen op Schema. Weet je die niet, vul dan het verlies van de hele weg tot de pomp in.', 'Bepaalt hoeveel druk de pomp moet leveren en op welke stand het ventiel komt.'],
 
   // Circuits and pipes
+  'Isolatie om de leiding': ['Hoe dik de isolatie om de buis is, de wand zelf dus.', 'Meet de wand van de schuimbuis of schaal, of kijk op de verpakking. Leeg volgt de ruimte, de verdieping of het project; 0 is geen isolatie.', 'Bepaalt hoeveel warmte de leiding onderweg verliest en staat op de materiaallijst. Meer helpt vooral in een koude ruimte.',
+    per('Erkende maatregel GC4: een Rd van ten minste 0,5 m²K/W in koude ruimten, dus 20 mm schuim.', 'GModG bijlage 8: 20 mm tot 22 mm binnenmaat, 30 mm tot 35 mm, bij een λ van 0,035.')],
+  'Soort isolatie': ['Waarvan de isolatie om de leiding is.', 'Grijs en zacht is meestal PE-schuim. Steenwol is een harde schaal, vaak met alufolie eromheen.', 'Veonin rekent bij PE-schuim met een λ van 0,040 en bij steenwol met 0,035, uit een gegevensblad. Zie Gegevens.'],
+  'Lambda van de isolatie': ['Hoe goed het materiaal warmte doorlaat.', SHEET, 'Lager isoleert beter. Neem de waarde bij 40 °C, want een leiding is warm.'],
+  'Bochten in deze leiding': ['Of de hoeken met een kniestuk zijn gemaakt of door de buis te buigen.', 'Kijk bij een hoek: zit er een los hulpstuk, dan is het een kniestuk. Eén hoek anders? Tik die hoek aan op de tekening.', 'Een gebogen buis geeft veel minder drukverlies. Elke hoek telt twee keer, in aanvoer en retour.', ZETA],
+  'Soort bocht': ['Hoe deze ene hoek is gemaakt.', 'Kijk of er een los hulpstuk zit.', 'Een gebogen buis geeft veel minder drukverlies dan een kniestuk.', ZETA],
+  'Hoogte boven de vloer': ['Hoe hoog de leiding loopt.', 'Meet van de vloer tot het midden van de buis.', 'Alleen voor de 3D-tekening. De lengte verandert er niet door.'],
+  'Lengte van dit stuk': ['De lengte van het stuk leiding dat je hebt aangetikt.', 'Meet van hoek tot hoek.', 'Het stuk ernaast schuift mee, zodat alles recht blijft. Telt mee in de lengte van de leiding.'],
+  'Afstand tot de voormuur': ['Hoe ver dit stuk leiding van de voorste muur van de ruimte ligt.', 'Meet tot het midden van de buis.', 'Het stuk schuift; de stukken ernaast worden langer of korter.'],
+  'Afstand tot de linkermuur': ['Hoe ver dit stuk leiding van de linkermuur van de ruimte ligt.', 'Meet tot het midden van de buis.', 'Het stuk schuift; de stukken ernaast worden langer of korter.'],
+  'Zit in': ['Of dit onderdeel in de aanvoer zit, in de retour of in allebei.', 'Kijk in welke buis het zit. Een filter zit meestal alleen in de retour, een afsluiter vaak in allebei.', 'In allebei telt het dubbel in het drukverlies en op de materiaallijst.'],
+  Kv: ['Hoeveel water erdoor gaat bij 1 bar drukverschil.', SHEET, 'Zonder kv telt dit onderdeel niet mee in het drukverlies.', KV],
+  'Wat komt erin': ['Het onderdeel dat je in de leiding zet.', 'Kies het en tik daarna op de plek in de leiding.', 'Telt mee in het drukverlies en komt op de materiaallijst.'],
   'Lengte bekend': ['De echte buislengte van deze kring.', 'Op de verdeler, op de rol, of op de legtekening.', 'Gaat voor de schatting. Te kort ingevuld: de kring krijgt te weinig water.', FLOOR],
   'Hoort bij': ['Of dit deel een eigen kring is of met een ander deel samen één buis vormt.', 'Kijk op de verdeler of het één aansluiting is of twee.', 'Delen in één kring tellen hun buislengte op.', FLOOR],
   'Aantal delen': ['In hoeveel stukken de vloer verdeeld is.', 'Tel de aansluitingen op de verdeler. Leeg kiest Veonin.', 'Meer delen betekent kortere kringen, dus minder werk voor de pomp.', FLOOR],

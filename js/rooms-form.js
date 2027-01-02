@@ -1,4 +1,4 @@
-/* Veonin — js/rooms-form.js — v0.255.0
+/* Veonin — js/rooms-form.js — v0.256.0
  * The Ruimten tab: constructions, the room list, and one room at a time.
  *
  * THREE OWNERS, IN ORDER
@@ -62,6 +62,7 @@ import {
 } from './derived-geometry.js';
 import { openFields } from './blocking-fields.js';
 import { buildFor, buildFrom, chooseBuild, ownsBuild, sortBy, sortOfElement, SORTS } from './build-up.js';
+import { housePicture } from './house-view.js';
 import { housePanel, houseSays, nameOf, storeyBuildField, storeyOpenings, storeyOpeningsSays } from './build-form.js';
 import { CORNER_NAME, CORNERS, polygonOf } from './plan-shape.js';
 import { pipingFields, pipingSays } from './pipe-system-form.js';
@@ -1959,6 +1960,7 @@ export function mountRoomsForm(project, root, { onChange = null } = {}) {
       // First what there is to choose from, then the choosing.
       partOf(constructionsPanel(project, redraw), count((project.constructions ?? []).length, 'constructie', 'constructies')),
       partOf(housePanel(project, redraw, openConstruction), houseSays(project)),
+      partOf(housePicture(project), 'bekijken'),
       subheading('Verdiepingen', 'Zoals in het huis: de bovenste verdieping bovenaan. Hoogte, vloerbedekking en dak vul je hier \u00e9\u00e9n keer in; ze gelden voor alle ruimten op die verdieping. Versleep een verdieping aan de drie streepjes.', [addStorey]),
       setsFor('storeys', storeys.map((x) => x.id)),
       storeys.length ? rowList([

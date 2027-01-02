@@ -54,7 +54,7 @@ console.log('\nfrom the house, to a storey, to a room');
 {
   const p = house();
   const form = mountRoomsForm(p, root);
-  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Het huis: 9 inputs nodig|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
+  check('the house is a list of storeys, each with its rooms counted', rows().join('|') === 'Constructies: 0 constructies|Het huis: 9 inputs nodig|Het huis in 3D: bekijken|Boven: 2 ruimten|Begane grond: 2 ruimten', rows().join('|'));
   tap('bg');
   check('a storey has its own parts',
     legends().join('|') === 'Verdieping|Boven|Muren|Onder|Ramen en deuren|Leidingen|Ruimten op deze verdieping' && heading() === 'Begane grond', legends().join('|'));
@@ -102,7 +102,7 @@ console.log('\nwhat a row hides is counted on the row');
   p.rooms[3].envelope = [];
   p.rooms[3].planX = null;             // undrawn, or the plan would fill it
   mountRoomsForm(p, root);
-  check('the storey says so', rows()[2] === 'Boven: 2 ruimten, 2 inputs nodig' && rows()[3] === 'Begane grond: 2 ruimten', rows().join('|'));
+  check('the storey says so', rows()[3] === 'Boven: 2 ruimten, 2 inputs nodig' && rows()[4] === 'Begane grond: 2 ruimten', rows().join('|'));
   tap('v1');
   check('the rooms say so', roomRows(p).length === 2 && roomRows(p).every((o) => /1 input nodig$/.test(o)));
   tap('c');
@@ -178,7 +178,7 @@ console.log('\nediting never loses the reader');
   check('...and can once it is empty', [...section('Verdieping').querySelectorAll('button')].some((b) => b.textContent === 'Verdieping verwijderen'));
   press('Verdieping verwijderen');
   press('Zeker weten?');
-  check('after which the view falls back on the list', p.storeys.length === 2 && rows().length === 4, rows().join('|'));
+  check('after which the view falls back on the list', p.storeys.length === 2 && rows().length === 5, rows().join('|'));
   const grips = () => [...root.querySelectorAll('.vn-grip')];
   const key = (at, k) => at.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true }));
   check('every storey has a grip', grips().length === 2);

@@ -1,4 +1,4 @@
-/* Veonin — js/plan-cutout.js — v0.255.0
+/* Veonin — js/plan-cutout.js — v0.256.0
  * The floor plan of a storey as the project has it, laid over the drawing it was
  * read from, to check the one against the other.
  *
@@ -42,7 +42,7 @@ async function urlOf(id) {
 }
 
 /** Where a drawing lies in the metres of its rooms, or null. `x` and `y` are its upper left corner, y going up. */
-function placeOf(plan) {
+export function placeOf(plan) {
   const scale = plan?.state?.scale ?? plan?.read?.scale ?? null;
   const rects = (plan?.base?.rooms ?? []).flatMap((r) => r.rects ?? []);
   if (scale == null || !rects.length || !plan.size) return null;

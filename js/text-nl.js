@@ -1,4 +1,4 @@
-// Veonin — js/text-nl.js — v0.252.0
+// Veonin — js/text-nl.js — v0.256.0
 // Dutch rendering of the codes the calculation modules emit.
 //
 // The calculation modules carry no prose at all. They return a code and
@@ -815,6 +815,12 @@ const T = {
   'loops.cutOff': (p) => `Vloer zonder buis in de buurt: ${inARow(p.numbers.map((n, i) => `${nf(Number(p.areas[i].toFixed(1)))} m² in kring ${n}`))}. Daar liggen leidingen van andere kringen of een geblokkeerd vlak voor. Dat stuk telt niet mee als vloerverwarming. Sleep die leidingen langs de wand, of geef het een eigen kring`,
   'loops.noRoomLeft': (p) => `In ${circuitsOf(p)} is naast de leidingen van andere kringen geen plaats meer voor een eigen buis`,
   'loops.noWay': (p) => `Van de verdeler naar kring ${p.numbers.length > 1 ? `${p.numbers.slice(0, -1).join(', ')} en ${p.numbers.at(-1)}` : p.numbers[0]} is geen weg te vinden: die ruimten liggen nergens tegen elkaar. Teken een doorgang, of raak de kring aan en sleep het witte punt`,
+  'house.noPlace': (p) => `Nog niet op de plattegrond getekend, en dus niet te zien: ${p.names.join(', ')}`,
+  'house.noHeight': (p) => `Van ${p.names.join(', ')} is de hoogte niet ingevuld. Hier getekend met 2,6 m`,
+  'house.noOpenings': (p) => `De plaats van ramen en deuren komt uit een ingelezen plattegrond. Die is er niet voor ${p.names.join(', ')}, dus daar zijn de muren dicht getekend`,
+  'house.noRoof': (p) => `Van ${p.names.join(', ')} is geen dak gekozen. Hier getekend met een plat dak`,
+  'house.roofGuessed': (p) => `De maten van het dak op ${p.names.join(', ')} passen niet bij elkaar of zijn niet compleet. Het dak is daarom bij benadering getekend, over de ruimten die er zijn`,
+  'house.roofAsFlat': (p) => `${p.names.join(', ')} ligt onder een andere verdieping. Wat daar buiten steekt, is met een plat dak getekend`,
   'loops.wallAssumed': (p) => `Op de weg naar de verdeler is niet overal een deur bekend. Veonin heeft daarom op ${p.count === 1 ? 'één plek' : `${p.count} plekken`} een doorgang door de muur aangenomen, met een stippellijn. Raak hem aan om hem te verslepen, of teken de echte deur met Doorgang tekenen`,
   'loops.throughBlock': (p) => `${feedsOf(p, 'gaat', 'gaan')} door een geblokkeerd vlak, omdat er geen andere weg is. Maak het vlak kleiner, of sleep de route`,
   'loops.notTouching': (p) => `Een deel van ${p.room} ligt niet meer tegen de kring waar het bij hoorde. Het is nu een eigen kring`,
